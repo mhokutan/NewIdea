@@ -1,0 +1,27 @@
+{
+  "week": "2026-w49",
+  "note": "HE, Poleris, Dropolis and Dovelet get a new promo every day from the daily video pipeline (playbook section 9), so this week's batch is only Nicheable.",
+  "creators": {},
+  "promos": [
+    {
+      "id": "nicheable-grades-trips",
+      "creator": "nicheable",
+      "lang": "en",
+      "video": "nicheable-grades-trips",
+      "dur": 22,
+      "tags": ["planner", "studentlife", "digitalplanner"],
+      "link": "https://nicheable.etsy.com",
+      "linkKind": "shop",
+      "title": {
+        "en": "Grades. Trips. Budget.",
+        "es": "Notas. Viajes. Presupuesto.",
+        "tr": "Notlar. Yolculuklar. Bütçe."
+      },
+      "desc": {
+        "en": "A college grade tracker with assignments, deadlines and your GPA, a rental tax tracker that counts every trip and mile, and planners built for E-Ink tablets.",
+        "es": "Un control de notas universitarias con tareas, fechas límite y tu promedio, un control de impuestos de alquiler que cuenta cada viaje y cada milla, y planificadores hechos para tabletas E-Ink.",
+        "tr": "Ödevler, son tarihler ve not ortalamanla üniversite not takibi, her yolculuğu ve mili sayan kiralama vergi takibi ve E-Ink tabletler için yapılmış planlayıcılar."
+      }
+    }
+  ]
+}

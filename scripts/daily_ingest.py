@@ -203,9 +203,12 @@ def main():
         meta = next(m for a, m, _ in ok if a == pick)
         tags = " ".join(f"#{str(t).lstrip('#')}" for t in (meta.get("hashtags") or []))
         store = {"haulingempire": "Search Hauling Empire on the App Store or Google Play.", "poleris": "Search Poleris on the App Store or Google Play.",
-                 "dovelet": "Search Dovelet on the App Store or Google Play.", "dropolis": "Search Dropolis on Google Play.", "promovote": "Search PromoVote on the App Store or Google Play."}[pick]
-        body = f"{meta['title'].strip().rstrip('.!?')}. {meta['description'].strip()}"
-        tail = f" {store} {tags}".rstrip()
+                 "dovelet": "Search Dovelet on the App Store or Google Play.", "dropolis": "Search Dropolis on Google Play.", "promovote": "Search PromoVote on the App Store."}[pick]
+        head, desc = meta['title'].strip().rstrip('.!?'), meta['description'].strip()
+        # The video session often starts the caption with the title already: do not say it twice.
+        body = desc if desc.lower().startswith(head.lower()) else f"{head}. {desc}"
+        # Skip our store line when the caption already says where to find the app.
+        tail = f" {'' if 'search ' in desc.lower() else store} {tags}".replace("  ", " ").rstrip()
         body = (body[: 280 - len(tail) - 1].rsplit(" ", 1)[0] + "…" if len(body) + len(tail) > 280 else body) + tail
         assert not LINK.search(body.replace(".com", "")) and len(body) <= 280
         app_sql.append(f"INSERT INTO social_posts (id, network, body, scheduled_at, status, media_url) VALUES ({q(f'{day}-2200-daily')}, 'x', {q(body)}, "
