@@ -1,0 +1,153 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "Shared decks,",
+   "fair share."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s5",
+   "s6",
+   "s4",
+   "s1",
+   "s2"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "Limited deck space",
+    "On Ro-Ro ferry lines in the shared world"
+   ],
+   [
+    "A fair share for everyone",
+    "The decks are shared"
+   ],
+   [
+    "No priority for money or Pro",
+    "Fair by design"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "Mark it",
+   "Manifested."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s4",
+   "s5"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Write your intention",
+    "Then turn it into small tasks"
+   ],
+   [
+    "Gentle reminders",
+    "They bring you back to it"
+   ],
+   [
+    "Mark it Manifested",
+    "When it comes true"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "A note,",
+   "an emoji,",
+   "a touch."
+  ],
+  "intro_acc": 0,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s5",
+   "s4"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Latest note or emoji",
+    "On your home screen"
+   ],
+   [
+    "Touch",
+    "Their phone buzzes"
+   ],
+   [
+    "Chat",
+    "With hand-drawn emoji"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Colourful roofs,",
+   "greener lawns."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s1",
+   "s4",
+   "s3",
+   "s6"
+  ],
+  "notes": [
+   [
+    "Real streets",
+    "Sidewalks and trees"
+   ],
+   [
+    "Colourful roofs",
+    "And greener lawns"
+   ],
+   [
+    "Mars with craters",
+    "Rocky ground and hills"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "Call it before",
+   "the crowd."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s3",
+   "s1",
+   "s4",
+   "s5"
+  ],
+  "caps": [
+   "One tap, your call",
+   "Right calls earn points",
+   "Short promos",
+   "Your Scout Score",
+   "Meet the makers"
+  ],
+  "notes": [
+   [
+    "Call it first",
+    "Will blow up, or Not for me"
+   ],
+   [
+    "The crowd decides",
+    "Seven days later"
+   ],
+   [
+    "Right calls",
+    "Grow your Scout Score"
+   ]
+  ]
+ }
+}
