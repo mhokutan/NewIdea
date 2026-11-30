@@ -1,0 +1,152 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "Your ticket",
+   "stays safe."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s5",
+   "s6",
+   "s4",
+   "s7",
+   "s1"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "Boards with its ticket",
+    "A truck waiting at the port"
+   ],
+   [
+    "A delay before the port",
+    "No longer loses the ticket"
+   ],
+   [
+    "Trip cannot start?",
+    "The card says why"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "Streaks",
+   "without guilt."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s3",
+   "s1",
+   "s2",
+   "s4",
+   "s5"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Milestones",
+    "From 3 to 100 days"
+   ],
+   [
+    "A streak shield",
+    "For every 7-day streak"
+   ],
+   [
+    "Missed a day?",
+    "A gentle welcome, never shaming"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "Distance,",
+   "weather, time."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s5",
+   "s2",
+   "s3",
+   "s4"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Distance between you",
+    "If you both turn it on"
+   ],
+   [
+    "The weather",
+    "In their city"
+   ],
+   [
+    "The time there",
+    "Always one glance away"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Fewer bugs,",
+   "better rewards."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s4",
+   "s1",
+   "s3",
+   "s5"
+  ],
+  "notes": [
+   [
+    "Fixes for rewards",
+    "In 1.0.1"
+   ],
+   [
+    "Fixes for ads",
+    "And the guide arrow"
+   ],
+   [
+    "Smoother on older phones",
+    "Lighter couriers and drones"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "Reputation,",
+   "not cash."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s4",
+   "s3",
+   "s2",
+   "s1",
+   "s5"
+  ],
+  "caps": [
+   "Your Scout Score",
+   "Right calls earn points",
+   "One tap, your call",
+   "Short promos",
+   "Meet the makers"
+  ],
+  "notes": [
+   [
+    "Scout Score",
+    "A reputation score, no cash value"
+   ],
+   [
+    "Wrong calls",
+    "Lose nothing"
+   ],
+   [
+    "Weekly streak",
+    "It keeps you coming back"
+   ]
+  ]
+ }
+}
