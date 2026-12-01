@@ -1,3 +1,5 @@
 {
-  "NSPhotoLibraryUsageDescription": "O PromoVote usa suas fotos e vídeos só quando você escolhe uma foto de perfil, uma capa ou um vídeo promocional para enviar."
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "O PromoVote usa suas fotos e vídeos só quando você escolhe uma foto de perfil, uma capa ou um vídeo promocional para enviar."
+  }
 }
