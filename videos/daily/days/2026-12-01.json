@@ -1,0 +1,153 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "An honest",
+   "load board."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s3",
+   "s1",
+   "s7",
+   "s6",
+   "s2"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "Fair blame",
+    "It only blames a truck that could carry the load"
+   ],
+   [
+    "First trip counter",
+    "Counts the same net pay as the receipt"
+   ],
+   [
+    "Arrival reminder",
+    "It names the time"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "A day with",
+   "Poleris."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s4",
+   "s3",
+   "s2",
+   "s5"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Morning",
+    "Breathe, read your affirmation, picture your day"
+   ],
+   [
+    "During the day",
+    "A widget and gentle reminders"
+   ],
+   [
+    "Evening",
+    "A gratitude note and one step for tomorrow"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "For long",
+   "distance and",
+   "close."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s5",
+   "s4"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Their latest note",
+    "And their mood"
+   ],
+   [
+    "Your days together",
+    "On your home screen"
+   ],
+   [
+    "Works once you both join",
+    "One sends a code, the other enters it"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Robots, drones",
+   "and Mars."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s3",
+   "s4",
+   "s5",
+   "s6",
+   "s2"
+  ],
+  "notes": [
+   [
+    "Robots take over",
+    "The work in your city"
+   ],
+   [
+    "Drones and couriers",
+    "Lighter on older phones"
+   ],
+   [
+    "Every rocket",
+    "Brings new colonists"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "Two promos,",
+   "one blows up."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s1",
+   "s3",
+   "s5",
+   "s4"
+  ],
+  "caps": [
+   "One tap, your call",
+   "Short promos",
+   "Right calls earn points",
+   "Meet the makers",
+   "Your Scout Score"
+  ],
+  "notes": [
+   [
+    "Play the Duel",
+    "Two promos side by side"
+   ],
+   [
+    "Pick one",
+    "The one that blows up first"
+   ],
+   [
+    "Follow, save, share",
+    "The ones you love"
+   ]
+  ]
+ }
+}
