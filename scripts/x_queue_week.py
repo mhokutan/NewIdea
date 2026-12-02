@@ -42,7 +42,7 @@ DAYS = {
 "2026-12-04": [
  ("q", "Indie devs: what is your best tip for a first store page? #indiedev"),
  ("pv", "Creators share short promos on PromoVote. Scouts make the calls. Nobody can buy a call."),
- ("he", "Hauling Empire: deck space on Ro-Ro ferries is limited in the shared world, with no priority for money or Pro. Search Hauling Empire on the App Store."),
+ ("he", "Hauling Empire 2.5.7: no more deck tickets. Just tap Load onto ship and your truck boards. Search Hauling Empire on the App Store."),
  ("dro", "Dropolis: real streets with sidewalks and trees, and Mars with craters and hills. Search Dropolis on Google Play."),
  ("q", "Players: which do you prefer, short sessions or long ones? #mobilegames"),
  ("pol", "Poleris: try box breathing or 4-7-8 breathing, then wind down with sleep sounds. Search Poleris on the App Store."),
