@@ -1,0 +1,152 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "New in",
+   "2.5.7"
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s5",
+   "s1",
+   "s7",
+   "s3",
+   "s2"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "No more deck tickets",
+    "Tap Load onto ship, any fee is paid with the tap"
+   ],
+   [
+    "Loads tab",
+    "Opens on all loads, most profitable first"
+   ],
+   [
+    "Early service for every vehicle",
+    "One tap in Strategy"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "Easier",
+   "widget setup."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s4",
+   "s1",
+   "s2",
+   "s3",
+   "s5"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Easier widget setup",
+    "New in 2.7.0"
+   ],
+   [
+    "Your ritual as a widget",
+    "Today's affirmation at a glance"
+   ],
+   [
+    "Start your ritual",
+    "Right from the widget"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "Shopping list,",
+   "shared."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s4",
+   "s5"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Shared lists",
+    "To do and shopping"
+   ],
+   [
+    "New in 1.1",
+    "Special days with a countdown"
+   ],
+   [
+    "Name your heart flower",
+    "Make it yours"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Login streak",
+   "to day 100."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s1",
+   "s3",
+   "s4",
+   "s6"
+  ],
+  "notes": [
+   [
+    "Longer login streak",
+    "Rewards up to day 100"
+   ],
+   [
+    "Season bonus crate",
+    "New in 1.0.1"
+   ],
+   [
+    "New City Festival",
+    "Join in"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "See your",
+   "results."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s3",
+   "s4",
+   "s2",
+   "s1",
+   "s5"
+  ],
+  "caps": [
+   "Right calls earn points",
+   "Your Scout Score",
+   "One tap, your call",
+   "Short promos",
+   "Meet the makers"
+  ],
+  "notes": [
+   [
+    "Your results",
+    "See every call you made"
+   ],
+   [
+    "Your accuracy",
+    "And your Scout Score"
+   ],
+   [
+    "Your weekly streak",
+    "Keep it going"
+   ]
+  ]
+ }
+}
