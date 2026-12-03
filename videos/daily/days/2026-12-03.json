@@ -1,0 +1,152 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "Your dispatcher",
+   "works faster."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s7",
+   "s8",
+   "s3",
+   "s1",
+   "s2"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "Tries a new load at once",
+    "And searches wider sooner"
+   ],
+   [
+    "Auto-HR",
+    "Hires drivers for driverless trucks"
+   ],
+   [
+    "Daily HR summary",
+    "Who was hired and what is missing"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "Build your",
+   "vision board."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s1",
+   "s5",
+   "s3",
+   "s4"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Add photos",
+    "And draw sketches"
+   ],
+   [
+    "Keep goals close",
+    "Next to your intentions"
+   ],
+   [
+    "Export as wallpaper",
+    "See it every day"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "Touch first,",
+   "then say more."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s1",
+   "s3",
+   "s4",
+   "s5"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Touch",
+    "Their phone buzzes"
+   ],
+   [
+    "Note, Thank you, Emoji",
+    "Quick ways to say it"
+   ],
+   [
+    "Reminder",
+    "If they allow it, it rings"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Build a colony",
+   "on Mars."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s6",
+   "s3",
+   "s5",
+   "s4",
+   "s1"
+  ],
+  "notes": [
+   [
+    "Colonists",
+    "Every rocket brings more"
+   ],
+   [
+    "Oxygen and food",
+    "Keep the colony going"
+   ],
+   [
+    "Power and drones",
+    "Robots do the work"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "Your daily",
+   "seven."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s4",
+   "s5"
+  ],
+  "caps": [
+   "Short promos",
+   "One tap, your call",
+   "Right calls earn points",
+   "Your Scout Score",
+   "Meet the makers"
+  ],
+  "notes": [
+   [
+    "Today's Drop",
+    "Seven short promos"
+   ],
+   [
+    "New every day",
+    "From creators"
+   ],
+   [
+    "Make your call",
+    "On every promo"
+   ]
+  ]
+ }
+}
