@@ -1,0 +1,152 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "Pay what",
+   "cash allows."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s7",
+   "s8",
+   "s3",
+   "s6",
+   "s1"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "Supplier invoices",
+    "Pay as many as your cash covers"
+   ],
+   [
+    "Oldest due date first",
+    "Then the next one"
+   ],
+   [
+    "Mark all as read",
+    "For your messages"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "A calmer",
+   "first day."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s3",
+   "s4",
+   "s2",
+   "s5"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Pick your ritual time",
+    "One quiet reminder a day"
+   ],
+   [
+    "One-tap mood check-in",
+    "Start from how you feel"
+   ],
+   [
+    "Tomorrow starts here",
+    "Your next affirmation, right away"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "Answer it,",
+   "then see theirs."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s5",
+   "s4"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Today's question",
+    "Answer it"
+   ],
+   [
+    "Your answers open together",
+    "Yours and theirs"
+   ],
+   [
+    "Also on your widget",
+    "The question and the countdown"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Daily and Lab,",
+   "now with tabs."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s2",
+   "s1",
+   "s4",
+   "s3",
+   "s5"
+  ],
+  "notes": [
+   [
+    "Daily and Lab panels",
+    "Now with tabs"
+   ],
+   [
+    "Building cards",
+    "See what each upgrade gives"
+   ],
+   [
+    "Fixes",
+    "For rewards, ads and the guide arrow"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "Creators",
+   "meet scouts."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s5",
+   "s2",
+   "s1",
+   "s3",
+   "s4"
+  ],
+  "caps": [
+   "Meet the makers",
+   "One tap, your call",
+   "Short promos",
+   "Right calls earn points",
+   "Your Scout Score"
+  ],
+  "notes": [
+   [
+    "Creators",
+    "Logo, banner and links"
+   ],
+   [
+    "Scouts",
+    "Make their call"
+   ],
+   [
+    "Gifts",
+    "Offered to scouts"
+   ]
+  ]
+ }
+}
