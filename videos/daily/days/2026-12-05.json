@@ -1,0 +1,152 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "Auto refuel",
+   "at your stations."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s7",
+   "s8",
+   "s6",
+   "s3",
+   "s1"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "Auto refuel at my own stations",
+    "A new option in 2.5.7"
+   ],
+   [
+    "Dispatcher suggestions",
+    "At the top of the truck list on big fleets"
+   ],
+   [
+    "Second driver report",
+    "Shows the team run"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "Take your journal",
+   "with you."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s4",
+   "s5"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Export your journal",
+    "Keep your own copy"
+   ],
+   [
+    "1, 3 or 5 affirmations",
+    "Choose how many a day"
+   ],
+   [
+    "Scripting journal",
+    "And a proof notebook"
+   ]
+  ]
+ },
+ "dovelet": {
+  "intro": [
+   "Memories from",
+   "this day."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s5",
+   "s2",
+   "s3",
+   "s4"
+  ],
+  "store": "Couple widget, on the App Store",
+  "notes": [
+   [
+    "Memories",
+    "Your photos from this day"
+   ],
+   [
+    "Special days",
+    "With a countdown"
+   ],
+   [
+    "Next time you meet",
+    "A countdown to it"
+   ]
+  ]
+ },
+ "dropolis": {
+  "intro": [
+   "Smoother on",
+   "older phones."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s4",
+   "s2",
+   "s3",
+   "s5"
+  ],
+  "notes": [
+   [
+    "Lighter couriers and drones",
+    "Easier on older phones"
+   ],
+   [
+    "Fits foldable phones",
+    "The view adjusts as you fold"
+   ],
+   [
+    "Ad system update",
+    "More reliable reward videos"
+   ]
+  ]
+ },
+ "promovote": {
+  "intro": [
+   "Save it,",
+   "share it."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s5",
+   "s2",
+   "s3",
+   "s4"
+  ],
+  "caps": [
+   "Short promos",
+   "Meet the makers",
+   "One tap, your call",
+   "Right calls earn points",
+   "Your Scout Score"
+  ],
+  "notes": [
+   [
+    "Save promos",
+    "Come back to them later"
+   ],
+   [
+    "Share with friends",
+    "The ones you love"
+   ],
+   [
+    "Follow creators",
+    "Keep up with them"
+   ]
+  ]
+ }
+}
