@@ -1,0 +1,15 @@
+// miaperatransportation.com (custom domain set in the dashboard). Static pages in public/ (copied from the live site
+// 2026-12-05), Worker runs first so every HTML page gets the visit counter (see worker.mjs).
+{
+  "name": "miaperatransportation",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application",
+    "html_handling": "auto-trailing-slash"
+  }
+}
