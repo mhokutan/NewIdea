@@ -172,6 +172,33 @@ async function handleVisit(request, env) {
   return ok;
 }
 
+// Visit counter for the founder's other sites (2026-12-05). Their Worker adds a tiny inline script that posts here.
+const OTHER_SITES = { "https://miaperatransportation.com": ["mia", "miaperatransportation.com"], "https://www.miaperatransportation.com": ["mia", "miaperatransportation.com"] };
+async function handleSiteVisit(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const site = OTHER_SITES[origin];
+  const ok = new Response(null, { status: 204, headers: site ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {} });
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const ua = request.headers.get("User-Agent") || "";
+  if (!site || !ua || BOT_UA.test(ua)) return ok;
+  const raw = await request.text();
+  if (raw.length > 2048) return ok;
+  let data;
+  try { data = JSON.parse(raw); } catch { return ok; }
+  const path = typeof data.p === "string" && data.p.startsWith("/") ? data.p.slice(0, 120) : "/";
+  let ref = null;
+  try {
+    const host = new URL(data.r).hostname.replace(/^www\./, "");
+    if (host && host !== site[1]) ref = host.slice(0, 80);
+  } catch {}
+  const day = new Date().toISOString().slice(0, 10);
+  const visitor = (await sha256(`${await dailySalt(env, day)}|${site[0]}|${request.headers.get("CF-Connecting-IP") || ""}|${ua}`)).slice(0, 32);
+  const device = /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "mobile" : "desktop";
+  await env.DB.prepare("INSERT INTO site_visits (site, day, path, ref, country, device, visitor) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(site[0], day, path, ref, request.cf?.country || null, device, visitor).run();
+  return ok;
+}
+
 // Duel picks (web test, founder decision 2026-10-16). One pick per visitor, pair and day; no IP or account stored.
 const PROMO_ID = /^[a-z0-9-]{1,64}$/;
 async function handleDuel(request, env) {
@@ -1585,19 +1612,23 @@ ${tilesHtml([["Toplam kayıt", rows.length], ["Bugün", today], ...Object.keys(R
   if (path === "/admin/visitors") {
     const range = rangeOf(url);
     const since = new Date(Date.now() - (range - 1) * 864e5).toISOString().slice(0, 10);
+    // ?s=mia shows miaperatransportation.com (table site_visits); default is promovote.com (table visits).
+    const mia = url.searchParams.get("s") === "mia";
+    const from = mia ? "site_visits WHERE site = 'mia' AND" : "visits WHERE";
     const [{ results: daily }, { results: refs }, { results: vCountries }, { results: pages }] = await env.DB.batch([
-      env.DB.prepare("SELECT day, COUNT(DISTINCT visitor) v, COUNT(*) pv, SUM(device = 'mobile') m FROM visits WHERE day >= ? GROUP BY day ORDER BY day DESC").bind(since),
-      env.DB.prepare("SELECT ref k, COUNT(DISTINCT day || visitor) n FROM visits WHERE day >= ? AND ref IS NOT NULL GROUP BY ref ORDER BY n DESC LIMIT 10").bind(since),
-      env.DB.prepare("SELECT country k, COUNT(DISTINCT day || visitor) n FROM visits WHERE day >= ? AND country IS NOT NULL GROUP BY country ORDER BY n DESC LIMIT 10").bind(since),
-      env.DB.prepare("SELECT path k, COUNT(*) n FROM visits WHERE day >= ? GROUP BY path ORDER BY n DESC LIMIT 10").bind(since),
+      env.DB.prepare(`SELECT day, COUNT(DISTINCT visitor) v, COUNT(*) pv, SUM(device = 'mobile') m FROM ${from} day >= ? GROUP BY day ORDER BY day DESC`).bind(since),
+      env.DB.prepare(`SELECT ref k, COUNT(DISTINCT day || visitor) n FROM ${from} day >= ? AND ref IS NOT NULL GROUP BY ref ORDER BY n DESC LIMIT 10`).bind(since),
+      env.DB.prepare(`SELECT country k, COUNT(DISTINCT day || visitor) n FROM ${from} day >= ? AND country IS NOT NULL GROUP BY country ORDER BY n DESC LIMIT 10`).bind(since),
+      env.DB.prepare(`SELECT path k, COUNT(*) n FROM ${from} day >= ? GROUP BY path ORDER BY n DESC LIMIT 10`).bind(since),
     ]);
+    const siteTabs = `<div class="tabs" style="border:0;padding:0;margin:0 0 12px">${[["", "promovote.com"], ["mia", "miaperatransportation.com"]].map(([k, l]) => `<a class="tab${(k === "mia") === mia ? " on" : ""}" href="${path}?range=${range}${k ? "&s=" + k : ""}">${l}</a>`).join("")}</div>`;
     const list = (rows) => (rows.length ? rows.map((r) => `${esc(r.k)} (${r.n})`).join(", ") : "henüz yok");
     const visitRows = daily.length
       ? daily.map((d) => `<tr><td>${esc(d.day)}</td><td>${d.v}</td><td>${d.pv}</td><td>${d.m}</td></tr>`).join("")
       : '<tr><td colspan="4" class="dim center">Henüz ziyaret yok.</td></tr>';
     const total = daily.reduce((a, d) => a + d.v, 0);
     return adminPage(path, "Ziyaretçiler", `<div class="top"><h1>Gerçek ziyaretçiler</h1></div>
-${rangePills(path, range)}
+${siteTabs}${rangePills(path, range, mia ? "&s=mia" : "")}
 <p class="countries">Son ${range} gün. Botlar, tarayıcı robotları ve senin admin tarayıcın sayılmaz. Kaynağı gizleyen uygulamalardan (X uygulaması gibi) gelenler "doğrudan" görünür.</p>
 ${tilesHtml([[`${range} günde ziyaretçi`, total], ["Bugün", daily[0] && daily[0].day === new Date().toISOString().slice(0, 10) ? daily[0].v : 0]])}
 <div class="tablewrap"><table><thead><tr><th>Gün (UTC)</th><th>Ziyaretçi</th><th>Sayfa görüntüleme</th><th>Mobil görüntüleme</th></tr></thead><tbody>${visitRows}</tbody></table></div>
@@ -1847,7 +1878,7 @@ export default {
     }
 
     // Per IP limits (security review 2026-10-09): admin login guesses and visit counter padding.
-    if (env.LIMIT && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname === "/api/v" || url.pathname === "/api/duel")) {
+    if (env.LIMIT && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname === "/api/v" || url.pathname === "/api/sv" || url.pathname === "/api/duel")) {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const { success } = await env.LIMIT.limit({ key: (url.pathname.startsWith("/api/") ? url.pathname.slice(5, 6) + ":" : "a:") + ip });
       if (!success) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });
@@ -1856,6 +1887,14 @@ export default {
       return handleAdmin(request, env, url);
     }
 
+    if (url.pathname === "/api/sv") {
+      try {
+        return await handleSiteVisit(request, env);
+      } catch (err) {
+        console.error("site_visit_error", err?.message);
+        return new Response(null, { status: 204 });
+      }
+    }
     if (url.pathname === "/api/v") {
       try {
         return await handleVisit(request, env);

@@ -21,6 +21,19 @@ CREATE TABLE IF NOT EXISTS visits (
 );
 CREATE INDEX IF NOT EXISTS idx_visits_day ON visits(day);
 CREATE TABLE IF NOT EXISTS visit_salt (day TEXT PRIMARY KEY, salt TEXT NOT NULL);
+-- Other founder sites (2026-12-05: miaperatransportation.com). Same cookieless counter, kept apart from promovote.com visits.
+CREATE TABLE IF NOT EXISTS site_visits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  site TEXT NOT NULL,
+  day TEXT NOT NULL,
+  path TEXT NOT NULL,
+  ref TEXT,
+  country TEXT,
+  device TEXT,
+  visitor TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_site_visits_site_day ON site_visits(site, day);
 
 -- Duel picks (web test 2026-10-16): which of two promos a visitor picked. visitor = same daily salted hash as visits, no IP.
 CREATE TABLE IF NOT EXISTS duel_picks (
