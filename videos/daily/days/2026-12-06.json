@@ -1,0 +1,60 @@
+{
+ "hauling-empire": {
+  "intro": [
+   "New in",
+   "2.5.8"
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s5",
+   "s1",
+   "s7",
+   "s2",
+   "s6"
+  ],
+  "store": "Truck Tycoon on the App Store",
+  "notes": [
+   [
+    "How do I grow faster?",
+    "Up to three next steps, each with a button to fix it"
+   ],
+   [
+    "Service all due",
+    "Idle trucks go to service now"
+   ],
+   [
+    "Guild substitute",
+    "One and a half times the wage, leaves when your driver is back"
+   ]
+  ]
+ },
+ "poleris": {
+  "intro": [
+   "Rebuilt around",
+   "your 369 day."
+  ],
+  "intro_acc": 1,
+  "slides": [
+   "s1",
+   "s2",
+   "s3",
+   "s4",
+   "s6"
+  ],
+  "store": "Manifestation Journal, on the App Store",
+  "notes": [
+   [
+    "Morning 3, afternoon 6, evening 9",
+    "Three steps on your Today screen"
+   ],
+   [
+    "Your week",
+    "A calm recap of rituals, streak and mood"
+   ],
+   [
+    "New Year intentions",
+    "A 7-day journey for 2027"
+   ]
+  ]
+ }
+}

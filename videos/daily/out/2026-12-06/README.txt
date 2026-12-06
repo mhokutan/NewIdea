@@ -1,0 +1,1 @@
+2026-12-06: only Hauling Empire (2.5.8) and Poleris (2.8.0) have new store content today. Dovelet, Dropolis and PromoVote were skipped on purpose: no new store version or unused store text, a video would repeat an earlier one.
