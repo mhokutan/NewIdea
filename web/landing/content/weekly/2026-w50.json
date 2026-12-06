@@ -1,0 +1,27 @@
+{
+  "week": "2026-w50",
+  "note": "HE, Poleris, Dropolis and Dovelet get daily promos (playbook section 9), so the weekly batch is only Nicheable.",
+  "creators": {},
+  "promos": [
+    {
+      "id": "nicheable-new-plan",
+      "creator": "nicheable",
+      "lang": "en",
+      "video": "nicheable-new-plan",
+      "dur": 22,
+      "tags": ["planner", "newyear", "digitalplanner"],
+      "link": "https://nicheable.etsy.com",
+      "linkKind": "shop",
+      "title": {
+        "en": "New year. New plan. Simple pages.",
+        "es": "Año nuevo. Plan nuevo. Páginas simples.",
+        "tr": "Yeni yıl. Yeni plan. Sade sayfalar."
+      },
+      "desc": {
+        "en": "Goals and habits on one page, The ADHD Planner with brain dump, today page and done list, and undated weekly pages.",
+        "es": "Metas y hábitos en una página, The ADHD Planner con volcado mental, página de hoy y lista de hechos, y páginas semanales sin fecha.",
+        "tr": "Tek sayfada hedefler ve alışkanlıklar, beyin boşaltma, bugün sayfası ve bitenler listesiyle The ADHD Planner ve tarihsiz haftalık sayfalar."
+      }
+    }
+  ]
+}
