@@ -1,0 +1,1 @@
+Owner decision 2026-12-07: 2 videos a day, EN TR ES (Poleris New Year also FR PT), pre-made. Dropolis waits for the iOS release. Files: hauling-grow.en, hauling-grow.es, hauling-grow.tr, poleris-newyear.en, poleris-newyear.es, poleris-newyear.fr, poleris-newyear.pt, poleris-newyear.tr

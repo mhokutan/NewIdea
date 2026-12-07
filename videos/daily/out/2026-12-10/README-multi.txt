@@ -1,0 +1,1 @@
+Owner decision 2026-12-07: 2 videos a day, EN TR ES (Poleris New Year also FR PT), pre-made. Dropolis waits for the iOS release. Files: hauling-bigfleet.en, hauling-bigfleet.es, hauling-bigfleet.tr, poleris-369day.en, poleris-369day.es, poleris-369day.tr

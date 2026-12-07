@@ -54,7 +54,7 @@ def build(proj, key):
             imgs += f'<div id="i{i}" class="clip" data-start="{st}" data-duration="{per}" data-track-index="2"><div class="cap">{c["caps"][i]}</div><img class="card" src="assets/{s}_c.jpg" alt=""></div>\n'
     items = "".join(f'<div class="item">{t}<i>{d}</i></div>' for t,d in c["notes"])
     html = f'''<!doctype html>
-<html lang="en" data-resolution="portrait"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
+<html lang="{c.get("lang","en")}" data-resolution="portrait"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
 <style>
 @font-face {{ font-family: "Geist"; src: url("assets/geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }}

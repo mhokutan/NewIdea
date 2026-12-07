@@ -1,0 +1,1 @@
+Owner decision 2026-12-07: 2 videos a day, EN TR ES (Poleris New Year also FR PT), pre-made. Dropolis waits for the iOS release. Files: dovelet-question.en, dovelet-question.es, dovelet-question.tr, poleris-vision.en, poleris-vision.es, poleris-vision.tr

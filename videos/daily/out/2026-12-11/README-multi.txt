@@ -1,0 +1,1 @@
+Owner decision 2026-12-07: 2 videos a day, EN TR ES (Poleris New Year also FR PT), pre-made. Dropolis waits for the iOS release. Files: dovelet-together.en, dovelet-together.es, dovelet-together.tr, hauling-sea.en, hauling-sea.es, hauling-sea.tr
