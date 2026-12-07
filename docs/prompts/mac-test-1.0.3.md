@@ -1,3 +1,5 @@
+**YALNIZ MAC MINI. Windows'ta çalıştırma; Windows'taysan dur, hiçbir emülatör ya da simülatör başlatma ve bunu rapora yaz.** (Kurucu kuralı, 2026-12-07, kalıcı.)
+
 # Desktop box: PromoVote 1.0.3 test on the Mac mini (2026-12-07)
 
 Rule (founder 2026-12-07, permanent): the founder does NOT test on his own phone. This box replaces the old "founder
@@ -34,3 +36,7 @@ Install Maestro (mobile.dev) only if the founder said yes to new software; witho
 
 Write `docs/review/2026-12-mac-test-1.0.3/REPORT.md` (Turkish, no dashes) with a result line on top
 (GEÇTİ / GEÇMEDİ), the table of the 7 checks, screenshots next to it, and push to the branch.
+
+## Not (2026-12-07)
+
+Bu kutu bugün hiçbir yerde çalıştırılmadı. Bu bulut oturumu (Linux) hiçbir bilgisayarda emülatör ya da simülatör başlatmadı; bugün Windows'ta açılan emülatör bu oturumun bir görevinden gelmedi.
