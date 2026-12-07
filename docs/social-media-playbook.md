@@ -132,3 +132,8 @@ The same 1080p files can also go to X (video posts) and, later, TikTok.
 * Media URLs: `https://api.promovote.com/media/daily/<date>/<app>.mp4` (1080), `<app>-720.mp4` (app feed), `<app>-poster.jpg`.
 
 **TikTok stopped (founder 2026-11-18: "tiktok'tan paylaşım falan yapmayın").** The connection is paused (tiktok_auth row renamed to `paused-2026-11-18`, queue emptied), `daily_ingest.py` has `TIKTOK_ON = False`, the landing cron finds no connection and sends nothing. Do not restart TikTok unless the founder asks.
+
+9b. From 2026-12-08 (CEO and founder 2026-12-07): 2 videos a day, files `videos/daily/out/<date>/<video_id>.<lang>.mp4` and `.json`
+    (EN TR ES, sometimes FR PT; text burned in). `daily_ingest.py` reads both formats: each language is its own promo with
+    that `lang` (slug `<video_id>-<lang>-daily-<date>`, R2 `daily/<date>/<video_id>-<lang>.mp4`), the 22:00 X post uses the
+    English file only. The video session skips apps with nothing new.

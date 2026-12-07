@@ -29,7 +29,7 @@ APPS = {
     "dropolis": ("google_play", "https://play.google.com/store/apps/details?id=com.promovote.dropolis"),
     "promovote": None,  # TikTok and X only
 }
-ALIASES = {"hauling-empire": "haulingempire"}  # file names the video session uses
+ALIASES = {"hauling-empire": "haulingempire", "hauling": "haulingempire"}  # names the video session uses
 TIKTOK_ON = False  # founder 2026-11-18: no TikTok posting; the connection is paused (tiktok_auth id paused-2026-11-18)
 GOOGLE_ONLY = {"dropolis"}  # not on the App Store (Dovelet is since 2026-11-16)
 X_ROTATION = ["haulingempire", "dropolis", "poleris", "dovelet", "promovote"]
@@ -85,7 +85,7 @@ def check(app, meta, mp4):
     t, d, tags = str(meta.get("title", "")).strip(), str(meta.get("description", "")).strip(), meta.get("hashtags") or []
     if not t or len(t) > 60: errs.append("title length")
     if not d or len(d) > 280: errs.append("description length")
-    if len(tags) > 2 or any(not re.fullmatch(r"[A-Za-z0-9_]{2,30}", str(x).lstrip("#")) for x in tags): errs.append("hashtags")
+    if len(tags) > 2 or any(not re.fullmatch(r"\w{2,30}", str(x).lstrip("#")) for x in tags): errs.append("hashtags")
     if LINK.search(t + " " + d): errs.append("link in text")
     if app in GOOGLE_ONLY and re.search(r"app store|iphone|ios", t + " " + d, re.I): errs.append("App Store claim for a Google Play only app")
     v, dur, audio = probe(mp4)
@@ -123,10 +123,21 @@ def main():
     sh(["git", "fetch", "-q", "origin", "videos/daily"], cwd=ROOT)
     names = sh(["git", "ls-tree", "--name-only", "FETCH_HEAD", f"videos/daily/out/{day}/"], cwd=ROOT).split()
     stems = {Path(n).stem for n in names if n.endswith(".mp4")} & {Path(n).stem for n in names if n.endswith(".json")}
-    src = {ALIASES.get(x, x): x for x in stems if ALIASES.get(x, x) in APPS}  # app id -> file stem
-    apps = sorted(src)
-    print(f"{day}: found {apps or 'nothing'}")
-    if not apps:
+    # Two formats: <app>.mp4 (until 2026-12-06) and <video_id>.<lang>.mp4 (from 2026-12-08, CEO and founder 2026-12-07:
+    # 2 videos a day, each in EN TR ES and sometimes FR PT). Every language becomes its own promo with that language,
+    # so viewers get their own language first (feed and Today's Drop rank by language). key = upload name and slug part.
+    items = {}
+    for x in stems:
+        if "." in x:
+            vid_id, lang = x.rsplit(".", 1)
+            app, key = ALIASES.get(vid_id.split("-")[0], vid_id.split("-")[0]), f"{vid_id}-{lang}"
+        else:
+            app, lang, key = ALIASES.get(x, x), "en", ALIASES.get(x, x)
+        if app in APPS and re.fullmatch(r"[a-z]{2}", lang) and re.fullmatch(r"[a-z0-9-]{1,56}", key):
+            items[key] = (app, lang, x)
+    keys = sorted(items)
+    print(f"{day}: found {keys or 'nothing'}")
+    if not keys:
         return 0
     have = d1("promovote-db", "SELECT slug FROM promos WHERE slug LIKE '%-daily-" + day + "'", API_DIR, json_out=True)[0]["results"]
     done = {r["slug"].split("-daily-")[0] for r in have}
@@ -135,72 +146,74 @@ def main():
     done |= {Path(r["slug"]).stem for r in queued}
     # TikTok is off, so PromoVote's own video (X only) counts as done once today's X video post exists.
     if d1("promovote-db", f"SELECT id AS slug FROM social_posts WHERE id = '{day}-2200-daily'", API_DIR, json_out=True)[0]["results"]:
-        done.add("promovote")
+        done |= {k for k, (a, _, _) in items.items() if a == "promovote"}
     work = Path(tempfile.mkdtemp(prefix=f"daily-{day}-"))
     ok, report = [], []
-    for app in apps:
-        if app in done:
-            report.append(f"{app}: already added, skipped")
+    for key in keys:
+        app, lang, stem = items[key]
+        if key in done:
+            report.append(f"{key}: already added, skipped")
             continue
-        mp4, js = work / f"{app}.mp4", work / f"{app}.json"
-        mp4.write_bytes(subprocess.run(["git", "show", f"FETCH_HEAD:videos/daily/out/{day}/{src[app]}.mp4"], cwd=ROOT, capture_output=True, check=True).stdout)
-        meta = normalize(json.loads(subprocess.run(["git", "show", f"FETCH_HEAD:videos/daily/out/{day}/{src[app]}.json"], cwd=ROOT, capture_output=True, check=True).stdout))
+        mp4 = work / f"{key}.mp4"
+        mp4.write_bytes(subprocess.run(["git", "show", f"FETCH_HEAD:videos/daily/out/{day}/{stem}.mp4"], cwd=ROOT, capture_output=True, check=True).stdout)
+        meta = normalize(json.loads(subprocess.run(["git", "show", f"FETCH_HEAD:videos/daily/out/{day}/{stem}.json"], cwd=ROOT, capture_output=True, check=True).stdout))
         errs, dur = check(app, meta, mp4)
         if errs:
-            report.append(f"{app}: SKIPPED ({', '.join(errs)})")
+            report.append(f"{key}: SKIPPED ({', '.join(errs)})")
             continue
         sh(["ffmpeg", "-v", "error", "-y", "-i", str(mp4), "-vf", "scale=720:1280:flags=lanczos", "-c:v", "libx264", "-crf", "25", "-preset", "slow",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(work / f"{app}-720.mp4")])
-        sh(["ffmpeg", "-v", "error", "-y", "-ss", "1.7", "-i", str(mp4), "-frames:v", "1", "-vf", "scale=720:1280", "-q:v", "3", str(work / f"{app}-poster.jpg")])
-        ok.append((app, meta, dur))
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(work / f"{key}-720.mp4")])
+        sh(["ffmpeg", "-v", "error", "-y", "-ss", "1.7", "-i", str(mp4), "-frames:v", "1", "-vf", "scale=720:1280", "-q:v", "3", str(work / f"{key}-poster.jpg")])
+        ok.append((key, app, lang, meta, dur))
     if not ok:
         print("\n".join(report))
         return 0
     if dry:
-        print("dry run, ready:", [a for a, _, _ in ok], "\n" + "\n".join(report))
+        print("dry run, ready:", [k for k, *_ in ok], "\n" + "\n".join(report))
         return 0
 
     token = secrets.token_urlsafe(36)
     set_token(token)
     try:
-        for app, meta, dur in ok:
-            for f in (f"{app}.mp4", f"{app}-720.mp4", f"{app}-poster.jpg"):
+        for key, *_ in ok:
+            for f in (f"{key}.mp4", f"{key}-720.mp4", f"{key}-poster.jpg"):
                 upload(token, f"daily/{day}/{f}", work / f)
     finally:
         set_token(secrets.token_urlsafe(36))  # the token used above stops working
 
     base = f"https://api.promovote.com/media/daily/{day}"
     app_sql, tt_sql = [], ["CREATE TABLE IF NOT EXISTS tiktok_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, r2_key TEXT NOT NULL UNIQUE, caption TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), sent_at TEXT);"]
-    for app, meta, dur in ok:
+    for key, app, lang, meta, dur in ok:
         title, desc = meta["title"].strip(), meta["description"].strip()
-        tags = [str(t).lstrip("#").lower() for t in meta.get("hashtags") or []]
+        tags = [str(t).lstrip("#").replace("İ", "i").lower() for t in meta.get("hashtags") or []]  # Turkish dotted capital I
         caption = f"{title.rstrip('.!?')}. {desc} " + " ".join(f"#{t}" for t in tags)
-        tt_sql.append(f"INSERT INTO tiktok_queue (r2_key, caption) VALUES ({q(f'daily/{day}/{app}.mp4')}, {q(caption.strip()[:2200])}) ON CONFLICT (r2_key) DO NOTHING;")
+        tt_sql.append(f"INSERT INTO tiktok_queue (r2_key, caption) VALUES ({q(f'daily/{day}/{key}.mp4')}, {q(caption.strip()[:2200])}) ON CONFLICT (r2_key) DO NOTHING;")
         if APPS[app] is None:
-            report.append(f"{app}: X only")
+            report.append(f"{key}: X only")
             continue
-        slug = f"{app}-daily-{day}"
+        slug = f"{key}-daily-{day}"
         pid, vid = str(uuid.uuid5(NS, f"promo/{slug}")), str(uuid.uuid5(NS, f"video/{slug}"))
-        i18n = json.dumps({"title": {"en": title}, "desc": {"en": desc}}, ensure_ascii=False, separators=(",", ":"))
+        i18n = json.dumps({"title": {lang: title}, "desc": {lang: desc}}, ensure_ascii=False, separators=(",", ":"))
         kind, url = APPS[app]
         app_sql.append(
             "insert into promos (id, creator_profile_id, slug, lang, title, description, i18n, status, cta_kind, cta_url, cta_safety_status, has_perk, rights_confirmed_at, submitted_at, approved_at, live_at) "
-            f"select {q(pid)}, id, {q(slug)}, 'en', {q(title[:60])}, {q(desc[:280])}, {q(i18n)}, 'live', {q(kind)}, {q(url)}, 'safe', 0, "
+            f"select {q(pid)}, id, {q(slug)}, {q(lang)}, {q(title[:60])}, {q(desc[:280])}, {q(i18n)}, 'live', {q(kind)}, {q(url)}, 'safe', 0, "
             "strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now') "
             f"from profiles where handle = {q(app)} on conflict do nothing;")
         app_sql.append(f"insert into promo_videos (id, promo_id, label, mp4_url, webm_url, poster_url, duration_ms, width, height) select {q(vid)}, id, 'A', "
-                       f"{q(f'{base}/{app}-720.mp4')}, null, {q(f'{base}/{app}-poster.jpg')}, {int(dur * 1000)}, 720, 1280 from promos where id = {q(pid)} on conflict do nothing;")
+                       f"{q(f'{base}/{key}-720.mp4')}, null, {q(f'{base}/{key}-poster.jpg')}, {int(dur * 1000)}, 720, 1280 from promos where id = {q(pid)} on conflict do nothing;")
         if tags:
             app_sql.append("insert into hashtags (tag, use_count) values " + ", ".join(f"({q(t)}, 1)" for t in tags) + " on conflict (tag) do update set use_count = use_count + 1;")
             app_sql.append("insert into promo_hashtags (promo_id, tag, position) select id, t.tag, t.pos from promos, (" + " union all ".join(f"select {q(t)} as tag, {i} as pos" for i, t in enumerate(tags)) + f") t where promos.id = {q(pid)} on conflict do nothing;")
-        report.append(f"{app}: PromoVote ({dur:.0f} s)")
+        report.append(f"{key}: PromoVote, {lang} ({dur:.0f} s)")
 
     # One X video post at 22:00 UTC, product rotates by day of year (the first available one from that point).
     start = datetime.strptime(day, "%Y-%m-%d").timetuple().tm_yday % len(X_ROTATION)
-    avail = [a for a, _, _ in ok]
+    # X gets the English version only.
+    avail = [a for _, a, lang, _, _ in ok if lang == "en"]
     pick = next((X_ROTATION[(start + i) % len(X_ROTATION)] for i in range(len(X_ROTATION)) if X_ROTATION[(start + i) % len(X_ROTATION)] in avail), None)
     if pick:
-        meta = next(m for a, m, _ in ok if a == pick)
+        pick_key, meta = next((k, m) for k, a, lang, m, _ in ok if a == pick and lang == "en")
         tags = " ".join(f"#{str(t).lstrip('#')}" for t in (meta.get("hashtags") or []))
         store = {"haulingempire": "Search Hauling Empire on the App Store or Google Play.", "poleris": "Search Poleris on the App Store or Google Play.",
                  "dovelet": "Search Dovelet on the App Store or Google Play.", "dropolis": "Search Dropolis on Google Play.", "promovote": "Search PromoVote on the App Store."}[pick]
@@ -212,7 +225,7 @@ def main():
         body = (body[: 280 - len(tail) - 1].rsplit(" ", 1)[0] + "…" if len(body) + len(tail) > 280 else body) + tail
         assert not LINK.search(body.replace(".com", "")) and len(body) <= 280
         app_sql.append(f"INSERT INTO social_posts (id, network, body, scheduled_at, status, media_url) VALUES ({q(f'{day}-2200-daily')}, 'x', {q(body)}, "
-                       f"{q(f'{day}T22:00:00.000Z')}, 'queued', {q(f'{base}/{pick}.mp4')}) ON CONFLICT (id) DO NOTHING;")
+                       f"{q(f'{day}T22:00:00.000Z')}, 'queued', {q(f'{base}/{pick_key}.mp4')}) ON CONFLICT (id) DO NOTHING;")
         report.append(f"X: {pick} video post at 22:00 UTC")
 
     (work / "app.sql").write_text("\n".join(app_sql) + "\n")
