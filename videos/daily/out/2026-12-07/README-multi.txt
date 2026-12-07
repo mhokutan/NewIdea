@@ -1,0 +1,1 @@
+2026-12-07: new store content only for Dovelet 1.3 (App Store) and Dropolis (Google Play notes). Hauling Empire 2.5.8 and Poleris 2.8.0 are covered by the 12-06 and pre-made 12-08 to 12-11 sets. Files: dovelet-13.en, dovelet-13.es, dovelet-13.tr, dropolis-start.en, dropolis-start.es, dropolis-start.tr
