@@ -75,7 +75,11 @@ Durum: zincir yarışı ekranları B ve tasarım Yön 1 "Skor Tabelası" ile yaz
 
 Yazı tipleri: Big Shoulders Display (başlık ve sayılar) ve Instrument Sans (gövde), ikisi de SIL Open Font License 1.1, `web/landing/public/fonts/zincir/` içinde lisans dosyalarıyla.
 
-## 5. Simge önerileri ve mağaza taslağı (dosya, mağazaya yüklenmedi)
+## 5. Simge: B seçildi (sahip 2026-12-08, "logo b olsun")
+
+Bütün boyutlar, Android katmanları, bildirim simgesi, açılış ekranı, site favicon ve paylaşım görseli `feat/renk-b` dalında; liste `design/brand/b/SIMGE-B.md`. Mağazada değişmesi bir sonraki build ile. A ve C aşağıda kayıt için duruyor, kullanılmaz.
+
+### Önceki öneriler
 
 * Öneri A: `design/brand/b/icon-a.svg` ve `icon-a-1024.png`. Lacivert kare, üstte beyaz, altta sarı ok. Bugünkü logonun aynısı, sadece zemin lacivert. Önerim bu: küçük boyda en net okunan.
 * Öneri C (Yön 1 dili): `design/brand/b/icon-c.svg` ve `icon-c-1024.png`. Lacivert kare, beyaz bir zincir halkası, içinde beyaz ve sarı çift ok. Zincir yarışıyla bağı en güçlü olan; ama halka marka ile kalıcı bağ kurar, yarış bir sezon özelliğiyse bu bağ fazla olabilir.

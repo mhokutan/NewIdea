@@ -384,7 +384,7 @@
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAll, 120); });
 
   function render() {
-    $("#demo-chip").hidden = !demo;
+    $("#demo-chip").hidden = !demo || q.get("shot") === "1"; // shot=1: store and doc screenshots without the chip
     if (mode === "ok") { chainView(); seatsView(); treeView(); climbView(); } else { stateView(mode); for (const id of ["#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(...(mode === "loading" || mode === "error" ? [h("div", { class: "state" }, h("p", {}, mode === "loading" ? "Counting links." : "Nothing is lost. Try again on the chain tab."))] : [])); }
     raceView();
     // Signed out or no chain: Chain and Race only. Loading and error keep all five tabs in place.
