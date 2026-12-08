@@ -1,0 +1,181 @@
+// Run: node --test test/chains.test.mjs
+// Zincir Yarışı on an in-memory SQLite copy of the real schema (migrations 0001, 0002, 0007 and 0029), signed in
+// through real Better Auth session cookies. No wrangler, no network, no live data.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+import { countChains, tierOf } from "../src/chains.js";
+import { d1 } from "./d1-shim.mjs";
+
+const M = new URL("../migrations/", import.meta.url).pathname;
+const SECRET = "k9Q2x7Lp4Zr8Vw1Nc6Ty3Hb5Mj0Gd2Fs";
+const later = new Date(Date.now() + 864e5).toISOString();
+const old = new Date(Date.now() - 30 * 864e5).toISOString();
+const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
+
+async function cookieFor(token) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(token));
+  return `__Secure-better-auth.session_token=${encodeURIComponent(token + "." + btoa(String.fromCharCode(...new Uint8Array(s))))}`;
+}
+
+function world(on = true) {
+  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0029_chains.sql"].map((f) => M + f));
+  const q = (sql) => DB.sqlite.exec(sql);
+  const rows = (sql) => DB.sqlite.prepare(sql).all();
+  const person = (id, type = "scout", created = old) => {
+    q(`insert into user (id, name, email, emailVerified, createdAt, updatedAt) values ('${id}', '${id}', '${id}@x.test', 1, '${later}', '${later}')`);
+    q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-${id}', '${later}', 'tok-${id}', '${later}', '${later}', '${id}')`);
+    q(`insert into profiles (id, owner_user_id, type, handle, display_name, status, created_at) values ('p-${id}', '${id}', '${type}', '${id}', '${id}', 'active', '${created}')`);
+  };
+  const env = { DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test", CHAINS_ON: on ? "1" : undefined };
+  const call = async (who, method, path, body) => {
+    const headers = { "content-type": "application/json" };
+    if (who) headers.cookie = await cookieFor("tok-" + who);
+    const r = await worker.fetch(new Request("https://api.test" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env, { waitUntil() {}, passThroughOnException() {} });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  // Calls straight in the table (the call rules have their own tests).
+  q(`insert into user (id, name, email, emailVerified, createdAt, updatedAt) values ('maker', 'maker', 'maker@x.test', 1, '${later}', '${later}')`);
+  q(`insert into profiles (id, owner_user_id, type, handle, display_name, status) values ('p-maker', 'maker', 'creator', 'maker', 'Maker', 'active')`);
+  for (let i = 0; i < 6; i++) q(`insert into promos (id, creator_profile_id, slug, title, status) values ('pr${i}', 'p-maker', 'pr${i}', 'Promo ${i}', 'live')`);
+  const calls = (who, list) => list.forEach(([promo, days], i) =>
+    q(`insert into calls (id, scout_profile_id, promo_id, choice, created_at) values ('c-${who}-${i}', 'p-${who}', '${promo}', 'will_blow_up', '${ago(days)}')`));
+  return { DB, env, q, rows, person, call, calls };
+}
+
+test("switch off: every chain route is 404 and the hourly count does nothing", async () => {
+  const w = world(false);
+  w.person("ann");
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "Ann's chain" })).status, 404);
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).status, 404);
+  assert.equal((await w.call(null, "GET", "/v1/chains/leaderboard")).status, 404);
+  assert.equal(await countChains(w.env), 0);
+});
+
+test("start a chain, 5 seats, invite, accept, seat taken, no 6th invite", async () => {
+  const w = world();
+  w.person("ann");
+  assert.equal((await w.call(null, "POST", "/v1/chains", { name: "Nope" })).status, 401);
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "x" })).status, 400);
+  const made = await w.call("ann", "POST", "/v1/chains", { name: "Trucker Gang" });
+  assert.equal(made.status, 201);
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "Second" })).status, 409, "one chain per person");
+  const codes = [];
+  for (let i = 0; i < 5; i++) {
+    const r = await w.call("ann", "POST", "/v1/chains/invites");
+    assert.equal(r.status, 201);
+    assert.match(r.body.invite.url, /^https:\/\/promovote\.com\/z\/[A-Z2-9]{10}$/);
+    codes.push(r.body.invite.code);
+  }
+  assert.equal((await w.call("ann", "POST", "/v1/chains/invites")).status, 409, "only 5 seats");
+  // Public invite page data.
+  const pub = await w.call(null, "GET", "/v1/invites/" + codes[0]);
+  assert.equal(pub.body.invite.chain, "Trucker Gang");
+  assert.equal(pub.body.invite.open, true);
+  // Bob accepts; the invite closes; the seat stays taken by Bob.
+  w.person("bob");
+  assert.equal((await w.call("bob", "POST", `/v1/invites/${codes[0]}/accept`)).status, 201);
+  assert.equal((await w.call(null, "GET", "/v1/invites/" + codes[0])).body.invite.open, false);
+  w.person("cat");
+  assert.equal((await w.call("cat", "POST", `/v1/invites/${codes[0]}/accept`)).status, 410, "used invite");
+  assert.equal((await w.call("bob", "POST", `/v1/invites/${codes[1]}/accept`)).status, 409, "already in a chain");
+  assert.equal((await w.call("ann", "POST", `/v1/invites/${codes[1]}/accept`)).status, 409, "owner is in the chain");
+  const me = await w.call("ann", "GET", "/v1/me/chain");
+  assert.equal(me.body.seats.free, 0);
+  assert.equal(me.body.seats.people.length, 1);
+  assert.equal(me.body.seats.open.length, 4);
+  // Taking an invite back frees the seat.
+  assert.equal((await w.call("ann", "DELETE", "/v1/chains/invites/" + codes[2])).status, 200);
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).body.seats.free, 1);
+  // Bob gets his own 5 seats.
+  assert.equal((await w.call("bob", "GET", "/v1/me/chain")).body.seats.free, 5);
+});
+
+test("an invite runs out after 48 hours and frees its seat; creators cannot accept", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Clock" });
+  const r = await w.call("ann", "POST", "/v1/chains/invites");
+  w.q(`update chain_invites set expires_at = '${ago(0.01)}' where code = '${r.body.invite.code}'`);
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).body.seats.free, 5);
+  w.person("bob");
+  assert.equal((await w.call("bob", "POST", `/v1/invites/${r.body.invite.code}/accept`)).status, 410);
+  const r2 = await w.call("ann", "POST", "/v1/chains/invites");
+  w.person("studio", "creator");
+  assert.equal((await w.call("studio", "POST", `/v1/invites/${r2.body.invite.code}/accept`)).status, 403);
+  // A creator can start a chain (as a flag carrier).
+  assert.equal((await w.call("studio", "POST", "/v1/chains", { name: "Studio fans" })).status, 201);
+});
+
+test("counting: 3 calls on 2 days and a 3 day old account; live while calling in the last 7 days; creators never count", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Counters" });
+  const inv = async () => (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
+  for (const p of ["bob", "cat", "dan"]) { w.person(p); await w.call(p, "POST", `/v1/invites/${await inv()}/accept`); }
+  w.person("eve", "scout", new Date().toISOString()); // brand new account
+  await w.call("eve", "POST", `/v1/invites/${await inv()}/accept`);
+  // Joined 20 days ago so older calls count after joining.
+  w.q(`update chain_members set joined_at = '${ago(20)}'`);
+  w.calls("bob", [["pr0", 2], ["pr1", 2], ["pr2", 1]]);   // 3 calls, 2 days, recent: counted and live
+  w.calls("cat", [["pr0", 1], ["pr1", 1], ["pr2", 1]]);   // 3 calls, 1 day: not counted
+  w.calls("dan", [["pr0", 12], ["pr1", 11], ["pr2", 10]]); // counted, but no call in 7 days: not live
+  w.calls("eve", [["pr0", 2], ["pr1", 1], ["pr2", 1]]);   // account too new
+  w.calls("ann", [["pr3", 3], ["pr4", 2], ["pr5", 2]]);   // owner counts too
+  assert.equal(await countChains(w.env), 1);
+  const st = Object.fromEntries(w.rows("select profile_id, status, live, member_no from chain_members").map((r) => [r.profile_id, r]));
+  assert.equal(st["p-bob"].status, "counted"); assert.equal(st["p-bob"].live, 1);
+  assert.equal(st["p-cat"].status, "pending");
+  assert.equal(st["p-dan"].status, "counted"); assert.equal(st["p-dan"].live, 0);
+  assert.equal(st["p-eve"].status, "pending");
+  assert.equal(st["p-ann"].status, "counted"); assert.equal(st["p-ann"].live, 1);
+  assert.deepEqual(new Set(["p-ann", "p-bob", "p-dan"].map((k) => st[k].member_no)), new Set([1, 2, 3]), "numbered badges 1 to 3");
+  const me = await w.call("ann", "GET", "/v1/me/chain");
+  assert.equal(me.body.chain.live, 2);
+  assert.equal(me.body.chain.counted, 3);
+  assert.equal(me.body.branch.members, 4);
+  assert.equal(me.body.branch.live, 1);
+  const lb = await w.call(null, "GET", "/v1/chains/leaderboard");
+  assert.equal(lb.body.chains[0].name, "Counters");
+  assert.equal(lb.body.chains[0].live, 2);
+  assert.equal(w.rows("select live from chain_daily")[0].live, 2);
+  // Running the count again changes nothing (numbers stay).
+  await countChains(w.env);
+  assert.equal(w.rows("select member_no from chain_members where profile_id = 'p-bob'")[0].member_no, st["p-bob"].member_no);
+});
+
+test("join request without an invite: the owner accepts with a free seat", async () => {
+  const w = world();
+  w.person("ann");
+  const id = (await w.call("ann", "POST", "/v1/chains", { name: "Open door" })).body.chain.id;
+  w.person("zed");
+  assert.equal((await w.call("zed", "POST", `/v1/chains/${id}/requests`)).status, 201);
+  const reqs = (await w.call("ann", "GET", "/v1/me/chain")).body.requests;
+  assert.equal(reqs.length, 1);
+  w.person("bob");
+  assert.equal((await w.call("bob", "POST", `/v1/chains/requests/${reqs[0].id}/accept`)).status, 404, "only the owner answers");
+  assert.equal((await w.call("ann", "POST", `/v1/chains/requests/${reqs[0].id}/accept`)).status, 200);
+  assert.equal((await w.call("zed", "GET", "/v1/me/chain")).body.chain.name, "Open door");
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).body.seats.free, 4);
+});
+
+test("all 5 seats filled within minutes go to review and leave the count; nobody is deleted", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Fast" });
+  for (const p of ["bee", "bea", "ben", "bea2x", "bev"]) {
+    w.person(p);
+    const k = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
+    await w.call(p, "POST", `/v1/invites/${k}/accept`);
+  }
+  assert.equal(w.rows("select count(*) n from chain_members where status = 'review'")[0].n, 5);
+  assert.equal(w.rows("select count(*) n from chain_members")[0].n, 6, "nobody deleted");
+  assert.equal(w.rows("select reason from chain_flags")[0].reason, "fast_branch");
+});
+
+test("tiers", () => {
+  assert.deepEqual(tierOf(0), { reached: 0, next: 100 });
+  assert.deepEqual(tierOf(150), { reached: 100, next: 1000 });
+  assert.deepEqual(tierOf(1000000), { reached: 1000000, next: null });
+});

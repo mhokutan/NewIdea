@@ -4,6 +4,7 @@
 import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { collectReviews } from "./reviews.js";
+import { mountChains, countChains } from "./chains.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
 
@@ -2002,6 +2003,9 @@ async function postDueSocial(env, graceMs = 0) {
   }
 }
 
+// Zincir Yarışı (chain race), behind CHAINS_ON (off by default). See src/chains.js.
+mountChains(app, { viewer, requireProfile, fail });
+
 export default {
   fetch: app.fetch,
   // Hourly: resolve calls (so "Result Oct 14" is true in every time zone). Daily (04:17 UTC): deletions, cleanup and the
@@ -2015,6 +2019,7 @@ export default {
           .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message))
           .then(() => collectReviews(env)).catch((e) => console.error("store_reviews_failed", e?.message))
         : resolveCalls(env.DB).catch((e) => console.error("resolve_calls_failed", e?.message))
+          .then(() => countChains(env)).catch((e) => console.error("chains_failed", e?.message))
           .then(() => postDueSocial(env, 5 * 60 * 1000)).catch((e) => console.error("social_failed", e?.message))
           .then(() => refreshSocialStats(env)).catch((e) => console.error("social_stats_failed", e?.message))
           .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message)),
