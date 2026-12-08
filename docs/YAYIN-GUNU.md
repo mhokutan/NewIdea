@@ -52,6 +52,7 @@ Fikir: mağaza onayını beklemeden canlıda göç 0040, API ve web zincir sayfa
 > **KUTU HAZIR (2026-12-08):** Mac mini test kutusu son halinde ve tek başına anlaşılır: `docs/prompts/mac-test-zincir-renk-b.md` (dal `test/zincir-renk-b`). Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır; bağlanamazsa durur.
 > **Eski karar (2026-12-08, sonra değişti):** Sezon 1, 21 Aralık 2026 Pazartesi başlayacaktı; yeni karar: yayın günü başlar. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
 > **Durum (Sal 8 Ara akşam):** kod bitti, bağımsız inceleme ve uzman puanı GEÇTİ, testler yeşil. **GÖNDERİME HAZIR için kalan tek şart: Mac mini testi GEÇTİ.** Gönderimden önce canlıya alınması gerekenler: kurallar sayfası ve güncellenen gizlilik sayfası (sahibin evet'i).
+> **BUILD BAŞLADI (Sal 8 Ara akşam, sahip bu oturuma "build al" yazdı):** 1.1.0, iOS (TestFlight) ve Android (Play kapalı test, alpha). Mağaza incelemesine gönderim ayrı adım; Mac mini testi bu build ya da aynı commit üstünde yapılır.
 > **Kayma işareti:** şu an yok.
 
 # Tek build planı: PromoVote 1.1.0 (yazıldı 2026-12-08, New York saati)
