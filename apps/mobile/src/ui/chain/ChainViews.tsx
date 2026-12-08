@@ -1,0 +1,347 @@
+// Chain race screens (direction 1 "Scoreboard"): chain, seats, branch, race, climb, and the state screens.
+// Data from api.myChain / chainTree / chainBoard. Every text is plain React Native Text, never HTML.
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+
+import type { ChainBoard, ChainTree, MyChain } from '@/lib/api';
+import { bigSize, short, tierOf, TIERS, treeLayout, type PlacedNode } from '@/lib/chain-draw';
+import { t } from '@/lib/i18n';
+import { theme } from '@/lib/theme';
+import Svg from 'react-native-svg';
+
+import { ChainDrawing, chainEnd, LaneChain, Link, Skeleton, TierMark, Tree, Z } from './ChainArt';
+
+export const FONT = { d7: 'BigShoulders-700', d8: 'BigShoulders-800', d9: 'BigShoulders-900', b4: 'InstrumentSans-400', b6: 'InstrumentSans-600', b7: 'InstrumentSans-700' };
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+const fmt = (n: number) => Number(n || 0).toLocaleString('en-US');
+export function ago(iso: string | null | undefined) {
+  if (!iso) return '';
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
+  return d <= 0 ? t('z_today') : d === 1 ? t('z_yesterday') : fill(t('z_days_ago'), { n: d });
+}
+const hoursLeft = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 3600e3));
+// Light or dark surface for the seats sheet (colors B, docs/RENKLER.md).
+const sheet = () => (theme.scheme === 'dark' ? { bg: '#132A55', text: '#FFFFFF', muted: '#B6C2D9', line: '#284777', primary: '#FFFFFF' } : { bg: '#FFFFFF', text: '#0B1B3A', muted: '#51607A', line: '#DDE3EE', primary: '#1D3B7A' });
+
+function useSize() {
+  const [s, set] = useState({ w: 0, h: 0 });
+  return [s, (e: LayoutChangeEvent) => { const { width, height } = e.nativeEvent.layout; if (Math.abs(width - s.w) > 1 || Math.abs(height - s.h) > 1) set({ w: width, h: height }); }] as const;
+}
+function Initials({ name, size = 40, onNavy = true }: { name: string; size?: number; onNavy?: boolean }) {
+  let k = 0; for (const c of name) k = (k * 31 + c.charCodeAt(0)) % 997;
+  const bg = onNavy ? ['#284777', '#3A527F', '#1D3B7A'][k % 3] : ['#E6ECF7', '#DDE3EE', '#F4F6FA'][k % 3];
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: onNavy ? Z.white : Z.page, fontFamily: FONT.b7, fontSize: size * 0.4 }}>{(name.trim()[0] || '?').toUpperCase()}</Text></View>;
+}
+export function ArrowButton({ label, onPress, light }: { label: string; onPress: () => void; light?: boolean }) {
+  // The primary button ends in an arrow (the logo's chevron); drawn with two views, no clip paths needed.
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.btnWrap, pressed && { transform: [{ translateX: 4 }] }]}>
+      <View style={[st.btn, light && { backgroundColor: '#1D3B7A' }]}><Text style={[st.btnText, light && { color: Z.white }]} numberOfLines={1}>{label}  »</Text></View>
+      <View style={[st.btnTip, light && { borderLeftColor: '#1D3B7A' }]} />
+    </Pressable>
+  );
+}
+
+/* ---- 1 chain ---- */
+export function ChainView({ data, onInvite, play }: { data: MyChain; onInvite: () => void; play: boolean }) {
+  const c = data.chain!, d = data.drawing!;
+  const [size, onLayout] = useSize();
+  const [bump, setBump] = useState(0), live = c.live + bump, mine = (data.branch?.live || 0) + bump;
+  const [scale] = useState(() => new Animated.Value(1)), [spin] = useState(() => new Animated.Value(0)), [ring] = useState(() => new Animated.Value(0));
+  const [anim, setAnim] = useState<null | { x: number; y: number; ang: number; i: number }>(null);
+  // Signature moment (1.2 s): a link spins in and hooks on, a yellow ring opens, the counter steps up.
+  useEffect(() => {
+    if (!play || !size.w) return;
+    const end = chainEnd(d, size.w, size.h);
+    AccessibilityInfo.isReduceMotionEnabled().then((calm) => {
+      if (calm) { setBump(1); return; }
+      setAnim(end); spin.setValue(0); ring.setValue(0);
+      Animated.timing(spin, { toValue: 1, duration: 750, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: true }).start(() => {
+        setBump(1);
+        Animated.parallel([
+          Animated.timing(ring, { toValue: 1, duration: 450, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }),
+          Animated.sequence([Animated.timing(scale, { toValue: 1.08, duration: 150, useNativeDriver: true }), Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: true })]),
+        ]).start();
+      });
+    });
+  }, [play, size.w]); // eslint-disable-line react-hooks/exhaustive-deps
+  const t2 = tierOf(live);
+  const ev = (e: NonNullable<MyChain['lately']>[number]) => e.kind === 'counted' ? fill(t('z_ev_counted'), { name: e.name }) : e.via === 'you' ? fill(t('z_ev_seat'), { name: e.name }) : fill(t('z_ev_joined'), { name: e.name, via: e.via || '' });
+  const W = size.w;
+  return (
+    <ScrollView style={st.fill} contentContainerStyle={{ paddingBottom: 26 }} showsVerticalScrollIndicator={false}>
+      <View style={st.hero} onLayout={onLayout}>
+        <ChainDrawing drawing={d} width={size.w} height={size.h} youLabel={t('z_you').toLowerCase()} />
+        {anim ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, transform: [
+            { translateX: spin.interpolate({ inputRange: [0, 0.62, 0.86, 1], outputRange: [anim.x - 60, anim.x - 18, anim.x + 3, anim.x] }) },
+            { translateY: spin.interpolate({ inputRange: [0, 0.62, 0.86, 1], outputRange: [-40, anim.y - 46, anim.y + 2, anim.y] }) },
+            { rotate: spin.interpolate({ inputRange: [0, 0.62, 0.86, 1], outputRange: [`${anim.ang - 200}deg`, `${anim.ang - 50}deg`, `${anim.ang + 8}deg`, `${anim.ang}deg`] }) },
+            { scale: spin.interpolate({ inputRange: [0, 0.62, 0.86, 1], outputRange: [1.6, 1.25, 0.94, 1] }) },
+          ], opacity: spin.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }) }}>
+            <View style={{ position: 'absolute', left: -20, top: -12 }}><SvgLink i={anim.i} /></View>
+            <Animated.View style={{ position: 'absolute', left: -46, top: -46, width: 92, height: 92, borderRadius: 46, borderWidth: 4, borderColor: Z.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.17, 1] }) }] }} />
+          </Animated.View>
+        ) : null}
+        <View style={st.score} pointerEvents="none">
+          <Text style={st.name} numberOfLines={2}>{c.name.toUpperCase()}</Text>
+          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, size.h + 262) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${t('z_live_links')}`}>{fmt(live)}</Animated.Text>
+          <Text style={st.sub}><Text style={{ color: Z.white, fontFamily: FONT.b7 }}>{t('z_live_links')}</Text>{t2.next ? fill(t('z_to_mark'), { n: fmt(t2.next - live), m: fmt(t2.next) }) : t('z_million')}</Text>
+          {c.members === 1 ? <Text style={[st.sub, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
+        </View>
+      </View>
+      <View style={st.foot}>
+        <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
+        <View style={st.legend}>
+          <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
+        </View>
+        <View style={st.facts}>
+          <Fact n={short(c.members)} label={t('z_joined')} /><Fact n={short(c.counted)} label={t('z_counted')} /><Fact n={fmt(mine)} label={t('z_through')} />
+        </View>
+        <ArrowButton label={t('z_invite')} onPress={onInvite} />
+      </View>
+      <View style={st.more}>
+        <Text style={st.h2}>{t('z_lately').toUpperCase()}</Text>
+        {(data.lately || []).length ? (data.lately || []).map((e, k) => (
+          <View key={k} style={st.feedRow}><Initials name={e.name} /><Text style={st.feedText}><Text style={{ fontFamily: FONT.b7, color: Z.white }}>{ev(e)}</Text>{'\n'}<Text style={{ color: Z.muted }}>{ago(e.at)}</Text></Text></View>
+        )) : <Text style={st.sub}>{c.members === 1 ? t('z_start') : t('z_lately_none')}</Text>}
+      </View>
+    </ScrollView>
+  );
+}
+function SvgLink({ i }: { i: number }) {
+  // A single live link for the signature animation, drawn at the origin.
+  return <Svg width={40} height={24}><Link id="sig" x={20} y={12} ang={0} i={i} state="live" /></Svg>;
+}
+function Legend({ kind, label }: { kind: 'live' | 'wait' | 'fade'; label: string }) {
+  return (
+    <View style={st.legendItem}>
+      <View style={[st.legendPill, kind === 'live' && { backgroundColor: Z.white }, kind === 'fade' && { borderColor: Z.dim }]}>{kind === 'wait' ? <View style={st.legendHalf} /> : null}</View>
+      <Text style={st.legendText}>{label}</Text>
+    </View>
+  );
+}
+function Fact({ n, label }: { n: string; label: string }) {
+  return <Text style={st.fact}><Text style={st.factNum}>{n} </Text>{label}</Text>;
+}
+
+/* ---- 2 seats ---- */
+export function SeatsView({ data, onInvite, onShare }: { data: MyChain; onInvite: () => void; onShare: (url: string) => void }) {
+  const S = data.seats!, used = S.total - S.free, K = sheet();
+  let no = 0;
+  return (
+    <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={st.h}><Text style={st.h1}>{t('z_seats_t').toUpperCase()}</Text><Text style={st.sub}>{fill(t('z_seats_p'), { n: used })}</Text></View>
+      <View style={[st.sheet, { backgroundColor: K.bg }]}>
+        {S.people.map((p) => {
+          no++;
+          const counted = p.status === 'counted', review = p.status === 'review';
+          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : fill(t('z_tk_calls'), { n: 3 - (p.calls || 0) });
+          const ink = counted ? K.bg : K.text;
+          return (
+            <View key={p.handle} style={[st.tk, counted ? { backgroundColor: K.text, borderColor: K.text } : { borderColor: K.text }]} accessible accessibilityLabel={`${no}. ${p.name}, ${sub}`}>
+              <Text style={[st.tkNo, { color: ink, borderRightColor: ink }]}>{no}</Text>
+              <View style={st.tkWho}>
+                <Initials name={p.name} size={36} onNavy={counted ? theme.scheme !== 'dark' : theme.scheme === 'dark'} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[st.tkName, { color: ink }]} numberOfLines={1}>{p.name}</Text>
+                  <Text style={[st.tkSub, { color: counted ? ink : K.muted, opacity: counted ? 0.75 : 1 }]} numberOfLines={1}>{sub}</Text>
+                  {!counted && !review ? <View style={st.punch}>{[0, 1, 2].map((k) => <View key={k} style={[st.hole, { borderColor: K.text }, k < (p.calls || 0) && { backgroundColor: K.text }]} />)}</View> : null}
+                </View>
+              </View>
+              <Text style={[st.tkSt, { color: ink }]}>{(review ? t('z_tk_check') : counted ? (p.live ? t('z_tk_counted') : t('z_tk_faded')) : t('z_tk_waiting')).toUpperCase()}</Text>
+            </View>
+          );
+        })}
+        {S.open.map((o) => {
+          no++;
+          return (
+            <View key={o.code} style={[st.tk, st.tkSent, { borderColor: K.text }]}>
+              <Text style={[st.tkNo, { color: K.text, borderRightColor: K.text }]}>{no}</Text>
+              <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.text }]}>{t('z_tk_out')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={1}>{t('z_tk_out_p')}</Text></View></View>
+              <Pressable onPress={() => onShare(o.url)} accessibilityRole="button" accessibilityLabel={`${t('z_tk_share')}, ${fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) })}`} style={st.tkAct}>
+                <Text style={[st.tkHours, { color: K.text }]}>{fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) }).toUpperCase()}</Text>
+                <Text style={[st.tkSub, { color: K.muted, textDecorationLine: 'underline' }]}>{t('z_tk_share')}</Text>
+              </Pressable>
+            </View>
+          );
+        })}
+        {Array.from({ length: S.free }, (_, k) => {
+          no++;
+          return (
+            <View key={`f${k}`} style={[st.tk, { borderColor: K.line, borderStyle: 'dashed' }]}>
+              <Text style={[st.tkNo, { color: K.muted, borderRightColor: K.line }]}>{no}</Text>
+              <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.muted }]}>{t('z_tk_free')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={1}>{t('z_tk_free_p')}</Text></View></View>
+              <Pressable onPress={onInvite} accessibilityRole="button" style={st.tkAct}><Text style={[st.tkSt, { color: K.primary, textDecorationLine: 'underline' }]}>{t('z_tk_invite').toUpperCase()}</Text></Pressable>
+            </View>
+          );
+        })}
+        <Text style={[st.note, { color: K.muted }]}>{t('z_seats_note')}</Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+/* ---- 3 branch ---- */
+export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | null }) {
+  const [size, onLayout] = useSize();
+  const [sel, setSel] = useState<PlacedNode | null>(null);
+  const b = data.branch || { members: 0, live: 0 };
+  const nodes = tree?.root && size.w ? treeLayout({ root: { ...tree.root, name: t('z_you') }, nodes: tree.nodes, edges: tree.edges }, size.w, size.h) : [];
+  const desc = (n: PlacedNode) => n.state === 'live' ? fill(t('z_d_live'), { ago: ago(n.lastCallAt) }) : n.state === 'wait' ? t('z_d_wait') : n.status === 'review' ? t('z_d_review') : t('z_d_fade');
+  const seatsLine = fill(t('z_seats_filled'), { n: (data.seats?.total || 5) - (data.seats?.free || 0) });
+  return (
+    <View style={st.fill}>
+      <View style={st.h}><Text style={st.h1}>{fill(t('z_branch_t'), { n: fmt(b.live), m: fmt(b.members) }).toUpperCase()}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
+      <View style={st.fill} onLayout={onLayout}>{nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSel(n.parent ? n : null)} /> : null}</View>
+      <View style={st.who3} accessibilityLiveRegion="polite">
+        <Initials name={sel ? sel.name : t('z_you')} />
+        <Text style={st.who3Name} numberOfLines={1}>{(sel ? sel.name : t('z_you')).toUpperCase()}</Text>
+        <Text style={[st.sub, { flex: 1 }]} numberOfLines={2}>{sel ? desc(sel) : seatsLine}</Text>
+      </View>
+    </View>
+  );
+}
+
+/* ---- 4 race ---- */
+export function RaceView({ data, board }: { data: MyChain | null; board: ChainBoard | null }) {
+  const [size, onLayout] = useSize();
+  const B = board || { finish: 1000, chains: [] }, mineId = data?.chain?.id, R = data?.race;
+  const top = B.chains[0]?.live || 1, scale = Math.min(B.finish, Math.max(top * 1.25, 20)), W = Math.max(0, size.w - 16 - 38 - 30 - 48);
+  return (
+    <View style={st.fill}>
+      <View style={st.h}><Text style={st.h1}>{t('z_race_t').toUpperCase()}</Text><Text style={st.sub}>{t('z_race_p')}</Text></View>
+      <View style={st.lanes} onLayout={onLayout}>
+        <View style={st.finish}><Text style={st.finishText} numberOfLines={1}>{scale < B.finish ? fill(t('z_race_to'), { n: fmt(B.finish) }) : fmt(B.finish)}</Text></View>
+        {B.chains.slice(0, 8).map((c, i) => {
+          const me = c.id === mineId, col = i === 0 ? Z.accent : me ? Z.white : Z.fadeText;
+          return (
+            <View key={c.id} style={st.lane} accessible accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
+              <Text style={[st.lanePos, { color: i === 0 ? Z.accent : me ? Z.white : Z.muted }]}>{c.rank}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={st.laneNm}><Text style={st.laneName} numberOfLines={1}>{c.name}</Text><Text style={st.sub} numberOfLines={1}>{me ? t('z_your_chain') : c.flag ? `@${c.flag}` : ''}</Text></View>
+                <View style={st.run}>{W ? <LaneChain width={Math.max(24, (W * Math.min(1, c.live / scale)))} color={col} /> : null}<Text style={[st.laneScore, { color: i === 0 ? Z.accent : me ? Z.white : Z.fadeText }]}>{fmt(c.live)}</Text></View>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      {R ? (
+        <Text style={[st.sub, st.gap]}>
+          {R.ahead ? <><Text style={st.gapNum}>{fmt(R.ahead.gap)} </Text>{fill(t('z_behind'), { name: R.ahead.name })} </> : <>{t('z_lead')} </>}
+          {R.behind ? <Text style={{ color: Z.white }}>{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/* ---- 5 climb ---- */
+export function ClimbView({ data }: { data: MyChain }) {
+  const live = data.chain!.live, tr = tierOf(live), text = [t('z_tier_1'), t('z_tier_2'), t('z_tier_3'), t('z_tier_4'), t('z_tier_5')];
+  return (
+    <View style={st.fill}>
+      <View style={st.h}><Text style={st.h1}>{t('z_climb_t').toUpperCase()}</Text><Text style={st.sub}>{t('z_climb_p')}</Text></View>
+      <View style={st.ladder}>
+        <View style={st.ladderLine} />
+        {[...TIERS].reverse().map((n, ri) => {
+          const i = TIERS.length - 1 - ri, done = live >= n;
+          return (
+            <View key={n} style={st.rung}>
+              <View style={st.rungMark}><TierMark level={i + 1} color={done || i === 4 ? Z.accent : Z.white} /></View>
+              <Text style={[st.rungNum, { color: done ? Z.white : Z.fadeText }]}>{fmt(n)}</Text>
+              <Text style={[st.sub, { flex: 1 }]}>{done ? `${t('z_reached')} ${text[i]}` : text[i]}</Text>
+            </View>
+          );
+        })}
+        <View style={st.rung}><View style={st.rungMark}><View style={st.here} /></View><Text style={[st.rungNum, { fontSize: 20, color: Z.muted }]}>{fmt(live)}</Text><Text style={st.sub}>{fill(t('z_here'), { name: data.chain!.name })}</Text></View>
+      </View>
+      <Text style={[st.sub, st.gap]}>{tr.next ? <><Text style={st.gapNum}>{fmt(tr.next - live)} </Text>{fill(t('z_links_to'), { n: fmt(tr.next) })}</> : t('z_all_marks')}</Text>
+    </View>
+  );
+}
+
+/* ---- states ---- */
+export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loading' | 'error' | 'offline' | 'none'; onRetry?: () => void; children?: React.ReactNode; ago?: string }) {
+  const [size, onLayout] = useSize();
+  const T = kind === 'loading' ? [t('z_loading_t'), t('z_loading_p')] : kind === 'error' ? [t('z_error_t'), t('z_error_p')] : kind === 'offline' ? [t('z_offline_t'), fill(t('z_offline_p'), { ago: when || '' })] : [t('z_none_t'), t('z_none_p')];
+  return (
+    <View style={st.fill}>
+      {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View> : <View style={{ flex: 1 }} />}
+      <View style={st.state} accessibilityLiveRegion="polite">
+        <Text style={st.h1}>{T[0].toUpperCase()}</Text>
+        <Text style={st.sub}>{T[1]}</Text>
+        {children}
+        {onRetry ? <ArrowButton label={t('retry')} onPress={onRetry} /> : null}
+      </View>
+    </View>
+  );
+}
+
+export async function shareInvite(url: string) {
+  await Share.share({ message: fill(t('z_share_msg'), { url }), url }).catch(() => {});
+}
+
+const st = StyleSheet.create({
+  fill: { flex: 1 },
+  hero: { height: 420, minHeight: 250 },
+  score: { position: 'absolute', left: 16, top: 4, right: '40%' },
+  name: { fontFamily: FONT.d8, fontSize: 30, lineHeight: 28, color: Z.white },
+  big: { fontFamily: FONT.d9, color: Z.white, lineHeight: undefined, marginLeft: -4, includeFontPadding: false },
+  sub: { fontFamily: FONT.b6, fontSize: 13, color: Z.muted, lineHeight: 18 },
+  foot: { paddingHorizontal: 16, paddingBottom: 14 },
+  rank: { position: 'absolute', right: 16, top: -34, alignItems: 'flex-end' },
+  rankLabel: { fontFamily: FONT.b6, fontSize: 12, color: Z.muted },
+  rankNum: { fontFamily: FONT.d9, fontSize: 54, lineHeight: 50, color: Z.white },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginBottom: 8 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendPill: { width: 18, height: 11, borderRadius: 6, borderWidth: 2.5, borderColor: Z.white, overflow: 'hidden' },
+  legendHalf: { width: 7, height: '100%', backgroundColor: Z.white },
+  legendText: { fontFamily: FONT.b6, fontSize: 12, color: Z.muted },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, paddingRight: 70 },
+  fact: { fontFamily: FONT.b4, fontSize: 14, color: Z.muted },
+  factNum: { fontFamily: FONT.d8, fontSize: 22, color: Z.white },
+  btnWrap: { flexDirection: 'row', marginTop: 10, height: 54 },
+  btn: { flex: 1, backgroundColor: Z.white, alignItems: 'center', justifyContent: 'center' },
+  btnText: { fontFamily: FONT.d8, fontSize: 22, letterSpacing: 1.2, color: Z.page, textTransform: 'uppercase' },
+  btnTip: { width: 0, height: 0, borderTopWidth: 27, borderBottomWidth: 27, borderLeftWidth: 16, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: Z.white },
+  more: { paddingHorizontal: 16, paddingTop: 6 },
+  h2: { fontFamily: FONT.d8, fontSize: 24, color: Z.white, marginVertical: 12 },
+  feedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  feedText: { flex: 1, fontFamily: FONT.b4, fontSize: 14, lineHeight: 19, color: Z.white },
+  h: { paddingHorizontal: 16, paddingTop: 6 },
+  h1: { fontFamily: FONT.d8, fontSize: 40, lineHeight: 38, color: Z.white },
+  sheet: { flex: 1, marginTop: 14, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 16, gap: 10, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  tk: { flexDirection: 'row', alignItems: 'center', minHeight: 62, borderWidth: 2.5, borderRadius: 6 },
+  tkSent: { borderStyle: 'dashed', marginLeft: 26, transform: [{ rotate: '-1.2deg' }] },
+  tkNo: { width: 54, alignSelf: 'stretch', textAlign: 'center', textAlignVertical: 'center', fontFamily: FONT.d9, fontSize: 34, borderRightWidth: 2, borderStyle: 'dashed', paddingTop: 10 },
+  tkWho: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, minWidth: 0 },
+  tkName: { fontFamily: FONT.b7, fontSize: 16 },
+  tkSub: { fontFamily: FONT.b6, fontSize: 12.5 },
+  tkSt: { fontFamily: FONT.d8, fontSize: 15, letterSpacing: 0.9, paddingRight: 12 },
+  tkAct: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 12 },
+  tkHours: { fontFamily: FONT.d9, fontSize: 30, lineHeight: 30 },
+  punch: { flexDirection: 'row', gap: 5, marginTop: 3 },
+  hole: { width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
+  note: { fontFamily: FONT.b4, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
+  who3: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 12, paddingTop: 10, borderTopWidth: 2, borderTopColor: Z.white, minHeight: 56 },
+  who3Name: { fontFamily: FONT.d8, fontSize: 26, color: Z.white, maxWidth: '40%' },
+  lanes: { flex: 1, justifyContent: 'space-evenly', paddingLeft: 16, minHeight: 300 },
+  lane: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54, paddingRight: 30 },
+  lanePos: { width: 30, fontFamily: FONT.d9, fontSize: 34 },
+  laneNm: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  laneName: { fontFamily: FONT.b6, fontSize: 14, color: Z.white, flexShrink: 1 },
+  run: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 26 },
+  laneScore: { fontFamily: FONT.d9, fontSize: 26 },
+  finish: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 26, borderLeftWidth: 2, borderStyle: 'dashed', borderLeftColor: Z.dim, alignItems: 'center', justifyContent: 'center' },
+  finishText: { fontFamily: FONT.d8, fontSize: 13, letterSpacing: 2, color: Z.muted, width: 120, textAlign: 'center', transform: [{ rotate: '90deg' }] },
+  gap: { marginHorizontal: 16, marginBottom: 12, fontSize: 14 },
+  gapNum: { fontFamily: FONT.d9, fontSize: 40, color: Z.white },
+  ladder: { flex: 1, marginHorizontal: 16, marginTop: 8, justifyContent: 'space-between', paddingVertical: 6, minHeight: 320 },
+  ladderLine: { position: 'absolute', left: 26, top: 0, bottom: 0, width: 2, borderLeftWidth: 2, borderStyle: 'dashed', borderLeftColor: '#3A527F' },
+  rung: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rungMark: { width: 54, alignItems: 'center' },
+  rungNum: { fontFamily: FONT.d9, fontSize: 34 },
+  here: { width: 18, height: 18, borderRadius: 9, backgroundColor: Z.white, borderWidth: 5, borderColor: 'rgba(255,255,255,0.2)' },
+  state: { padding: 16, gap: 12 },
+});

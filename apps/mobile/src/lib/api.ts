@@ -85,7 +85,31 @@ export type ActivityItem =
   | { kind: 'result'; at: string; outcome: string; choice: 'will_blow_up' | 'not_for_me'; points: number; promo: Promo }
   | { kind: 'new_promo'; at: string; promo: Promo }
   | { kind: 'week_followers' | 'week_saves' | 'week_calls'; at: string; n: number };
+// Chain race (Zincir Yarışı). The API answers 404 on every route while the race is switched off (CHAINS_ON).
+export type ChainLinkState = 'live' | 'wait' | 'fade';
+export type MyChain = {
+  chain: null | { id: string; name: string; owner: boolean; members: number; counted: number; live: number; rank: number; tier: { reached: number; next: number | null } };
+  me?: { status: 'pending' | 'counted' | 'review'; live: boolean; memberNo: number | null; depth: number };
+  seats?: { total: number; free: number; open: { code: string; expiresAt: string; url: string }[]; people: { handle: string; name: string; status: 'pending' | 'counted' | 'review'; live: boolean; joinedAt: string; calls: number; lastCallAt: string | null }[] };
+  branch?: { members: number; live: number };
+  drawing?: { members: number; near: { state: ChainLinkState; me?: boolean }[]; you: { index: number }; body: { count: number; live: number; wait: number; fade: number }; live: number; nextMark: number | null };
+  lately?: { handle: string; name: string; kind: 'joined' | 'counted'; at: string; via: string | null }[];
+  race?: { ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null; chains: number };
+  season?: { id: string; days: number; target: number };
+  requests?: { id: string; handle: string; display_name: string; created_at: string }[];
+};
+export type ChainTree = { root: { id: string; name: string; depth: number; status: string; live: boolean } | null; nodes: { id: string; name: string; depth: number; status: string; live: boolean; lastCallAt: string | null }[]; edges: { from: string; to: string }[]; truncated: boolean };
+export type ChainBoard = { finish: number; chains: { id: string; rank: number; name: string; flag: string | null; members: number; live: number; gapAhead: number }[] };
+export type ChainInvite = { code: string; open: boolean; expiresAt: string; chain: string; inviter: string; inviterHandle: string; live: number };
+
 export const api = {
+  myChain: () => call<MyChain>('/v1/me/chain'),
+  chainTree: () => call<ChainTree>('/v1/me/chain/tree'),
+  chainBoard: () => call<ChainBoard>('/v1/chains/leaderboard'),
+  startChain: async (name: string) => call<{ ok: true; chain: { id: string; name: string } }>('/v1/chains', { method: 'POST', body: JSON.stringify({ name, deviceId: await deviceId() }) }),
+  chainInvite: () => call<{ ok: true; invite: { code: string; expiresAt: string; url: string } }>('/v1/chains/invites', { method: 'POST' }),
+  invite: (code: string) => call<{ invite: ChainInvite }>(`/v1/invites/${encodeURIComponent(code)}`),
+  acceptInvite: async (code: string) => call<{ ok: true; chain: { id: string } }>(`/v1/invites/${encodeURIComponent(code)}/accept`, { method: 'POST', body: JSON.stringify({ deviceId: await deviceId() }) }),
   feed: () => call<{ promos: Promo[] }>('/v1/feed'),
   drop: () => call<{ day: string; size: number; promos: Promo[] }>('/v1/drop'),
   home: (tab: 'following' | 'new' | 'top' | 'featured') => call<{ promos: Promo[]; progress?: { scouts: number; goal: number } }>('/v1/home?tab=' + tab),

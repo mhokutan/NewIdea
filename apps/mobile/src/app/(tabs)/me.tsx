@@ -65,6 +65,7 @@ export default function MeScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+      {me?.profile && !me.needsOnboarding ? <ChainEntry /> : null}
       {body}
       {me?.needsOnboarding ? null : <LegalLinks />}
       <Sheet visible={settings} title={t('settings')} onClose={() => closeSettings()}
@@ -84,6 +85,31 @@ export default function MeScreen() {
     </ScrollView>
   );
 }
+
+// ------------------------------------------------------------------ chain race entry
+// Shown only while the race is on: the API answers 404 on /v1/me/chain when it is switched off.
+function ChainEntry() {
+  const [state, setState] = useState<null | { live: number | null; name: string | null }>(null);
+  useFocusEffect(useCallback(() => {
+    api.myChain().then((r) => setState({ live: r.chain?.live ?? null, name: r.chain?.name ?? null })).catch(() => setState(null));
+  }, []));
+  if (!state) return null;
+  return (
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${t('z_entry_p')}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={chainStyles.title}>{(state.name || t('z_entry')).toUpperCase()}</Text>
+        <Text style={chainStyles.sub}>{state.live !== null ? `${state.live.toLocaleString('en-US')} ${t('z_live_links').replace(/[, ]+$/, '')}` : t('z_entry_p')}</Text>
+      </View>
+      <Icon name="chevrons" size={22} color="#FFD60A" />
+    </Pressable>
+  );
+}
+// Fixed navy card in both themes (colors B, docs/RENKLER.md).
+const chainStyles = StyleSheet.create({
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0B1B3A', borderRadius: 14, padding: 16, marginBottom: 16, minHeight: 64 },
+  title: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
+  sub: { color: '#B6C2D9', fontSize: 13, marginTop: 2 },
+});
 
 // ------------------------------------------------------------------ header shared by both profiles
 function Header({ name, handle, avatar, sub, onSettings }: { name: string; handle: string; avatar: string | null; sub: string; onSettings: () => void }) {
