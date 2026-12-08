@@ -1,5 +1,19 @@
 # Zincir Yarışı: tasarım notu (PromoVote içinde)
 
+## Kurucu kararı ve yayından önce gerekenler (2026-12-08)
+
+Kurucu, CEO'nun taslağını olduğu gibi onayladı: "tamam bunu promovote a yapalim". Bu not iki noktada farklı öneriyordu.
+Kurucunun kararı geçerli, ama yayından önce şu ikisi gerekli:
+
+* **Kazanan zincire ömür boyu Pro:** Bu ödülün parası var (Pro yıllık 99,99 dolar). Bu yüzden yarışma Apple 5.3
+  kapsamına girer: resmi kurallar metni uygulamada her zaman açık olmalı ve Apple'ın sponsor olmadığı yazmalı.
+  Ödül hiçbir zaman tahminin doğru çıkmasına bağlanmamalı. Google tarafında da kişi başına davet ödülü olmamalı.
+  Avukat bakmalı. Kodlamayı engellemez, ilk sürümde ödül verilmiyor ve özellik kapalı.
+* **Davetsiz gelenin katılma isteği:** İlk sürüme eklendi. Hile riskine karşı istekleri sadece zincirin kurucusu
+  kabul edebiliyor ve kabul ederken onun boş koltuğu kullanılıyor.
+
+Engelleyici bir şey bulunmadı, ilk sürüm `feat/zincir` dalında yazılıyor.
+
 Tarih: 2026-12-08. Kurucunun fikri (CEO sohbeti): "ilk kim bir milyon kişiye ulaşacak", herkesin en çok 5 davet hakkı
 var, davet edilen kayıt olunca onun da hakkı başlar; karar "PromoVote'un içine yapalım". Bu not CEO taslağını
 inceler, güçlendirir ve bugünkü yapıya oturtur. Kod yok, canlıya ve veritabanına dokunulmadı.
@@ -172,3 +186,38 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
    **Önerim: evet.**
 3. **Creator'lar:** Creator zincir kurup davet gönderebilsin ama kendisi sayılmasın, sadece getirdiği kaşifler
    sayılsın mı? **Önerim: evet.** Asıl büyümeyi creator'ların kendi kitlesi getirir.
+
+## İlerleme
+
+### 2026-12-08 gün sonu
+
+**Ne bitti** (dal `feat/zincir`, özellik `CHAINS_ON` anahtarının arkasında, varsayılan KAPALI):
+
+* Göç dosyası `services/api/migrations/0029_chains.sql` (6 tablo) ve geri alma dosyası
+  `services/api/rollback/0029_chains.down.sql`. Canlı veritabanına uygulanmadı.
+* Sunucu: `services/api/src/chains.js`. Zincir kurma, davet oluşturma (5 koltuk, 48 saat), daveti geri alma,
+  herkese açık davet bilgisi, daveti kabul etme, katılma isteği ve onaylama, zincirim (koltuklar, dal, sıra,
+  kademe), sıralama. Bir de saatlik sayım işi: sayılma, canlılık, numaralı kurucu rozeti, günlük özet.
+  Hile kuralı: 10 dakikada 5 koltuğun hepsi dolarsa dal incelemeye alınıyor, kimse silinmiyor.
+* Testler: `services/api/test/chains.test.mjs`, 7/7 geçti. API'nin bütün testleri 21/21 geçti.
+* Web önizleme: `web/landing/public/zincir.html` ve `zincir.js`. Beş ekran var: zincirim, dalım, kademeler, yarış
+  ve davet sayfası. `?demo=1` ile sahte veri gösteriyor. Telefon boyutunda ekran görüntüleri `docs/zincir-onizleme/`
+  klasöründe.
+
+**Ne kaldı:**
+
+* Dal ağacını döndüren bir sunucu ucu (önizlemedeki ağaç şimdilik sahte veri), web'de `/z/<kod>` adresi ve
+  uygulamaya geçiş bağlantısı.
+* Resmi kurallar sayfası (avukata gidecek).
+* Uygulama ekranları (Profil'deki Zincirim kartı, paylaşma, davet kodunu yakalama, 6 dil).
+* Ölçüm olayları (`app_events`) ve admin görünümü.
+* Göç numarası: Pazar günkü haftalık tanıtım işi de `0029` numarasını kullanabilir. Dal birleştirilmeden önce
+  numara bir sonraki boş numaraya alınacak.
+
+**Kurucuya sorular:**
+
+1. Yarış ekranları önce web'de mi açılsın, uygulamada mı? **Önerim: uygulamada.** Sayılmak için tahmin gerekiyor ve
+   tahmin sadece uygulamada var. Web'de sadece davet sayfası ve sıralama olsun.
+2. İlk sezon ne zaman başlasın? **Önerim:** 1.0.3 mağazada yayına girdikten sonraki ilk pazartesi, 90 gün.
+3. Resmi kurallar metnini avukata göndermek için onay veriyor musun? **Önerim: evet.** Ömür boyu Pro ödülü bunu
+   gerekli kılıyor.

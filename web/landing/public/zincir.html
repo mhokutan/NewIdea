@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chain race | PromoVote</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{--bg:#000;--card:#111113;--line:#26262b;--text:#fff;--muted:#a1a1aa;--y:#ffd60a;--ok:#22c55e;--warn:#f59e0b;--font:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+.wrap{max-width:560px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:-.01em}
+.logo svg{width:22px;height:22px}
+.demo{font-size:11px;font-weight:700;color:#111;background:var(--y);border-radius:999px;padding:3px 9px}
+.tabs{display:flex;gap:6px;margin:0 0 16px;overflow-x:auto}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);font:600 14px var(--font);border-radius:999px;height:34px;padding:0 14px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--text);color:#000;border-color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+h1{font-size:26px;line-height:1.15;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 10px}
+.big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.dim{color:var(--muted);font-size:13px}
+.bar{height:10px;border-radius:999px;background:#26262b;overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;background:var(--y);border-radius:999px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{background:#18181b;border-radius:12px;padding:10px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.seats{display:grid;gap:8px}
+.seat{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px}
+.seat .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:#26262b;flex:none}
+.seat .who{flex:1;min-width:0}
+.seat .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;flex:none}
+.chip.live{background:rgba(34,197,94,.15);color:var(--ok)}
+.chip.pend{background:rgba(245,158,11,.15);color:var(--warn)}
+.chip.off{background:#26262b;color:var(--muted)}
+.chip.open{background:rgba(255,214,10,.15);color:var(--y)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--y);color:#000;font:700 15px var(--font);cursor:pointer;width:100%}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.small{height:34px;width:auto;font-size:13px;padding:0 12px;border-radius:999px}
+.tree{list-style:none;margin:0;padding:0}
+.tree ul{list-style:none;margin:6px 0 0 14px;padding:0 0 0 12px;border-left:1px dashed #3f3f46}
+.tree li{margin:6px 0}
+.node{display:inline-flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#52525b}
+.dot.live{background:var(--ok)}.dot.pend{background:var(--warn)}
+.tiers{display:grid;gap:8px}
+.tier{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px}
+.tier .t{font-weight:800;font-size:18px;width:96px;font-variant-numeric:tabular-nums}
+.tier.done{border-color:var(--y)}
+.tier.done .t{color:var(--y)}
+.lb{list-style:none;margin:0;padding:0}
+.lb li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.lb .r{width:28px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.lb .nm{flex:1;min-width:0}
+.lb .nm b{display:block}
+.lb .v{font-weight:800;font-variant-numeric:tabular-nums}
+.lb li.mine{background:rgba(255,214,10,.07);border-radius:12px;padding-left:8px;padding-right:8px}
+.note{font-size:13px;color:var(--muted);margin:12px 2px 0}
+.badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--y);color:var(--y);border-radius:999px;padding:4px 10px;font-weight:700;font-size:13px}
+[hidden]{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;font-weight:700;padding:10px 16px;border-radius:999px;font-size:14px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14l8-8 8 8M4 20l8-8 8 8" fill="none" stroke="#ffd60a" stroke-width="2.6" stroke-linejoin="miter"/></svg>PromoVote</div>
+    <span class="demo" id="demo-chip" hidden>Preview, sample data</span>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Chain race">
+    <button role="tab" data-v="chain" aria-selected="true">My chain</button>
+    <button role="tab" data-v="tree" aria-selected="false">My branch</button>
+    <button role="tab" data-v="tiers" aria-selected="false">Tiers</button>
+    <button role="tab" data-v="race" aria-selected="false">Race</button>
+    <button role="tab" data-v="invite" aria-selected="false">Invite page</button>
+  </div>
+  <main id="view"></main>
+</div>
+<script src="/zincir.js"></script>
+</body>
+</html>
