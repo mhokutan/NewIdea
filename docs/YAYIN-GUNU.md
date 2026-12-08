@@ -1,3 +1,6 @@
+> **Sahip kararı (2026-12-08 akşam, CEO aracılığıyla):** "build yapilsin ve websitesi her sey hazir hale gelsin magazalarda yayinlaninca baslatiriz". Yani: build onaylı (şartlar: uzman ve bağımsız inceleme puanı her rolde 8+, Mac mini testi GEÇTİ, testler yeşil); **yarış, uygulamanın mağazalarda yayına girdiği gün açılır** (21 Aralık kararı yerine); kapalı ön deneme yok. Gönderim, canlı göç, canlı site dağıtımı ve `CHAINS_ON` için sahibin o anki tek kelimelik onayı alınır.
+> **Build tetiği hakkında not:** bu geliştirici oturumunun kuralı gereği build işaretli commit (`[build ios]`, `[build android]`), sahibin **bu oturuma kendi yazdığı** sözle atılır; başka oturumdan aktarılan onay build ve dağıtım için yetmez. Şartlar sağlanınca burada "GÖNDERİME HAZIR" yazar; sahip bu oturuma "build al" yazınca dakikalar içinde başlar.
+
 # SIKIŞTIRILMIŞ PLAN (yazıldı Sal 8 Ara 16:15 NY; sahip: "21 aralik bile cok niye simdi yapmiyorsun")
 
 Kural aynı kalır: bağımsız inceleme ve uzman puanı her rolde 8 altındaysa gönderim yok; Mac mini testi GEÇMEDİ ise gönderim yok. Tampon günler ve "ilk Pazartesi" kaldırıldı: **yarış, uygulama mağazada yayına girdiği gün açılır** (sahibe sorulacak; plan buna göre).
@@ -47,7 +50,7 @@ Fikir: mağaza onayını beklemeden canlıda göç 0040, API ve web zincir sayfa
 ---
 
 > **KUTU HAZIR (2026-12-08):** Mac mini test kutusu son halinde ve tek başına anlaşılır: `docs/prompts/mac-test-zincir-renk-b.md` (dal `test/zincir-renk-b`). Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır; bağlanamazsa durur.
-> **Sahip kararı (2026-12-08):** Sezon 1, **21 Aralık 2026 Pazartesi** başlar (4 Ocak seçilmedi), bitiş 21 Mart 2027. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
+> **Eski karar (2026-12-08, sonra değişti):** Sezon 1, 21 Aralık 2026 Pazartesi başlayacaktı; yeni karar: yayın günü başlar. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
 > **Kayma işareti:** şu an yok.
 
 # Tek build planı: PromoVote 1.1.0 (yazıldı 2026-12-08, New York saati)
