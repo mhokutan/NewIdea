@@ -1,3 +1,51 @@
+# SIKIŞTIRILMIŞ PLAN (yazıldı Sal 8 Ara 16:15 NY; sahip: "21 aralik bile cok niye simdi yapmiyorsun")
+
+Kural aynı kalır: bağımsız inceleme ve uzman puanı her rolde 8 altındaysa gönderim yok; Mac mini testi GEÇMEDİ ise gönderim yok. Tampon günler ve "ilk Pazartesi" kaldırıldı: **yarış, uygulama mağazada yayına girdiği gün açılır** (sahibe sorulacak; plan buna göre).
+
+| Ne | En erken (NY) | Gerçekçi (NY) | Not |
+|---|---|---|---|
+| Kalan kod | bitti (Sal 8 Ara) | bitti | Bağımsız inceleme bulguları düzeltildi, testler geçiyor |
+| Mac mini kutusu | HAZIR şimdi | HAZIR | CEO bu akşam ya da Çar sabahı masaüstüne gönderir |
+| Mac mini testi | Sal 8 Ara gece | Çar 9 Ara 09:00 ile 13:00 | 3 ile 5 saat (yerel API, iki platform, 6 dil, ekran görüntüleri) |
+| Uzman ekibi puanı (her rol 8+) | Sal 8 Ara gece (bu akşam başlatıyorum) | Çar 9 Ara öğlen | Mac testiyle paralel |
+| Testten çıkan düzeltmeler | Çar 9 Ara 14:00 | Çar 9 Ara 17:00 | Küçükse 1 ile 2 saat |
+| Build (GitHub Actions) | Çar 9 Ara 15:00 | Çar 9 Ara 18:00 | iOS yaklaşık 40 ile 60 dk, Android 30 dk |
+| Gönderim (App Store, Play) | Çar 9 Ara 16:30 | Çar 9 Ara 20:00, en geç Per 10 Ara öğlen | Metinler ve ekran görüntüleri hazır olmalı |
+| Apple onayı | Per 10 Ara (hızlandırılmış istenirse ve kabul edilirse) | Cum 11 ile Cmt 12 Ara | Normal 24 ile 48 saat |
+| Google onayı | Per 10 Ara | Cum 11 ile Pzt 14 Ara | 1 ile 3 gün, bazen 7 |
+| Yayın günü: mağazalar, göç 0040, API ve site dağıtımı, **yarış açılır** | Per 10 Ara akşam | Cum 11 ile Pzt 14 Ara | Aynı gün, sırayla, kontrolle |
+
+Dürüst özet: **en erken Perşembe 10 Aralık akşamı**, bu sadece Mac testi yarın öğlene kadar GEÇTİ ve Apple hızlandırılmış incelemeyi kabul ederse olur. **Gerçekçi: Cuma 11 ile Pazartesi 14 Aralık arası.** Kaydıracak şeyler: Mac testinin GEÇMEDİ çıkması (bir gün), Apple reddi (2 ile 4 gün), Google'ın uzun incelemesi (iki platformu birlikte açmak için bekleriz; ya da iPhone önce açılır, sahip kararı).
+
+Kurallar sayfası: başlangıç tarihi "yayın günü" olacağı için sayfadaki 21 Aralık yerine yayın günü kesin tarih ve saat yazılır (yayın sabahı tek satır düzeltme, sitenin dağıtımıyla birlikte; bitiş = başlangıç + 90 gün).
+
+## Sahibin "evet" demesi gereken anlar (saatler NY, en erken senaryo)
+1. **Şimdi ya da Çar sabahı:** "zincir testi" (kutuyu masaüstüne gönderme izni).
+2. **Çar öğlen:** test GEÇTİ ve puanlar 8+ ise "build al".
+3. **Çar akşam:** App Store Connect: gizlilik beyanı (Device ID ekle, Purchase History kaldır), 18+ yaş ayarı, "gönder"; isterse hızlandırılmış inceleme talebi (taslak aşağıda). Aynı anda: sadece kurallar sayfasının canlıya alınması ve inceleme hesabıyla örnek zincir (canlı yazma).
+4. **Onay gelince (en erken Per akşam):** tek "evet" ile sırayla: mağazalarda yayınla, göç 0040, API dağıtımı, site dağıtımı, `CHAINS_ON=1`.
+
+## Apple hızlandırılmış inceleme talebi (taslak; karar sahibin)
+Apple bu talebi "kritik hata düzeltmesi" ya da "zamana bağlı bir etkinlik" için kabul edebiliyor; kendi koyduğumuz bir yarış başlangıcı zayıf bir gerekçe sayılabilir ve sık kullanılırsa sonraki talepler reddedilir. Bir kez kullanmak makul. Önerim: **gönderimle birlikte iste, ama planı onaya güvenerek kurma.**
+Metin (App Store Connect, Contact Us, App Review, Request an expedited app review):
+"PromoVote 1.1.0 adds the Chain race, a free, time limited community event with published official rules (https://promovote.com/zincir-kurallar). We announced the start to our creators and users for this week and the event opens when this version is live. The build also contains fixes from 1.0.3 (app launch on iOS 27 scene support). The review account is in the App Review notes. Thank you for considering an expedited review."
+Not: "duyurduk" cümlesi ancak gerçekten duyurulursa yazılır; duyurulmadıysa bu cümle çıkarılır. Yanlış bilgi verilmez.
+
+## "Şimdi" için ara yol: KAPALI ÖN DENEME (değerlendirme ve önerim)
+Fikir: mağaza onayını beklemeden canlıda göç 0040, API ve web zincir sayfaları; yarış sadece bir izin listesine açık (sahip ve davet ettiği birkaç kişi, "kurucu zinciri"); tahminler bugünkü mağaza sürümüyle, zincir ekranları web'den.
+**Engel:** web sitesinde giriş yok. Uygulamanın oturumu telefon tarayıcısına geçmiyor, e-posta kodu kapalı (Cloudflare e-posta gönderimi ücretli planda). Yani telefon tarayıcısından "koltuk alma" ya da "davet" yapılamaz; kimin kim olduğunu bilemeyiz.
+**Yapılabilecek hali:**
+* API: izin listesi anahtarı (`CHAINS_ALLOW`: zincir kimlikleri), admin'den "kurucu zinciri kur" ve "kullanıcı adıyla üye ekle" (sadece onay veren kişiler, sahip ekler), herkese açık salt okunur zincir görünümü (`/v1/chains/:id/public`: çizim, sayılar, sıralama; isimler sadece üyelerin görünen adı).
+* Web: `promovote.com/zincir?c=<kod>` sayfası bu görünümü çizer (Yön 1 ekranları hazır).
+* Sayım: bugünkü uygulamadaki tahminler saatlik işle sayılır; hile önlemi olarak cihaz özeti olmadığı için sadece elle eklenen, sahibin tanıdığı kişiler (izin listesi zaten bu).
+* Kurallar sayfası canlıda (ön deneme olduğu ve ödül olmadığı yazılır).
+* Geri alma: `CHAINS_ALLOW` boşaltılır (anında), API ve site önceki sürüme döner, tablolar boş kalır.
+**Süre:** API ve testler 3 ile 4 saat, web 1 ile 2 saat, dağıtım ve kontrol 1 saat. Toplam yaklaşık bir iş günü. **Bu, 1.1.0 build'iyle aynı günlere denk geliyor.**
+**Riskler:** canlı veritabanına göç uygulamak (geri alma dosyası var, tablolar yeni ve boş); üyeleri sahibin elle eklemesi (kişilerin onayı gerekir, gizlilik); gerçek ürün akışını (davet, koltuk alma) denemez, sadece sayımı ve görünümü dener; dikkat 1.1.0'dan dağılır.
+**Önerim: yapmayalım.** Gerçek değeri (davet akışı) ölçmüyor, bir günlük işi 1.1.0'ın gönderim günüyle çakışıyor ve en erken tarihi bir gün geri itebilir. Sahibe bugün elle tutulur bir şey için daha ucuz yol: yarın Mac mini testinin ekran görüntüleri ve videosu (gerçek uygulama, gerçek akış) ve bu akşam web önizlemesi (`docs/zincir-onizleme/app/`). Sahip yine de isterse yukarıdaki haliyle bir günde yaparım, canlı adımlar onun evet'iyle.
+
+---
+
 > **KUTU HAZIR (2026-12-08):** Mac mini test kutusu son halinde ve tek başına anlaşılır: `docs/prompts/mac-test-zincir-renk-b.md` (dal `test/zincir-renk-b`). Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır; bağlanamazsa durur.
 > **Sahip kararı (2026-12-08):** Sezon 1, **21 Aralık 2026 Pazartesi** başlar (4 Ocak seçilmedi), bitiş 21 Mart 2027. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
 > **Kayma işareti:** şu an yok.
