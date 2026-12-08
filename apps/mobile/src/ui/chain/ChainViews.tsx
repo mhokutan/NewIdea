@@ -1,9 +1,9 @@
 // Chain race screens (direction 1 "Scoreboard"): chain, seats, branch, race, climb, and the state screens.
 // Data from api.myChain / chainTree / chainBoard. Every text is plain React Native Text, never HTML.
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import type { ChainBoard, ChainTree, MyChain } from '@/lib/api';
+import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { bigSize, short, tierOf, TIERS, treeLayout, type PlacedNode } from '@/lib/chain-draw';
 import { t } from '@/lib/i18n';
 import { theme } from '@/lib/theme';
@@ -216,13 +216,13 @@ export function RaceView({ data, board }: { data: MyChain | null; board: ChainBo
         {B.chains.slice(0, 8).map((c, i) => {
           const me = c.id === mineId, col = i === 0 ? Z.accent : me ? Z.white : Z.fadeText;
           return (
-            <View key={c.id} style={st.lane} accessible accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
+            <Pressable key={c.id} style={st.lane} disabled={me} onPress={() => reportChain(c.id, c.name)} accessibilityRole={me ? undefined : 'button'} accessibilityHint={me ? undefined : t('report')} accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
               <Text style={[st.lanePos, { color: i === 0 ? Z.accent : me ? Z.white : Z.muted }]}>{c.rank}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={st.laneNm}><Text style={st.laneName} numberOfLines={1}>{c.name}</Text><Text style={st.sub} numberOfLines={1}>{me ? t('z_your_chain') : c.flag ? `@${c.flag}` : ''}</Text></View>
                 <View style={st.run}>{W ? <LaneChain width={Math.max(24, (W * Math.min(1, c.live / scale)))} color={col} /> : null}<Text style={[st.laneScore, { color: i === 0 ? Z.accent : me ? Z.white : Z.fadeText }]}>{fmt(c.live)}</Text></View>
               </View>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -234,6 +234,17 @@ export function RaceView({ data, board }: { data: MyChain | null; board: ChainBo
       ) : null}
     </View>
   );
+}
+
+// A chain name is someone's text: any other chain can be reported (Apple 1.2). The moderator renames it.
+function reportChain(id: string, name: string) {
+  const send = (reason: string) => api.report('chain', id, reason).then(() => Alert.alert(t('report_thanks_t'), t('report_thanks_p'))).catch(() => Alert.alert(t('error')));
+  Alert.alert(t('report_t'), name, [
+    { text: t('r_hate'), onPress: () => send('hate_or_harassment') },
+    { text: t('r_spam'), onPress: () => send('spam_or_scam') },
+    { text: t('r_other'), onPress: () => send('other') },
+    { text: t('cancel'), style: 'cancel' },
+  ]);
 }
 
 /* ---- 5 climb ---- */

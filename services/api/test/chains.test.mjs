@@ -287,3 +287,21 @@ test("big chains: me and my branch one to one, the rest summed up as the body", 
   assert.equal(small.near.length, 3);
   assert.equal(small.you.index, 1);
 });
+
+test("chain names: no staff words or links; reports and the moderator rename", async () => {
+  const w = world();
+  w.person("ann");
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "PromoVote Official" })).status, 400);
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "go to win.com" })).status, 400);
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "Rude Name" })).status, 201);
+  const id = w.rows("select id from chains")[0].id;
+  w.person("bob");
+  assert.equal((await w.call("bob", "POST", "/v1/reports", { targetType: "chain", targetId: id, reason: "hate_or_harassment" })).status, 201);
+  const rep = w.rows("select target_type, target_profile_id, details from reports")[0];
+  assert.equal(rep.target_type, "display_name");
+  assert.equal(rep.target_profile_id, "p-ann");
+  assert.match(rep.details, /^\[chain\]/);
+  assert.equal((await w.call("bob", "POST", `/v1/admin/chains/${id}/rename`)).status, 403);
+  assert.equal((await w.call(null, "POST", `/v1/admin/chains/${id}/rename`, null, { "X-Admin-Token": "admin-token-123" })).status, 200);
+  assert.match(w.rows("select name from chains")[0].name, /^Chain [0-9A-F-]{6}$/);
+});

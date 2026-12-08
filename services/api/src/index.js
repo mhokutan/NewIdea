@@ -1617,7 +1617,7 @@ app.post("/v1/events/view", (c) => trackEvent(c, "view_events"));
 app.post("/v1/events/click", (c) => trackEvent(c, "click_events"));
 
 const REPORT_REASONS = ["undisclosed_ai", "impersonation", "spam_or_scam", "malicious_link", "nudity_or_sexual", "hate_or_harassment", "violence", "copyright", "trademark", "minor", "misleading_perk", "perk_not_working", "asks_for_votes_or_follows", "other"];
-const REPORT_TARGETS = ["profile", "promo", "link", "perk", "hashtag", "bio", "avatar", "banner", "display_name"];
+const REPORT_TARGETS = ["profile", "promo", "link", "perk", "hashtag", "bio", "avatar", "banner", "display_name", "chain"];
 app.post("/v1/reports", async (c) => {
   const v = await viewer(c);
   if (!v) return fail(c, 401, "auth_required", "Sign in to report.");
@@ -1627,6 +1627,13 @@ app.post("/v1/reports", async (c) => {
   let targetProfile = null;
   if (b.targetType === "promo") targetProfile = (await db.prepare("select creator_profile_id as id from promos where id = ?").bind(b.targetId).first())?.id;
   else if (b.targetType === "profile") targetProfile = (await db.prepare("select id from profiles where id = ? or handle = ?").bind(b.targetId, b.targetId).first())?.id;
+  // Chain race: a chain name is the owner's text. Stored as a display_name report with a [chain] tag (the reports
+  // table check list predates chains); the moderator renames it from /admin/zincir.
+  else if (b.targetType === "chain") {
+    const ch = await db.prepare("select owner_profile_id as id from chains where id = ?").bind(String(b.targetId)).first().catch(() => null);
+    if (!ch) return fail(c, 404, "not_found", "Chain not found.");
+    targetProfile = ch.id; b.details = ("[chain] " + (b.details || "")).slice(0, 500); b.targetType = "display_name";
+  }
   const priority = ["minor", "malicious_link"].includes(b.reason) ? 1 : ["spam_or_scam", "nudity_or_sexual", "hate_or_harassment", "violence"].includes(b.reason) ? 2 : 3;
   await db.prepare("insert into reports (id, reporter_user_id, target_type, target_id, target_profile_id, reason, details, priority) values (?, ?, ?, ?, ?, ?, ?, ?)")
     // "Undisclosed AI" is stored as other with a tag: the reports table check list predates it.
