@@ -205,8 +205,8 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
 
 **Ne bitti** (dal `feat/zincir`, özellik `CHAINS_ON` anahtarının arkasında, varsayılan KAPALI):
 
-* Göç dosyası `services/api/migrations/0029_chains.sql` (6 tablo) ve geri alma dosyası
-  `services/api/rollback/0029_chains.down.sql`. Canlı veritabanına uygulanmadı.
+* Göç dosyası `services/api/migrations/0040_chains.sql` (6 tablo) ve geri alma dosyası
+  `services/api/rollback/0040_chains.down.sql`. Canlı veritabanına uygulanmadı.
 * Sunucu: `services/api/src/chains.js`. Zincir kurma, davet oluşturma (5 koltuk, 48 saat), daveti geri alma,
   herkese açık davet bilgisi, daveti kabul etme, katılma isteği ve onaylama, zincirim (koltuklar, dal, sıra,
   kademe), sıralama. Bir de saatlik sayım işi: sayılma, canlılık, numaralı kurucu rozeti, günlük özet.
@@ -271,3 +271,12 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
   * Testler: API 27 geçiyor; ekranlar 390 ve 320, açık ve koyu, taşma ve konsol hatası yok.
 * Kalan: uygulama ekranları (React Native, react-native-svg, 6 dil), cihaz kimliğinin katılımda gönderilmesi, `/z/*` evrensel bağlantı, admin sayfası, çevrimdışı durumu (uygulamada), migration numarası, iç test build'i için Mac mini kutusu.
 * Sahibe soru: simge A, B ya da C (önerim A). Kurallar için ülke listesi: önerim önce sadece ABD.
+
+### 2026-12-08 akşam, dördüncü blok
+* Bitti:
+  * Uygulama ekranları (React Native, react-native-svg, Yön 1): `src/app/chain.tsx` (5 ekran, alt çubuk, kaydırarak geçiş), `src/ui/chain/ChainArt.tsx` ve `ChainViews.tsx`, hesap `src/lib/chain-draw.ts` (8 test). Yükleniyor, hata, çevrimdışı (bu oturumdaki son veri, soluk), zincir yok (zincir kurma kutusu), giriş yok ve yarış kapalı durumları. İmza anı (hareketi azalt açıksa yalnız sayı). 6 dilde metin (es, tr, pt, de, fr çevirileri ucuz modelle yapıldı, sahibin göz atması iyi olur). Yazı tipleri `@expo-google-fonts` (OFL 1.1). Web derlemesinde Playwright ile denendi: `docs/zincir-onizleme/app/`.
+  * Davet ekranı `src/app/z/[code].tsx`: koltuğu al (sadece kaşif, giriş gerekli), cihaz kimliği gönderiliyor. Profil sekmesinde zincir kartı, yarış kapalıyken görünmez.
+  * iPhone evrensel bağlantı: `/z/*` AASA listesine sadece `CHAINS_ON` açıkken giriyor. Web davet sayfasında "Open in the app" (`promovote://z/<kod>`), Android'de de çalışır. Android doğrulanmış bağlantı (App Links) Play imza anahtarı parmak izi ister; sonraya.
+  * Admin sayfası `promovote.com/admin/zincir` (PromoVote grubunda): toplamlar, ilk 20 zincir, açık bayraklar Türkçe, 14 günlük huni. Test var.
+  * Göç dosyası **0029'dan 0040'a** taşındı (`0040_chains.sql`, geri alma `rollback/0040_chains.down.sql`): haftalık tanıtım göçleri 0029'dan devam etsin, çakışmasın. Canlıya uygulanmadı.
+* Önemli not: zincir ekranları 1.0.3 build'inde yok. Yarışın açılması için bir sonraki build gerekiyor (renk geçişiyle aynı build olabilir). Sahibin "1.0.3'ten sonraki ilk Pazartesi" kararı buna göre "yeni build mağazaya çıktıktan sonraki ilk Pazartesi" olarak okunmalı. Sahibe sorulacak.

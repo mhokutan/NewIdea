@@ -1,4 +1,4 @@
--- Undo of migrations/0029_chains.sql. Run by hand only with the founder's yes, then delete the 0029 row from
+-- Undo of migrations/0040_chains.sql. Run by hand only with the founder's yes, then delete the 0040_chains row from
 -- d1_migrations so wrangler stays in sync. Removes every chain, member, invite and count.
 drop table if exists chain_flags;
 drop table if exists chain_daily;

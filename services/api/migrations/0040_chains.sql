@@ -1,5 +1,5 @@
 -- Zincir Yarışı (chain race), first version (founder 2026-12-08: "tamam bunu promovote a yapalim").
--- Behind the CHAINS_ON switch (off by default). Design: docs/ZINCIR-YARISI-TASARIM.md. Undo: rollback/0029_chains.down.sql.
+-- Behind the CHAINS_ON switch (off by default). Design: docs/ZINCIR-YARISI-TASARIM.md. Undo: rollback/0040_chains.down.sql.
 -- Applying this to the live database needs the founder's yes on that day.
 create table if not exists chains (
   id text primary key,

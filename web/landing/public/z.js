@@ -8,6 +8,7 @@
   if (/iPhone|iPad|iPod/.test(ua)) $("android").hidden = true;
   else if (/Android/.test(ua)) { $("ios").hidden = true; $("android").className = "btn"; }
   const closed = (title, text) => { $("title").textContent = title; $("text").textContent = text; $("stores").hidden = false; };
+  if (m) $("open-app").href = `promovote://z/${m[1]}`; else $("open-app").hidden = true;
   if (!m) return closed("This invite link is not complete", "Ask your friend to send the link again.");
   fetch(`https://api.promovote.com/v1/invites/${m[1]}`)
     .then((r) => (r.ok ? r.json() : null))

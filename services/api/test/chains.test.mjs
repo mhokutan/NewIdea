@@ -1,5 +1,5 @@
 // Run: node --test test/chains.test.mjs
-// Zincir Yarışı on an in-memory SQLite copy of the real schema (migrations 0001, 0002, 0007 and 0029), signed in
+// Zincir Yarışı on an in-memory SQLite copy of the real schema (migrations 0001, 0002, 0007, 0010 and 0040), signed in
 // through real Better Auth session cookies. No wrangler, no network, no live data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ async function cookieFor(token) {
 }
 
 function world(on = true) {
-  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0010_app_events.sql", "0029_chains.sql"].map((f) => M + f));
+  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0010_app_events.sql", "0040_chains.sql"].map((f) => M + f));
   const q = (sql) => DB.sqlite.exec(sql);
   const rows = (sql) => DB.sqlite.prepare(sql).all();
   const person = (id, type = "scout", created = old) => {

@@ -231,7 +231,7 @@ const ROLE_LABELS = { creator: "Creator / Streamer", developer: "Game developer"
 // Admin navigation: one row of product groups, then the pages of the chosen group (founder: flat tabs were confusing).
 const ADMIN_GROUPS = [
   ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"]]],
-  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"]]],
+  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"]]],
   ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]]],
   ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"]]],
   ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"]]],
@@ -1477,6 +1477,28 @@ async function statusPage(env) {
 <div class="st-grid">${cards.join("")}</div>`;
 }
 
+// Chain race (founder decisions 2026-12-08): totals, top chains, open cheat flags and the 14 day funnel from
+// GET /v1/admin/chains on the API (read only). Works before the race opens; before the migration it says so.
+const FUNNEL = [["chain_start", "Zincir kuruldu"], ["chain_invite", "Davet linki yapıldı"], ["chain_invite_share", "Davet paylaşıldı"], ["chain_join", "Davetle katıldı"], ["chain_request", "Katılma isteği"], ["chain_open", "Zincir ekranı açıldı"], ["chain_tree_view", "Dal ekranı açıldı"]];
+const FLAG_TR = { fast_branch: "5 koltuk 10 dakikada doldu", same_device: "Aynı telefon zincirde ikinci kez", herd_calls: "Toplu tahmin (aynı saat, aynı tanıtım)" };
+async function chainsPage(env) {
+  const r = await reviewApi(env, "GET", "/v1/admin/chains");
+  const head = '<div class="top"><h1>Zincir yarışı</h1></div><p class="countries" style="margin-top:-12px">Sadece okuma. Yarış kapalıyken de görünür. Bayraklı kişi sayımdan düşer, kimse silinmez.</p>';
+  if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (ADMIN_API_TOKEN) yok." : "Veri şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
+  const d = r.data;
+  if (!d.ready) return head + `<p class="empty">Veritabanı tabloları henüz yok (göç dosyası canlıya uygulanmadı). Yarış anahtarı: ${d.on ? "açık" : "kapalı"}.</p>`;
+  const T = d.totals || {}, n = (x) => Number(x || 0).toLocaleString("tr-TR");
+  const totals = `<section class="st-card"><div class="st-head"><h2>Toplam</h2><span class="chip ${d.on ? "chip-g" : "chip-y"}">${d.on ? "Yarış açık" : "Yarış kapalı"}</span></div>
+    <div class="st-row"><span>Zincir</span><b class="st-v">${n(T.chains)}</b></div><div class="st-row"><span>Katılan</span><b class="st-v">${n(T.members)}</b></div>
+    <div class="st-row"><span>Sayılan</span><b class="st-v">${n(T.counted)}</b></div><div class="st-row"><span>Canlı</span><b class="st-v">${n(T.live)}</b></div>
+    <div class="st-row"><span>İncelemede</span><b class="st-v">${n(T.review)}</b></div></section>`;
+  const top = `<section class="st-card"><div class="st-head"><h2>İlk 20 zincir</h2></div>${(d.top || []).length ? (d.top || []).map((c, i) => `<div class="st-row"><span>${i + 1}. ${esc(c.name)}</span><b class="st-v">${n(c.live)} canlı <span class="dim">/ ${n(c.members)}${c.review ? `, ${n(c.review)} incelemede` : ""}</span></b></div>`).join("") : '<p class="empty">Henüz zincir yok.</p>'}</section>`;
+  const flags = `<section class="st-card"><div class="st-head"><h2>Açık bayraklar</h2></div>${(d.flags || []).length ? (d.flags || []).map((f) => { const k = String(f.reason || "").split(":")[0]; return `<div class="st-row"><span>${esc(f.chain)}${f.handle ? ` <span class="dim">@${esc(f.handle)}</span>` : ""}</span><b class="st-v">${esc(FLAG_TR[k] || k)} <span class="dim">${esc(String(f.created_at || "").slice(0, 16).replace("T", " "))}</span></b></div>`; }).join("") : '<p class="empty">Bayrak yok.</p>'}</section>`;
+  const sum = {}; for (const f of d.funnel || []) sum[f.name] = (sum[f.name] || 0) + Number(f.n || 0);
+  const funnel = `<section class="st-card"><div class="st-head"><h2>Son 14 gün</h2></div>${FUNNEL.map(([k, label]) => `<div class="st-row"><span>${label}</span><b class="st-v">${n(sum[k])}</b></div>`).join("")}<p class="dim" style="margin-top:8px">Kişi başına günde bir sayılır.</p></section>`;
+  return head + totals + top + flags + funnel;
+}
+
 // Review queue (founder decision 2026-10-16): creator uploads wait here until the founder approves or rejects them.
 // Reads and writes go to the API Worker with the shared secret ADMIN_API_TOKEN; this Worker never writes promovote-db.
 const API_BASE = "https://api.promovote.com"; // API_BASE_URL (var) overrides it only in local tests
@@ -1546,6 +1568,7 @@ async function handleAdmin(request, env, url) {
   const path = url.pathname.replace(/\/+$/, "") || "/admin";
 
   if (path === "/admin/onay") return adminPage(path, "Onay kuyruğu", await reviewPage(env, url));
+  if (path === "/admin/zincir") return adminPage(path, "Zincir yarışı", await chainsPage(env));
   if (path.startsWith("/admin/onay/") && request.method === "POST") {
     // Same origin forms only (the panel sits behind Cloudflare Access and Basic auth as well).
     if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });
@@ -1860,7 +1883,11 @@ export default {
     // iOS universal links: shared promo links (promovote.com/?v=slug) open the app when it is installed.
     // Only links with ?v= go to the app; the plain site and every other page stay on the web.
     if (url.pathname === "/.well-known/apple-app-site-association" || url.pathname === "/apple-app-site-association") {
-      const aasa = { applinks: { details: [{ appIDs: ["6WRT42YG28.com.miapera.promovote"], components: [{ "/": "/", "?": { v: "?*" }, comment: "Shared promo" }] }] } };
+      // Chain race invites (/z/<code>) open the app only once the race is on; the app screen for them ships in the
+      // build after 1.0.3 (z/[code].tsx), so the switch goes on with that build.
+      const comps = [{ "/": "/", "?": { v: "?*" }, comment: "Shared promo" }];
+      if (env.CHAINS_ON === "1") comps.push({ "/": "/z/*", comment: "Chain race invite" });
+      const aasa = { applinks: { details: [{ appIDs: ["6WRT42YG28.com.miapera.promovote"], components: comps }] } };
       return new Response(JSON.stringify(aasa), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     }
 
