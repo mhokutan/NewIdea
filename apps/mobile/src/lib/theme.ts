@@ -1,6 +1,6 @@
 // PromoVote colors, shared with the website (web/landing/public/styles.css). Light and dark themes
 // (founder request 2026-10-07): the app follows the phone setting, or the choice in Settings.
-// Brand (founder pick 2026-10-16, design/brand/renk-yonleri.html): black, white and one yellow. The app itself is
+// Brand colors B (founder 2026-12-08, docs/RENKLER.md): navy and white, yellow only as accent. Earlier: black, white, one yellow. The app itself is
 // monochrome, color comes from the videos. Yellow (`lime`, kept as the key name) only on the call button, story ring,
 // picks, progress and the logo. Generic buttons and selected states are black or white. No purple, no neon.
 // The video feed and the creator player always use the dark palette (D), because text sits on video.
@@ -11,35 +11,35 @@ export type Scheme = 'light' | 'dark';
 export type SchemePref = 'system' | Scheme;
 
 const DARK = {
-  bg: '#0a0a0a',
-  surface: '#1c1c1e',
-  surface2: '#2c2c2e',
-  line: 'rgba(255,255,255,0.12)',
-  text: '#f5f5f7',
-  text2: '#d1d1d6',
-  muted: '#98989d',
-  lime: '#ffd60a', // brand yellow fill (call button, story ring, progress); text on it is always ink
-  accent: '#ffd60a', // brand yellow used as text or icon color on the background
-  ink: '#1d1d1f',
-  pink: '#ff453a',
-  violet: '#ffd60a',
-  danger: '#ff6961',
+  bg: '#0B1B3A', // B: navy page
+  surface: '#132A55',
+  surface2: '#1A3566',
+  line: '#284777',
+  text: '#FFFFFF',
+  text2: '#DCE3EF',
+  muted: '#B6C2D9',
+  lime: '#FFD60A', // accent fill only (call win, story ring, tiers, picks); text on it is always ink
+  accent: '#FFD60A', // yellow as text or icon only on navy
+  ink: '#0B1B3A',
+  pink: '#FF8A80',
+  violet: '#FFD60A',
+  danger: '#FF8A80',
 };
 type Palette = typeof DARK;
 const LIGHT: Palette = {
-  bg: '#ffffff',
-  surface: '#f2f2f7',
-  surface2: '#e5e5ea',
-  line: 'rgba(0,0,0,0.1)',
-  text: '#0a0a0a',
-  text2: '#3a3a3c',
-  muted: '#6e6e73',
-  lime: '#ffd60a',
-  accent: '#7a5c00', // readable dark yellow on white (yellow text would fail contrast)
-  ink: '#1d1d1f',
-  pink: '#d70015',
-  violet: '#7a5c00',
-  danger: '#d70015',
+  bg: '#FFFFFF',
+  surface: '#F4F6FA',
+  surface2: '#E6ECF7',
+  line: '#DDE3EE',
+  text: '#0B1B3A',
+  text2: '#2A3A57',
+  muted: '#51607A',
+  lime: '#FFD60A',
+  accent: '#1D3B7A', // yellow text fails on white (1.4:1); navy instead
+  ink: '#0B1B3A',
+  pink: '#B42318',
+  violet: '#1D3B7A',
+  danger: '#B42318',
 };
 
 /** Fixed dark palette for screens drawn over video. */
