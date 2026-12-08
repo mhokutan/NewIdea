@@ -98,7 +98,7 @@ function ChainEntry() {
     <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${t('z_entry_p')}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
         <Text style={chainStyles.title}>{(state.name || t('z_entry')).toUpperCase()}</Text>
-        <Text style={chainStyles.sub}>{state.live !== null ? `${state.live.toLocaleString('en-US')} ${t('z_live_links').replace(/[, ]+$/, '')}` : t('z_entry_p')}</Text>
+        <Text style={chainStyles.sub}>{state.live !== null ? `${state.live.toLocaleString(lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : t('z_entry_p')}</Text>
       </View>
       <Icon name="chevrons" size={22} color="#FFD60A" />
     </Pressable>

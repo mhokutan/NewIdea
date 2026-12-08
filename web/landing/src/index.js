@@ -1479,7 +1479,7 @@ async function statusPage(env) {
 
 // Chain race (founder decisions 2026-12-08): totals, top chains, open cheat flags and the 14 day funnel from
 // GET /v1/admin/chains on the API (read only). Works before the race opens; before the migration it says so.
-const FUNNEL = [["chain_start", "Zincir kuruldu"], ["chain_invite", "Davet linki yapıldı"], ["chain_invite_share", "Davet paylaşıldı"], ["chain_join", "Davetle katıldı"], ["chain_request", "Katılma isteği"], ["chain_open", "Zincir ekranı açıldı"], ["chain_tree_view", "Dal ekranı açıldı"]];
+const FUNNEL = [["chain_start", "Zincir kuruldu"], ["chain_invite", "Davet linki yapıldı"], ["chain_invite_share", "Davet paylaşıldı"], ["chain_invite_open", "Davet linki açıldı"], ["chain_join", "Davetle katıldı"], ["chain_request", "Katılma isteği"], ["chain_open", "Zincir ekranı açıldı"], ["chain_tree_view", "Dal ekranı açıldı"]];
 const FLAG_TR = { fast_branch: "5 koltuk 10 dakikada doldu", same_device: "Aynı telefon zincirde ikinci kez", herd_calls: "Toplu tahmin (aynı saat, aynı tanıtım)" };
 async function chainsPage(env, url) {
   const r = await reviewApi(env, "GET", "/v1/admin/chains");

@@ -2,6 +2,7 @@
 import { getLocales } from 'expo-localization';
 
 const en = {
+  z_drop_line: "Your chain {name}: {n} live links. Calls today keep you live.", z_drop_start: "Chain race: invite 5 friends and grow a chain together.", z_names_shown: "Members of your chain see your display name and handle.", z_counting_starts: "Counting starts after 3 calls on 2 days. {n} joined so far.",
   // Chain race (Zincir Yarışı, direction 1, founder 2026-12-08)
   z_entry: "Chain race", z_entry_p: "Invite 5 friends. Which chain reaches 1,000 first?", z_rules: "Race rules",
   z_tab_chain: "Chain", z_tab_seats: "Seats", z_tab_branch: "Branch", z_tab_race: "Race", z_tab_climb: "Climb",
@@ -109,6 +110,7 @@ const en = {
 };
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
+  z_drop_line: "Tu cadena {name}: {n} eslabones activos. Tus predicciones de hoy te mantienen activo.", z_drop_start: "Carrera de cadenas: invita a 5 amigos y hagan crecer una cadena juntos.", z_names_shown: "Los miembros de tu cadena ven tu nombre visible y tu usuario.", z_counting_starts: "El conteo empieza tras 3 predicciones en 2 días. {n} se unieron hasta ahora.",
   z_entry: "Carrera de cadenas", z_entry_p: "Invita a 5 amigos. ¿Qué cadena llega primero a 1,000?", z_rules: "Reglas de la carrera",
   z_tab_chain: "Cadena", z_tab_seats: "Asientos", z_tab_branch: "Rama", z_tab_race: "Carrera", z_tab_climb: "Ascenso",
   z_live_links: "enlaces activos, ", z_to_mark: "{n} para llegar a {m}", z_million: "se alcanzó un millón", z_start: "Tu cadena empieza contigo. Ocupa un asiento para añadir el segundo enlace.",
@@ -214,6 +216,7 @@ const es: Partial<Record<Key, string>> = {
   loading: "Cargando",
 };
 const tr: Partial<Record<Key, string>> = {
+  z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
   z_entry: "Zincir yarışı", z_entry_p: "5 arkadaşını davet et. Hangi zincir önce 1,000'e ulaşacak?", z_rules: "Yarış kuralları",
   z_tab_chain: "Zincir", z_tab_seats: "Koltuklar", z_tab_branch: "Dal", z_tab_race: "Yarış", z_tab_climb: "Tırmanış",
   z_live_links: "canlı halka, ", z_to_mark: "{m} işaretine {n} kaldı", z_million: "bir milyona ulaşıldı", z_start: "Zincirin seninle başlar. İkinci halkayı eklemek için bir koltuğu doldur.",
@@ -321,6 +324,7 @@ const tr: Partial<Record<Key, string>> = {
 
 // Brazilian Portuguese (2026-11-17, translated from en with the es choices for game terms).
 const pt: Partial<Record<Key, string>> = {
+  z_drop_line: "Sua corrente {name}: {n} elos ativos. Seus palpites de hoje mantêm você ativo.", z_drop_start: "Corrida de correntes: convide 5 amigos e façam uma corrente crescer juntos.", z_names_shown: "Os membros da sua corrente veem seu nome de exibição e seu usuário.", z_counting_starts: "A contagem começa após 3 palpites em 2 dias. {n} entraram até agora.",
   z_entry: "Corrida de correntes", z_entry_p: "Convide 5 amigos. Qual corrente chega primeiro a 1,000?", z_rules: "Regras da corrida",
   z_tab_chain: "Corrente", z_tab_seats: "Vagas", z_tab_branch: "Ramo", z_tab_race: "Corrida", z_tab_climb: "Subida",
   z_live_links: "links ativos, ", z_to_mark: "{n} para a marca de {m}", z_million: "um milhão alcançado", z_start: "Sua corrente começa com você. Preencha uma vaga para adicionar o segundo link.",
@@ -477,6 +481,7 @@ const pt: Partial<Record<Key, string>> = {
 
 // German (2026-11-17, translated from en with the es choices for game terms).
 const de: Partial<Record<Key, string>> = {
+  z_drop_line: "Deine Kette {name}: {n} aktive Glieder. Tipps von heute halten dich aktiv.", z_drop_start: "Kettenrennen: Lade 5 Freunde ein und lasst gemeinsam eine Kette wachsen.", z_names_shown: "Mitglieder deiner Kette sehen deinen Anzeigenamen und Benutzernamen.", z_counting_starts: "Gezählt wird nach 3 Tipps an 2 Tagen. Bisher {n} beigetreten.",
   z_entry: "Ketten-Rennen", z_entry_p: "Lade 5 Freunde ein. Welche Kette erreicht zuerst 1,000?", z_rules: "Regeln des Rennens",
   z_tab_chain: "Kette", z_tab_seats: "Plätze", z_tab_branch: "Zweig", z_tab_race: "Rennen", z_tab_climb: "Aufstieg",
   z_live_links: "aktive Glieder, ", z_to_mark: "noch {n} bis zur Marke {m}", z_million: "eine Million erreicht", z_start: "Deine Kette beginnt mit dir. Besetze einen Platz, um das zweite Glied hinzuzufügen.",
@@ -639,6 +644,7 @@ const de: Partial<Record<Key, string>> = {
 
 // French (2026-11-17, translated from en with the es choices for game terms).
 const fr: Partial<Record<Key, string>> = {
+  z_drop_line: "Ta chaîne {name} : {n} maillons actifs. Tes pronostics du jour te gardent actif.", z_drop_start: "Course des chaînes : invite 5 amis et faites grandir une chaîne ensemble.", z_names_shown: "Les membres de ta chaîne voient ton nom affiché et ton identifiant.", z_counting_starts: "Le comptage commence après 3 pronostics sur 2 jours. {n} inscrits pour le moment.",
   z_entry: "Course des chaînes", z_entry_p: "Invite 5 amis. Quelle chaîne atteindra 1,000 en premier ?", z_rules: "Règles de la course",
   z_tab_chain: "Chaîne", z_tab_seats: "Places", z_tab_branch: "Branche", z_tab_race: "Course", z_tab_climb: "Ascension",
   z_live_links: "liens actifs, ", z_to_mark: "encore {n} pour atteindre {m}", z_million: "un million atteint", z_start: "Ta chaîne commence avec toi. Prends une place pour ajouter le deuxième lien.",

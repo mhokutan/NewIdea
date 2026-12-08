@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { lang, t } from '@/lib/i18n';
 import { getLocal, setLocal } from '@/lib/store';
 import { theme } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
@@ -113,7 +113,7 @@ export default function ChainScreen() {
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.white} /></Pressable>
         <Text style={s.brand}>PROMOVOTE</Text>
         {mode === 'offline' ? <Text style={s.offline}>{t('z_offline_t')}</Text> : null}
-        <Pressable onPress={() => WebBrowser.openBrowserAsync('https://promovote.com/zincir-kurallar').catch(() => Linking.openURL('https://promovote.com/zincir-kurallar'))} accessibilityRole="link" hitSlop={8} style={{ marginLeft: 'auto' }}><Text style={s.rules}>{t('z_rules')}</Text></Pressable>
+        <Pressable onPress={() => WebBrowser.openBrowserAsync('https://promovote.com/zincir-kurallar').catch(() => Linking.openURL('https://promovote.com/zincir-kurallar'))} accessibilityRole="link" style={{ marginLeft: 'auto', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4 }}><Text style={s.rules}>{t('z_rules')}</Text></Pressable>
       </View>
       {mode === 'offline' ? <Text style={[s.small, { paddingHorizontal: 16, opacity: 1 }]}>{t('z_offline_p').replace('{ago}', ago(cache.at))}</Text> : null}
       <ScrollView
@@ -130,7 +130,7 @@ export default function ChainScreen() {
           {TABS.map((k, i) => (
             <Pressable key={k} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: cur === i }} style={s.tab}>
               {cur === i ? <Svg width={26} height={10} style={s.mark}><Path d="M2 1l11 7 11-7" fill="none" stroke={Z.accent} strokeWidth={3.5} /></Svg> : null}
-              <Text style={[s.tabText, cur === i && { color: Z.white }]} numberOfLines={1} adjustsFontSizeToFit>{t(k).toUpperCase()}</Text>
+              <Text style={[s.tabText, cur === i && { color: Z.white }]} numberOfLines={1} adjustsFontSizeToFit>{t(k).toLocaleUpperCase(lang)}</Text>
             </Pressable>
           ))}
         </View>

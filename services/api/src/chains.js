@@ -23,6 +23,10 @@ export const TIERS = [100, 1000, 10000, 100000, 1000000];
 const COUNT_CALLS = 3, COUNT_DAYS = 2, ACCOUNT_DAYS = 3;
 export const HERD_LIMIT = 10;
 export const TREE_MAX = 500;
+// A member under a cheat check is shown to others as still waiting (no public shaming; expert review 2026-12-08).
+// Only the person themselves and the admin page see "review".
+const shownStatus = (status) => (status === "review" ? "pending" : status);
+
 export const LINKS_ALL = 40; // up to this many members every link is one member
 export const NEAR_MAX = 22;  // above it: my neighbourhood one to one, the rest summed up as the body
 // Season 1 (founder 2026-12-08, "Altısı da önerin gibi"): 90 days, the first chain to 1,000 live members wins.
@@ -36,7 +40,7 @@ export const SEASON = { id: "s1", days: 90, target: 1000 };
 // so the screen can draw small links of `unit` members each. The rows are chain members in chain order;
 // `branchIds` are the profile ids below me, nearest first.
 export function chainDrawing(rows, meId, branchIds = []) {
-  const st = (r) => (r.status === "counted" ? (r.live ? "live" : "fade") : r.status === "review" ? "fade" : "wait");
+  const st = (r) => (r.status === "counted" ? (r.live ? "live" : "fade") : "wait"); // "review" looks like waiting
   const link = (r) => (r.profile_id === meId ? { state: st(r), me: true } : { state: st(r) });
   if (rows.length <= LINKS_ALL) {
     const near = rows.map(link);
@@ -141,8 +145,9 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     if (!NAME_CLEAN(b.name)) return fail(c, 400, "reserved_name", "Chain names cannot use PromoVote, staff words or links.");
     if (await memberOf(db, v.profile.id)) return fail(c, 409, "already_in_chain", "You are already in a chain.");
     const id = crypto.randomUUID();
-    let flag = null;
-    if (typeof b.flagHandle === "string" && b.flagHandle) {
+    // A creator's own chain carries the creator as its flag (expert review 2026-12-08); scouts may name a creator.
+    let flag = v.profile.type === "creator" ? { id: v.profile.id } : null;
+    if (!flag && typeof b.flagHandle === "string" && b.flagHandle) {
       flag = await db.prepare("select id from profiles where handle = ? and type = 'creator' and status = 'active'").bind(b.flagHandle.toLowerCase()).first();
       if (!flag) return fail(c, 404, "flag_not_found", "That creator was not found.");
     }
@@ -194,6 +199,8 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     if (!r) return fail(c, 404, "not_found", "Invite not found.");
     const open = !r.used_by && !r.revoked_at && r.expires_at > iso(Date.now());
     const totals = await chainTotals(c.env.DB, r.chain_id);
+    // Funnel: was the invite link opened at all (once per code per day; no person, no IP).
+    try { await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values ('chain_invite_open', ?, ?)").bind(`i:${r.code}`, new Date().toISOString().slice(0, 10)).run(); } catch { /* table missing in tests */ }
     c.header("Cache-Control", "no-store");
     return c.json({ invite: { code: r.code, open, expiresAt: r.expires_at, chain: r.chain, inviter: r.inviter, inviterHandle: r.inviter_handle, live: totals?.live || 0 } });
   });
@@ -313,7 +320,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     return c.json({
       chain: { id: m.chain_id, name: m.chain_name, owner: m.owner_profile_id === v.profile.id, members: totals?.members || 0, counted: totals?.counted || 0, live, tier: tierOf(live), rank: rank?.rank || 1 },
       me: { status: m.status, live: !!m.live, memberNo: m.member_no, depth: m.depth, countsFrom: { calls: COUNT_CALLS, days: COUNT_DAYS } },
-      seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: p.status, live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
+      seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: shownStatus(p.status), live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
       branch: { members: branch?.members || 0, live: branch?.live || 0 },
       drawing: { ...chainDrawing(order.results, v.profile.id, nearQ.results.map((r) => r.id)), live, nextMark: tierOf(live).next },
       season: SEASON,
@@ -341,7 +348,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const truncated = results.length > TREE_MAX;
     const rows = results.slice(0, TREE_MAX);
     const handle = new Map([[v.profile.id, v.profile.handle], ...rows.map((r) => [r.id, r.handle])]);
-    const node = (r) => ({ id: r.handle, name: r.display_name, depth: r.d, status: r.status, live: !!r.live, memberNo: r.member_no, joinedAt: r.joined_at, lastCallAt: r.last_call_at });
+    const node = (r) => ({ id: r.handle, name: r.display_name, depth: r.d, status: shownStatus(r.status), live: !!r.live, memberNo: r.member_no, joinedAt: r.joined_at, lastCallAt: r.last_call_at });
     return c.json({
       root: { id: v.profile.handle, name: v.profile.display_name, depth: 0, status: m.status, live: !!m.live, memberNo: m.member_no },
       nodes: rows.map(node),

@@ -280,7 +280,7 @@ test("big chains: me and my branch one to one, the rest summed up as the body", 
   const rows = Array.from({ length: 1000 }, (_, i) => ({ profile_id: "p" + i, status: i < 700 ? "counted" : i < 990 ? "pending" : "review", live: i < 600 ? 1 : 0 }));
   const d = chainDrawing(rows, "p650", ["p651", "p995", "p999", "nope"]);
   assert.equal(d.members, 1000);
-  assert.deepEqual(d.near, [{ state: "fade", me: true }, { state: "fade" }, { state: "fade" }, { state: "fade" }]);
+  assert.deepEqual(d.near, [{ state: "fade", me: true }, { state: "fade" }, { state: "wait" }, { state: "wait" }], "review looks like waiting");
   assert.equal(d.you.index, 0);
   assert.equal(d.body.count, 996);
   assert.equal(d.body.live + d.body.wait + d.body.fade, 996);
@@ -360,4 +360,22 @@ test("the review account's chain never shows on the leaderboard", async () => {
   await w.call("ann", "POST", "/v1/chains", { name: "Real chain" });
   const lb = (await w.call(null, "GET", "/v1/chains/leaderboard")).body;
   assert.deepEqual(lb.chains.map((c) => c.name), ["Real chain"]);
+});
+
+test("expert review fixes: creator chain flag, review status hidden from others, invite open counted", async () => {
+  const w = world();
+  w.person("maker2", "creator");
+  assert.equal((await w.call("maker2", "POST", "/v1/chains", { name: "Studio chain" })).status, 201);
+  assert.equal((await w.call(null, "GET", "/v1/chains/leaderboard")).body.chains[0].flag, "maker2");
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Ann chain" });
+  w.person("bee");
+  const k = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
+  await w.call(null, "GET", `/v1/invites/${k}`);
+  assert.equal(w.rows("select count(*) n from app_events where name = 'chain_invite_open'")[0].n, 1);
+  await w.call("bee", "POST", `/v1/invites/${k}/accept`);
+  w.q("update chain_members set status = 'review' where profile_id = 'p-bee'");
+  const me = (await w.call("ann", "GET", "/v1/me/chain")).body;
+  assert.equal(me.seats.people[0].status, "pending");
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain/tree")).body.nodes[0].status, "pending");
 });
