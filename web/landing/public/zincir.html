@@ -58,7 +58,7 @@ nav.tabs button[aria-current="page"]::before{content:"";position:absolute;left:5
 .hero{position:relative}
 .hero svg.chain{position:absolute;inset:0;width:100%;height:100%}
 .score{position:absolute;left:16px;top:4px;right:40%}
-.score h1{font-size:30px}
+.score h1{font-size:30px;text-wrap:balance}
 .score .big{font-family:var(--disp);font-weight:900;font-size:132px;line-height:.82;margin:6px 0 0 -4px;transform-origin:left bottom}
 .score p{font-size:13px;color:var(--onmuted);font-weight:600;margin-top:4px}
 .score p b{color:#fff}
@@ -141,8 +141,9 @@ nav.tabs button[aria-current="page"]::before{content:"";position:absolute;left:5
 .rung.done .n{color:#fff}.rung:not(.done):not(.now) .n{color:var(--fadetext)}
 /* states */
 .state{flex:none;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;gap:12px}
-.state-art{flex:1;min-height:150px}
-#v-1 .hero.state-art{position:relative;height:auto}
+.state-art{flex:1;min-height:200px}
+#v-1 .hero.state-art{position:relative;height:auto;flex:1}
+.score .start{color:#fff;margin-top:8px;max-width:30ch}
 .state h1{font-size:46px}
 .state p{color:var(--onmuted);font-size:15px;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#fff;color:var(--page);font-weight:700;padding:10px 16px;border-radius:6px;font-size:14px;z-index:9;max-width:calc(100% - 32px)}
