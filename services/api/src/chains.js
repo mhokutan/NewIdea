@@ -76,7 +76,8 @@ async function seatsOf(db, profileId, nowMs = Date.now()) {
   const t = iso(nowMs), pendingSince = iso(nowMs - PENDING_DAYS * 864e5);
   const [invites, members] = await db.batch([
     db.prepare("select code, created_at, expires_at from chain_invites where inviter_profile_id = ? and used_by is null and revoked_at is null and expires_at > ? order by created_at").bind(profileId, t),
-    db.prepare(`select m.profile_id, p.handle, p.display_name, m.status, m.live, m.joined_at, m.counted_at from chain_members m join profiles p on p.id = m.profile_id
+    db.prepare(`select m.profile_id, p.handle, p.display_name, m.status, m.live, m.joined_at, m.counted_at, m.last_call_at,
+      (select count(*) from calls ca where ca.scout_profile_id = m.profile_id and ca.created_at >= m.joined_at) as calls from chain_members m join profiles p on p.id = m.profile_id
       where m.inviter_profile_id = ? and (m.status = 'counted' or m.joined_at > ?) order by m.joined_at`).bind(profileId, pendingSince),
   ]);
   const open = invites.results, people = members.results;
@@ -270,7 +271,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     return c.json({
       chain: { id: m.chain_id, name: m.chain_name, owner: m.owner_profile_id === v.profile.id, members: totals?.members || 0, counted: totals?.counted || 0, live, tier: tierOf(live), rank: rank?.rank || 1 },
       me: { status: m.status, live: !!m.live, memberNo: m.member_no, depth: m.depth, countsFrom: { calls: COUNT_CALLS, days: COUNT_DAYS } },
-      seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: p.status, live: !!p.live, joinedAt: p.joined_at })) },
+      seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: p.status, live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
       branch: { members: branch?.members || 0, live: branch?.live || 0 },
       links: linksOf(order.results, v.profile.id),
       lately: lately.results.map((r) => ({ handle: r.handle, name: r.name, kind: r.kind, at: r.at, via: r.via === v.profile.handle ? "you" : r.via })),
@@ -291,13 +292,13 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const { results } = await db.prepare(
       `with recursive t(id, parent, d) as (select profile_id, inviter_profile_id, 1 from chain_members where inviter_profile_id = ?1
          union all select m.profile_id, m.inviter_profile_id, t.d + 1 from chain_members m join t on m.inviter_profile_id = t.id where t.d < 50)
-       select t.id, t.parent, t.d, p.handle, p.display_name, m.status, m.live, m.member_no, m.joined_at
+       select t.id, t.parent, t.d, p.handle, p.display_name, m.status, m.live, m.member_no, m.joined_at, m.last_call_at
        from t join chain_members m on m.profile_id = t.id join profiles p on p.id = t.id order by t.d, m.joined_at limit ?2`,
     ).bind(v.profile.id, TREE_MAX + 1).all();
     const truncated = results.length > TREE_MAX;
     const rows = results.slice(0, TREE_MAX);
     const handle = new Map([[v.profile.id, v.profile.handle], ...rows.map((r) => [r.id, r.handle])]);
-    const node = (r) => ({ id: r.handle, name: r.display_name, depth: r.d, status: r.status, live: !!r.live, memberNo: r.member_no, joinedAt: r.joined_at });
+    const node = (r) => ({ id: r.handle, name: r.display_name, depth: r.d, status: r.status, live: !!r.live, memberNo: r.member_no, joinedAt: r.joined_at, lastCallAt: r.last_call_at });
     return c.json({
       root: { id: v.profile.handle, name: v.profile.display_name, depth: 0, status: m.status, live: !!m.live, memberNo: m.member_no },
       nodes: rows.map(node),

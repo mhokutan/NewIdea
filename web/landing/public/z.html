@@ -7,45 +7,60 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="A friend saved you a seat in their chain on PromoVote.">
 <link rel="icon" href="/favicon.svg">
+<!-- Chain race invite page, direction 1 "Scoreboard" (founder pick 2026-12-08). Colors B: docs/RENKLER.md.
+     Fonts: Big Shoulders Display and Instrument Sans, SIL Open Font License 1.1, in /fonts/zincir. -->
 <style>
-/* Colors B (docs/RENKLER.md). Plain first version: the look follows the design studio's direction later. */
-:root{--page:#0B1B3A;--surface:#FFFFFF;--text:#0B1B3A;--muted:#51607A;--onpage:#FFFFFF;--onpage-muted:#B6C2D9;--primary:#1D3B7A;--onprimary:#FFFFFF;--accent:#FFD60A;--onaccent:#0B1B3A;--line:#DDE3EE;--font:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif}
-@media (prefers-color-scheme:dark){:root{--surface:#132A55;--text:#FFFFFF;--muted:#B6C2D9;--primary:#FFFFFF;--onprimary:#0B1B3A;--line:#284777}}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--page);color:var(--onpage);font:15px/1.45 var(--font);display:flex;flex-direction:column;align-items:center}
-.wrap{width:100%;max-width:480px;padding:24px 16px 40px}
-.logo{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:28px}
+@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-900-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-ext-900-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-weight:400;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Instrument Sans";font-weight:600;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Instrument Sans";font-weight:700;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Instrument Sans";font-weight:400;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-weight:600;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-weight:700;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--page:#0B1B3A;--surface:#FFFFFF;--text:#0B1B3A;--muted:#51607A;--onmuted:#B6C2D9;--primary:#1D3B7A;--onprimary:#FFFFFF;--accent:#FFD60A;--line:#DDE3EE;
+  --disp:"Big Shoulders Display","Arial Narrow",sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--surface:#132A55;--text:#FFFFFF;--muted:#B6C2D9;--primary:#FFFFFF;--onprimary:#0B1B3A;--line:#284777;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:var(--surface);color:var(--text);font-family:var(--body);-webkit-font-smoothing:antialiased;display:flex;justify-content:center}
+.inv{width:100%;max-width:480px;padding:calc(18px + env(safe-area-inset-top)) 18px 28px;display:flex;flex-direction:column;gap:12px;min-height:100vh}
+.logo{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .logo svg{width:22px;height:22px}
-.card{background:var(--surface);color:var(--text);border-radius:18px;padding:28px 20px;text-align:center}
-.eyebrow{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-h1{font-size:26px;line-height:1.15;margin:0 0 10px;letter-spacing:-.02em}
-.live{display:inline-block;background:var(--accent);color:var(--onaccent);font-weight:800;border-radius:999px;padding:4px 12px;margin:4px 0 14px}
-p{margin:0 0 12px}
-.dim{color:var(--muted);font-size:14px}
-.btn{display:flex;align-items:center;justify-content:center;height:48px;border-radius:12px;background:var(--primary);color:var(--onprimary);font-weight:700;text-decoration:none;margin:10px 0}
-.btn.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
-.note{font-size:13px;color:var(--onpage-muted);text-align:center;margin-top:16px}
-.note a{color:var(--onpage)}
+.logo b{font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+.d{font-family:var(--disp);font-weight:800;text-transform:uppercase;line-height:.92;letter-spacing:.01em;overflow-wrap:anywhere}
+h1{font-size:46px}
+p{font-size:15px;color:var(--muted);line-height:1.45}
+.pass{position:relative;background:var(--page);color:#fff;padding:14px 16px;margin:6px -4px;transform:rotate(-2deg);-webkit-mask:radial-gradient(circle 10px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 10px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.pass small{font-size:12.5px;color:var(--onmuted);font-weight:600}
+.pass .row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:6px}
+.pass .row b{font-family:var(--disp);font-weight:900;font-size:34px;text-transform:uppercase;line-height:.9;overflow-wrap:anywhere}
+.pass .row .t{font-family:var(--disp);font-weight:900;font-size:44px;line-height:.85;color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;background:var(--primary);color:var(--onprimary);font-family:var(--disp);font-weight:800;font-size:22px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%)}
+.btn.alt{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--text);clip-path:none}
+.legal{font-size:12px;margin-top:auto}
+.legal a{color:var(--text)}
 [hidden]{display:none!important}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (max-width:340px){h1{font-size:38px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14l8-8 8 8M4 20l8-8 8 8" fill="none" stroke="#ffd60a" stroke-width="2.6" stroke-linejoin="miter"/></svg>PromoVote</div>
-  <main class="card" id="card" aria-live="polite">
-    <p class="eyebrow" id="eyebrow">Chain race</p>
-    <h1 id="title">Looking up your invite...</h1>
-    <span class="live" id="live" hidden></span>
-    <p class="dim" id="text"></p>
-    <div id="stores" hidden>
-      <a class="btn" id="ios" href="https://apps.apple.com/app/id6819894584">Get PromoVote on the App Store</a>
-      <a class="btn alt" id="android" href="https://play.google.com/store/apps/details?id=com.miapera.promovote">Get PromoVote on Google Play</a>
-      <p class="dim">Install the app, then open this link again on your phone to take the seat.</p>
-    </div>
-  </main>
-  <p class="note">18 and over. Free, no purchase needed. Official rules: <a href="/zincir-kurallar">promovote.com/zincir-kurallar</a></p>
-</div>
+<main class="inv" aria-live="polite">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.4" aria-hidden="true"><path d="M4 13l8-8 8 8" stroke="currentColor"/><path d="M4 20l8-8 8 8" stroke="#FFD60A"/></svg><b>PromoVote</b></div>
+  <h1 class="d" id="title">Looking up your invite</h1>
+  <div class="pass" id="pass" hidden><small id="pass-sub">Chain race, season one</small><div class="row"><b id="pass-chain"></b><span class="t" id="pass-h"></span></div></div>
+  <p id="text"></p>
+  <div id="stores" hidden style="display:grid;gap:10px">
+    <a class="btn" id="ios" href="https://apps.apple.com/app/id6819894584">Get PromoVote <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M3 3l7 6-7 6M13 3l7 6-7 6"/></svg></a>
+    <a class="btn alt" id="android" href="https://play.google.com/store/apps/details?id=com.miapera.promovote">Get it on Google Play</a>
+    <p style="font-size:13.5px">Install the app, then open this link again on your phone to take the seat.</p>
+  </div>
+  <p class="legal">18 and over. Free, no purchase needed. Official rules: <a href="/zincir-kurallar">promovote.com/zincir-kurallar</a></p>
+</main>
 <script src="/z.js"></script>
 </body>
 </html>

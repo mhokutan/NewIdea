@@ -1,7 +1,7 @@
 # PromoVote renk sistemi B (lacivert ve beyaz)
 
-Karar: sahip, 2026-12-08, seçenek "b". Lacivert ve beyaz ana renk. Sarı sadece vurgu: kazanma, kademe, 1. sıra, kurucu rozeti, logo.
-Durum: zincir yarışı ekranları B ile yazıldı (`web/landing/public/zincir.html`). Uygulama ve sitenin geri kalanı henüz eski renkte (siyah, beyaz, sarı). Geçiş ayrı dalda hazırlanır, canlıya ve mağazaya sahibin aynı gün "evet"i ile çıkar.
+Karar: sahip, 2026-12-08, seçenek "b". Lacivert ve beyaz ana renk. Sarı sadece vurgu: kazanma, kademe, 1. sıra, kurucu rozeti, logo ve "sen" işareti (zincirde kendi halkan, dalda kendi düğümün; sahip Yön 1'i seçince eklendi, 2026-12-08).
+Durum: zincir yarışı ekranları B ve tasarım Yön 1 "Skor Tabelası" ile yazıldı (`web/landing/public/zincir.html`, `zincir.js`, davet sayfası `z.html`). Uygulama ve sitenin geri kalanı henüz eski renkte (siyah, beyaz, sarı). Geçiş ayrı dalda hazırlanır, canlıya ve mağazaya sahibin aynı gün "evet"i ile çıkar.
 
 ## 1. Renkler (token)
 
@@ -27,7 +27,7 @@ Durum: zincir yarışı ekranları B ile yazıldı (`web/landing/public/zincir.h
 ## 2. Kurallar
 
 1. Sarı asla beyaz üstünde yazı olmaz (1,4:1, geçmez). Sarı ya dolgu olur (üstünde lacivert yazı), ya lacivert zemin üstünde yazı olur.
-2. Sarı ekran başına az olur: kazanma anı, ulaşılan kademe, 1. sıra, kurucu rozeti, logo. Genel düğmeler lacivert (açık) veya beyaz (koyu).
+2. Sarı ekran başına az olur: kazanma anı (imza anındaki halka dalgası), ulaşılan kademe, 1. sıra, kurucu rozeti, logo, "sen" işareti (kendi halkanın çerçevesi ve "you" yazısı, sadece lacivert zemin üstünde). Genel düğmeler lacivert (açık) veya beyaz (koyu).
 3. Yazı için en az 4,5:1. Aşağıdaki tüm çiftler ölçüldü ve geçiyor.
 4. Video üstündeki ekranlar (akış, oynatıcı) koyu kalır, yazı beyaz, arkada gölge.
 5. Mor ve neon yok. Gradyan yok (hikaye halkası düz sarı kalır).
@@ -56,25 +56,30 @@ Durum: zincir yarışı ekranları B ile yazıldı (`web/landing/public/zincir.h
 | Koyu | err #FF8A80 / surface | 6,2:1 |
 | YASAK | sarı #FFD60A / beyaz | 1,4:1 |
 
-## 4. Telefon boyu ekranlar (zincir yarışı, B)
+## 4. Telefon boyu ekranlar (zincir yarışı, Yön 1, örnek veri)
 
-Açık tema:
+390x844, açık tema (koltuk sayfası beyaz):
 
-| Zincirim | Dalım | Kademeler | Yarış | Davet |
+| Zincir | Koltuklar | Dal | Yarış | Kademeler |
 |---|---|---|---|---|
-| ![](zincir-onizleme/chain.png) | ![](zincir-onizleme/tree.png) | ![](zincir-onizleme/tiers.png) | ![](zincir-onizleme/race.png) | ![](zincir-onizleme/invite.png) |
+| ![](zincir-onizleme/y1-390-light-chain.png) | ![](zincir-onizleme/y1-390-light-seats.png) | ![](zincir-onizleme/y1-390-light-branch.png) | ![](zincir-onizleme/y1-390-light-race.png) | ![](zincir-onizleme/y1-390-light-climb.png) |
 
-Koyu tema:
+390x844, koyu tema:
 
-| Zincirim | Dalım | Kademeler | Yarış | Davet |
+| Zincir | Koltuklar | Dal | Yarış | Kademeler |
 |---|---|---|---|---|
-| ![](zincir-onizleme/chain-dark.png) | ![](zincir-onizleme/tree-dark.png) | ![](zincir-onizleme/tiers-dark.png) | ![](zincir-onizleme/race-dark.png) | ![](zincir-onizleme/invite-dark.png) |
+| ![](zincir-onizleme/y1-390-dark-chain.png) | ![](zincir-onizleme/y1-390-dark-seats.png) | ![](zincir-onizleme/y1-390-dark-branch.png) | ![](zincir-onizleme/y1-390-dark-race.png) | ![](zincir-onizleme/y1-390-dark-climb.png) |
+
+320x568 (küçük telefon): `zincir-onizleme/y1-320-light-*.png`. İmza anının sonu: `y1-imza-sonu.png`. Durumlar: `y1-durum-signin.png`, `y1-durum-none.png`, `y1-durum-error.png`, kısa zincir `y1-kucuk-zincir.png`. Davet sayfası: `z-open.png`, `z-gone.png`, `z-missing.png`.
+
+Yazı tipleri: Big Shoulders Display (başlık ve sayılar) ve Instrument Sans (gövde), ikisi de SIL Open Font License 1.1, `web/landing/public/fonts/zincir/` içinde lisans dosyalarıyla.
 
 ## 5. Simge önerileri ve mağaza taslağı (dosya, mağazaya yüklenmedi)
 
 * Öneri A: `design/brand/b/icon-a.svg` ve `icon-a-1024.png`. Lacivert kare, üstte beyaz, altta sarı ok. Bugünkü logonun aynısı, sadece zemin lacivert. Önerim bu: küçük boyda en net okunan.
+* Öneri C (Yön 1 dili): `design/brand/b/icon-c.svg` ve `icon-c-1024.png`. Lacivert kare, beyaz bir zincir halkası, içinde beyaz ve sarı çift ok. Zincir yarışıyla bağı en güçlü olan; ama halka marka ile kalıcı bağ kurar, yarış bir sezon özelliğiyse bu bağ fazla olabilir.
 * Öneri B: `design/brand/b/icon-b.svg` ve `icon-b-1024.png`. Beyaz zemin, lacivert daire, üstte sarı ok. Ana ekranda daha açık durur, ama küçük boyda ok küçülür.
-* Mağaza ekran görüntüsü taslağı: `design/brand/b/store-1-1290x2796.png` (iPhone 6,9 inç boyu, kaynak `store-1.html`). Başlık "Which chain reaches one million first?", altında zincir ekranı.
+* Mağaza ekran görüntüsü taslağı: `design/brand/b/store-1-1290x2796.png` (iPhone 6,9 inç boyu, kaynak `store-1.html`). Başlık "Which chain reaches one million first?" (Yön 1 yazı tipi), altında Yön 1 zincir ekranı.
 * Mağazada simge veya görsel değiştirmek sahibin ayrı kararı. Android uyarlanabilir simge (ön ve arka katman) seçimden sonra yapılır.
 
 ## 6. Geçiş listesi (dokunulacak yerler ve iş günü)

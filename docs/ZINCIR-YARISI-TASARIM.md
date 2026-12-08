@@ -238,3 +238,13 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
   * Testler: zincir 11 test, API toplam 25 test geçiyor.
 * Kalan: uygulama ekranları (tasarım yönü seçilince, 6 dil), uygulamanın cihaz kimliğini katılımda göndermesi, iOS evrensel bağlantı `/z/*` (uygulama bu yolu açabilince), admin sayfası, kurallar sayfası, migration numarası.
 * Sahibe sorular: (1) Sezon ödülü ömür boyu Pro mu, sadece rozet mi? Önerim: ilk sezon sadece rozet ve duvar. (2) Sezon hedefi 1.000 canlı üye ve 90 gün mü? Önerim evet. (3) Hangi ülkeler? Önerim: sadece ABD ile başla.
+
+### 2026-12-08 gece, ikinci blok (sahip Yön 1 "Skor Tabelası"nı seçti)
+* Bitti:
+  * Uç noktaları çizime göre: `/v1/me/chain` artık `links` (sıralı halka listesi, durum live, waiting, faded, review; 60 halkadan fazlasında her halka bir grup, `per` ve kendi halkan `me`), `lately` (dalında son 10 olay), `race` (öndeki ve arkadaki zincir, fark) ve koltuktaki kişilerin tahmin sayısı döndürüyor. Liderlik tablosu kulvar verisi veriyor (`finish`, `lane`, `gapAhead`). Dal ağacı düğümlerinde son tahmin zamanı var.
+  * Ekranlar Yön 1'e göre yeniden yazıldı (`zincir.html`, `zincir.js`): zincir çizimi gerçek veriden, bilet koltuklar, ağaç, kulvarlı yarış, kademe merdiveni, alt çubuk ve kaydırarak geçiş, imza anı (dalında biri sayılınca bir kez; hareket azaltmada animasyonsuz), boş, giriş yok, yükleniyor ve hata durumları. Küçük ekranda isimler sığmıyorsa yazılmıyor, dokununca altta çıkıyor.
+  * Davet sayfası `z.html` Yön 1 biçiminde (bilet).
+  * Yazı tipleri OFL 1.1, kendi sunucumuzda, lisans dosyalarıyla; `docs/GORSEL-KAYNAKLARI.md` kaydı.
+  * Simge önerisi C (zincir halkası ve çift ok), mağaza taslağı Yön 1 ile yenilendi. `docs/RENKLER.md`: sarıya "sen işareti" eklendi.
+  * Testler: API 27 test geçiyor. Ekranlar 390x844 ve 320x568, açık ve koyu temada yatay taşma ve konsol hatası olmadan denendi (Chromium).
+* Kalan: Tasarım Stüdyosu teslim notu gelince ölçü ve hareket ayarları, uygulama ekranları (React Native, 6 dil), cihaz kimliğinin katılımda gönderilmesi, `/z/*` evrensel bağlantı, admin sayfası, kurallar sayfası, migration numarası.
