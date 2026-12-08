@@ -33,3 +33,22 @@
 4. Nit: `ChainArt.tsx` "you" etiketine uygulamanın yazı tipini ver; yarışta "to 1,000" kesilmesin.
 
 1 ve 2 yapılırsa alan puanı 8 olur. Bu bir hukuk görüşü değildir.
+
+## Yeniden puan (2026-12-08 akşam)
+
+106e959 kontrol edildi.
+
+* Düzeltme 1 yapıldı ve doğru: `chains.js` `POST /v1/chains` içinde kuran kişi üreticiyse bayrak onun kendi profili oluyor, `flagHandle` gerekmiyor. Test var (`maker2` zinciri liderlikte `flag: "maker2"`).
+* Düzeltme 2 yapıldı: `ChainViews.tsx` yarış şeridinde `@handle` altı çizili bir bağlantı, dokununca `/creator/<handle>` açılıyor (sayfa var). İndirme düğmesi eklenmemiş, doğru. Küçük not: dokunma alanı yazı kadar, 44 pt değil.
+* Düzeltme 3 yapılmadı: davet sayfası hâlâ bayrağı söylemiyor. Sonraki küçük iş olarak kalsın.
+* Ek iyi: inceleme altındaki üye başkalarına "bekliyor" görünüyor, davet açılışı sayılıyor.
+
+| Başlık | Puan | Kanıt |
+|---|---|---|
+| Geri dönüş | 8 | Haftalık tahmin kuralı değişmedi, dönüş akışa çıkıyor. |
+| Oturum süresi | 8 | Sayılmak için tahmin gerekiyor, süre videolarda geçiyor. |
+| Özgünlük | 8 | Üretici zinciri artık gerçekten üreticinin bayrağını taşıyor. |
+| Marka ve görünüm güvenliği | 9 | Görünüm değişmedi, kendi çizimler ve OFL yazı tipleri. |
+| Alan puanım (üretici ekonomisi) | 8 | Bayrak kuruluyor ve üretici sayfasına götürüyor, üretici yarıştan görünürlük alıyor. |
+
+Sonuç: geçti. Bu bir hukuk görüşü değildir.

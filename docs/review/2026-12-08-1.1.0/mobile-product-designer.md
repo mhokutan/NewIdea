@@ -38,3 +38,19 @@ Okunan: brief, `ZINCIR-YARISI-TASARIM.md`, `RENKLER.md`, `theme.ts` (test/zincir
 4. `ChainViews.tsx` `finishText`: 320 genişlikte sadece sayıyı göster veya `width` değerini büyüt.
 5. `i18n.ts`: sayıları `fmt` ile dile göre yaz ("1.000", "1 000").
 6. `ChainArt.tsx`: SVG `fontWeight` kaldır, fontu telefonda doğrula; mağaza görselinde "one million" yerine sezon hedefi veya "efsane hedef" yazısı.
+
+## Yeniden puan (2026-12-08 akşam)
+
+106e959 kontrol edildi:
+* Yapıldı: tüm `toUpperCase()` yerine `toLocaleUpperCase(lang)` (ZİNCİR doğru). "Yarış kuralları" 44 pt kutu. Bilet alt satırları 2 satır. `fmt` dile göre sayı yazıyor. Mağaza görseli artık "1,000". Erken sezonda yarış katılanları gösteriyor, Drop sonu kartında zincir satırı var.
+* Eksik kaldı: i18n metinlerinde sabit "1,000" (TR "1,000'E İLK ULAŞAN", DE, FR, ES, PT) şerit sayısı "1.000" iken başlıkta virgül. `finishText` 320 genişlikte hâlâ kesilebilir. SVG `fontWeight` duruyor.
+
+| Ölçüt | Puan | Kanıt |
+|---|---|---|
+| Elde tutma | 8 | Drop sonu zincir satırı her gün dönme sebebini akışa bağlıyor. |
+| Oturum süresi | 8 | Erken sezonda boş yarış yerine katılan sayıları ve üretici bağlantısı keşfi uzatıyor. |
+| Özgünlük | 9 | Skor tabelası ve bilet dili değişmedi, hâlâ benzersiz. |
+| Marka ve görünüm güvenliği | 8 | Genel öğeler, kopya marka yok; mağaza metni artık doğru hedefi söylüyor. |
+| Kendi alanım (UX ve erişilebilirlik) | 8 | Üç ana sorun (büyük harf, 44 altı bağlantı, kesilen bilet metni) çözüldü. |
+
+Sonuç: geçti. Sonraki küçük iş: i18n içindeki "1,000" yerine `{m}` koyup `fmt` ile doldurmak.

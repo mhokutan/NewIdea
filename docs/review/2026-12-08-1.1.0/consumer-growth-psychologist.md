@@ -30,3 +30,21 @@
 3. Dal ağacında solan arkadaş için dürtme düğmesi veya bildirim eklenmesin; bunu `docs/ZINCIR-YARISI-TASARIM.md` içine kural olarak yaz.
 
 1 ve 2 yapılırsa Geri dönüş 8 ve alan puanı 8 olur. Bu bir hukuk görüşü değildir.
+
+## Yeniden puan (2026-12-08 akşam)
+
+106e959 kontrol edildi.
+
+* Düzeltme 1 yapıldı: Today's Drop bitiş kartında `ChainLine` var (`index.tsx`). Sadece kişinin kendi zinciri ve canlı halka sayısı, arkadaş adı yok, 44 pt, dokununca `/chain`, yarış kapalıyken gizli. Zincirde olmayana "5 arkadaşını davet et" satırı çıkıyor. Satır "2 gün sonra solar" demiyor ama "bugünkü tahminlerin seni canlı tutar" diyor; yeterli.
+* Düzeltme 2 doğru yapıldı: `chains.js` içinde `shownStatus` koltuk ve ağaç cevabında `review` durumunu başkalarına `pending` gönderiyor, çizimde de bekliyor gibi görünüyor. Test eklendi.
+* Düzeltme 3 (dürtme yok kuralı) tasarım belgesine yazılmamış. Puanı düşürmüyor ama yazılması iyi olur.
+
+| Başlık | Puan | Kanıt |
+|---|---|---|
+| Geri dönüş | 8 | Her gün biten drop kartı artık zinciri hatırlatıyor. |
+| Oturum süresi | 8 | Satır tahmine yönlendiriyor, zaman akışta kalıyor. |
+| Özgünlük | 8 | Solan ve dönen halka, koltuk bileti ve ağaç değişmedi. |
+| Marka ve görünüm güvenliği | 9 | Kendi çift ok simgesi ve renkleri, başka markaya benzemiyor. |
+| Alan puanım (büyüme etiği) | 8 | İnceleme durumu artık başkalarına gösterilmiyor, damgalama riski kalktı. |
+
+Sonuç: geçti. Bu bir hukuk görüşü değildir.

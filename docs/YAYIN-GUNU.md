@@ -51,6 +51,7 @@ Fikir: mağaza onayını beklemeden canlıda göç 0040, API ve web zincir sayfa
 
 > **KUTU HAZIR (2026-12-08):** Mac mini test kutusu son halinde ve tek başına anlaşılır: `docs/prompts/mac-test-zincir-renk-b.md` (dal `test/zincir-renk-b`). Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır; bağlanamazsa durur.
 > **Eski karar (2026-12-08, sonra değişti):** Sezon 1, 21 Aralık 2026 Pazartesi başlayacaktı; yeni karar: yayın günü başlar. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
+> **Durum (Sal 8 Ara akşam):** kod bitti, bağımsız inceleme ve uzman puanı GEÇTİ, testler yeşil. **GÖNDERİME HAZIR için kalan tek şart: Mac mini testi GEÇTİ.** Gönderimden önce canlıya alınması gerekenler: kurallar sayfası ve güncellenen gizlilik sayfası (sahibin evet'i).
 > **Kayma işareti:** şu an yok.
 
 # Tek build planı: PromoVote 1.1.0 (yazıldı 2026-12-08, New York saati)
@@ -98,7 +99,7 @@ Sahip kararı (2026-12-08, "tek build yapalim"): 1.0.3 ayrı gönderilmez. 1.0.3
 ## Bağımsız inceleme sonucu (2026-12-08)
 * Kod (cto-architect): ilk puan 5/10. Düzeltildi: aynı anda kabul edilen davetle fazla üye, koltuk sınırının aşılması, cihaz kimliği olmadan katılma, katılma isteği yolunda hile kontrolleri, saatlik işin her satırı yeniden yazması (D1 yazma sınırı), zincir sahibi hesabını silince zincirin silinmesi, büyük zincirlerde dürüst toplu tahminlerin bayraklanması, zaman dizini, özyineleme sınırları, inceleme hesabının zincirinin sıralamada görünmesi. Testler: API 32.
 * Apple ve Google riski (trust-safety-legal): ilk puan 5/10, 1, 2, 3 ve 5. maddeler düzelince 8/10 bekleniyor. Düzeltildi: kurallar uygulama içi tarayıcıda, "Apple ve Google sponsor değil" cümlesi uygulamada, kurallarda kesin tarih (21 Aralık 2026 ile 21 Mart 2027) ve 1.1.0, sayfadaki "Draft" yazısı kaldırıldı, küfür filtresi, sürüm notunda yarış tarihiyle, ekran görüntüsü sırası. Kalan: kurallar sayfasının gönderimden önce canlıya alınması (sahibin evet'i), App Privacy güncellemesi (sahip App Store Connect'te).
-* Uzman ekibi puanı (her rol en az 8, CLAUDE.md kuralı): Mac mini testinden sonra.
+* **Uzman ekibi puanı: GEÇTİ (2026-12-08 akşam).** Altı rol, her başlıkta 8 ve üstü (ilk turda beşi kendi alanında 7 verdi; düzeltmeler 106e959, yeniden puan raporların sonunda: `docs/review/2026-12-08-1.1.0/`). İsteğe bağlı kalanlar (engel değil): davet sayfasında zincirin bayrağı, tasarım notuna "dürtme yok" kuralı.
 
 ## Bağımsız incelemenin bakacağı ret riskleri
 * **2.1 ve takip izni (ATT):** reklam kimliği ya da takip SDK'sı yok; ATT penceresi gerekmez. App Privacy'de "tracking: no" kalmalı.

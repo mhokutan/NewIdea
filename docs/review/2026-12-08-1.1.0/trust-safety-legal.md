@@ -29,3 +29,21 @@
 4. `services/api/src/chains.js` ve `apps/mobile/src/app/chain.tsx`: "Zincirden ayrıl" (`DELETE /v1/me/chain`, alt dal davet edenin yerine bağlanır). Zaman yoksa kurallara "ayrılmak için support@promovote.com" yaz.
 
 1 ve 2 yapılınca puanım 8 olur.
+
+## Yeniden puan (2026-12-08 akşam)
+
+106e959 kontrol edildi:
+* Gizlilik politikasına "Chain race" bölümü eklendi: zincir verisi, kimin neyi gördüğü, cihaz kimliğinin tek yönlü kodu hesaba bağlı tutuluyor, üyelik ya da hesapla siliniyor. 57. satırdaki cümle düzeltildi: giriş yapınca cihaz kimliği hesaba bağlı sayılıyor. Beyan ile metin artık uyumlu.
+* Katılma ekranında `z_names_shown` satırı 6 dilde var; kurallarda "Who sees what" bölümü var.
+* Kurucu hesapların zincirleri yarışabilir ama sezonu kazanamaz; kurallarda yazıyor.
+* Ayrılmak için support@promovote.com yazıyor (kod ile çıkış sonraya kaldı, kabul edilebilir).
+* İnceleme altındaki üye başkalarına "bekliyor" görünüyor; teşhir yok, iyi.
+
+Puanlar:
+* Tutunma: 8. Koltuk, canlı kalma ve bitiş kartındaki zincir satırı her gün dönüş sebebi.
+* Oturum süresi: 8. Sekmeler ve "Lately" kısa, sık ziyaret getiriyor.
+* Özgünlük: 8. Tahmin oyununa bağlı zincir yarışı kopya değil.
+* Marka ve görünüm güvenliği: 8. Kendi çizim ve renkler, genel ad.
+* Güven, güvenlik ve hukuk: 8. Gizlilik çelişkisi kapandı, ad paylaşımı haber veriliyor, kurucu zincirleri adil.
+
+Sonuç: geçti. Kalan iş: kurallar ve gizlilik sayfası gönderimden önce canlıya çıkmalı, App Privacy'de Device ID "linked: evet" seçilmeli.
