@@ -31,6 +31,8 @@ function world(on = true) {
   const env = { DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test", CHAINS_ON: on ? "1" : undefined, ADMIN_API_TOKEN: "admin-token-123" };
   const call = async (who, method, path, body, extra = {}) => {
     const headers = { "content-type": "application/json", ...extra };
+    // The app always sends its install id when taking a seat or asking for one; give each test person their own.
+    if (who && method === "POST" && /\/(accept|requests)$/.test(path) && !(body && "deviceId" in body)) body = { ...(body || {}), deviceId: Buffer.from(who).toString("hex").padEnd(20, "0") };
     if (who) headers.cookie = await cookieFor("tok-" + who);
     const r = await worker.fetch(new Request("https://api.test" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env, { waitUntil() {}, passThroughOnException() {} });
     return { status: r.status, body: await r.json().catch(() => ({})) };
@@ -207,7 +209,7 @@ test("same device twice in one chain: newcomer to review, raw id never stored", 
   const k = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
   assert.equal((await w.call("bee", "POST", `/v1/invites/${k}/accept`, { deviceId: dev })).status, 201);
   assert.equal(w.rows("select status from chain_members where profile_id = 'p-bee'")[0].status, "review");
-  assert.match(w.rows("select reason from chain_flags")[0].reason, /^same_device:/);
+  assert.equal(w.rows("select reason, profile_id from chain_flags")[0].reason, "same_device");
   assert.equal(w.rows(`select count(*) n from chain_members where device_hash like '%${dev}%'`)[0].n, 0);
   w.person("cat");
   const k2 = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
@@ -293,6 +295,7 @@ test("chain names: no staff words or links; reports and the moderator rename", a
   w.person("ann");
   assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "PromoVote Official" })).status, 400);
   assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "go to win.com" })).status, 400);
+  assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "F u c k ers" })).status, 400);
   assert.equal((await w.call("ann", "POST", "/v1/chains", { name: "Rude Name" })).status, 201);
   const id = w.rows("select id from chains")[0].id;
   w.person("bob");
@@ -315,4 +318,46 @@ test("switch off: the review account still sees the race, nobody else does", asy
   assert.equal((await w.call("rev", "POST", "/v1/chains", { name: "Review chain" })).status, 201);
   assert.equal((await w.call("rev", "GET", "/v1/me/chain")).body.chain.name, "Review chain");
   assert.equal((await w.call("rev", "GET", "/v1/chains/leaderboard")).status, 200);
+});
+
+test("join request: the requester's device hash is kept and checked when the owner accepts", async () => {
+  const w = world();
+  const dev = "abcdefabcdef0123456789";
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Door", deviceId: dev });
+  const id = w.rows("select id from chains")[0].id;
+  w.person("zed");
+  await w.call("zed", "POST", `/v1/chains/${id}/requests`, { deviceId: dev });
+  const reqId = w.rows("select id from chain_requests")[0].id;
+  assert.equal((await w.call("ann", "POST", `/v1/chains/requests/${reqId}/accept`)).status, 200);
+  assert.equal(w.rows("select status from chain_members where profile_id = 'p-zed'")[0].status, "review");
+});
+
+test("seat guards: no device id, no seat; parallel accepts never add a 6th person; owner leaving hands the chain on", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Guard" });
+  w.person("bee"); w.person("cat");
+  const k = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
+  assert.equal((await w.call("bee", "POST", `/v1/invites/${k}/accept`, { deviceId: "x" })).status, 400, "device id required");
+  const [a, b] = await Promise.all([w.call("bee", "POST", `/v1/invites/${k}/accept`), w.call("cat", "POST", `/v1/invites/${k}/accept`)]);
+  assert.equal([a.status, b.status].filter((x) => x === 201).length, 1, "exactly one wins");
+  assert.equal(w.rows("select count(*) n from chain_members")[0].n, 2, "one invite, one new member");
+  // owner deletes the account: chain stays, first counted member becomes the owner
+  w.q("update chain_members set status = 'counted', counted_at = '2026-12-01T00:00:00.000Z', member_no = 1 where profile_id in ('p-bee', 'p-cat')");
+  w.q("pragma foreign_keys = on");
+  w.q("delete from profiles where id = 'p-ann'");
+  assert.equal(w.rows("select count(*) n from chains")[0].n, 1, "chain not deleted");
+  await countChains(w.env);
+  assert.ok(["p-bee", "p-cat"].includes(w.rows("select owner_profile_id o from chains")[0].o));
+});
+
+test("the review account's chain never shows on the leaderboard", async () => {
+  const w = world();
+  w.env.REVIEW_EMAIL = "rev@x.test";
+  w.person("rev"); w.person("ann");
+  await w.call("rev", "POST", "/v1/chains", { name: "Review chain" });
+  await w.call("ann", "POST", "/v1/chains", { name: "Real chain" });
+  const lb = (await w.call(null, "GET", "/v1/chains/leaderboard")).body;
+  assert.deepEqual(lb.chains.map((c) => c.name), ["Real chain"]);
 });

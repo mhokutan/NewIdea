@@ -42,7 +42,7 @@ export default function ChainScreen() {
   const [data, setData] = useState<MyChain | null>(cache.data);
   const [tree, setTree] = useState<ChainTree | null>(cache.tree);
   const [board, setBoard] = useState<ChainBoard | null>(cache.board);
-  const [cur, setCur] = useState(Number(params.v) || 0);
+  const [cur, setCur] = useState(Math.min(4, Math.max(0, Number(params.v) || 0)));
   const [play, setPlay] = useState(false);
   const [name, setName] = useState('');
   const pager = useRef<ScrollView>(null);
@@ -65,7 +65,8 @@ export default function ChainScreen() {
       api.event('chain_open');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setMode('closed');
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return setMode('signin');
+      if (e instanceof ApiError && (e.status === 401 || e.code === 'onboarding_required')) return setMode('signin');
+      if (e instanceof ApiError && e.status === 403) return setMode('closed');
       const net = await Network.getNetworkStateAsync().catch(() => null);
       setMode(net && net.isInternetReachable === false && cache.data ? 'offline' : 'error');
     }
