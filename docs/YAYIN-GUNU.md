@@ -1,0 +1,43 @@
+# Yayın günü: yeni görünüm ve zincir yarışı (hazırlık, 2026-12-08)
+
+Sahip kararı (2026-12-08, CEO sohbeti: "b"): canlı promovote.com'a yeni görünüm (lacivert ve beyaz, simge B, yeni ana sayfa, zincir sayfaları) **uygulamanın yeni build'i mağazada yayına girdiği gün** dağıtılır. O güne kadar canlı siteye dağıtım yok. Her adım o günkü evet'le; bu belge sadece hazırlık.
+
+## Aynı gün sırası
+
+1. **Build** (önceden, sahibin "build al" demesiyle): dal `test/zincir-renk-b` ana dala birleşir, Mac mini kutusu (`docs/prompts/mac-test-zincir-renk-b.md`) GEÇTİ, uzman incelemesi 8 üstü; sonra `[build ios]` ve `[build android]`. Mağaza metinleri ve ekran görüntüleri B ile (`design/brand/b/magaza/`) aynı gönderimde.
+2. **Mağaza onayı:** Apple ve Google onaylar; yayın "elle yayınla" seçeneğiyle bekletilir, böylece gün bizim elimizde.
+3. **Yayın günü sabahı (New York):**
+   1. Uygulamayı iki mağazada yayınla (sahip).
+   2. API: `0040_chains.sql` göçünü uygula (`npx wrangler d1 migrations apply promovote-db --remote`), sonra API'yi dağıt. `CHAINS_ON` henüz **kapalı** kalır.
+   3. Site: aşağıdaki kontrol listesiyle promovote-landing dağıtımı (`CHAINS_ON` kapalı).
+   4. Kontrol (aşağıda, 15 dakika).
+4. **Yarışın açılışı:** sahip kararı "yayından sonraki ilk Pazartesi". O gün ayrı bir evet ile API'de ve sitede `CHAINS_ON=1` (Worker değişkeni, dashboard'da; kod dağıtımı gerekmez). Açılışta `/z/*` iPhone bağlantıları da etkinleşir.
+
+## Site dağıtımı kontrol listesi
+
+**Neler değişir (promovote-landing):**
+* Renk ve logo: ana sayfa ve akış (`index.html`), Explore, Duel, creator sayfaları (`/@handle`), hakkında sayfası, ortak stiller (`styles.css`, `feed.css`, `explore.css`, `profile.css`, `duel.css`). İçerik, metin, bağlantılar ve bekleme listesi formu değişmez.
+* Favicon, paylaşım görseli (`og.png`), admin simgeleri: B.
+* Yeni ama kapalı: `/zincir`, `/z/<kod>`, `/zincir-kurallar` (Worker `CHAINS_ON` yokken 404). Admin'de yeni sayfa `/admin/zincir` (sadece okuma).
+* Değişmeyen: admin sayfalarının görünümü, ofis, X ve diğer zamanlanmış işler, ziyaret sayacı kodu.
+
+**Dağıtımdan önce:**
+1. `npx wrangler deployments list` ile canlı sürüm numarasını yaz (geri alma için).
+2. Canlı commit'ten bir worktree aç, bizim dalı **üstüne birleştir** (başka oturumların haftalık tanıtımları ve diğer işleri kaybolmasın; CLAUDE.md kuralı).
+3. `python3 web/landing/build.py` çalıştır (içerik son hali, renkler B).
+4. `node --test web/landing/tests/zincir.test.mjs` ve diğer landing testleri geçsin.
+5. Gizli anahtarlar: `CHAINS_ON` canlıda **yok** (ya da "0") olduğunu kontrol et.
+
+**Dağıtım:** `cd web/landing && npx wrangler deploy`.
+
+**Dağıtımdan sonra (15 dakika):**
+1. Ana sayfa, `/explore`, `/duel`, `/@haulingempire`: açılıyor, lacivert, logo B. `/zincir` ve `/z/TEST1234` 404.
+2. **Ziyaret sayacı:** sayfa kaynağında `<script src="/v.js" defer>` var; tarayıcıdan bir ziyarette `POST /api/v` 204 dönüyor; D1 `promovote-waitlist` `visits` tablosuna 10 dakika içinde bir satır geliyor (D1 aracıyla okuma, yazma yok). Gelmezse **hemen geri al** ve sahibe yaz.
+3. `/.well-known/apple-app-site-association` eski hali (`/z/*` yok).
+4. Admin girişi ve `/admin/zincir` açılıyor ("Yarış kapalı").
+
+**Geri alma:** `npx wrangler rollback <dağıtımdan önceki sürüm>` (bir dakika). API için de aynı. Göç geri alma dosyası `services/api/rollback/0040_chains.down.sql` sadece sahibin evet'iyle ve tablolar boşken.
+
+## 5 Aralık'taki "sayaç durdu" konusu
+
+İnceleme (`docs/visitors-counters-2026-12-07.md`): kodda hata bulunmadı. Son satır 5 Aralık 15:43 UTC idi; bu sitede birkaç gün kayıtsız aralık normal (20 ile 25 Kasım arasında da hiç kayıt yoktu, en yoğun gün 6 ziyaretçi). Yerel denemede `/api/v` satır yazıyor, sayaç kodu o tarihten beri değişmedi. Bu yüzden "düzeltme" değil **kanıt** gerekiyor: Mac mini kutusunun 7. maddesi (Safari'den bir ziyaret, bir satır) ve yayın günündeki 2. kontrol bunu kanıtlar. Hâlâ satır gelmezse sebep aranır ve dağıtım geri alınır.
