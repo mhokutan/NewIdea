@@ -301,10 +301,29 @@ function EndCard({ height, calls, size, guest, onMore, onExplore }: {
         {remind === 'offer' ? <Button onDark label={t('remind_me')} onPress={() => turnOnReminder().then((ok) => { setRemind(ok ? 'on' : 'denied'); if (ok) api.event('reminder_on'); })} /> : null}
         {remind === 'on' ? <Text style={styles.endText}>{t('remind_on')}</Text> : null}
         {remind === 'denied' ? <Text style={styles.endText}>{t('remind_denied')}</Text> : null}
+        {!guest ? <ChainLine /> : null}
         <Button onDark label={t('keep_watching')} ghost={guest || remind === 'offer'} onPress={onMore} />
         <Button onDark label={t('tab_explore')} ghost onPress={onExplore} />
       </View>
     </View>
+  );
+}
+
+// Chain race line on the drop end card (expert review 2026-12-08): only the viewer's own state, never a friend's
+// name. Hidden while the race is off (the API answers 404).
+function ChainLine() {
+  const [txt, setTxt] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.myChain().then((r) => { if (alive) setTxt(r.chain ? t('z_drop_line').replace('{name}', r.chain.name).replace('{n}', r.chain.live.toLocaleString(lang)) : t('z_drop_start')); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  if (!txt) return null;
+  return (
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.8 }]}>
+      <Icon name="chevrons" size={18} color={D.lime} />
+      <Text style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' }}>{txt}</Text>
+    </Pressable>
   );
 }
 

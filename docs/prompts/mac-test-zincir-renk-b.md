@@ -54,7 +54,8 @@ on Android, as in the 2026-11-16 test.
 4. **Invite:** start a chain, make an invite (share sheet opens), take it as the second scout with
    `xcrun simctl openurl booted "promovote://z/<code>"` (Android: `adb shell am start -a android.intent.action.VIEW -d "promovote://z/<code>"`).
 5. **Five screens** (Chain, Seats, Branch, Race, Climb): swipe and tab bar, nothing cut off on iPhone SE, fonts are
-   Big Shoulders Display and Instrument Sans. Branch: tap a person, the name and state show below. Race: tap another
+   Big Shoulders Display and Instrument Sans. Check that the names inside the drawings (Branch tree labels, "you" on the
+   chain) use Instrument Sans, not a serif fallback (react-native-svg and expo-font; expert review 2026-12-08). Branch: tap a person, the name and state show below. Race: tap another
    chain, the report sheet opens. "Race rules" opens inside the app.
 6. **Signature moment:** give the invited scout 3 calls on 2 days in the local database, run the hourly job
    (`curl "http://localhost:8787/__scheduled?cron=7+*+*+*+*"`), reopen the chain screen: one link spins in and the
@@ -62,7 +63,8 @@ on Android, as in the 2026-11-16 test.
 7. **States:** stop the local API (error with "Try again"); turn the network off after one good load (offline view);
    a scout without a chain (start box).
 8. **Languages:** German, French, Portuguese (Brazil), Turkish, Spanish on the chain screens and the main tabs. No
-   English left, nothing cut off. Note any wording that sounds wrong (the chain texts were translated by a model).
+   English left, nothing cut off. Turkish titles show "ZİNCİR" (dotted İ), numbers use the language's style (1.000 in
+   Turkish and German). Note any wording that sounds wrong (the chain texts were translated by a model).
 9. **Store screenshots (only if 1 to 8 pass):** iPhone 6.9 inch simulator (iPhone Pro Max), 6 languages, in this
    order: Feed, Duel, Explore, a creator page, Chain, Race. App screen only, no device frame. Put them in
    `store/assets/1.1.0/<lang>/`.

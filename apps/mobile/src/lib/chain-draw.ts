@@ -148,6 +148,6 @@ export function treeLayout(t: TreeIn, W: number, H: number, maxDepth = 3, maxNod
 export const TIERS = [100, 1000, 10000, 100000, 1000000];
 export const tierOf = (live: number) => ({ reached: TIERS.filter((t) => live >= t).pop() || 0, next: TIERS.find((t) => live < t) || null });
 // Short form for small numbers in a row (640K, 1.2M); the big counter keeps every digit.
-export const short = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}K` : n.toLocaleString('en-US'));
+export const short = (n: number, locale = 'en-US') => (n >= 1e6 ? `${+(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}K` : n.toLocaleString(locale));
 // Big counter size: 132, smaller as the number gets longer (studio handoff section 2).
 export const bigSize = (text: string, W: number, H: number) => Math.round(Math.min(H < 600 ? 84 : W <= 340 ? 104 : 132, (W * 0.56) / (text.length * 0.47)));

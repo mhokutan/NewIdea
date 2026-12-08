@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, type ChainInvite } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { lang, t } from '@/lib/i18n';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT } from '@/ui/chain/ChainViews';
@@ -39,19 +39,20 @@ export default function InviteScreen() {
     <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
       <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
       {inv === undefined ? <ActivityIndicator color={Z.page} style={{ marginTop: 40 }} /> : !inv ? (
-        <><Text style={s.h1}>{t('z_inv_missing').toUpperCase()}</Text></>
+        <><Text style={s.h1}>{t('z_inv_missing').toLocaleUpperCase(lang)}</Text></>
       ) : !inv.open ? (
-        <><Text style={s.h1}>{fill(t('z_inv_gone'), { chain: inv.chain }).toUpperCase()}</Text><Text style={s.p}>{t('z_inv_gone_p')}</Text></>
+        <><Text style={s.h1}>{fill(t('z_inv_gone'), { chain: inv.chain }).toLocaleUpperCase(lang)}</Text><Text style={s.p}>{t('z_inv_gone_p')}</Text></>
       ) : (
         <>
-          <Text style={s.h1}>{fill(t('z_inv_t'), { name: inv.inviter }).toUpperCase()}</Text>
+          <Text style={s.h1}>{fill(t('z_inv_t'), { name: inv.inviter }).toLocaleUpperCase(lang)}</Text>
           <View style={s.pass} accessible accessibilityLabel={`${inv.chain}, ${fill(t('z_hours_left'), { n: h })}`}>
             <Text style={s.passSub}>{t('z_inv_seat')}</Text>
-            <View style={s.passRow}><Text style={s.passChain} numberOfLines={2}>{inv.chain.toUpperCase()}</Text><Text style={s.passH}>{fill(t('z_hours_left'), { n: h })}</Text></View>
+            <View style={s.passRow}><Text style={s.passChain} numberOfLines={2}>{inv.chain.toLocaleUpperCase(lang)}</Text><Text style={s.passH}>{fill(t('z_hours_left'), { n: h })}</Text></View>
             <View style={[s.notch, { left: -10 }]} /><View style={[s.notch, { right: -10 }]} />
           </View>
-          <Text style={s.p}>{fill(t('z_inv_p'), { n: inv.live.toLocaleString('en-US') })}</Text>
+          <Text style={s.p}>{fill(t('z_inv_p'), { n: inv.live.toLocaleString(lang) })}</Text>
           {busy ? <ActivityIndicator color={Z.page} /> : <ArrowButton label={t('z_inv_take')} onPress={take} light />}
+          <Text style={[s.p, { fontSize: 13 }]}>{t('z_names_shown')}</Text>
         </>
       )}
       {msg ? <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
