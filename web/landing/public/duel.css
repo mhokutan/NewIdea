@@ -13,12 +13,12 @@
 .dvideo { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
 .dmute { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(10, 10, 15, .55); color: #fff; cursor: pointer; backdrop-filter: blur(6px); }
 .dmute svg { width: 20px; height: 20px; fill: currentColor; }
-.dmute[aria-pressed="true"] { background: var(--lime); color: #0a0a0f; }
+.dmute[aria-pressed="true"] { background: var(--lime); color: #0B1B3A; }
 .dinfo { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; background: linear-gradient(transparent, rgba(10, 10, 15, .85)); }
 .dwho { color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
 .dwho:hover { text-decoration: underline; }
-.dname { margin: 2px 0 0; color: #e9e7f2; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.dbadge { position: absolute; top: 12px; left: 12px; padding: 5px 11px; border-radius: 8px; background: var(--lime); color: #0a0a0f; font-weight: 800; font-size: 13px; }
+.dname { margin: 2px 0 0; color: #EEF2F8; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dbadge { position: absolute; top: 12px; left: 12px; padding: 5px 11px; border-radius: 8px; background: var(--lime); color: #0B1B3A; font-weight: 800; font-size: 13px; }
 
 .dpick { width: min(100%, calc(min(66dvh, 640px) * 9 / 16)); display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 16px; border-radius: 16px; border: 1.5px solid var(--line-2); background: var(--surface); color: #fff; font: 700 16px var(--body); cursor: pointer; transition: border-color .2s, background .2s, transform .12s; }
 .dpick:hover { border-color: var(--lime); }
@@ -28,8 +28,8 @@
 .dpick:disabled { cursor: default; }
 
 .dcard.is-picked .dstage { border-color: var(--lime); }
-.dcard.is-picked .dpick { background: var(--lime); border-color: var(--lime); color: #0a0a0f; }
-.dcard.is-picked .dchev { stroke: #0a0a0f; }
+.dcard.is-picked .dpick { background: var(--lime); border-color: var(--lime); color: #0B1B3A; }
+.dcard.is-picked .dchev { stroke: #0B1B3A; }
 .dcard.is-other { opacity: .45; }
 
 .dfoot { display: flex; justify-content: center; margin-top: 18px; min-height: 52px; }

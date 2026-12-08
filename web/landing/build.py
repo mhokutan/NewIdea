@@ -17,7 +17,8 @@ creators = data["creators"]
 promos = data["promos"]
 e = html.escape
 
-LOGO = """<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 33 32 15 50 33" fill="none" stroke="#ffd60a" stroke-width="9.5" stroke-miterlimit="10"/><path d="M14 51 32 33 50 51" fill="none" stroke="#ffd60a" stroke-width="9.5" stroke-miterlimit="10"/></svg></span>"""
+# Logo mark B (founder pick 2026-12-08): white ring, navy circle, yellow and white chevrons.
+LOGO = """<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 1024 1024"><circle cx="512" cy="512" r="440" fill="#fff"/><circle cx="512" cy="512" r="400" fill="#0B1B3A"/><path d="M282 525 512 295l230 230" fill="none" stroke="#FFD60A" stroke-width="104"/><path d="M282 715 512 485l230 230" fill="none" stroke="#fff" stroke-width="104"/></svg></span>"""
 
 LANG_SELECT = """<label class="lang-pick"><span class="visually-hidden" data-i18n="lang_label">Language</span>
         <select class="lang-select" aria-label="Language">
@@ -39,7 +40,7 @@ def head(title, desc, canonical, og_image, extra_css="", og_type="website"):
   <title>{e(title)}</title>
   <meta name="description" content="{e(desc)}">
   <link rel="canonical" href="{canonical}">
-  <meta name="theme-color" content="#0a0a0a">
+  <meta name="theme-color" content="#0B1B3A">
   <meta property="og:type" content="{og_type}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:title" content="{e(title)}">
