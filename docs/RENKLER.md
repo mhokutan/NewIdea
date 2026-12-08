@@ -1,5 +1,22 @@
 # PromoVote renk sistemi B (lacivert ve beyaz)
 
+## SAHİBE TEK SORU: yeni görünüm canlı promovote.com'a ne zaman çıksın? (2026-12-08)
+
+**Önce dürüst durum:** promovote.com bugün değişmedi, çünkü hiçbir şey dağıtılmadı (dağıtım sizin evet'inizle olur). Ayrıca sitenin yeni görünümü henüz tamam değil: hazır olanlar simge B (favicon, paylaşım görseli `og.png`, admin simgeleri; dal `feat/renk-b`) ve zincir yarışı sayfaları (dal `feat/zincir`). Ana sayfa, akış, Explore, Duel ve creator sayfalarının lacivert ve beyaza geçişi (`styles.css`, `feed.css`, `explore.css`, `profile.css`, `duel.css`, `build.py` ve ürettiği sayfalar) yaklaşık 1,5 iş günü, `feat/renk-b` dalında sıradaki işlerimden biri.
+
+**Seçenekler:**
+* **(a) Site şimdi (hazır olunca), uygulama sonra.** Site lacivert ve beyaz olur, uygulama mağazada bir sonraki build'e kadar eski renkte (siyah ve sarı) ve eski simgede kalır. Kısa süre iki görünüm yan yana durur; reklam ve paylaşım görselleri yeni, indirilen uygulama eski görünür.
+* **(b) Site ve uygulamanın yeni build'i aynı gün.** Kullanıcı her yerde aynı görünümü görür. Bekleme: build ve mağaza onayı (Apple genelde 1 ile 2 gün).
+
+**Önerim: (b).** Gerekçe: tutarsızlık yok, simge B ile mağaza görselleri aynı gün değişir, ve dağıtım tek seferde test edilir. Site bu arada hazır bekler.
+
+**Dağıtım tam olarak neyi değiştirir (promovote-landing Worker):**
+* Değişen: ana sayfa, akış, Explore, Duel, creator sayfaları (`/@handle`), gizlilik ve şartlar sayfalarının renkleri ve logo; favicon, paylaşım görseli, admin simgeleri. İçerik, metin, bağlantılar ve bekleme listesi formu değişmez.
+* Zincir sayfaları (`/zincir`, `/z/<kod>`, `/zincir-kurallar`) **görünmez**: Worker'da `CHAINS_ON` değişkeni "1" olmadıkça 404 döner (test: `web/landing/tests/zincir.test.mjs`). Yarış 1.0.3 yayınından sonraki ilk Pazartesi açılır, o gün ayrı bir evet ile anahtar açılır.
+* Admin sayfaları (ofis, istatistikler) değişmez.
+* **Geri alma:** dağıtımdan önce o anki canlı sürüm numarası yazılır; sorun olursa `npx wrangler rollback <sürüm>` ile bir dakika içinde eski sürüme dönülür. Dağıtım her zaman o anki canlı sürümün üstüne, başka oturumların işi birleştirilerek yapılır (CLAUDE.md kuralı).
+* **Ziyaret sayacı:** sayaç her HTML sayfaya Worker tarafından eklenir (`withCounter`); bu değişiklik ona dokunmuyor ve test bunu kontrol ediyor. 5 Aralık'taki "kayıt durdu" incelemesinde kodda hata bulunmamıştı (`docs/visitors-counters-2026-12-07.md`). Yine de dağıtımdan sonra 10 dakika içinde kendi ziyaretimizi değil, sayacın `/api/v` isteğini kontrol edip size yazarım; kayıt gelmezse hemen geri alırım.
+
 Karar: sahip, 2026-12-08, seçenek "b". Lacivert ve beyaz ana renk. Sarı sadece vurgu: kazanma, kademe, 1. sıra, kurucu rozeti, logo ve "sen" işareti (zincirde kendi halkan, dalda kendi düğümün; sahip Yön 1'i seçince eklendi, 2026-12-08).
 Durum: zincir yarışı ekranları B ve tasarım Yön 1 "Skor Tabelası" ile yazıldı (`web/landing/public/zincir.html`, `zincir.js`, davet sayfası `z.html`). Uygulama ve sitenin geri kalanı henüz eski renkte (siyah, beyaz, sarı). Geçiş ayrı dalda hazırlanır, canlıya ve mağazaya sahibin aynı gün "evet"i ile çıkar.
 

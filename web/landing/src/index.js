@@ -1864,6 +1864,13 @@ export default {
       return new Response(JSON.stringify(aasa), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     }
 
+    // Chain race pages stay hidden until the race opens: with the Worker var CHAINS_ON not "1", the race preview,
+    // the invite pages and the rules page answer 404 (founder decisions 2026-12-08; the race starts the first Monday
+    // after app 1.0.3 is out).
+    if (env.CHAINS_ON !== "1" && /^\/(zincir(\.html|\.js|-kurallar(\.html)?)?|z(\.html|\.js)?|z\/[^/]*\/?)$/.test(url.pathname)) {
+      return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+    }
+
     // Chain race invite links: /z/<code> is served from /z.html, which reads the code from the path and asks the API.
     // Without the race switched on in the API the page says the invite was not found.
     if (/^\/z\/[A-Z2-9]{8,16}\/?$/.test(url.pathname)) {
