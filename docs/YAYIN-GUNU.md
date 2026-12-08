@@ -24,6 +24,15 @@ Sahip kararı (2026-12-08, "tek build yapalim"): 1.0.3 ayrı gönderilmez. 1.0.3
 * Google ilk 1.x güncellemesinde uzun inceleme (7 güne kadar). Plan: Apple ve Google'ı aynı gün yayınla; Google gecikirse ikisini birlikte bekletmek mi, iPhone'u önce açmak mı, o gün sahip karar verir (önerim: ikisini birlikte, site de o gün).
 * Sezon başlangıcı Noel haftasına denk geliyor (21 Aralık). İstenirse 4 Ocak 2027 Pazartesi de seçilebilir; "yayından sonraki ilk Pazartesi" kuralıyla 21 Aralık doğru tarih.
 
+## Build nasıl alınıyor (1.0.3 ve 1.1.0 için aynı yol)
+* **1.0.3 build'leri (1 Aralık):** bulutta, GitHub Actions ile. Mac mini ya da masaüstü oturumu kullanılmadı.
+  * iOS: `.github/workflows/ios-build.yml`, GitHub'ın macOS sanal makinesi (`macos-26`), `eas build --local` (EAS dakikası harcanmaz), sonra `xcrun altool` ile App Store Connect'e (TestFlight). Çalışma 46768243860.
+  * Android: `.github/workflows/android-build.yml`, GitHub Linux sanal makinesi, `eas build --local`, sonra Play Developer API ile kapalı test (alpha). Çalışma 46772292078.
+  * Tetik: `claude/gracious-pasteur-nu8ssc` dalına, mesajında `[build ios]` ya da `[build android]` geçen bir commit push'u (iş akışları **sadece bu dalda** çalışır). Gizli anahtarlar GitHub secret'larında (EXPO_TOKEN, ASC_*, GOOGLE_PLAY_SA_JSON); kimse elle bir şey girmez.
+* **1.1.0 için aynı yol:** `test/zincir-renk-b` dalı `claude/gracious-pasteur-nu8ssc` dalına birleştirilir, sonra sahibin "build al" sözüyle işaretli commit atılır. Mac mini sadece **test** için (simülatör ve emülatör); build için gerekmez.
+* **Mac mini'ye erişim (sahip, 2026-12-08):** Mac mini'de açık bir Claude oturumu yok. Windows'taki bir masaüstü Claude oturumu Mac mini'ye **terminalden (SSH)** bağlanır ve simülatörü orada çalıştırır. 16 Kasım testi de böyle yapıldı (`docs/review/2026-11-17-mac-test/REPORT.md`). Windows'un kendisinde emülatör ya da simülatör **asla** başlatılmaz.
+* **Hangi masaüstü oturumu:** PromoVote'a özel bir masaüstü oturumunun adını bilmiyorum (kayıtlarda sadece "masaüstü Claude" yazıyor). Bu yüzden kutu tek başına anlaşılır yazıldı: depoyu kendisi klonlar. CEO uygun bir masaüstüne gönderir.
+
 ## Sahibin basması ya da "evet" demesi gereken günler
 1. **Per 10 Ara:** "zincir testi" (Mac mini kutusu).
 2. **Pzt 14 Ara:** "build al", sonra App Store Connect'te gönderim ve App Privacy değişikliği (aşağıda), Play'de gönderim.
