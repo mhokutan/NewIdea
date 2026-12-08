@@ -221,3 +221,7 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
 2. İlk sezon ne zaman başlasın? **Önerim:** 1.0.3 mağazada yayına girdikten sonraki ilk pazartesi, 90 gün.
 3. Resmi kurallar metnini avukata göndermek için onay veriyor musun? **Önerim: evet.** Ömür boyu Pro ödülü bunu
    gerekli kılıyor.
+
+### 2026-12-08 akşam
+* Bitti: zincir ekranları renk B ile (açık ve koyu), ekran görüntüleri yenilendi, kademe notuna ömür boyu Pro eklendi. Renk belgesi `docs/RENKLER.md`.
+* Kalan: dal ağacı uç noktası, `/z/<kod>` sayfası, resmi kurallar sayfası, uygulama ekranları (6 dil), metrikler, migration numarası.
