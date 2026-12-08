@@ -3,7 +3,7 @@
 > TASLAK. Avukat okumadan yayınlanmaz. Hukuki tavsiye değildir. Sahip kararları (2026-12-08, "Altısı da önerin gibi"):
 > ödül sadece rozet ve duvar, sezon 90 gün ve hedef 1.000 canlı üye, creator zincir kurar ama sayılmaz, yarış uygulamada,
 > başlangıç 1.0.3 yayına girdikten sonraki ilk Pazartesi. Kısa web sürümü: `web/landing/public/zincir-kurallar.html`.
-> Hâlâ açık: ülkeler. Yayın yeri: promovote.com/zincir-kurallar (İngilizce, uygulamadaki
+> Ülkeler (sahip 2026-12-08, "hepsi onerin gibi olsun"): uygulamanın olduğu bütün ülkeler, yasak olan yerde geçersiz. Yayın yeri: promovote.com/zincir-kurallar (İngilizce, uygulamadaki
 > ve davet sayfasındaki bağlantı buraya gider). Kuralların kodla aynı olması için kaynak: `services/api/src/chains.js`.
 
 **NO PURCHASE OR PAYMENT OF ANY KIND IS NECESSARY TO TAKE PART OR WIN. A PURCHASE WILL NOT IMPROVE YOUR CHANCES.
@@ -14,7 +14,8 @@ MIA PERA TRANSPORTATION LLC, a New Jersey limited liability company doing busine
 Contact: support@promovote.com.
 
 ## 2. Who can take part
-You must be 18 or older, live in [countries where PromoVote is offered], and have a PromoVote scout account in good
+The race is open in every country where the PromoVote app is available, except where prohibited. You must be 18 or
+older (or the age of majority where you live, if higher) and have a PromoVote scout account in good
 standing. Creator accounts can start a chain and invite people, but are never counted as members.  One person, one account.
 
 ## 3. Season

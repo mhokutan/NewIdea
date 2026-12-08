@@ -9,6 +9,7 @@
 5. Başlangıç: 1.0.3 yayına girdikten sonraki ilk Pazartesi.
 6. Renk geçişi bir sonraki build ile.
 Tasarım yönü: Yön 1 "Skor Tabelası" (sahip: "zinciri begendim ben ilk resim"). Simge kararı açık (A, B, C önerileri).
+7. Ülkeler (sahip 2026-12-08, "hepsi onerin gibi olsun"): uygulamanın olduğu bütün ülkelerde açık, "yasak olduğu yerde geçersiz". Bu kararı zorlaştıran somut bir ülke kuralı bulunmadı (ödülün parasal değeri yok, satın alma şartı yok); bu bir hukuk incelemesi değildir, avukat bakmalı.
 Kısa yarış kuralları sayfası: `web/landing/public/zincir-kurallar.html` (taslak, avukat okumalı; hukuki tavsiye değildir).
 
 ## Kurucu kararı ve yayından önce gerekenler (2026-12-08, ilk not)
