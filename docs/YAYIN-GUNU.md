@@ -1,3 +1,44 @@
+# Tek build planı: PromoVote 1.1.0 (yazıldı 2026-12-08, New York saati)
+
+Sahip kararı (2026-12-08, "tek build yapalim"): 1.0.3 ayrı gönderilmez. 1.0.3 düzeltmeleri, renk B, simge B ve zincir yarışı **tek sürüm: 1.1.0** (yeni özellik ve yeni görünüm olduğu için ikinci hane). Dal: `test/zincir-renk-b` (1.0.3'ün dalı `claude/gracious-pasteur-nu8ssc` üstüne zincir ve renk B; tek dalda birleşik, testler geçiyor).
+
+## Tarihli plan (en erken gerçekçi)
+
+| Gün (NY) | İş | Kim |
+|---|---|---|
+| Sal 8 Ara | Sürüm 1.1.0, plan, kalan kod listesi | ben |
+| Çar 9 Ara | Kalan kod: uygulamanın her ekranında renk B kontrolü ve düzeltmeler, zincir ekranlarında küçük ekran ve 6 dil kontrolü (web derlemesinde), App Privacy ve inceleme notu taslağı, 6 dilde sürüm notu | ben |
+| Çar 9 ile Per 10 Ara | Bağımsız inceleme (kod ve Apple ret riski, aşağıdaki maddeler) ve uzman ekibi puanı (her rol 8 ve üstü); çıkan düzeltmeler | uzman ajanlar, ben |
+| Per 10 Ara | Mac mini iç test (masaüstü kutusu `docs/prompts/mac-test-zincir-renk-b.md`, yerel API ile) | masaüstü Claude, **sahibin "zincir testi" sözüyle** |
+| Cum 11 Ara | Testten çıkan düzeltmeler; Mac mini simülatöründen 6 dilde mağaza ekran görüntüleri (gerçek videolarla) | ben, masaüstü Claude |
+| Cmt 12 ile Paz 13 Ara | Tampon (düzeltme ya da ikinci test turu). Pazar akşamı haftalık tanıtım işi aynı dalda çakışmasın diye ayrı daldan yürür | |
+| Pzt 14 Ara | **Build** (`[build ios]`, `[build android]`), App Store Connect ve Play'e yükleme, mağaza metinleri, ekran görüntüleri, simge, App Privacy güncellemesi, inceleme notu; **gönderim**, yayın "elle" | **sahibin "build al" ve "gönder" sözü** |
+| Sal 15 ile Per 17 Ara | Apple incelemesi (genelde 1 ile 2 gün), Google (1 ile 3 gün, bazen 7) | Apple, Google |
+| En erken Per 17 Ara | **Yayın günü**: iki mağazada yayın, aynı sabah API göçü 0040 ve API dağıtımı (`CHAINS_ON` kapalı), site dağıtımı (renk B), 15 dakikalık kontrol | **sahibin o günkü evet'i** |
+| Pzt 21 Ara | **Sezon 1 başlar**: `CHAINS_ON=1` (API ve site), 90 gün, bitiş 21 Mart 2027 | **sahibin o günkü evet'i** |
+
+**Tarihi kaydırabilecekler:**
+* Apple reddi: bir ret 2 ile 4 gün ekler (düzeltme ve yeniden inceleme). En olası ret konuları aşağıda; hepsine önceden önlem var ama sıfır değil.
+* Apple'ın yıl sonu tatili: Apple her yıl Aralık sonunda (genelde 23 ile 27 Aralık arası) inceleme hızını düşürür. 14 Aralık gönderimi bunun önünde; gönderim 18 Aralık'tan sonraya kayarsa yayın Ocak başına kayabilir.
+* Mac mini testinin geç yapılması ya da GEÇMEDİ çıkması: her gün kayma bir gün kaydırır.
+* Google ilk 1.x güncellemesinde uzun inceleme (7 güne kadar). Plan: Apple ve Google'ı aynı gün yayınla; Google gecikirse ikisini birlikte bekletmek mi, iPhone'u önce açmak mı, o gün sahip karar verir (önerim: ikisini birlikte, site de o gün).
+* Sezon başlangıcı Noel haftasına denk geliyor (21 Aralık). İstenirse 4 Ocak 2027 Pazartesi de seçilebilir; "yayından sonraki ilk Pazartesi" kuralıyla 21 Aralık doğru tarih.
+
+## Sahibin basması ya da "evet" demesi gereken günler
+1. **Per 10 Ara:** "zincir testi" (Mac mini kutusu).
+2. **Pzt 14 Ara:** "build al", sonra App Store Connect'te gönderim ve App Privacy değişikliği (aşağıda), Play'de gönderim.
+3. **Yayın günü (en erken Per 17 Ara):** mağazalarda "yayınla", API göçü ve API dağıtımı, site dağıtımı (tek "evet" ile sırayla).
+4. **Pzt 21 Ara:** yarış anahtarını aç (`CHAINS_ON=1`).
+
+## Bağımsız incelemenin bakacağı ret riskleri
+* **2.1 ve takip izni (ATT):** reklam kimliği ya da takip SDK'sı yok; ATT penceresi gerekmez. App Privacy'de "tracking: no" kalmalı.
+* **2.3.4 önizleme videosu:** varsa sadece uygulama ekranı, cihaz çerçevesi ve dış çekim yok.
+* **5.3 yarışma:** ödül parasız (rozet ve duvar), satın alma yok, "Apple sponsor değil" kurallar sayfasında ve uygulamada kurallar bağlantısı var (zincir ekranının üstünde "Race rules"). Ödül tahminin doğruluğuna bağlı değil.
+* **Hesap silme:** var (Profil, ayarlar).
+* **App Privacy (gizlilik beyanı):** uygulama, sunucuya rastgele bir kurulum kimliği gönderiyor (olay sayımı ve şimdi zincirde hile önlemi; sunucu zincir için sadece tuzlu özetini saklar). Apple'ın tanımında "Device ID" başka cihaz düzeyi kimlikleri de kapsıyor. Önerim: **"Device ID" ekle, amaç App Functionality (hile önleme) ve Analytics, kimliğe bağlı değil, takip yok.** Ayrıca bekleyen eski iş: "Purchase History" kaldırılsın (satın alma yok). Hukuki tavsiye değildir.
+* **3.2.2 (App Store'a benzeme):** zincir ekranlarında mağaza düğmesi yok.
+* **Kullanıcı içeriği (1.2):** zincir adları kullanıcı yazıyor: rapor ve engelleme var mı kontrol edilecek; yoksa zincir adı için basit bir rapor yolu eklenecek (inceleme maddesi).
+
 # Yayın günü: yeni görünüm ve zincir yarışı (hazırlık, 2026-12-08)
 
 Sahip kararı (2026-12-08, CEO sohbeti: "b"): canlı promovote.com'a yeni görünüm (lacivert ve beyaz, simge B, yeni ana sayfa, zincir sayfaları) **uygulamanın yeni build'i mağazada yayına girdiği gün** dağıtılır. O güne kadar canlı siteye dağıtım yok. Her adım o günkü evet'le; bu belge sadece hazırlık.
