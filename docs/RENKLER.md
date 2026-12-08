@@ -1,0 +1,96 @@
+# PromoVote renk sistemi B (lacivert ve beyaz)
+
+Karar: sahip, 2026-12-08, seçenek "b". Lacivert ve beyaz ana renk. Sarı sadece vurgu: kazanma, kademe, 1. sıra, kurucu rozeti, logo.
+Durum: zincir yarışı ekranları B ile yazıldı (`web/landing/public/zincir.html`). Uygulama ve sitenin geri kalanı henüz eski renkte (siyah, beyaz, sarı). Geçiş ayrı dalda hazırlanır, canlıya ve mağazaya sahibin aynı gün "evet"i ile çıkar.
+
+## 1. Renkler (token)
+
+| Token | Açık tema | Koyu tema | Ne için |
+|---|---|---|---|
+| page | #0B1B3A | #0B1B3A | Sayfa zemini (lacivert, iki temada da) |
+| surface | #FFFFFF | #132A55 | Kart |
+| surface2 | #F4F6FA | #1A3566 | İç kutu, istatistik |
+| line | #DDE3EE | #284777 | Çizgi, kenar |
+| text | #0B1B3A | #FFFFFF | Ana yazı |
+| muted | #51607A | #B6C2D9 | İkinci yazı |
+| onpage | #FFFFFF | #FFFFFF | Lacivert zemin üstü yazı |
+| onpage-muted | #B6C2D9 | #B6C2D9 | Lacivert zemin üstü ikinci yazı |
+| primary | #1D3B7A | #FFFFFF | Ana düğme, ilerleme çubuğu |
+| onprimary | #FFFFFF | #0B1B3A | Ana düğme yazısı |
+| accent | #FFD60A | #FFD60A | Sadece vurgu (kazanma, kademe, rozet, logo, odak halkası) |
+| onaccent | #0B1B3A | #0B1B3A | Sarı üstü yazı |
+| ok / okbg | #15803D / #DCFCE7 | #4ADE80 / yeşil %14 | Başarı, "Live" |
+| warn / warnbg | #8A5300 / #FEF3C7 | #FBBF24 / sarı %14 | Bekleyen |
+| err | #B42318 | #FF8A80 | Hata |
+| soft | #E6ECF7 | #1A3566 | Seçili satır, boş çubuk |
+
+## 2. Kurallar
+
+1. Sarı asla beyaz üstünde yazı olmaz (1,4:1, geçmez). Sarı ya dolgu olur (üstünde lacivert yazı), ya lacivert zemin üstünde yazı olur.
+2. Sarı ekran başına az olur: kazanma anı, ulaşılan kademe, 1. sıra, kurucu rozeti, logo. Genel düğmeler lacivert (açık) veya beyaz (koyu).
+3. Yazı için en az 4,5:1. Aşağıdaki tüm çiftler ölçüldü ve geçiyor.
+4. Video üstündeki ekranlar (akış, oynatıcı) koyu kalır, yazı beyaz, arkada gölge.
+5. Mor ve neon yok. Gradyan yok (hikaye halkası düz sarı kalır).
+
+## 3. Ölçülen kontrast (WCAG göreli parlaklık formülü)
+
+| Tema | Çift | Oran |
+|---|---|---|
+| Açık | text #0B1B3A / surface #FFFFFF | 17,0:1 |
+| Açık | muted #51607A / surface #FFFFFF | 6,4:1 |
+| Açık | muted #51607A / surface2 #F4F6FA | 5,9:1 |
+| Açık | beyaz / primary #1D3B7A (düğme) | 10,7:1 |
+| Açık | ok #15803D / okbg #DCFCE7 | 4,6:1 |
+| Açık | warn #8A5300 / warnbg #FEF3C7 | 5,7:1 |
+| Açık | err #B42318 / beyaz | 6,6:1 |
+| İkisi | lacivert #0B1B3A / sarı #FFD60A | 12,1:1 |
+| İkisi | beyaz / page #0B1B3A | 17,0:1 |
+| İkisi | onpage-muted #B6C2D9 / page | 9,5:1 |
+| İkisi | sarı #FFD60A / page | 12,1:1 |
+| Koyu | beyaz / surface #132A55 | 14,1:1 |
+| Koyu | muted #B6C2D9 / surface #132A55 | 7,9:1 |
+| Koyu | muted #B6C2D9 / surface2 #1A3566 | 6,7:1 |
+| Koyu | lacivert / primary beyaz (düğme) | 17,0:1 |
+| Koyu | ok #4ADE80 / surface | 8,1:1 |
+| Koyu | warn #FBBF24 / surface | 8,4:1 |
+| Koyu | err #FF8A80 / surface | 6,2:1 |
+| YASAK | sarı #FFD60A / beyaz | 1,4:1 |
+
+## 4. Telefon boyu ekranlar (zincir yarışı, B)
+
+Açık tema:
+
+| Zincirim | Dalım | Kademeler | Yarış | Davet |
+|---|---|---|---|---|
+| ![](zincir-onizleme/chain.png) | ![](zincir-onizleme/tree.png) | ![](zincir-onizleme/tiers.png) | ![](zincir-onizleme/race.png) | ![](zincir-onizleme/invite.png) |
+
+Koyu tema:
+
+| Zincirim | Dalım | Kademeler | Yarış | Davet |
+|---|---|---|---|---|
+| ![](zincir-onizleme/chain-dark.png) | ![](zincir-onizleme/tree-dark.png) | ![](zincir-onizleme/tiers-dark.png) | ![](zincir-onizleme/race-dark.png) | ![](zincir-onizleme/invite-dark.png) |
+
+## 5. Simge önerileri ve mağaza taslağı (dosya, mağazaya yüklenmedi)
+
+* Öneri A: `design/brand/b/icon-a.svg` ve `icon-a-1024.png`. Lacivert kare, üstte beyaz, altta sarı ok. Bugünkü logonun aynısı, sadece zemin lacivert. Önerim bu: küçük boyda en net okunan.
+* Öneri B: `design/brand/b/icon-b.svg` ve `icon-b-1024.png`. Beyaz zemin, lacivert daire, üstte sarı ok. Ana ekranda daha açık durur, ama küçük boyda ok küçülür.
+* Mağaza ekran görüntüsü taslağı: `design/brand/b/store-1-1290x2796.png` (iPhone 6,9 inç boyu, kaynak `store-1.html`). Başlık "Which chain reaches one million first?", altında zincir ekranı.
+* Mağazada simge veya görsel değiştirmek sahibin ayrı kararı. Android uyarlanabilir simge (ön ve arka katman) seçimden sonra yapılır.
+
+## 6. Geçiş listesi (dokunulacak yerler ve iş günü)
+
+| Yer | Dosyalar | İş günü |
+|---|---|---|
+| Uygulama renkleri | `apps/mobile/src/lib/theme.ts` (LIGHT ve DARK paletler, 24 renk satırı). Taslak hazır: dal `feat/renk-b` | 0,5 |
+| Uygulama ekran kontrolü | sarının vurgu dışında kaldığı yerler (genel düğmeler, seçili sekme, çağrı çubuğu), 6 dil, açık ve koyu; Mac mini simülatörde ekran görüntüleri | 1,5 |
+| Uygulama simgesi ve açılış ekranı | `apps/mobile/assets/images` (icon, android-icon ön/arka/tek renk, splash, favicon), `app.json` splash rengi | 0,5 |
+| Site ortak stil | `web/landing/public/styles.css`, `feed.css`, `explore.css`, `profile.css`, `duel.css` | 1 |
+| Site sayfa üreticisi | `web/landing/build.py` (gömülü renkler, meta theme-color) ve üretilen 10 HTML sayfa | 0,5 |
+| Admin ve ofis | `web/landing/public/admin-office.js` ve admin sayfa stilleri (isteğe bağlı, sadece sahip görür) | 0,5 |
+| Sosyal görseller ve videolar | `videos/promovote-x-launch`, `promovote-x-duel`, `promovote-x-nov`, haftalık şablon `videos/promovote-weekly`; og:image görselleri | 1 |
+| Mağaza görselleri | `store/assets` ekran görüntüleri (6 dil), özellik grafiği (Google Play) | 1,5 |
+| E-posta şablonları | `services/api/src/auth.js` (kod e-postası; şu an gönderim kapalı) | 0,25 |
+| Kurallar | `CLAUDE.md` marka kuralı (siyah, beyaz, sarı yerine B), `design/brand/` | 0,25 |
+| Toplam | | yaklaşık 7,5 iş günü |
+
+Sıra önerisi: 1) uygulama renkleri ve ekran kontrolü (bir sonraki build ile çıkar), 2) site, 3) simge ve mağaza görselleri (sahibin kararı), 4) videolar ve sosyal görseller (haftalık işle birlikte).

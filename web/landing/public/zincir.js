@@ -106,7 +106,7 @@
       el("div", { class: "tiers" }, ...TIERS.map((t) => el("div", { class: "tier" + (live >= t ? " done" : "") }, el("span", { class: "t" }, fmt(t)),
         el("span", { class: "dim" }, t === 1000000 ? "The First Million wall. Every member's name (if they want) stays on it." : `A permanent badge for every member of the chain`),
         live >= t ? el("span", { class: "chip live" }, "Reached") : null))),
-      el("p", { class: "note" }, "No money and nothing to buy. Rewards are badges and the wall. Only live members count.")));
+      el("p", { class: "note" }, "No money and nothing to buy. Rewards are badges, the wall and lifetime Pro for the winning chain. Only live members count.")));
   }
   function raceView() {
     view.replaceChildren(el("section", { class: "card" },
