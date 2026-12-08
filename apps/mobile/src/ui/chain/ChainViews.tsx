@@ -268,6 +268,7 @@ export function ClimbView({ data }: { data: MyChain }) {
         <View style={st.rung}><View style={st.rungMark}><View style={st.here} /></View><Text style={[st.rungNum, { fontSize: 20, color: Z.muted }]}>{fmt(live)}</Text><Text style={st.sub}>{fill(t('z_here'), { name: data.chain!.name })}</Text></View>
       </View>
       <Text style={[st.sub, st.gap]}>{tr.next ? <><Text style={st.gapNum}>{fmt(tr.next - live)} </Text>{fill(t('z_links_to'), { n: fmt(tr.next) })}</> : t('z_all_marks')}</Text>
+      <Text style={[st.sub, { marginHorizontal: 16, marginBottom: 12, fontSize: 12 }]}>{t('z_sponsor')}</Text>
     </View>
   );
 }

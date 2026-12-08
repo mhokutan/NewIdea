@@ -2,7 +2,7 @@
 
 > TASLAK. Avukat okumadan yayınlanmaz. Hukuki tavsiye değildir. Sahip kararları (2026-12-08, "Altısı da önerin gibi"):
 > ödül sadece rozet ve duvar, sezon 90 gün ve hedef 1.000 canlı üye, creator zincir kurar ama sayılmaz, yarış uygulamada,
-> başlangıç 1.0.3 yayına girdikten sonraki ilk Pazartesi. Kısa web sürümü: `web/landing/public/zincir-kurallar.html`.
+> başlangıç 1.1.0 yayına girdikten sonraki ilk Pazartesi (planlanan 21 Aralık 2026). Kısa web sürümü: `web/landing/public/zincir-kurallar.html`.
 > Ülkeler (sahip 2026-12-08, "hepsi onerin gibi olsun"): uygulamanın olduğu bütün ülkeler, yasak olan yerde geçersiz. Yayın yeri: promovote.com/zincir-kurallar (İngilizce, uygulamadaki
 > ve davet sayfasındaki bağlantı buraya gider). Kuralların kodla aynı olması için kaynak: `services/api/src/chains.js`.
 
@@ -19,8 +19,9 @@ older (or the age of majority where you live, if higher) and have a PromoVote sc
 standing. Creator accounts can start a chain and invite people, but are never counted as members.  One person, one account.
 
 ## 3. Season
-Season 1 runs for 90 days from the first Monday after PromoVote app version 1.0.3 is released ([exact dates, New York]),
-or until a chain reaches 1,000 live members, whichever comes first ("the Season").
+Season 1 runs from Monday, December 21, 2026, 00:00 to Sunday, March 21, 2027, 23:59 (New York time). If PromoVote app
+version 1.1.0 is not available in the App Store and Google Play by December 21, 2026, the start moves to the first
+Monday after it is, the Season still lasts 90 days, and the new dates are posted on the rules page first ("the Season").
 
 ## 4. How it works
 1. Start a chain, take an invite link from a friend (promovote.com/z/...), or ask a chain owner to let you in.

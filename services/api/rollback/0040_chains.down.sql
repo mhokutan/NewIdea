@@ -6,3 +6,4 @@ drop table if exists chain_requests;
 drop table if exists chain_invites;
 drop table if exists chain_members;
 drop table if exists chains;
+drop index if exists calls_created;

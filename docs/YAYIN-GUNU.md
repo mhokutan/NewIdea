@@ -27,8 +27,14 @@ Sahip kararı (2026-12-08, "tek build yapalim"): 1.0.3 ayrı gönderilmez. 1.0.3
 ## Sahibin basması ya da "evet" demesi gereken günler
 1. **Per 10 Ara:** "zincir testi" (Mac mini kutusu).
 2. **Pzt 14 Ara:** "build al", sonra App Store Connect'te gönderim ve App Privacy değişikliği (aşağıda), Play'de gönderim.
+   Aynı gün, gönderimden önce: **sadece kurallar sayfası** (`/zincir-kurallar`) canlıya (Apple bağlantıyı açabilsin) ve inceleme hesabıyla örnek zincir. İkisi de sahibin evet'iyle.
 3. **Yayın günü (en erken Per 17 Ara):** mağazalarda "yayınla", API göçü ve API dağıtımı, site dağıtımı (tek "evet" ile sırayla).
 4. **Pzt 21 Ara:** yarış anahtarını aç (`CHAINS_ON=1`).
+
+## Bağımsız inceleme sonucu (2026-12-08)
+* Kod (cto-architect): ilk puan 5/10. Düzeltildi: aynı anda kabul edilen davetle fazla üye, koltuk sınırının aşılması, cihaz kimliği olmadan katılma, katılma isteği yolunda hile kontrolleri, saatlik işin her satırı yeniden yazması (D1 yazma sınırı), zincir sahibi hesabını silince zincirin silinmesi, büyük zincirlerde dürüst toplu tahminlerin bayraklanması, zaman dizini, özyineleme sınırları, inceleme hesabının zincirinin sıralamada görünmesi. Testler: API 32.
+* Apple ve Google riski (trust-safety-legal): ilk puan 5/10, 1, 2, 3 ve 5. maddeler düzelince 8/10 bekleniyor. Düzeltildi: kurallar uygulama içi tarayıcıda, "Apple ve Google sponsor değil" cümlesi uygulamada, kurallarda kesin tarih (21 Aralık 2026 ile 21 Mart 2027) ve 1.1.0, sayfadaki "Draft" yazısı kaldırıldı, küfür filtresi, sürüm notunda yarış tarihiyle, ekran görüntüsü sırası. Kalan: kurallar sayfasının gönderimden önce canlıya alınması (sahibin evet'i), App Privacy güncellemesi (sahip App Store Connect'te).
+* Uzman ekibi puanı (her rol en az 8, CLAUDE.md kuralı): Mac mini testinden sonra.
 
 ## Bağımsız incelemenin bakacağı ret riskleri
 * **2.1 ve takip izni (ATT):** reklam kimliği ya da takip SDK'sı yok; ATT penceresi gerekmez. App Privacy'de "tracking: no" kalmalı.

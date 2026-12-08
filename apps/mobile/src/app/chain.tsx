@@ -2,6 +2,7 @@
 // with a bottom bar: chain, seats, branch, race, climb. The API keeps the race switched off (404) until it opens;
 // then this screen shows "not open" and the entry card on the profile stays hidden.
 import { useFonts } from 'expo-font';
+import * as WebBrowser from 'expo-web-browser';
 import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -42,7 +43,7 @@ export default function ChainScreen() {
   const [data, setData] = useState<MyChain | null>(cache.data);
   const [tree, setTree] = useState<ChainTree | null>(cache.tree);
   const [board, setBoard] = useState<ChainBoard | null>(cache.board);
-  const [cur, setCur] = useState(Number(params.v) || 0);
+  const [cur, setCur] = useState(Math.min(4, Math.max(0, Number(params.v) || 0)));
   const [play, setPlay] = useState(false);
   const [name, setName] = useState('');
   const pager = useRef<ScrollView>(null);
@@ -65,7 +66,8 @@ export default function ChainScreen() {
       api.event('chain_open');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setMode('closed');
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return setMode('signin');
+      if (e instanceof ApiError && (e.status === 401 || e.code === 'onboarding_required')) return setMode('signin');
+      if (e instanceof ApiError && e.status === 403) return setMode('closed');
       const net = await Network.getNetworkStateAsync().catch(() => null);
       setMode(net && net.isInternetReachable === false && cache.data ? 'offline' : 'error');
     }
@@ -111,7 +113,7 @@ export default function ChainScreen() {
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.white} /></Pressable>
         <Text style={s.brand}>PROMOVOTE</Text>
         {mode === 'offline' ? <Text style={s.offline}>{t('z_offline_t')}</Text> : null}
-        <Pressable onPress={() => Linking.openURL('https://promovote.com/zincir-kurallar')} accessibilityRole="link" hitSlop={8} style={{ marginLeft: 'auto' }}><Text style={s.rules}>{t('z_rules')}</Text></Pressable>
+        <Pressable onPress={() => WebBrowser.openBrowserAsync('https://promovote.com/zincir-kurallar').catch(() => Linking.openURL('https://promovote.com/zincir-kurallar'))} accessibilityRole="link" hitSlop={8} style={{ marginLeft: 'auto' }}><Text style={s.rules}>{t('z_rules')}</Text></Pressable>
       </View>
       {mode === 'offline' ? <Text style={[s.small, { paddingHorizontal: 16, opacity: 1 }]}>{t('z_offline_p').replace('{ago}', ago(cache.at))}</Text> : null}
       <ScrollView

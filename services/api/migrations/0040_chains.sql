@@ -4,10 +4,11 @@
 create table if not exists chains (
   id text primary key,
   name text not null check (length(name) between 2 and 40),
-  owner_profile_id text not null unique references profiles(id) on delete cascade,
+  owner_profile_id text unique references profiles(id) on delete set null,  -- owner left: the hourly job hands the chain to the first counted member
   flag_profile_id text references profiles(id) on delete set null,   -- a creator the chain carries as its flag
   flag_promo_id text references promos(id) on delete set null,       -- or one promo
   season text not null default 's1',
+  is_test integer not null default 0,   -- made by the App Review account; never on the leaderboard
   status text not null default 'active' check (status in ('active', 'closed')),
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
@@ -43,6 +44,7 @@ create table if not exists chain_requests (
   chain_id text not null references chains(id) on delete cascade,
   profile_id text not null references profiles(id) on delete cascade,
   status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  device_hash text,                      -- same salted hash as chain_members, carried over when the owner accepts
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   decided_at text,
   unique (chain_id, profile_id)
@@ -63,4 +65,7 @@ create table if not exists chain_flags (
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   decision text
 );
-create unique index if not exists chain_flags_once on chain_flags(chain_id, reason) where decision is null;
+create unique index if not exists chain_flags_once on chain_flags(chain_id, reason, coalesce(profile_id, '')) where decision is null;
+
+-- The hourly herd check reads calls by time.
+create index if not exists calls_created on calls(created_at);
