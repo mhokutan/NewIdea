@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
-import { countChains, tierOf } from "../src/chains.js";
+import { countChains, tierOf, linksOf } from "../src/chains.js";
 import { d1 } from "./d1-shim.mjs";
 
 const M = new URL("../migrations/", import.meta.url).pathname;
@@ -248,4 +248,38 @@ test("admin view needs the token, shows totals, flags and the funnel", async () 
   assert.equal(r.ready, true);
   assert.equal(r.totals.chains, 1);
   assert.deepEqual(r.funnel.map((f) => f.name).sort(), ["chain_invite", "chain_start"]);
+});
+
+test("drawing data: links in order with my link, lately in my branch, race neighbours and lanes", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Links" });
+  w.person("bee"); w.person("cat");
+  for (const p of ["bee", "cat"]) await w.call(p, "POST", `/v1/invites/${(await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code}/accept`);
+  w.person("zed"); await w.call("zed", "POST", "/v1/chains", { name: "Other" });
+  w.q("update chain_members set status = 'counted', live = 1, counted_at = '2026-12-01T00:00:00.000Z', member_no = 1 where profile_id = 'p-cat'");
+  const me = (await w.call("bee", "GET", "/v1/me/chain")).body;
+  assert.deepEqual(me.links.items.map((l) => l.status), ["live", "waiting", "waiting"]);
+  assert.equal(me.links.items[me.links.me].me, true);
+  assert.equal(me.links.per, 1);
+  const ann = (await w.call("ann", "GET", "/v1/me/chain")).body;
+  assert.deepEqual(ann.lately.map((l) => l.kind).sort(), ["counted", "joined", "joined"]);
+  assert.equal(ann.lately[0].via, "you");
+  assert.equal(ann.race.ahead, null);
+  assert.deepEqual(ann.race.behind, { name: "Other", gap: 1 });
+  const lb = (await w.call(null, "GET", "/v1/chains/leaderboard")).body;
+  assert.equal(lb.finish, 100);
+  assert.equal(lb.chains[0].lane, 0.01);
+  assert.equal(lb.chains[1].gapAhead, 1);
+});
+
+test("links summarise big chains: one link per group, my group marked", () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ profile_id: "p" + i, status: i < 700 ? "counted" : "pending", live: i < 600 ? 1 : 0 }));
+  const l = linksOf(rows, "p650");
+  assert.equal(l.items.length, 59);
+  assert.equal(l.per, 17);
+  assert.equal(l.items[l.me].me, true);
+  assert.equal(l.items[0].status, "live");
+  assert.equal(l.items.at(-1).status, "waiting");
+  assert.equal(l.items.reduce((a, x) => a + x.count, 0), 1000);
 });
