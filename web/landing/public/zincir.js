@@ -17,6 +17,8 @@
   };
   const s = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+  // Short form for the small facts row once numbers get long (640K, 1.2M); the big counter keeps every digit.
+  const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}K` : fmt(n));
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tierOf = (live) => ({ reached: TIERS.filter((t) => live >= t).at(-1) || 0, next: TIERS.find((t) => live < t) || null });
   const days = (iso) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 864e5) : null);
@@ -26,12 +28,18 @@
   function toast(t) { const n = h("div", { class: "toast", role: "status" }, t); document.body.append(n); setTimeout(() => n.remove(), 2000); }
 
   // Sample data in the API's shape (not real people).
-  const L = (st, n) => Array.from({ length: n }, () => ({ status: st, me: false }));
-  const demoLinks = [...L("live", 7), ...L("faded", 1), ...L("live", 7), ...L("faded", 1), ...L("live", 2), { status: "live", me: true }, ...L("live", 3), ...L("waiting", 1), ...L("live", 4), ...L("waiting", 1), ...L("live", 2)];
+  const L = (state, n) => Array.from({ length: n }, () => ({ state }));
+  // ?members=N previews a chain of N members (the body summary above 40).
+  const demoDrawing = (n) => {
+    if (n <= 40) { const near = [...L("live", 7), ...L("fade", 1), ...L("live", 7), ...L("fade", 1), ...L("live", 2), { state: "live", me: true }, ...L("live", 3), ...L("wait", 1), ...L("live", 4), ...L("wait", 1), ...L("live", 2)].slice(-Math.max(1, n)); if (n === 1) near[0] = { state: "wait", me: true }; return { members: n, near, you: { index: near.findIndex((x) => x.me) }, body: { count: 0, live: 0, wait: 0, fade: 0 } }; }
+    const near = [{ state: "live", me: true }, ...L("live", 4), ...L("wait", 1), ...L("live", 3), ...L("fade", 1), ...L("live", 2)];
+    const b = n - near.length; return { members: n, near, you: { index: 0 }, body: { count: b, live: Math.round(b * .58), wait: Math.round(b * .3), fade: b - Math.round(b * .58) - Math.round(b * .3) } };
+  };
+  const qm = Math.max(1, Math.min(1e7, Number(q.get("members")) || 64));
   const DEMO = {
-    chain: { name: "Night Haulers", owner: true, members: 64, counted: 41, live: 37, rank: 2 },
+    chain: { name: "Night Haulers", owner: true, members: qm, counted: Math.round(qm * .64), live: qm === 64 ? 37 : Math.round(qm * .58), rank: 2 },
     me: { status: "counted", live: true, memberNo: 1 },
-    links: { total: demoLinks.length, per: 1, me: demoLinks.findIndex((x) => x.me), items: demoLinks },
+    drawing: demoDrawing(qm),
     seats: { total: 5, free: 1,
       people: [
         { handle: "mira", name: "Mira", status: "counted", live: true, calls: 3, lastCallAt: new Date().toISOString() },
@@ -39,7 +47,7 @@
         { handle: "kai", name: "Kai", status: "pending", live: false, calls: 1 },
       ],
       open: [{ code: "K7QX4M2PZA", url: "https://promovote.com/z/K7QX4M2PZA", expiresAt: new Date(Date.now() + 31 * 3600e3).toISOString() }] },
-    branch: { members: 11, live: 7 },
+    branch: qm === 1 ? { members: 0, live: 0 } : { members: 11, live: 7 },
     lately: [
       { name: "Kai", kind: "joined", at: new Date(Date.now() - 3 * 3600e3).toISOString(), via: "you" },
       { name: "Max", kind: "joined", at: new Date(Date.now() - 864e5).toISOString(), via: "lee" },
@@ -56,12 +64,12 @@
         edges: [["you", "mira"], ["you", "devon"], ["you", "kai"], ["mira", "sol"], ["mira", "ana"], ["mira", "rui"], ["devon", "lee"], ["devon", "joss"], ["sol", "ines"], ["sol", "theo"], ["lee", "max"]].map(([from, to]) => ({ from, to })),
         truncated: false };
     })(),
-    board: { finish: 100, chains: [
-      { rank: 1, name: "Pixel Scouts", flag: "haulingempire", live: 52, lane: 0.52 },
-      { rank: 2, name: "Night Haulers", flag: null, live: 37, lane: 0.37, mine: true },
-      { rank: 3, name: "Cozy Callers", flag: "poleris", live: 29, lane: 0.29 },
-      { rank: 4, name: "Etsy Hunters", flag: "nicheable", live: 18, lane: 0.18 },
-      { rank: 5, name: "Mars Crew", flag: "dropolis", live: 11, lane: 0.11 },
+    board: { finish: 1000, chains: [
+      { rank: 1, name: "Pixel Scouts", flag: "haulingempire", live: 52, lane: 0.052 },
+      { rank: 2, name: "Night Haulers", flag: null, live: 37, lane: 0.037, mine: true },
+      { rank: 3, name: "Cozy Callers", flag: "poleris", live: 29, lane: 0.029 },
+      { rank: 4, name: "Etsy Hunters", flag: "nicheable", live: 18, lane: 0.018 },
+      { rank: 5, name: "Mars Crew", flag: "dropolis", live: 11, lane: 0.011 },
     ] },
   };
   let data = DEMO, demo = true, mode = "ok";
@@ -91,29 +99,76 @@
     return k;
   }
   let chainEnd = null, chainG = null;
+  const UNITS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000];
+  // The path: one curve in from the top right that makes an S and leaves at the bottom right. On a short stage
+  // (under 300 px, small phones) a curve that stays on the right, so it never runs under the score block.
+  function chainPath(svg, W, H) {
+    const d = H < 300
+      ? `M ${W * .72} -10 C ${W * .99} ${H * .18}, ${W * .99} ${H * .45}, ${W * .8} ${H * .6} S ${W * .58} ${H * .88}, ${W * .94} ${H * 1.02}`
+      : `M ${W * .66} -10 C ${W * .97} ${H * .1}, ${W * .99} ${H * .34}, ${W * .7} ${H * .44} S ${W * .28} ${H * .58}, ${W * .36} ${H * .76} S ${W * .7} ${H * .93}, ${W * .93} ${H * .82}`;
+    return s("path", { d, fill: "none" }, svg);
+  }
+  const at = (path, l) => { const p = path.getPointAtLength(l), p2 = path.getPointAtLength(l + 1); return { p, ang: Math.atan2(p2.y - p.y, p2.x - p.x) * 180 / Math.PI }; };
+  // Spread the body states over its small links evenly (e.g. every fifth link faded when a fifth of the body is).
+  function spread(nb, b) {
+    const out = [];
+    for (const k of ["live", "wait", "fade"]) { const n = Math.round(nb * (b[k] || 0) / Math.max(1, b.count)); for (let j = 0; j < n; j++) out.push([(j + .5) / n, k]); }
+    out.sort((x, y) => x[0] - y[0]);
+    return Array.from({ length: nb }, (_, i) => out[i]?.[1] || "live");
+  }
+  // Drawing data (design studio handoff, TESLIM.md section 6): `near` one link per member, `body` summed up in small
+  // links of `unit` members each before it. A new chain is one link and five dashed empty seats.
   function drawChain() {
     const svg = $("#chain"); if (!svg) return;
     const r = svg.getBoundingClientRect(), W = r.width, H = r.height; svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const path = s("path", { d: `M ${W * .66} -10 C ${W * .97} ${H * .1}, ${W * .99} ${H * .34}, ${W * .7} ${H * .44} S ${W * .28} ${H * .58}, ${W * .36} ${H * .76} S ${W * .7} ${H * .93}, ${W * .93} ${H * .82}`, fill: "none" }, svg);
-    const items = data.links.items, n = Math.max(items.length, 1), len = path.getTotalLength(), step = Math.min(24, (len - 30) / (n + 1));
-    // A short chain hangs in the middle of the curve, a long one fills it from the top.
-    const o = Math.max(8, (len - (n + 1) * step) / 2);
-    const g = s("g", {}, svg); chainG = g;
-    items.forEach((it, i) => {
-      const p = path.getPointAtLength(o + i * step), p2 = path.getPointAtLength(o + 1 + i * step), ang = Math.atan2(p2.y - p.y, p2.x - p.x) * 180 / Math.PI;
-      link(g, p.x, p.y, ang, i, st3(it.status), it.me);
-      chainEnd = { p: path.getPointAtLength(o + (i + 1) * step), ang, i: i + 1 };
+    const path = chainPath(svg, W, H), len = path.getTotalLength(), D = data.drawing, g = s("g", {}, svg); chainG = g;
+    const STEP = 21, SMALL = 9.5;
+    let unit = 1, nb = 0;
+    if (D.body.count) {
+      const room = Math.max(40, len - 30 - D.near.length * STEP);
+      unit = UNITS.find((u) => Math.ceil(D.body.count / u) * SMALL <= room) || UNITS.at(-1);
+      nb = Math.ceil(D.body.count / unit);
+    }
+    const empty = D.members === 1 ? 5 : 0;
+    const need = nb * SMALL + (D.near.length + empty) * STEP;
+    let l = Math.max(8, Math.min(len * .45, (len - need) / 2)), meAt = null, last = null;
+    spread(nb, D.body).forEach((k) => {
+      const { p, ang } = at(path, l), q = s("g", { transform: `translate(${p.x} ${p.y}) rotate(${ang}) scale(.44)` }, g);
+      link(q, 0, 0, 0, Math.round(l / SMALL), k, false); l += SMALL;
     });
-    if (data.links.me >= 0) {
-      const p = path.getPointAtLength(o + data.links.me * step), t = s("text", { x: p.x - 24, y: p.y + 30, fill: "var(--accent)", style: "font:700 12px var(--body)" }, svg);
-      t.textContent = "you";
+    if (nb) l += STEP - SMALL;
+    D.near.forEach((it, i) => {
+      const { p, ang } = at(path, l);
+      link(g, p.x, p.y, ang, i, it.state, it.me);
+      if (it.me) meAt = p;
+      last = { l, ang, i }; l += STEP;
+    });
+    for (let i = 0; i < empty; i++) {
+      const { p, ang } = at(path, l), k = s("g", { transform: `translate(${p.x} ${p.y}) rotate(${ang})` }, g), face = (D.near.length + i) % 2 === 0;
+      s("rect", { x: face ? -15 : -9, y: face ? -9 : -3.5, width: face ? 30 : 18, height: face ? 18 : 7, rx: face ? 9 : 3.5, fill: "none", stroke: "var(--dim)", "stroke-width": 3, "stroke-dasharray": "4 4" }, k);
+      l += STEP;
+    }
+    const end = at(path, last ? last.l + STEP : l);
+    chainEnd = { p: end.p, ang: end.ang, i: (last?.i ?? -1) + 1 };
+    if (meAt) { const t = s("text", { x: meAt.x - 24, y: meAt.y + 30, fill: "var(--accent)", style: "font:700 12px var(--body)" }, svg); t.textContent = "you"; }
+    const u = $("#unit");
+    if (u) { u.hidden = unit === 1; $("b", u).textContent = `= ${fmt(unit)} members`; }
+  }
+  // Loading: dim skeleton links that glow one after another. Error: a dim chain broken in the middle.
+  function drawSkeleton(svg, broken) {
+    const r = svg.getBoundingClientRect(), W = r.width, H = r.height; svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const path = chainPath(svg, W, H), len = path.getTotalLength(), g = s("g", {}, svg);
+    for (let i = 0, l = 8; l < len - 20; i++, l += 21) {
+      if (broken && l > len * .42 && l < len * .52) continue;
+      const { p, ang } = at(path, l), k = link(g, p.x, p.y, ang, i, "fade", false);
+      if (!broken && !calm()) k.animate([{ opacity: .25 }, { opacity: .7 }, { opacity: .25 }], { duration: 1400, delay: i * 40, iterations: Infinity });
     }
   }
   // Signature moment: a friend counts, a link spins in and hooks onto the end of the chain (1.2 s).
   function signature() {
     if (!chainEnd) return;
     const n = $("#live"), m = $("#mine"), { p, ang, i } = chainEnd, svg = $("#chain");
-    const bump = () => { const nl = +n.textContent.replace(/,/g, "") + 1, tn = tierOf(nl); n.textContent = fmt(nl); $("#tonext").textContent = tn.next ? `${fmt(tn.next - nl)} to the next mark` : "one million reached"; if (m) m.textContent = fmt(+m.textContent.replace(/,/g, "") + 1); };
+    const bump = () => { const nl = +n.textContent.replace(/,/g, "") + 1, tn = tierOf(nl); n.textContent = fmt(nl); $("#tonext").textContent = tn.next ? `${fmt(tn.next - nl)} to the ${fmt(tn.next)} mark` : "one million reached"; if (m) m.textContent = fmt(+m.textContent.replace(/,/g, "") + 1); };
     if (calm()) { link(chainG, p.x, p.y, ang, i, "live"); return bump(); }
     const k = link(chainG, p.x, p.y, ang, i, "live");
     k.animate([{ transform: `translate(${p.x - 60}px,-40px) rotate(${ang - 200}deg) scale(1.6)`, opacity: 0 }, { transform: `translate(${p.x - 18}px,${p.y - 46}px) rotate(${ang - 50}deg) scale(1.25)`, opacity: 1, offset: .62 }, { transform: `translate(${p.x + 3}px,${p.y + 2}px) rotate(${ang + 8}deg) scale(.94)`, offset: .86 }, { transform: `translate(${p.x}px,${p.y}px) rotate(${ang}deg) scale(1)` }], { duration: 750, easing: "cubic-bezier(.3,0,.2,1)" });
@@ -125,9 +180,15 @@
     }, 750);
   }
 
+  // Big number: 132 px, smaller as it gets longer (TESLIM.md section 2), 104 on narrow and 84 on short phones.
+  function bigSize(text) {
+    const ph = $("#phone").getBoundingClientRect(), base = ph.height < 600 ? 84 : ph.width <= 340 ? 104 : 132;
+    return Math.round(Math.min(base, (ph.width * .56) / (text.length * .47)));
+  }
+
   /* ---- views ---- */
   function chainView() {
-    const v = $("#v-1"), c = data.chain, t = tierOf(c.live), per = data.links.per;
+    const v = $("#v-1"), c = data.chain, t = tierOf(c.live);
     const svg = s("svg", { class: "chain", id: "chain", role: "img", "aria-label": `Your chain: ${fmt(c.live)} live links. Live links are solid, links waiting to count are half, faded links are outlines.` });
     const lately = (data.lately || []).map((e) => {
       const what = e.kind === "counted" ? "counts now" : e.via === "you" ? "took one of your seats" : `joined through ${e.via || "your branch"}`;
@@ -137,17 +198,16 @@
     invite.addEventListener("click", () => show(2));
     v.replaceChildren(
       h("div", { class: "hero" }, svg,
-        h("div", { class: "score" }, h("h1", { class: "d" }, c.name), h("div", { class: "big num", id: "live" }, fmt(c.live)),
-          h("p", {}, h("b", {}, "live links, "), h("span", { id: "tonext" }, t.next ? `${fmt(t.next - c.live)} to the next mark` : "one million reached"))),
-        per > 1 ? h("p", { class: "per" }, `Each link is about ${fmt(per)} members`) : null),
+        h("div", { class: "score" }, h("h1", { class: "d" }, c.name), h("div", { class: "big num", id: "live", style: `font-size:${bigSize(fmt(c.live))}px` }, fmt(c.live)),
+          h("p", {}, h("b", {}, "live links, "), h("span", { id: "tonext" }, t.next ? `${fmt(t.next - c.live)} to the ${fmt(t.next)} mark` : "one million reached")))),
       h("div", { class: "foot" },
-        h("div", { class: "legend", "aria-hidden": "true" }, h("span", {}, h("i", { class: "live" }), "live"), h("span", {}, h("i", { class: "wait" }), "waiting"), h("span", {}, h("i", { class: "fade" }), "faded")),
+        h("div", { class: "legend", "aria-hidden": "true" }, h("span", {}, h("i", { class: "live" }), "live"), h("span", {}, h("i", { class: "wait" }), "waiting"), h("span", {}, h("i", { class: "fade" }), "faded"), h("span", { id: "unit", hidden: "" }, h("i", { class: "small" }), h("b", {}))),
         h("div", { class: "rank" }, "Rank", h("b", { class: "num" }, String(c.rank)), `of ${fmt(data.race?.chains || c.rank)}`),
-        h("p", { class: "facts" }, h("span", {}, h("b", { class: "num" }, fmt(c.members)), "joined"), h("span", {}, h("b", { class: "num" }, fmt(c.counted)), "counted"),
+        h("p", { class: "facts" }, h("span", {}, h("b", { class: "num" }, short(c.members)), "joined"), h("span", {}, h("b", { class: "num" }, short(c.counted)), "counted"),
           h("span", {}, h("b", { class: "num", id: "mine" }, fmt(data.branch.live)), "live through you")),
         invite),
       h("div", { class: "more" }, h("h2", {}, "Lately in your branch"),
-        lately.length ? h("div", { class: "feed" }, ...lately) : h("p", { class: "empty-note" }, "Nothing yet. Your first invite starts your branch.")),
+        lately.length ? h("div", { class: "feed" }, ...lately) : h("p", { class: "empty-note" }, c.members === 1 ? "Your chain starts with you. Fill a seat to add the second link." : "Nothing yet. Your first invite starts your branch.")),
     );
     v.onscroll = () => { const pr = Math.min(1, v.scrollTop / 220), ch = $("#chain"); ch.style.transform = `translateY(${-18 * pr}px) scale(${1 - .1 * pr})`; ch.style.opacity = 1 - .65 * pr; $(".score", v).style.opacity = 1 - .8 * pr; };
   }
@@ -251,7 +311,7 @@
     const gap = R.ahead ? h("p", { class: "gap" }, h("b", { class: "num" }, fmt(R.ahead.gap)), `links behind ${R.ahead.name}. `, R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null)
       : me ? h("p", { class: "gap" }, h("b", { class: "num" }, "1"), "You lead the race. ", R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null) : null;
     v.replaceChildren(
-      h("div", { class: "h" }, h("h1", { class: "d" }, "First to", h("br"), B.finish === 100 ? "one hundred" : fmt(B.finish)), h("p", {}, "Season one, ranked by live links")),
+      h("div", { class: "h" }, h("h1", { class: "d" }, "First to", h("br"), B.finish === 1000 ? "one thousand" : fmt(B.finish)), h("p", {}, "Season one, 90 days, ranked by live links")),
       h("div", { class: "lanes", id: "lanes" }, h("div", { class: "finish", "aria-hidden": "true" }, h("span", {}, fmt(B.finish)))),
       gap);
   }
@@ -259,9 +319,12 @@
     const host = $("#lanes"); if (!host) return;
     $$(".lane", host).forEach((x) => x.remove());
     const W = host.getBoundingClientRect().width - 16 - 38 - 30 - 48;
+    // Early in the season the lanes zoom to the leader; the finish column then says how far the target is.
+    const B = data.board, top = B.chains[0]?.live || 1, scale = Math.min(B.finish, Math.max(top * 1.25, 20));
+    $(".finish span", host).textContent = scale < B.finish ? `to ${fmt(B.finish)}` : fmt(B.finish);
     data.board.chains.slice(0, 8).forEach((c, i) => {
       const d = h("div", { class: "lane" + (i === 0 ? " first" : "") + (c.mine ? " me" : "") });
-      const w = Math.max(24, W * Math.min(1, c.lane)), links = Math.max(2, Math.round(w / 13)), col = i === 0 ? "var(--accent)" : c.mine ? "#fff" : "#8FA0C2";
+      const w = Math.max(24, W * Math.min(1, c.live / scale)), links = Math.max(2, Math.round(w / 13)), col = i === 0 ? "var(--accent)" : c.mine ? "#fff" : "#8FA0C2";
       const svg = s("svg", { width: links * 13 + 6, viewBox: `0 0 ${links * 13 + 6} 22`, "aria-hidden": "true" });
       for (let k = 0; k < links; k++) k % 2 === 0 ? s("rect", { x: k * 13 + 1, y: 5, width: 20, height: 12, rx: 6, fill: "none", stroke: col, "stroke-width": 3.5 }, svg) : s("rect", { x: k * 13 + 4, y: 9, width: 12, height: 4, rx: 2, fill: col }, svg);
       d.append(h("span", { class: "pos num" }, String(c.rank)),
@@ -288,10 +351,13 @@
   // Empty, signed out, loading and error states fill the chain screen; the race still shows.
   function stateView(kind) {
     const v = $("#v-1");
-    const T = { loading: ["Loading", "Getting your chain."], signin: ["Sign in first", "Open PromoVote and sign in as a scout to see your chain."], none: ["No chain yet", "Start a chain in the app, or ask a friend for an invite link."], error: ["Could not load", "Check your connection and try again."] }[kind];
+    const T = { loading: ["Counting links", "Your chain is on its way."], signin: ["Sign in first", "Open PromoVote and sign in as a scout to see your chain."], none: ["No chain yet", "Start a chain in the app, or ask a friend for an invite link."], error: ["The chain did not load", "Nothing is lost. Your links are safe on the server."] }[kind];
     const kids = [h("h1", { class: "d" }, T[0]), h("p", {}, T[1])];
     if (kind === "error") { const b = h("button", { class: "btn", type: "button" }, "Try again ", arrows()); b.addEventListener("click", load); kids.push(b); }
-    v.replaceChildren(h("div", { class: "state", "aria-live": "polite" }, ...kids));
+    const art = kind === "loading" || kind === "error";
+    const svg = art ? s("svg", { class: "chain", "aria-hidden": "true" }) : null;
+    v.replaceChildren(art ? h("div", { class: "hero state-art" }, svg) : null, h("div", { class: "state", "aria-live": "polite" }, ...kids));
+    if (svg) requestAnimationFrame(() => drawSkeleton(svg, kind === "error"));
   }
 
   const pager = $("#pager"); let cur = 1;

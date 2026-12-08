@@ -1,7 +1,9 @@
 # PromoVote Chain Race: Official Rules (DRAFT)
 
-> TASLAK. Avukat okumadan yayınlanmaz. Hukuki tavsiye değildir. Köşeli parantezli yerler sahibin kararını bekliyor:
-> sezon tarihleri, hedef, ödül ve değeri, ülkeler. Yayın yeri: promovote.com/zincir-kurallar (İngilizce, uygulamadaki
+> TASLAK. Avukat okumadan yayınlanmaz. Hukuki tavsiye değildir. Sahip kararları (2026-12-08, "Altısı da önerin gibi"):
+> ödül sadece rozet ve duvar, sezon 90 gün ve hedef 1.000 canlı üye, creator zincir kurar ama sayılmaz, yarış uygulamada,
+> başlangıç 1.0.3 yayına girdikten sonraki ilk Pazartesi. Kısa web sürümü: `web/landing/public/zincir-kurallar.html`.
+> Hâlâ açık: ülkeler. Yayın yeri: promovote.com/zincir-kurallar (İngilizce, uygulamadaki
 > ve davet sayfasındaki bağlantı buraya gider). Kuralların kodla aynı olması için kaynak: `services/api/src/chains.js`.
 
 **NO PURCHASE OR PAYMENT OF ANY KIND IS NECESSARY TO TAKE PART OR WIN. A PURCHASE WILL NOT IMPROVE YOUR CHANCES.
@@ -13,12 +15,11 @@ Contact: support@promovote.com.
 
 ## 2. Who can take part
 You must be 18 or older, live in [countries where PromoVote is offered], and have a PromoVote scout account in good
-standing. Creator accounts can start a chain and invite people, but are never counted as members. Employees of the
-Sponsor and their household members may take part but cannot win [the season reward]. One person, one account.
+standing. Creator accounts can start a chain and invite people, but are never counted as members.  One person, one account.
 
 ## 3. Season
-Season [1] runs from [start date and time, New York] to [end date and time, New York], or until a chain reaches
-[1,000] live members, whichever comes first ("the Season").
+Season 1 runs for 90 days from the first Monday after PromoVote app version 1.0.3 is released ([exact dates, New York]),
+or until a chain reaches 1,000 live members, whichever comes first ("the Season").
 
 ## 4. How it works
 1. Start a chain, take an invite link from a friend (promovote.com/z/...), or ask a chain owner to let you in.
@@ -36,14 +37,11 @@ Season [1] runs from [start date and time, New York] to [end date and time, New 
   permanent badge on their profile. Badges have no cash value.
 * Numbered founder badge: the order in which members of a chain were counted.
 * The First Million wall: members of a chain that reaches 1,000,000 live members can choose to have their name shown.
-* [Season reward, owner decision pending: for example "PromoVote Pro for the life of the service" for every live member
-  of the winning chain at the end of the Season. Approximate retail value: $99.99 per year per member. Pro has no cash
-  value, cannot be transferred or exchanged for cash.]
 * No reward is ever paid in money. No reward is given per person invited.
 
 ## 6. Winning
-The winning chain is the chain with the most live members at the end of the Season (or the first to reach the Season
-target). Ties go to the chain that reached the number first. Results may be checked for up to [14] days before they are
+The winning chain is the first chain to reach 1,000 live members, or, if none does, the chain with the most live
+members at the end of the Season. Winning gives badges only. Ties go to the chain that reached the number first. Results may be checked for up to [14] days before they are
 final.
 
 ## 7. Fair play

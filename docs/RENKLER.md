@@ -23,11 +23,12 @@ Durum: zincir yarışı ekranları B ve tasarım Yön 1 "Skor Tabelası" ile yaz
 | warn / warnbg | #8A5300 / #FEF3C7 | #FBBF24 / sarı %14 | Bekleyen |
 | err | #B42318 | #FF8A80 | Hata |
 | soft | #E6ECF7 | #1A3566 | Seçili satır, boş çubuk |
+| dim | #3A527F | #3A527F | Sadece lacivert zemin üstünde çizim: sönen halka ve bağ, boş koltuk halkası. Bilerek soluk (2,2:1), yazı için kullanılmaz; bilgi ayrıca şekille verilir |
 
 ## 2. Kurallar
 
 1. Sarı asla beyaz üstünde yazı olmaz (1,4:1, geçmez). Sarı ya dolgu olur (üstünde lacivert yazı), ya lacivert zemin üstünde yazı olur.
-2. Sarı ekran başına az olur: kazanma anı (imza anındaki halka dalgası), ulaşılan kademe, 1. sıra, kurucu rozeti, logo, "sen" işareti (kendi halkanın çerçevesi ve "you" yazısı, sadece lacivert zemin üstünde). Genel düğmeler lacivert (açık) veya beyaz (koyu).
+2. Sarı ekran başına az olur: kazanma anı (imza anındaki halka dalgası), ulaşılan kademe, 1. sıra, kurucu rozeti, logo, "sen" işareti (kendi halkanın çerçevesi, "you" yazısı ve dal ağacında kendi kökün; sadece lacivert zemin üstünde), alt çubukta seçili sekmenin oku, davet biletindeki kalan saat. Genel düğmeler lacivert (açık) veya beyaz (koyu).
 3. Yazı için en az 4,5:1. Aşağıdaki tüm çiftler ölçüldü ve geçiyor.
 4. Video üstündeki ekranlar (akış, oynatıcı) koyu kalır, yazı beyaz, arkada gölge.
 5. Mor ve neon yok. Gradyan yok (hikaye halkası düz sarı kalır).

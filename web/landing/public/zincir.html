@@ -66,12 +66,13 @@ nav.tabs button[aria-current="page"]::before{content:"";position:absolute;left:5
 .foot{flex:none;padding:0 16px 14px}
 .rank{position:absolute;right:16px;top:-34px;text-align:right;color:var(--onmuted);font-size:12px;font-weight:600}
 .rank b{display:block;font-family:var(--disp);font-weight:900;font-size:54px;line-height:.85;color:transparent;-webkit-text-stroke:2px #fff}
-.legend{display:flex;gap:14px;font-size:12px;color:var(--onmuted);font-weight:600;margin:0 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--onmuted);font-weight:600;margin:0 0 8px}
 .legend i{display:inline-block;width:18px;height:11px;border-radius:6px;border:2.5px solid #fff;margin-right:5px;vertical-align:-1px}
+.legend i.small{width:11px;height:7px;border-width:2px}
 .legend i.live{background:#fff}.legend i.wait{background:linear-gradient(90deg,#fff 50%,transparent 50%)}.legend i.fade{border-color:var(--dim)}
 .facts{font-size:14px;color:var(--onmuted);line-height:1.5;padding-right:70px}
 .facts b{font-family:var(--disp);font-weight:800;font-size:22px;color:#fff;margin:0 4px 0 0}
-.facts span{white-space:nowrap;margin-right:10px}
+.facts span{display:inline-block;white-space:nowrap;margin-right:10px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin-top:10px;background:#fff;color:#0B1B3A;font-family:var(--disp);font-weight:800;font-size:22px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);transition:transform .12s}
 .btn:active{transform:translateX(4px)}
 .btn.onwhite{background:var(--primary);color:var(--onprimary)}
@@ -139,7 +140,9 @@ nav.tabs button[aria-current="page"]::before{content:"";position:absolute;left:5
 .rung.now::before{content:"";position:absolute;left:-46px;top:6px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.2)}
 .rung.done .n{color:#fff}.rung:not(.done):not(.now) .n{color:var(--fadetext)}
 /* states */
-.state{flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px;gap:12px}
+.state{flex:none;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;gap:12px}
+.state-art{flex:1;min-height:150px}
+#v-1 .hero.state-art{position:relative;height:auto}
 .state h1{font-size:46px}
 .state p{color:var(--onmuted);font-size:15px;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#fff;color:var(--page);font-weight:700;padding:10px 16px;border-radius:6px;font-size:14px;z-index:9;max-width:calc(100% - 32px)}

@@ -23,23 +23,31 @@ export const TIERS = [100, 1000, 10000, 100000, 1000000];
 const COUNT_CALLS = 3, COUNT_DAYS = 2, ACCOUNT_DAYS = 3;
 export const HERD_LIMIT = 10;
 export const TREE_MAX = 500;
-export const LINKS_MAX = 60; // links drawn on the chain screen; above this each link stands for several members
+export const LINKS_ALL = 40; // up to this many members every link is one member
+export const NEAR_MAX = 22;  // above it: my neighbourhood one to one, the rest summed up as the body
+// Season 1 (founder 2026-12-08, "Altısı da önerin gibi"): 90 days, the first chain to 1,000 live members wins.
+// Rewards are badges and the wall only; one million stays the legend goal.
+export const SEASON = { id: "s1", days: 90, target: 1000 };
 
-// The chain as an ordered list of links for drawing: counted members in counting order, then the rest by join time.
-// Status per link: live (counted, called in 7 days), waiting (joined, not counted yet), faded (counted, quiet),
-// review (being checked). With more than LINKS_MAX members, each link is a group of `per` members; its status is
-// the most common one in the group and `me` marks the group with the viewer.
-export function linksOf(rows, meId, max = LINKS_MAX) {
-  const st = (r) => (r.status === "review" ? "review" : r.status === "counted" ? (r.live ? "live" : "faded") : "waiting");
-  const per = Math.max(1, Math.ceil(rows.length / max));
-  const items = [];
-  for (let i = 0; i < rows.length; i += per) {
-    const g = rows.slice(i, i + per), n = { live: 0, waiting: 0, faded: 0, review: 0 };
-    g.forEach((r) => n[st(r)]++);
-    const status = Object.entries(n).sort((a, b) => b[1] - a[1])[0][0];
-    items.push(per === 1 ? { status, me: g[0].profile_id === meId } : { status, me: g.some((r) => r.profile_id === meId), count: g.length, ...n });
+// The chain for drawing (design studio handoff, docs/tasarim/promovote/TESLIM.md section 6, direction 1).
+// Status per member: live (counted, called in 7 days), wait (joined, not counted yet), fade (counted but quiet, or
+// being checked). Up to LINKS_ALL members `near` holds everyone in order (counted first by counting order, then by
+// join time). Above it `near` holds me and my branch (at most NEAR_MAX, me first) and `body` sums up everyone else,
+// so the screen can draw small links of `unit` members each. The rows are chain members in chain order;
+// `branchIds` are the profile ids below me, nearest first.
+export function chainDrawing(rows, meId, branchIds = []) {
+  const st = (r) => (r.status === "counted" ? (r.live ? "live" : "fade") : r.status === "review" ? "fade" : "wait");
+  const link = (r) => (r.profile_id === meId ? { state: st(r), me: true } : { state: st(r) });
+  if (rows.length <= LINKS_ALL) {
+    const near = rows.map(link);
+    return { members: rows.length, near, you: { index: near.findIndex((x) => x.me) }, body: { count: 0, live: 0, wait: 0, fade: 0 } };
   }
-  return { total: rows.length, per, me: items.findIndex((x) => x.me), items };
+  const byId = new Map(rows.map((r) => [r.profile_id, r]));
+  const nearIds = [meId, ...branchIds].filter((id) => byId.has(id)).slice(0, NEAR_MAX), inNear = new Set(nearIds);
+  const body = { count: 0, live: 0, wait: 0, fade: 0 };
+  for (const r of rows) if (!inNear.has(r.profile_id)) { body.count++; body[st(r)]++; }
+  const near = nearIds.map((id) => link(byId.get(id)));
+  return { members: rows.length, near, you: { index: near.findIndex((x) => x.me) }, body };
 }
 const DEVICE_RE = /^[a-f0-9-]{16,64}$/i;
 
@@ -251,8 +259,13 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
       ? (await db.prepare("select r.id, p.handle, p.display_name, r.created_at from chain_requests r join profiles p on p.id = r.profile_id where r.chain_id = ? and r.status = 'pending' order by r.created_at limit 20").bind(m.chain_id).all()).results
       : [];
     const live = totals?.live || 0;
-    const [order, lately, board] = await db.batch([
+    const [order, nearQ, lately, board] = await db.batch([
       db.prepare("select profile_id, status, live from chain_members where chain_id = ? order by member_no is null, member_no, joined_at, profile_id").bind(m.chain_id),
+      db.prepare(
+        `with recursive t(id, d) as (select profile_id, 1 from chain_members where inviter_profile_id = ?1
+           union all select m.profile_id, t.d + 1 from chain_members m join t on m.inviter_profile_id = t.id where t.d < 50)
+         select t.id from t join chain_members m on m.profile_id = t.id order by t.d, m.joined_at limit ${NEAR_MAX}`,
+      ).bind(v.profile.id),
       // Lately in my branch: who joined and who started to count below me, newest first.
       db.prepare(
         `with recursive t(id) as (select profile_id from chain_members where inviter_profile_id = ?1
@@ -273,7 +286,8 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
       me: { status: m.status, live: !!m.live, memberNo: m.member_no, depth: m.depth, countsFrom: { calls: COUNT_CALLS, days: COUNT_DAYS } },
       seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: p.status, live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
       branch: { members: branch?.members || 0, live: branch?.live || 0 },
-      links: linksOf(order.results, v.profile.id),
+      drawing: { ...chainDrawing(order.results, v.profile.id, nearQ.results.map((r) => r.id)), live, nextMark: tierOf(live).next },
+      season: SEASON,
       lately: lately.results.map((r) => ({ handle: r.handle, name: r.name, kind: r.kind, at: r.at, via: r.via === v.profile.handle ? "you" : r.via })),
       race: { ahead: near(board.results[idx - 1]), behind: near(board.results[idx + 1]), chains: board.results.length },
       requests,
@@ -335,11 +349,11 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
        where c.status = 'active' group by c.id order by live desc, members desc, c.created_at limit 50`,
     ).all();
     c.header("Cache-Control", "public, max-age=60");
-    // Lanes: the finish line is the next tier above the leader; every chain gets its share of the lane and the gap
-    // to the chain ahead.
-    const finish = tierOf(results[0]?.live || 0).next || TIERS.at(-1);
+    // Lanes: the finish line is the season target (1,000 live members); every chain gets its share of the lane and
+    // the gap to the chain ahead.
+    const finish = SEASON.target;
     return c.json({
-      tiers: TIERS, finish,
+      tiers: TIERS, finish, season: SEASON,
       chains: results.map((r, i) => ({ rank: i + 1, ...r, tier: tierOf(r.live), lane: Math.min(1, r.live / finish), gapAhead: i ? results[i - 1].live - r.live : 0 })),
     });
   });

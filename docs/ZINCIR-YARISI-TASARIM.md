@@ -1,11 +1,22 @@
 # Zincir Yarışı: tasarım notu (PromoVote içinde)
 
-## Kurucu kararı ve yayından önce gerekenler (2026-12-08)
+## Sahibin altı kararı (2026-12-08, CEO sohbeti: "Altısı da önerin gibi")
+
+1. İlk sezonun ödülü sadece rozet ve duvar. **Ömür boyu Pro yok.** (Aşağıdaki eski Pro notu artık geçerli değil.)
+2. Sezon 90 gün, hedef ilk 1.000 canlı üyeye ulaşan zincir. 1 milyon efsane hedef olarak kalır.
+3. İçerik üreticisi zincir kurabilir ve davet edebilir, kendisi sayılmaz (kodda böyle).
+4. Yarış uygulamada. Web'de sadece davet sayfası (`/z/<kod>`) ve sıralama.
+5. Başlangıç: 1.0.3 yayına girdikten sonraki ilk Pazartesi.
+6. Renk geçişi bir sonraki build ile.
+Tasarım yönü: Yön 1 "Skor Tabelası" (sahip: "zinciri begendim ben ilk resim"). Simge kararı açık (A, B, C önerileri).
+Kısa yarış kuralları sayfası: `web/landing/public/zincir-kurallar.html` (taslak, avukat okumalı; hukuki tavsiye değildir).
+
+## Kurucu kararı ve yayından önce gerekenler (2026-12-08, ilk not)
 
 Kurucu, CEO'nun taslağını olduğu gibi onayladı: "tamam bunu promovote a yapalim". Bu not iki noktada farklı öneriyordu.
 Kurucunun kararı geçerli, ama yayından önce şu ikisi gerekli:
 
-* **Kazanan zincire ömür boyu Pro:** Bu ödülün parası var (Pro yıllık 99,99 dolar). Bu yüzden yarışma Apple 5.3
+* **(Kaldırıldı, karar 1) Kazanan zincire ömür boyu Pro:** Bu ödülün parası var (Pro yıllık 99,99 dolar). Bu yüzden yarışma Apple 5.3
   kapsamına girer: resmi kurallar metni uygulamada her zaman açık olmalı ve Apple'ın sponsor olmadığı yazmalı.
   Ödül hiçbir zaman tahminin doğru çıkmasına bağlanmamalı. Google tarafında da kişi başına davet ödülü olmamalı.
   Avukat bakmalı. Kodlamayı engellemez, ilk sürümde ödül verilmiyor ve özellik kapalı.
@@ -248,3 +259,14 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
   * Simge önerisi C (zincir halkası ve çift ok), mağaza taslağı Yön 1 ile yenilendi. `docs/RENKLER.md`: sarıya "sen işareti" eklendi.
   * Testler: API 27 test geçiyor. Ekranlar 390x844 ve 320x568, açık ve koyu temada yatay taşma ve konsol hatası olmadan denendi (Chromium).
 * Kalan: Tasarım Stüdyosu teslim notu gelince ölçü ve hareket ayarları, uygulama ekranları (React Native, 6 dil), cihaz kimliğinin katılımda gönderilmesi, `/z/*` evrensel bağlantı, admin sayfası, kurallar sayfası, migration numarası.
+
+### 2026-12-08 akşam, üçüncü blok (sahibin 6 kararı ve Tasarım Stüdyosu teslim notu)
+* Bitti:
+  * API zincir verisi teslim notundaki biçimde (`drawing`): 40 üyeye kadar her halka bir üye; üstünde ben ve dalım (en çok 22) bire bir, geri kalanı `body` toplamı (canlı, bekleyen, sönen sayılarıyla). Ekran gövdeyi küçük halkalarla çiziyor, her biri `unit` üye (1, 2, 5, 10, 25 ... listesinden sığan ilk değer). 1, 64, 1.000 ve 1.000.000 üyeyle denendi.
+  * Sezon: `SEASON = { 90 gün, hedef 1.000 }`; yarış ekranı "First to one thousand", kulvarlar sezon başında lidere göre yakınlaşıyor, bitiş sütunu "to 1,000" diyor.
+  * Yeni zincir (tek halka ve 5 boş koltuk halkası), yükleniyor (parlayan iskelet halkalar), hata (ortadan kopuk zincir, "Try again") çizildi. Büyük sayaç uzunluğa göre küçülüyor; küçük sayı satırı 100.000 üstünde 640K, 1M diye kısalıyor. 320x568'de zincir sağdan inen ikinci yoldan gidiyor (teslim notundaki bilinen kusur).
+  * Kısa yarış kuralları sayfası (`zincir-kurallar.html`): para ödülü yok, satın alma yok, Apple ve Google sponsor değil, yaş sınırı, sayılma kuralı, hile halinde sayımdan düşme. Uzun taslak da kararlara göre güncellendi (Pro çıkarıldı).
+  * Renk belgesine `dim` (#3A527F) ve sarı "sen işareti" (halka, you, dal kökü) eklendi.
+  * Testler: API 27 geçiyor; ekranlar 390 ve 320, açık ve koyu, taşma ve konsol hatası yok.
+* Kalan: uygulama ekranları (React Native, react-native-svg, 6 dil), cihaz kimliğinin katılımda gönderilmesi, `/z/*` evrensel bağlantı, admin sayfası, çevrimdışı durumu (uygulamada), migration numarası, iç test build'i için Mac mini kutusu.
+* Sahibe soru: simge A, B ya da C (önerim A). Kurallar için ülke listesi: önerim önce sadece ABD.
