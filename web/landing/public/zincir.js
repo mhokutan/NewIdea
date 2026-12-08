@@ -163,7 +163,7 @@
     chainEnd = { p: end.p, ang: end.ang, i: (last?.i ?? -1) + 1 };
     if (meAt) { const edge = meAt.x > W - 50, t = s("text", { x: edge ? meAt.x - 20 : meAt.x - 24, y: edge ? meAt.y + 4 : meAt.y + 30, "text-anchor": edge ? "end" : "start", fill: "var(--accent)", style: "font:700 12px var(--body)" }, svg); t.textContent = "you"; }
     const u = $("#unit");
-    if (u) { u.hidden = !nb || full; $("b", u).textContent = `= ${fmt(unit)} ${unit === 1 ? "member" : "members"}`; }
+    if (u) { u.hidden = !nb || full || unit === 1; $("b", u).textContent = `= ${fmt(unit)} ${unit === 1 ? "member" : "members"}`; }
   }
   // Loading: dim skeleton links that glow one after another. Error: a dim chain broken in the middle.
   function drawSkeleton(svg, broken) {
