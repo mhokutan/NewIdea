@@ -305,3 +305,14 @@ test("chain names: no staff words or links; reports and the moderator rename", a
   assert.equal((await w.call(null, "POST", `/v1/admin/chains/${id}/rename`, null, { "X-Admin-Token": "admin-token-123" })).status, 200);
   assert.match(w.rows("select name from chains")[0].name, /^Chain [0-9A-F-]{6}$/);
 });
+
+test("switch off: the review account still sees the race, nobody else does", async () => {
+  const w = world(false);
+  w.env.REVIEW_EMAIL = "rev@x.test";
+  w.person("rev"); w.person("ann");
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).status, 404);
+  assert.equal((await w.call(null, "GET", "/v1/chains/leaderboard")).status, 404);
+  assert.equal((await w.call("rev", "POST", "/v1/chains", { name: "Review chain" })).status, 201);
+  assert.equal((await w.call("rev", "GET", "/v1/me/chain")).body.chain.name, "Review chain");
+  assert.equal((await w.call("rev", "GET", "/v1/chains/leaderboard")).status, 200);
+});
