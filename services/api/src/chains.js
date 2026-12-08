@@ -115,11 +115,14 @@ async function branchOf(db, profileId) {
 
 export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
   // The switch: with CHAINS_ON off, nothing of the race exists.
-  app.use("/v1/chains/*", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
-  app.use("/v1/chains", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
-  app.use("/v1/invites/*", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
-  app.use("/v1/me/chain", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
-  app.use("/v1/me/chain/*", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
+  // App review (Apple 2.3.1, no hidden features): while the switch is off the race is still open for the review
+  // account only (REVIEW_EMAIL), so the reviewer sees the screens the notes describe.
+  const gate = async (c, next) => {
+    if (on(c)) return next();
+    if (c.env.REVIEW_EMAIL) { const v = await viewer(c).catch(() => null); if (v?.user?.email === c.env.REVIEW_EMAIL) return next(); }
+    return fail(c, 404, "not_found", "Not found.");
+  };
+  for (const p of ["/v1/chains/*", "/v1/chains", "/v1/invites/*", "/v1/me/chain", "/v1/me/chain/*"]) app.use(p, gate);
 
   // Start a chain. Scouts and creators can; one chain per person, and a member of a chain cannot start another.
   app.post("/v1/chains", async (c) => {

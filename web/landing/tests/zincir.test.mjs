@@ -12,7 +12,8 @@ const assets = { fetch: async (req) => new Response("asset:" + new URL(req.url).
 const go = (path, vars = {}) => worker.fetch(new Request("https://promovote.com" + path), { ASSETS: assets, ...vars }, { waitUntil() {}, passThroughOnException() {} });
 
 test("switch off: race pages are 404, other pages untouched", async () => {
-  for (const p of ["/zincir", "/zincir.html", "/zincir.js", "/zincir-kurallar", "/z/K7QX4M2PZA", "/z.html", "/z.js"]) assert.equal((await go(p)).status, 404, p);
+  for (const p of ["/zincir", "/zincir.html", "/zincir.js", "/z/K7QX4M2PZA", "/z.html", "/z.js"]) assert.equal((await go(p)).status, 404, p);
+  assert.equal((await go("/zincir-kurallar")).status, 200, "rules page is always public (App Review)");
   assert.equal((await go("/explore")).status, 200);
 });
 
