@@ -1,3 +1,7 @@
+> **KUTU HAZIR (2026-12-08):** Mac mini test kutusu son halinde ve tek başına anlaşılır: `docs/prompts/mac-test-zincir-renk-b.md` (dal `test/zincir-renk-b`). Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır; bağlanamazsa durur.
+> **Sahip kararı (2026-12-08):** Sezon 1, **21 Aralık 2026 Pazartesi** başlar (4 Ocak seçilmedi), bitiş 21 Mart 2027. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
+> **Kayma işareti:** şu an yok.
+
 # Tek build planı: PromoVote 1.1.0 (yazıldı 2026-12-08, New York saati)
 
 Sahip kararı (2026-12-08, "tek build yapalim"): 1.0.3 ayrı gönderilmez. 1.0.3 düzeltmeleri, renk B, simge B ve zincir yarışı **tek sürüm: 1.1.0** (yeni özellik ve yeni görünüm olduğu için ikinci hane). Dal: `test/zincir-renk-b` (1.0.3'ün dalı `claude/gracious-pasteur-nu8ssc` üstüne zincir ve renk B; tek dalda birleşik, testler geçiyor).
