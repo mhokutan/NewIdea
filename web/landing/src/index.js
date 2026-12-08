@@ -1864,6 +1864,16 @@ export default {
       return new Response(JSON.stringify(aasa), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     }
 
+    // Chain race invite links: /z/<code> is served from /z.html, which reads the code from the path and asks the API.
+    // Without the race switched on in the API the page says the invite was not found.
+    if (/^\/z\/[A-Z2-9]{8,16}\/?$/.test(url.pathname)) {
+      const res = await env.ASSETS.fetch(new Request(new URL("/z", url), request));
+      const out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+      out.headers.set("Cache-Control", "no-store");
+      return withCounter(out);
+    }
+
     // Creator profiles: /@handle is served from /creators/<handle>.html
     const profile = /^\/@([a-z0-9_]{3,24})\/?$/.exec(url.pathname);
     if (profile) {

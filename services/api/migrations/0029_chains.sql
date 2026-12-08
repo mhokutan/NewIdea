@@ -21,10 +21,12 @@ create table if not exists chain_members (
   last_call_at text,                     -- live = counted and a call in the last 7 days
   live integer not null default 0,
   member_no integer,                     -- order of counting inside the chain (the numbered founder badge)
-  status text not null default 'pending' check (status in ('pending', 'counted', 'review'))
+  status text not null default 'pending' check (status in ('pending', 'counted', 'review')),
+  device_hash text                       -- salted SHA-256 of the app device id (never the id itself); same device twice in one chain goes to review
 );
 create index if not exists chain_members_chain on chain_members(chain_id, status);
 create index if not exists chain_members_inviter on chain_members(inviter_profile_id);
+create index if not exists chain_members_device on chain_members(chain_id, device_hash);
 create table if not exists chain_invites (
   code text primary key check (length(code) between 8 and 16),
   chain_id text not null references chains(id) on delete cascade,
@@ -61,3 +63,4 @@ create table if not exists chain_flags (
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   decision text
 );
+create unique index if not exists chain_flags_once on chain_flags(chain_id, reason) where decision is null;

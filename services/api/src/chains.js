@@ -11,6 +11,9 @@
 // * Someone who joins without an invite starts a chain or asks to join one; the chain owner accepts with a free seat.
 // * Nobody is ever deleted for suspected cheating: a suspicious member is set to "review" and leaves the count.
 // * No money, no purchase, no reward tied to whether a call was right.
+// * Cheat guards: a salted device hash per member (same device twice in one chain goes to review), all seats filled
+//   within 10 minutes goes to review, and herd calls (more than HERD_LIMIT members of one chain calling the same promo
+//   in the same UTC hour) never count toward joining and flag the chain once.
 
 export const SEATS = 5;
 export const INVITE_HOURS = 48;
@@ -18,6 +21,21 @@ export const PENDING_DAYS = 7;
 export const LIVE_DAYS = 7;
 export const TIERS = [100, 1000, 10000, 100000, 1000000];
 const COUNT_CALLS = 3, COUNT_DAYS = 2, ACCOUNT_DAYS = 3;
+export const HERD_LIMIT = 10;
+export const TREE_MAX = 500;
+const DEVICE_RE = /^[a-f0-9-]{16,64}$/i;
+
+// Salted hash of the device id; the raw id is never stored. Without a valid id there is no hash (no check).
+async function deviceHash(env, id) {
+  if (typeof id !== "string" || !DEVICE_RE.test(id)) return null;
+  const salt = env.CHAIN_DEVICE_SALT || env.BETTER_AUTH_SECRET || "";
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`chain:${salt}:${id.toLowerCase()}`));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+// Funnel events in app_events (one per person per day per name), read by the admin page.
+async function ev(db, name, profileId) {
+  try { await db.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(name, `p:${profileId}`, new Date().toISOString().slice(0, 10)).run(); } catch { /* table missing in tests */ }
+}
 
 const iso = (ms) => new Date(ms).toISOString();
 const on = (c) => c.env.CHAINS_ON === "1";
@@ -65,12 +83,13 @@ async function branchOf(db, profileId) {
   ).bind(profileId).first();
 }
 
-export function mountChains(app, { viewer, requireProfile, fail }) {
+export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
   // The switch: with CHAINS_ON off, nothing of the race exists.
   app.use("/v1/chains/*", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
   app.use("/v1/chains", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
   app.use("/v1/invites/*", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
   app.use("/v1/me/chain", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
+  app.use("/v1/me/chain/*", async (c, next) => (on(c) ? next() : fail(c, 404, "not_found", "Not found.")));
 
   // Start a chain. Scouts and creators can; one chain per person, and a member of a chain cannot start another.
   app.post("/v1/chains", async (c) => {
@@ -89,11 +108,12 @@ export function mountChains(app, { viewer, requireProfile, fail }) {
     try {
       await db.batch([
         db.prepare("insert into chains (id, name, owner_profile_id, flag_profile_id) values (?, ?, ?, ?)").bind(id, b.name.trim(), v.profile.id, flag?.id || null),
-        db.prepare("insert into chain_members (profile_id, chain_id, depth, status, member_no) values (?, ?, 0, 'pending', null)").bind(v.profile.id, id),
+        db.prepare("insert into chain_members (profile_id, chain_id, depth, status, member_no, device_hash) values (?, ?, 0, 'pending', null, ?)").bind(v.profile.id, id, await deviceHash(c.env, b.deviceId)),
       ]);
     } catch {
       return fail(c, 409, "already_in_chain", "You are already in a chain.");
     }
+    await ev(db, "chain_start", v.profile.id);
     return c.json({ ok: true, chain: { id, name: b.name.trim() } }, 201);
   });
 
@@ -109,6 +129,7 @@ export function mountChains(app, { viewer, requireProfile, fail }) {
     if (!seats.free) return fail(c, 409, "no_free_seat", "All your seats are taken.");
     const k = code(), exp = iso(Date.now() + INVITE_HOURS * 3600e3);
     await db.prepare("insert into chain_invites (code, chain_id, inviter_profile_id, expires_at) values (?, ?, ?, ?)").bind(k, m.chain_id, v.profile.id, exp).run();
+    await ev(db, "chain_invite", v.profile.id);
     return c.json({ ok: true, invite: { code: k, expiresAt: exp, url: `https://promovote.com/z/${k}` } }, 201);
   });
 
@@ -145,11 +166,15 @@ export function mountChains(app, { viewer, requireProfile, fail }) {
     if (!inv) return fail(c, 410, "invite_closed", "This invite was used, taken back or ran out.");
     if (inv.inviter_profile_id === v.profile.id) return fail(c, 400, "own_invite", "You cannot use your own invite.");
     const parent = await memberOf(db, inv.inviter_profile_id);
+    const b = await c.req.json().catch(() => ({}));
+    const dh = await deviceHash(c.env, b.deviceId);
     const used = await db.batch([
       db.prepare("update chain_invites set used_by = ?, used_at = ? where code = ? and used_by is null").bind(v.profile.id, t, inv.code),
-      db.prepare("insert or ignore into chain_members (profile_id, chain_id, inviter_profile_id, depth) values (?, ?, ?, ?)").bind(v.profile.id, inv.chain_id, inv.inviter_profile_id, (parent?.depth ?? 0) + 1),
+      db.prepare("insert or ignore into chain_members (profile_id, chain_id, inviter_profile_id, depth, device_hash) values (?, ?, ?, ?, ?)").bind(v.profile.id, inv.chain_id, inv.inviter_profile_id, (parent?.depth ?? 0) + 1, dh),
     ]);
     if (!used[0].meta.changes || !used[1].meta.changes) return fail(c, 409, "invite_closed", "This invite was just used.");
+    await ev(db, "chain_join", v.profile.id);
+    await flagSameDevice(db, v.profile.id, inv.chain_id, dh);
     await flagFastBranch(db, inv.inviter_profile_id, inv.chain_id);
     return c.json({ ok: true, chain: { id: inv.chain_id } }, 201);
   });
@@ -163,6 +188,7 @@ export function mountChains(app, { viewer, requireProfile, fail }) {
     const chain = await db.prepare("select id from chains where id = ? and status = 'active'").bind(c.req.param("id")).first();
     if (!chain) return fail(c, 404, "not_found", "Chain not found.");
     await db.prepare("insert or ignore into chain_requests (id, chain_id, profile_id) values (?, ?, ?)").bind(crypto.randomUUID(), chain.id, v.profile.id).run();
+    await ev(db, "chain_request", v.profile.id);
     return c.json({ ok: true }, 201);
   });
   app.post("/v1/chains/requests/:id/:answer", async (c) => {
@@ -215,6 +241,53 @@ export function mountChains(app, { viewer, requireProfile, fail }) {
     });
   });
 
+  // My branch as a drawing: nodes and edges (me at the root, everyone who came in below me), at most TREE_MAX nodes,
+  // nearest first. Handles are the ids; names come from public profiles. Pending and review people show as such.
+  app.get("/v1/me/chain/tree", async (c) => {
+    const [v, err] = await requireProfile(c);
+    if (err) return err;
+    const db = c.env.DB;
+    const m = await memberOf(db, v.profile.id);
+    c.header("Cache-Control", "no-store");
+    if (!m) return c.json({ root: null, nodes: [], edges: [], truncated: false });
+    const { results } = await db.prepare(
+      `with recursive t(id, parent, d) as (select profile_id, inviter_profile_id, 1 from chain_members where inviter_profile_id = ?1
+         union all select m.profile_id, m.inviter_profile_id, t.d + 1 from chain_members m join t on m.inviter_profile_id = t.id where t.d < 50)
+       select t.id, t.parent, t.d, p.handle, p.display_name, m.status, m.live, m.member_no, m.joined_at
+       from t join chain_members m on m.profile_id = t.id join profiles p on p.id = t.id order by t.d, m.joined_at limit ?2`,
+    ).bind(v.profile.id, TREE_MAX + 1).all();
+    const truncated = results.length > TREE_MAX;
+    const rows = results.slice(0, TREE_MAX);
+    const handle = new Map([[v.profile.id, v.profile.handle], ...rows.map((r) => [r.id, r.handle])]);
+    const node = (r) => ({ id: r.handle, name: r.display_name, depth: r.d, status: r.status, live: !!r.live, memberNo: r.member_no, joinedAt: r.joined_at });
+    return c.json({
+      root: { id: v.profile.handle, name: v.profile.display_name, depth: 0, status: m.status, live: !!m.live, memberNo: m.member_no },
+      nodes: rows.map(node),
+      edges: rows.filter((r) => handle.has(r.parent)).map((r) => ({ from: handle.get(r.parent), to: r.handle })),
+      truncated,
+    });
+  });
+
+  // Admin view (promovote.com/admin, shared ADMIN_API_TOKEN): totals, top chains, open flags, the funnel. Works with
+  // the switch off too, so the founder can look before launch; before the migration it answers ready: false.
+  app.get("/v1/admin/chains", async (c) => {
+    if (!adminOk?.(c)) return fail(c, 403, "forbidden", "Forbidden.");
+    const db = c.env.DB;
+    try {
+      const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+      const [tot, top, flags, funnel] = await db.batch([
+        db.prepare("select (select count(*) from chains) as chains, count(*) as members, coalesce(sum(status = 'counted'), 0) as counted, coalesce(sum(status = 'counted' and live = 1), 0) as live, coalesce(sum(status = 'review'), 0) as review from chain_members"),
+        db.prepare(`select c.id, c.name, count(m.profile_id) as members, coalesce(sum(m.status = 'counted' and m.live = 1), 0) as live, coalesce(sum(m.status = 'review'), 0) as review
+          from chains c left join chain_members m on m.chain_id = c.id group by c.id order by live desc, members desc limit 20`),
+        db.prepare("select f.id, c.name as chain, p.handle, f.reason, f.created_at from chain_flags f join chains c on c.id = f.chain_id left join profiles p on p.id = f.profile_id where f.decision is null order by f.created_at desc limit 50"),
+        db.prepare("select name, day, count(*) as n from app_events where name like 'chain_%' and day >= ? group by name, day order by day").bind(since),
+      ]);
+      return c.json({ ready: true, on: on(c), totals: tot.results[0], top: top.results, flags: flags.results, funnel: funnel.results });
+    } catch {
+      return c.json({ ready: false, on: on(c) });
+    }
+  });
+
   // The race: chains by live members.
   app.get("/v1/chains/leaderboard", async (c) => {
     const { results } = await c.env.DB.prepare(
@@ -227,6 +300,17 @@ export function mountChains(app, { viewer, requireProfile, fail }) {
   });
 }
 
+// The same device twice in one chain: the newcomer goes to review (never deleted).
+async function flagSameDevice(db, profileId, chainId, dh) {
+  if (!dh) return;
+  const twin = await db.prepare("select profile_id from chain_members where chain_id = ? and device_hash = ? and profile_id <> ? limit 1").bind(chainId, dh, profileId).first();
+  if (!twin) return;
+  await db.batch([
+    db.prepare("update chain_members set status = 'review', live = 0 where profile_id = ? and status = 'pending'").bind(profileId),
+    db.prepare("insert or ignore into chain_flags (chain_id, profile_id, reason) values (?, ?, ?)").bind(chainId, profileId, `same_device:${profileId}`),
+  ]);
+}
+
 // All seats of one inviter filled within 10 minutes goes to review (never deleted).
 async function flagFastBranch(db, inviterId, chainId) {
   const since = iso(Date.now() - 10 * 60e3);
@@ -234,7 +318,7 @@ async function flagFastBranch(db, inviterId, chainId) {
   if ((r?.n || 0) >= SEATS) {
     await db.batch([
       db.prepare("update chain_members set status = 'review', live = 0 where inviter_profile_id = ? and joined_at > ? and status = 'pending'").bind(inviterId, since),
-      db.prepare("insert into chain_flags (chain_id, profile_id, reason) values (?, ?, 'fast_branch')").bind(chainId, inviterId),
+      db.prepare("insert or ignore into chain_flags (chain_id, profile_id, reason) values (?, ?, 'fast_branch')").bind(chainId, inviterId),
     ]);
   }
 }
@@ -244,15 +328,24 @@ export async function countChains(env, nowMs = Date.now()) {
   if (env.CHAINS_ON !== "1") return 0;
   const db = env.DB;
   const t = iso(nowMs), oldEnough = iso(nowMs - ACCOUNT_DAYS * 864e5), liveSince = iso(nowMs - LIVE_DAYS * 864e5);
+  const herdSince = iso(nowMs - (PENDING_DAYS + 1) * 864e5);
+  // Herd calls: more than HERD_LIMIT members of one chain calling the same promo in the same UTC hour.
+  const HERD = `select m.chain_id, ca.promo_id, substr(ca.created_at, 1, 13) as h from calls ca join chain_members m on m.profile_id = ca.scout_profile_id
+    where ca.created_at >= ?2 group by m.chain_id, ca.promo_id, h having count(distinct ca.scout_profile_id) > ${HERD_LIMIT}`;
   await db.batch([
-    // Counted: 3 calls on 2 different UTC days since joining, account at least 3 days old. Review members never count.
+    // Flag each herd once (open flags are unique per chain and reason).
+    db.prepare(`insert or ignore into chain_flags (chain_id, reason) select chain_id, 'herd_calls:' || promo_id || '@' || h from (${HERD.replace("?2", "?1")})`).bind(herdSince),
+    // Counted: 3 calls on 2 different UTC days since joining, account at least 3 days old, herd calls left out.
+    // Review members never count.
     db.prepare(
-      `update chain_members set status = 'counted', counted_at = ?
+      `update chain_members set status = 'counted', counted_at = ?1
        where status = 'pending' and profile_id in (
+         with herd as (${HERD})
          select m.profile_id from chain_members m join profiles p on p.id = m.profile_id join calls ca on ca.scout_profile_id = m.profile_id
-         where m.status = 'pending' and p.type = 'scout' and p.status = 'active' and p.created_at <= ? and ca.created_at >= m.joined_at
+         where m.status = 'pending' and p.type = 'scout' and p.status = 'active' and p.created_at <= ?3 and ca.created_at >= m.joined_at
+           and not exists (select 1 from herd where herd.chain_id = m.chain_id and herd.promo_id = ca.promo_id and herd.h = substr(ca.created_at, 1, 13))
          group by m.profile_id having count(*) >= ${COUNT_CALLS} and count(distinct substr(ca.created_at, 1, 10)) >= ${COUNT_DAYS})`,
-    ).bind(t, oldEnough),
+    ).bind(t, herdSince, oldEnough),
     // Last call and live flag for counted members.
     db.prepare(
       `update chain_members set last_call_at = (select max(created_at) from calls where scout_profile_id = chain_members.profile_id),

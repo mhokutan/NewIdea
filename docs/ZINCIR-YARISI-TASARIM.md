@@ -225,3 +225,16 @@ Bugünkü `app_events` tablosuna eklenecek olaylar (kişisel veri yok):
 ### 2026-12-08 akşam
 * Bitti: zincir ekranları renk B ile (açık ve koyu), ekran görüntüleri yenilendi, kademe notuna ömür boyu Pro eklendi. Renk belgesi `docs/RENKLER.md`.
 * Kalan: dal ağacı uç noktası, `/z/<kod>` sayfası, resmi kurallar sayfası, uygulama ekranları (6 dil), metrikler, migration numarası.
+
+### 2026-12-08 gece (CEO: ekran cilası bekler, sunucu ve mantık devam)
+* Bitti:
+  * `GET /v1/me/chain/tree`: dal ağacı düğüm ve bağ olarak (kök ben, en çok 500 düğüm, yakından uzağa, `truncated`). Çizim için hazır.
+  * Hile önlemleri: cihaz özeti (uygulamanın cihaz kimliği tuzlu SHA-256 ile, kimliğin kendisi saklanmaz; aynı cihaz bir zincirde ikinci kez gelirse yeni gelen incelemeye) ve toplu tahmin sınırı (bir zincirden 10'dan fazla üye aynı promoya aynı UTC saatinde tahmin yaparsa bu tahminler sayılmaya yaramaz, zincire bir kez bayrak). Hızlı dal kuralı yerinde.
+  * Ölçümler: sunucu `app_events` içine chain_start, chain_invite, chain_join, chain_request yazar; uygulama için chain_open, chain_invite_share, chain_tree_view izinli.
+  * Admin verisi: `GET /v1/admin/chains` (ADMIN_API_TOKEN): toplamlar, ilk 20 zincir, açık bayraklar, 14 günlük huni. Admin sayfası henüz yok.
+  * `/z/<kod>` davet sayfası (`web/landing/public/z.html`, `z.js`, Worker yolu). Görünüm sade, tasarım yönü gelince değişecek. Ekranlar `docs/zincir-onizleme/z-*.png`.
+  * Resmi kurallar taslağı: `docs/zincir/resmi-kurallar-taslak.md` (avukat okumadan yayın yok, köşeli parantezler sahibin kararı). `/zincir-kurallar` sayfası henüz yok, bağlantı şimdilik boşa çıkar.
+  * Göç dosyası 0029 güncellendi (device_hash, bayrak tekilliği); geri alma dosyası aynı. Canlıya uygulanmadı.
+  * Testler: zincir 11 test, API toplam 25 test geçiyor.
+* Kalan: uygulama ekranları (tasarım yönü seçilince, 6 dil), uygulamanın cihaz kimliğini katılımda göndermesi, iOS evrensel bağlantı `/z/*` (uygulama bu yolu açabilince), admin sayfası, kurallar sayfası, migration numarası.
+* Sahibe sorular: (1) Sezon ödülü ömür boyu Pro mu, sadece rozet mi? Önerim: ilk sezon sadece rozet ve duvar. (2) Sezon hedefi 1.000 canlı üye ve 90 gün mü? Önerim evet. (3) Hangi ülkeler? Önerim: sadece ABD ile başla.

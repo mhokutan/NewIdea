@@ -20,7 +20,7 @@ async function cookieFor(token) {
 }
 
 function world(on = true) {
-  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0029_chains.sql"].map((f) => M + f));
+  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0010_app_events.sql", "0029_chains.sql"].map((f) => M + f));
   const q = (sql) => DB.sqlite.exec(sql);
   const rows = (sql) => DB.sqlite.prepare(sql).all();
   const person = (id, type = "scout", created = old) => {
@@ -28,9 +28,9 @@ function world(on = true) {
     q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-${id}', '${later}', 'tok-${id}', '${later}', '${later}', '${id}')`);
     q(`insert into profiles (id, owner_user_id, type, handle, display_name, status, created_at) values ('p-${id}', '${id}', '${type}', '${id}', '${id}', 'active', '${created}')`);
   };
-  const env = { DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test", CHAINS_ON: on ? "1" : undefined };
-  const call = async (who, method, path, body) => {
-    const headers = { "content-type": "application/json" };
+  const env = { DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test", CHAINS_ON: on ? "1" : undefined, ADMIN_API_TOKEN: "admin-token-123" };
+  const call = async (who, method, path, body, extra = {}) => {
+    const headers = { "content-type": "application/json", ...extra };
     if (who) headers.cookie = await cookieFor("tok-" + who);
     const r = await worker.fetch(new Request("https://api.test" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env, { waitUntil() {}, passThroughOnException() {} });
     return { status: r.status, body: await r.json().catch(() => ({})) };
@@ -178,4 +178,74 @@ test("tiers", () => {
   assert.deepEqual(tierOf(0), { reached: 0, next: 100 });
   assert.deepEqual(tierOf(150), { reached: 100, next: 1000 });
   assert.deepEqual(tierOf(1000000), { reached: 1000000, next: null });
+});
+
+test("tree: nodes and edges below me, switch guarded", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Tree" });
+  w.person("bee"); w.person("cat"); w.person("dan");
+  const join = async (inviter, who) => w.call(who, "POST", `/v1/invites/${(await w.call(inviter, "POST", "/v1/chains/invites")).body.invite.code}/accept`);
+  await join("ann", "bee"); await join("ann", "cat"); await join("bee", "dan");
+  const t = (await w.call("ann", "GET", "/v1/me/chain/tree")).body;
+  assert.equal(t.root.id, "ann");
+  assert.deepEqual(t.nodes.map((n) => n.id).sort(), ["bee", "cat", "dan"]);
+  assert.deepEqual(t.edges.map((e) => `${e.from}>${e.to}`).sort(), ["ann>bee", "ann>cat", "bee>dan"]);
+  assert.equal(t.nodes.find((n) => n.id === "dan").depth, 2);
+  const sub = (await w.call("bee", "GET", "/v1/me/chain/tree")).body;
+  assert.deepEqual(sub.nodes.map((n) => n.id), ["dan"], "only my own branch");
+  const off = world(false); off.person("ann");
+  assert.equal((await off.call("ann", "GET", "/v1/me/chain/tree")).status, 404);
+});
+
+test("same device twice in one chain: newcomer to review, raw id never stored", async () => {
+  const w = world();
+  const dev = "0123456789abcdef0123";
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Twins", deviceId: dev });
+  w.person("bee");
+  const k = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
+  assert.equal((await w.call("bee", "POST", `/v1/invites/${k}/accept`, { deviceId: dev })).status, 201);
+  assert.equal(w.rows("select status from chain_members where profile_id = 'p-bee'")[0].status, "review");
+  assert.match(w.rows("select reason from chain_flags")[0].reason, /^same_device:/);
+  assert.equal(w.rows(`select count(*) n from chain_members where device_hash like '%${dev}%'`)[0].n, 0);
+  w.person("cat");
+  const k2 = (await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code;
+  await w.call("cat", "POST", `/v1/invites/${k2}/accept`, { deviceId: "fedcba9876543210fedc" });
+  assert.equal(w.rows("select status from chain_members where profile_id = 'p-cat'")[0].status, "pending");
+});
+
+test("herd calls (more than 10 of one chain on one promo in one hour) never count and flag the chain once", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Herd" });
+  const id = w.rows("select id from chains")[0].id;
+  const hour = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 13);
+  const people = Array.from({ length: 12 }, (_, i) => `hrd${i}`);
+  for (const [i, p] of people.entries()) {
+    w.person(p);
+    w.q(`insert into chain_members (profile_id, chain_id, inviter_profile_id, depth, joined_at) values ('p-${p}', '${id}', 'p-ann', 1, '${ago(5)}')`);
+    // Two herd calls on pr0 and pr1 in the same hour, one own call on another day.
+    w.q(`insert into calls (id, scout_profile_id, promo_id, choice, created_at) values ('h0-${p}', 'p-${p}', 'pr0', 'will_blow_up', '${hour}:10:00.000Z'), ('h1-${p}', 'p-${p}', 'pr1', 'will_blow_up', '${hour}:20:00.000Z'), ('o-${p}', 'p-${p}', 'pr2', 'will_blow_up', '${ago(1 + i * 0.05)}')`);
+  }
+  await countChains(w.env);
+  await countChains(w.env);
+  assert.equal(w.rows("select count(*) n from chain_members where status = 'counted'")[0].n, 0, "herd calls do not count");
+  assert.equal(w.rows("select count(*) n from chain_flags where reason like 'herd_calls:%'")[0].n, 2, "one flag per herd, once");
+  // Own calls on two more days make them count.
+  for (const [i, p] of people.entries()) w.q(`insert into calls (id, scout_profile_id, promo_id, choice, created_at) values ('o2-${p}', 'p-${p}', 'pr3', 'not_for_me', '${ago(3 + i * 0.05)}'), ('o3-${p}', 'p-${p}', 'pr4', 'not_for_me', '${ago(4 + i * 0.05)}')`);
+  await countChains(w.env);
+  assert.equal(w.rows("select count(*) n from chain_members where status = 'counted'")[0].n, 12);
+});
+
+test("admin view needs the token, shows totals, flags and the funnel", async () => {
+  const w = world();
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Seen" });
+  await w.call("ann", "POST", "/v1/chains/invites");
+  assert.equal((await w.call(null, "GET", "/v1/admin/chains")).status, 403);
+  const r = (await w.call(null, "GET", "/v1/admin/chains", null, { "X-Admin-Token": "admin-token-123" })).body;
+  assert.equal(r.ready, true);
+  assert.equal(r.totals.chains, 1);
+  assert.deepEqual(r.funnel.map((f) => f.name).sort(), ["chain_invite", "chain_start"]);
 });
