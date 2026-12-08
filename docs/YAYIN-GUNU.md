@@ -20,7 +20,7 @@ Kural aynı kalır: bağımsız inceleme ve uzman puanı her rolde 8 altındaysa
 
 Dürüst özet: **en erken Perşembe 10 Aralık akşamı**, bu sadece Mac testi yarın öğlene kadar GEÇTİ ve Apple hızlandırılmış incelemeyi kabul ederse olur. **Gerçekçi: Cuma 11 ile Pazartesi 14 Aralık arası.** Kaydıracak şeyler: Mac testinin GEÇMEDİ çıkması (bir gün), Apple reddi (2 ile 4 gün), Google'ın uzun incelemesi (iki platformu birlikte açmak için bekleriz; ya da iPhone önce açılır, sahip kararı).
 
-Kurallar sayfası: başlangıç tarihi "yayın günü" olacağı için sayfadaki 21 Aralık yerine yayın günü kesin tarih ve saat yazılır (yayın sabahı tek satır düzeltme, sitenin dağıtımıyla birlikte; bitiş = başlangıç + 90 gün).
+Kurallar sayfası: şimdi "yayın günü başlar, kesin tarih o gün buraya yazılır" diyor (`#season-dates` paragrafı). Yayın günü, site dağıtımından önce bu paragrafa kesin başlangıç ve bitiş (başlangıç + 90 gün) yazılır; tek satır.
 
 ## Sahibin "evet" demesi gereken anlar (saatler NY, en erken senaryo)
 1. **Şimdi ya da Çar sabahı:** "zincir testi" (kutuyu masaüstüne gönderme izni).
