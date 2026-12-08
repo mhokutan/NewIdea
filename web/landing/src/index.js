@@ -1481,9 +1481,10 @@ async function statusPage(env) {
 // GET /v1/admin/chains on the API (read only). Works before the race opens; before the migration it says so.
 const FUNNEL = [["chain_start", "Zincir kuruldu"], ["chain_invite", "Davet linki yapıldı"], ["chain_invite_share", "Davet paylaşıldı"], ["chain_join", "Davetle katıldı"], ["chain_request", "Katılma isteği"], ["chain_open", "Zincir ekranı açıldı"], ["chain_tree_view", "Dal ekranı açıldı"]];
 const FLAG_TR = { fast_branch: "5 koltuk 10 dakikada doldu", same_device: "Aynı telefon zincirde ikinci kez", herd_calls: "Toplu tahmin (aynı saat, aynı tanıtım)" };
-async function chainsPage(env) {
+async function chainsPage(env, url) {
   const r = await reviewApi(env, "GET", "/v1/admin/chains");
-  const head = '<div class="top"><h1>Zincir yarışı</h1></div><p class="countries" style="margin-top:-12px">Sadece okuma. Yarış kapalıyken de görünür. Bayraklı kişi sayımdan düşer, kimse silinmez.</p>';
+  const flash = url?.searchParams.get("ok") === "rename" ? '<div class="st-note" style="margin-bottom:16px">Zincirin adı sıfırlandı.</div>' : url?.searchParams.get("err") ? `<div class="warnbar">İşlem yapılamadı (${esc(url.searchParams.get("err"))}).</div>` : "";
+  const head = '<div class="top"><h1>Zincir yarışı</h1></div><p class="countries" style="margin-top:-12px">Yarış kapalıyken de görünür. Bayraklı kişi sayımdan düşer, kimse silinmez. Bildirilen kötü bir zincir adını "Adı sıfırla" ile değiştir; bildirimler moderasyon kuyruğunda [chain] etiketiyle durur.</p>' + flash;
   if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (ADMIN_API_TOKEN) yok." : "Veri şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
   const d = r.data;
   if (!d.ready) return head + `<p class="empty">Veritabanı tabloları henüz yok (göç dosyası canlıya uygulanmadı). Yarış anahtarı: ${d.on ? "açık" : "kapalı"}.</p>`;
@@ -1492,7 +1493,7 @@ async function chainsPage(env) {
     <div class="st-row"><span>Zincir</span><b class="st-v">${n(T.chains)}</b></div><div class="st-row"><span>Katılan</span><b class="st-v">${n(T.members)}</b></div>
     <div class="st-row"><span>Sayılan</span><b class="st-v">${n(T.counted)}</b></div><div class="st-row"><span>Canlı</span><b class="st-v">${n(T.live)}</b></div>
     <div class="st-row"><span>İncelemede</span><b class="st-v">${n(T.review)}</b></div></section>`;
-  const top = `<section class="st-card"><div class="st-head"><h2>İlk 20 zincir</h2></div>${(d.top || []).length ? (d.top || []).map((c, i) => `<div class="st-row"><span>${i + 1}. ${esc(c.name)}</span><b class="st-v">${n(c.live)} canlı <span class="dim">/ ${n(c.members)}${c.review ? `, ${n(c.review)} incelemede` : ""}</span></b></div>`).join("") : '<p class="empty">Henüz zincir yok.</p>'}</section>`;
+  const top = `<section class="st-card"><div class="st-head"><h2>İlk 20 zincir</h2></div>${(d.top || []).length ? (d.top || []).map((c, i) => `<div class="st-row"><span>${i + 1}. ${esc(c.name)}</span><b class="st-v">${n(c.live)} canlı <span class="dim">/ ${n(c.members)}${c.review ? `, ${n(c.review)} incelemede` : ""}</span> <form method="post" action="/admin/zincir/${esc(c.id)}/rename" style="display:inline" onsubmit="return confirm('Bu zincirin adı sıfırlansın mı?')"><button class="chip chip-n" type="submit">Adı sıfırla</button></form></b></div>`).join("") : '<p class="empty">Henüz zincir yok.</p>'}</section>`;
   const flags = `<section class="st-card"><div class="st-head"><h2>Açık bayraklar</h2></div>${(d.flags || []).length ? (d.flags || []).map((f) => { const k = String(f.reason || "").split(":")[0]; return `<div class="st-row"><span>${esc(f.chain)}${f.handle ? ` <span class="dim">@${esc(f.handle)}</span>` : ""}</span><b class="st-v">${esc(FLAG_TR[k] || k)} <span class="dim">${esc(String(f.created_at || "").slice(0, 16).replace("T", " "))}</span></b></div>`; }).join("") : '<p class="empty">Bayrak yok.</p>'}</section>`;
   const sum = {}; for (const f of d.funnel || []) sum[f.name] = (sum[f.name] || 0) + Number(f.n || 0);
   const funnel = `<section class="st-card"><div class="st-head"><h2>Son 14 gün</h2></div>${FUNNEL.map(([k, label]) => `<div class="st-row"><span>${label}</span><b class="st-v">${n(sum[k])}</b></div>`).join("")}<p class="dim" style="margin-top:8px">Kişi başına günde bir sayılır.</p></section>`;
@@ -1568,7 +1569,15 @@ async function handleAdmin(request, env, url) {
   const path = url.pathname.replace(/\/+$/, "") || "/admin";
 
   if (path === "/admin/onay") return adminPage(path, "Onay kuyruğu", await reviewPage(env, url));
-  if (path === "/admin/zincir") return adminPage(path, "Zincir yarışı", await chainsPage(env));
+  if (path === "/admin/zincir") return adminPage(path, "Zincir yarışı", await chainsPage(env, url));
+  if (path.startsWith("/admin/zincir/") && path.endsWith("/rename") && request.method === "POST") {
+    // A chain name broke the rules (after a report): reset it to "Chain XXXXXX". Same origin forms only.
+    if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });
+    const id = path.slice("/admin/zincir/".length, -"/rename".length);
+    if (!/^[a-f0-9-]{36}$/.test(id)) return new Response("Not found", { status: 404 });
+    const r = await reviewApi(env, "POST", `/v1/admin/chains/${id}/rename`);
+    return Response.redirect(`https://promovote.com/admin/zincir?${r.ok ? "ok=rename" : `err=${encodeURIComponent(r.reason)}`}`, 303);
+  }
   if (path.startsWith("/admin/onay/") && request.method === "POST") {
     // Same origin forms only (the panel sits behind Cloudflare Access and Basic auth as well).
     if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });

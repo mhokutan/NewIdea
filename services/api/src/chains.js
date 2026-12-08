@@ -72,6 +72,9 @@ function code() {
   return Array.from(b, (x) => ALPHA[x % ALPHA.length]).join("");
 }
 const NAME_OK = (s) => typeof s === "string" && s.trim().length >= 2 && s.trim().length <= 40 && !/[<>]/.test(s);
+// Chain names may not pose as PromoVote staff (same rule as display names) and may not carry links.
+const STAFF_NAME = /\b(promo ?vote|admin(istrator)?|moderator|official support|support team|trust (and|&) safety)\b/i;
+const NAME_CLEAN = (s) => !STAFF_NAME.test(s) && !/(https?:|www\.|\.(com|net|org|io|app)\b)/i.test(s);
 
 export function tierOf(live) {
   const reached = TIERS.filter((t) => live >= t);
@@ -125,6 +128,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const db = c.env.DB;
     const b = await c.req.json().catch(() => ({}));
     if (!NAME_OK(b.name)) return fail(c, 400, "bad_name", "Pick a chain name of 2 to 40 characters.");
+    if (!NAME_CLEAN(b.name)) return fail(c, 400, "reserved_name", "Chain names cannot use PromoVote, staff words or links.");
     if (await memberOf(db, v.profile.id)) return fail(c, 409, "already_in_chain", "You are already in a chain.");
     const id = crypto.randomUUID();
     let flag = null;
@@ -339,6 +343,15 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     } catch {
       return c.json({ ready: false, on: on(c) });
     }
+  });
+
+  // Moderator: rename a chain whose name broke the rules (after a report). The owner keeps the chain and can rename
+  // it later only through support; nobody is removed.
+  app.post("/v1/admin/chains/:id/rename", async (c) => {
+    if (!adminOk?.(c)) return fail(c, 403, "forbidden", "Forbidden.");
+    const id = c.req.param("id");
+    const r = await c.env.DB.prepare("update chains set name = 'Chain ' || upper(substr(id, 1, 6)) where id = ?").bind(id).run();
+    return r.meta.changes ? c.json({ ok: true }) : fail(c, 404, "not_found", "Chain not found.");
   });
 
   // The race: chains by live members.
