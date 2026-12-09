@@ -59,6 +59,8 @@ Teknik: sayfa aynı kökenden JSON gönderir (`/admin/geri-bildirim/<id>/reply` 
 
 **Gizlilik sayfası:** `web/landing/public/privacy.html` içine taslak eklendi (avukat incelemesi için): "When you send feedback in the app" bölümü (`#feedback`), saklama süresi maddesi ve California "User content" satırı. "Last updated" 9 Aralık. Site dağıtımıyla canlıya çıkar.
 
+Bildirimlerle birlikte tek liste: `docs/YAYIN-GUNU.md`, "App Store Connect ve Play Console: gizlilik beyanı". Aşağısı geri bildirimin kendi payı.
+
 **App Store, App Privacy (App Store Connect):**
 * **User Content > Customer Support** ekle (mesaj metni ve cevaplar): Linked to the user: **Evet** (giriş yapanlarda profile bağlı), Used for tracking: **Hayır**, amaç: **App Functionality**.
 * Apple'ın tanımına göre geri bildirim metni Customer Support sayılır; ayrıca **Other User Content** işaretlemek de olur (aynı cevaplarla), zararı yok.

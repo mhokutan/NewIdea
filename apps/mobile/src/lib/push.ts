@@ -37,14 +37,18 @@ export async function raceNewsOn(me: string | null | undefined): Promise<boolean
 export async function turnOnRaceNews(me: string): Promise<RaceNewsResult> {
   if (Platform.OS === 'web' || !me) return 'unavailable';
   try {
+    // Android 13 and up: the channel exists before the permission question and before the token (Expo's rule), so
+    // the system prompt shows and the token can be made. A channel alone shows nothing to the person.
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('race', { name: t('race_news'), importance: Notifications.AndroidImportance.DEFAULT });
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
     if (status !== 'granted') return 'denied';
-    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('race', { name: t('race_news'), importance: Notifications.AndroidImportance.DEFAULT });
     const token = await currentToken();
     if (!token) return 'unavailable';
     await register(token);
     await setLocal(RACE_NEWS_KEY, JSON.stringify({ token, owner: me }));
+    // A delete still waiting from an earlier sign out must not remove this fresh registration at the next start.
+    if ((await getLocal(PENDING_DELETE)) === token) await setLocal(PENDING_DELETE, '');
     api.event('race_news_on');
     return 'on';
   } catch { return 'error'; }

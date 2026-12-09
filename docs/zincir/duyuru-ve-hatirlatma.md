@@ -65,7 +65,7 @@ Site: promovote.com ana sayfasındaki ince şerit ("The chain race is on...", `/
 * **Kurallar:** Apple 4.5.4 (bildirimler tanıtım ya da reklam için kullanılacaksa açık onay ve uygulama içinde kapatma
   yolu gerekir; ikisi de var), Google Play bildirim kuralları ve Android 13 üstü `POST_NOTIFICATIONS` izni (izin sadece
   kişi kartta açınca sorulur). Para, ödül ya da satın alma çağrısı yok; reklam yok.
-* **Kurulum:** Apple, Google ve Expo ayarları için `docs/zincir/bildirim-kurulum.md`. Yayın günü adımları
+* **Kurulum:** Apple, Google ve Expo ayarları için `docs/zincir/anahtar-kurulum-rehberi.md`. Yayın günü adımları
   `docs/YAYIN-GUNU.md`.
 
 ## Ölçüm (app_events, kişi başına günde bir)

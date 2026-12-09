@@ -1,4 +1,4 @@
-> **KAYMA 2 (Çar 9 Ara 2026, NY öğlen): bildirimler de 1.1.0'a girdi** (sahip kararı, CEO aracılığıyla: "bölme, bildirim hatırlatmaları da 1.1.0'da"). Dal `feat/zincir-duyuru`: tek seferlik tanıtım penceresi, akış şeridi, Profil notu, site şeridi ve **yarış haberleri bildirimleri** (Ayarlar'da ayrı anahtar, başta kapalı). Bu, iki yeni şart getiriyor: (1) sahibin Apple, Google ve Expo ayarları, yaklaşık 1 ile 1,5 saat (`docs/zincir/bildirim-kurulum.md`), **iOS build bunlar bitmeden alınamaz**; (2) Mac mini testi 2. tura izin akışı ve pencere kontrolleri eklendi. App Store Connect gizlilik beyanına bir satır eklenir (aşağıda).
+> **KAYMA 2 (Çar 9 Ara 2026, NY öğlen): bildirimler de 1.1.0'a girdi** (sahip kararı, CEO aracılığıyla: "bölme, bildirim hatırlatmaları da 1.1.0'da"). Dal `feat/zincir-duyuru`: tek seferlik tanıtım penceresi, akış şeridi, Profil notu, site şeridi ve **yarış haberleri bildirimleri** (Ayarlar'da ayrı anahtar, başta kapalı). Bu, iki yeni şart getiriyor: (1) sahibin Apple, Google ve Expo ayarları, yaklaşık 1 ile 1,5 saat (`docs/zincir/anahtar-kurulum-rehberi.md`), **iOS build bunlar bitmeden alınamaz**; (2) Mac mini testi 2. tura izin akışı ve pencere kontrolleri eklendi. App Store Connect gizlilik beyanına bir satır eklenir (aşağıda).
 > **Yeni tarih çizgisi (gerçekçi, NY):** Per 10 Ara: sahibin kurulum adımları (sabah) ve Mac mini testi 2. tur (öğleden sonra). Cum 11 Ara: düzeltmeler, build ve gönderim. Apple onayı Cmt 12 ile Pzt 14, Google Pzt 14 ile Çar 16. **Yayın ve yarışın açılışı: Pzt 14 ile Çar 16 Aralık arası.** En erken: Cmt 12 Ara (her şey ilk denemede geçer ve Apple 24 saatte onaylarsa). Kaydıracaklar: kurulumda takılma (yarım gün), Mac testinin GEÇMEDİ çıkması (bir gün), Apple'ın bildirimi tanıtım sayıp reddetmesi (2 ile 4 gün).
 
 > **KAYMA (Çar 9 Ara 2026, NY): Mac mini testi 1. tur GEÇMEDİ** (`docs/review/2026-12-mac-test-zincir/REPORT.md`, 8 Ara akşamı). 10 hata ve küçük bulgular **düzeltildi**: commit `f26cf74` (iOS koyu açılışta siyah ekran), `129134d` (zincir ekranları: imza anı sayısı, ilk sayım, Türkçe büyük harf, 1.000 biçimi, şikâyet penceresi, kesik satırlar, çizimin yazıya binmesi, sekmeler, küçük bulgular), `f18ff35` (bağımsız inceleme bulguları). Kanıt: testler ve web derlemesinde 6 dil, iki ekran boyu, açık ve koyu ekran görüntüleri (`docs/review/2026-12-mac-test-zincir/fix/`).
@@ -115,7 +115,7 @@ Sahip kararı (2026-12-08, "tek build yapalim"): 1.0.3 ayrı gönderilmez. 1.0.3
 * **2.3.4 önizleme videosu:** varsa sadece uygulama ekranı, cihaz çerçevesi ve dış çekim yok.
 * **5.3 yarışma:** ödül parasız (rozet ve duvar), satın alma yok, "Apple sponsor değil" kurallar sayfasında ve uygulamada kurallar bağlantısı var (zincir ekranının üstünde "Race rules"). Ödül tahminin doğruluğuna bağlı değil.
 * **Hesap silme:** var (Profil, ayarlar).
-* **App Privacy (gizlilik beyanı):** uygulama, sunucuya rastgele bir kurulum kimliği gönderiyor (olay sayımı ve şimdi zincirde hile önlemi; sunucu zincir için sadece tuzlu özetini saklar). Apple'ın tanımında "Device ID" başka cihaz düzeyi kimlikleri de kapsıyor. Önerim: **"Device ID" ekle, amaç App Functionality (hile önleme) ve Analytics, kimliğe bağlı değil, takip yok.** Ayrıca bekleyen eski iş: "Purchase History" kaldırılsın (satın alma yok). Hukuki tavsiye değildir.
+* **App Privacy (gizlilik beyanı):** güncel ve tek liste aşağıda, "App Store Connect ve Play Console: gizlilik beyanı" bölümünde (Device ID artık hesaba bağlı, çünkü push anahtarı profile bağlı). Hukuki tavsiye değildir.
 * **3.2.2 (App Store'a benzeme):** zincir ekranlarında mağaza düğmesi yok.
 * **Kullanıcı içeriği (1.2):** zincir adları kullanıcı yazıyor: rapor ve engelleme var mı kontrol edilecek; yoksa zincir adı için basit bir rapor yolu eklenecek (inceleme maddesi).
 
@@ -142,16 +142,27 @@ Sahip kararı (2026-12-08, CEO sohbeti: "b"): canlı promovote.com'a yeni görü
    * Kontrol: `curl https://api.promovote.com/v1/app/flags` cevabı `{"chainRace":true,"chainIntro":true,...}`; ana sayfa kaynağında `data-chain-banner` var.
    * Kapatmak için: `CHAIN_INTRO_ON` silinir (pencereyi görmüş olanlarda zaten bir daha açılmaz).
 6. **Yarış haberleri bildirimleri (1.1.0, sahibin aynı sözüyle):**
-   * Önce: `docs/zincir/bildirim-kurulum.md` adımları bitmiş olmalı (Apple Push yeteneği, EAS'ta yeni profil ve Push Key, Firebase dosyası GitHub secret'ında, FCM V1 anahtarı EAS'ta). Bunlar **build'den önce** gerekir.
+   * Önce: `docs/zincir/anahtar-kurulum-rehberi.md` adımları bitmiş olmalı (Apple Push yeteneği, EAS'ta yeni profil ve Push Key, Firebase dosyası GitHub secret'ında, FCM V1 anahtarı EAS'ta). Bunlar **build'den önce** gerekir.
    * Göç: `services/api/migrations/0042_push_tokens.sql` (0041 geri bildirim dalına ait; sıra bozulursa önce 0041, sonra 0042). Uygulama: `npx wrangler d1 migrations apply promovote-db --remote` (sahibin evet'iyle). Geri alma: `services/api/rollback/0042_push_tokens.down.sql`.
    * promovote-api değişkeni `CHAIN_PUSH_ON=1`, `CHAINS_ON=1` ile birlikte. İsteğe bağlı Secret `EXPO_ACCESS_TOKEN` (Expo'da "enhanced push security" açıksa).
    * Kontrol: saatlik iş sonrası (her saatin 7. dakikası) Worker loglarında `race_push_failed` yok; ilk hafta `push_tokens` satır sayısı ve `app_events` içinde `race_news_on` / `race_news_off` (D1 aracıyla sadece okuma).
    * Acil kapatma: `CHAIN_PUSH_ON` silinir; gönderim hemen durur, kod dağıtımı gerekmez.
 
-## App Store Connect ve Play Console: gizlilik beyanı değişikliği (bildirimler için, gönderimden önce)
-* **App Store Connect > App Privacy:** cihazın push anahtarı (Expo push token) hesaba bağlı saklanıyor. Apple'ın listesinde ayrı bir "push token" türü yok; en yakın tür **Identifiers > Device ID** (zaten eklenmesi planlanıyordu, zincir için cihaz kimliğinin tuzlanmış özeti). Device ID için: amaç **App Functionality**, **Linked to the user: Evet**, **Used for tracking: Hayır**. Ayrı bir satır gerekmez; Device ID zaten ekliyse sadece amaç listesinde "App Functionality" olduğunu kontrol et.
-* **Play Console > Data safety:** "Device or other IDs" türü: toplanıyor, paylaşılmıyor, amaç **App functionality**, işlem şifreli aktarım, kullanıcı silme isteyebilir (uygulama içinden kapatma ve hesap silme). Bildirim izni Android 13 üstünde sadece kişi Ayarlar'da açınca sorulur.
-* Gizlilik politikası (avukat taslağı): "Yarış haberlerini açarsan cihazının bildirim anahtarını saklarız; kapatınca, çıkış yapınca ya da hesabını silince sileriz." cümlesi eklenmeli (taslak, hukuki tavsiye değildir).
+## App Store Connect ve Play Console: gizlilik beyanı (1.1.0 için tek liste, gönderimden önce)
+Bildirimler ve geri bildirim birlikte. Hukuki tavsiye değildir; son metni avukat inceler.
+
+**App Store Connect > App Privacy** (her satır: Used for tracking **Hayır**):
+* **Identifiers > Device ID:** kurulum kimliği (olay sayımı, zincirde hile önleme), geri bildirim kimliği (tuzlu özet) ve yarış haberleri için push anahtarı (Expo push token, profile bağlı). Push anahtarı hesaba bağlı olduğu için **Linked to the user: Evet** (eski önerideki "bağlı değil" artık geçerli değil). Amaç: **App Functionality** ve **Analytics**.
+* **User Content > Customer Support:** geri bildirim metni ve cevaplar. Linked: Evet, amaç App Functionality.
+* **Diagnostics > Other Diagnostic Data:** geri bildirimle giden sürüm, sistem sürümü, telefon modeli. Linked: Evet, amaç App Functionality.
+* Eski iş: "Purchase History" kaldırılsın (satın alma yok).
+
+**Play Console > Data safety** (hepsi: Collected, not shared, şifreli aktarım, kullanıcı silme isteyebilir):
+* **Device or other IDs:** amaç App functionality ve Analytics. Push anahtarı sadece kişi Ayarlar'da "Yarış haberleri"ni açarsa alınır (isteğe bağlı).
+* **App activity > Other user-generated content:** geri bildirim metni, isteğe bağlı, App functionality.
+* **App info and performance > Diagnostics:** sürüm, model, sistem sürümü, App functionality.
+
+**Gizlilik sayfası:** `web/landing/public/privacy.html` içinde hazır (taslak, avukat için): yarış haberleri (`#race-news`), geri bildirim (`#feedback`), Expo, Apple APNs ve Google FCM'in bildirimi taşıdığı, saklama süreleri ve California "Identifiers" satırı. Site dağıtımıyla canlıya çıkar.
 
 ## Uygulama incelemesi notu (bildirimler, İngilizce, App Review Information > Notes alanına eklenir)
 ```

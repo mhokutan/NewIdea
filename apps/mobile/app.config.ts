@@ -7,7 +7,7 @@ const { addWindowBackground } = require('./plugins/window-background.js') as { a
 
 // Server push ships in 1.1.0 (race news, opt in; founder 2026-12-09). The earlier plugin that removed the iOS push
 // entitlement (aps-environment) is gone: expo-notifications adds it, so the App ID needs the Push Notifications
-// capability and the EAS provisioning profile must include it before the next iOS build (docs/zincir/bildirim-kurulum.md).
+// capability and the EAS provisioning profile must include it before the next iOS build (docs/zincir/anahtar-kurulum-rehberi.md).
 // Store builds (EAS_BUILD_PROFILE=production) use the production APNs environment.
 // Android needs the Firebase file google-services.json for FCM; it is never in the repo: the build workflow writes it
 // from a repository secret and passes its path in GOOGLE_SERVICES_JSON. Without it the build still works, the app just

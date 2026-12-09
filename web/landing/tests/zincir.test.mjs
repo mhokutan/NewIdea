@@ -91,3 +91,13 @@ test("home page is never revalidated to an old copy (the banner follows the swit
   assert.equal(asked.headers.get("If-None-Match"), '"abc"', "other pages keep normal caching");
   assert.equal(other.headers.get("ETag"), '"abc"');
 });
+
+test("privacy page describes the race news push token (1.1.0 server push) and no longer says there is none", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
+  assert.ok(html.includes('id="race-news"'), "race news section");
+  assert.match(html, /push token/i);
+  assert.match(html, /Apple Push Notification service/);
+  assert.match(html, /Firebase Cloud Messaging/);
+  assert.doesNotMatch(html, /do not receive a push token/i, "old line from before server push");
+});
