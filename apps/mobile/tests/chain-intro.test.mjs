@@ -100,7 +100,7 @@ test("every new text exists in all 6 languages, numbers through placeholders", (
     assert.match(b, /z_note_close: "[^"]*\{n\}[^"]*\{m\}|z_note_close: "[^"]*\{m\}[^"]*\{n\}/);
     assert.match(b, /z_intro_p: "[^"]*\{k\}/, "the finish is {k}, never a typed number");
   }
-  assert.ok(!/[–—]/.test(src), "no en or em dashes");
+  assert.ok(!/[\u2013\u2014]/.test(src), "no en or em dashes");
 });
 
 test("a waiting invite is announced to the popup, also after it opened", () => {

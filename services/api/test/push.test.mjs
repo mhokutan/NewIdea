@@ -189,7 +189,7 @@ test("events: next mark within 2 once per mark, 7 days left once per season, lan
   assert.equal(messageFor({ kind: "counted_n", n: 2 }, "xx").body, "2 friends you invited now count in the race.");
   for (const l of ["en", "es", "tr", "pt", "de", "fr"]) for (const k of ["counted_1", "counted_n", "close", "season", "season_1"]) {
     const m = messageFor({ kind: k, n: 3, m: 100 }, l);
-    assert.ok(m.title && m.body && !/[{}]/.test(m.title + m.body) && !/[–—]/.test(m.title + m.body), `${l} ${k}`);
+    assert.ok(m.title && m.body && !/[{}]/.test(m.title + m.body) && !/[\u2013\u2014]/.test(m.title + m.body), `${l} ${k}`);
   }
 });
 
