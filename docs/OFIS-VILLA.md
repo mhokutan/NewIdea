@@ -8,6 +8,7 @@ Sahip: "karakterleri büyüt yazıları küçült şimdi yap". Tasarım Stüdyos
 * **Telefon:** 3D sahne ekranın daha çoğunu alır, düğmeler küçük ama dokunma alanı 44 px, "Senden beklenen" düğmelerin üstünü kapatmaz (alta indi), pano kapalı başlar.
 * **Ev hissi:** koridorda her kapının yanında tablo, koridor uçlarında ve antrede bitki.
 * Önizleme: `villa3-genel.png`, `villa3-ic.png` (bekleyen kişinin yüzü), `villa3-toplanti.png`, `villa3-telefon.png`, `villa3-karakter.png`, `villa3-telefon-toplanti.png`. villa2 dosyaları duruyor.
+* **Tasarım Stüdyosu villa 3 incelemesi:** oda etiketi hiç gizlenmez ve her şeyden önce yerleşir; etikette kişi sayısı ve tek durum ("HAULING EMPIRE · 11 · 1 takıldı"). Kişi balonunda rol yerine kişilik adı (ör. "Masa Usta"); model harfi yalnız yan panelde. Kuş bakışında boştaki ve kapalı kişilerin noktası yok. Yukarıdan ve arkadan okunsun diye topuz ve küt saç büyük, kulaklık büyük, omuzlarda kişiye özel sakin bir renk. Hiçbir yazı 11 pikselden küçük değil. Kantar'ın boynundaki gözlük artık görünür ("gözlüğü" de sayılır).
 * Eksik: iki kat yok; oturanlar kuzeye baktığı için kuş bakışında yüzler değil saçlar görünür (yüz için gezintide kişiye dokun).
 
 ## İkinci tur (villa 2, 2026-12-09, yarıda durduruldu)

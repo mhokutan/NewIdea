@@ -47,16 +47,6 @@ const deptOf = (id) => (id === "ceo" ? "ceo" : DEPTS.find((d) => d.match(id)).ke
 const MODEL_RE = /\s*\((Opus|Sonnet|Haiku|Fable)\)\s*$/i;
 const modelOf = (role) => (String(role || "").match(MODEL_RE)?.[1] || "").replace(/^./, (c) => c.toUpperCase());
 const shortName = (role) => String(role || "").replace(MODEL_RE, "");
-// Inside its own room a bubble drops the project word (founder 2026-11-13): "Hauling Lider Geliştirici" in the
-// HAULING EMPIRE room reads "Lider Geliştirici". The side panel and the list keep the full role.
-const ROOM_WORD = { hauling: "hauling", dropolis: "dropolis", dovelet: "dovelet", poleris: "poleris", promovote: "promovote", dopazon: "dopazon", salesforce: "salesforce" };
-function bubbleName(role, deptKey) {
-  const name = shortName(role), word = ROOM_WORD[deptKey];
-  if (!word) return name;
-  const m = name.match(/^(\S+)\s+(.+)$/);
-  return m && m[1].toLocaleLowerCase("tr") === word ? m[2] : name;
-}
-
 const MAX_DESKS = 16;
 let W = 40, D = 30, RX = 36, ROOMS = [], DOORS = [], layoutKey = "";
 // Rooms of the house that are not departments.
@@ -1252,9 +1242,9 @@ function accessories(body, name, L) {
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.2, gh * 0.25, sz.z * 0.02), ACC.glass); bridge.position.set(0, y + gh * 0.2, z); add(headBone, bridge);
   } else if (L.acc === "headphones") {
     const col = std([0x0b1b3a, 0xf8fafc, 0x111827][L.h % 3], { roughness: 0.4 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(sz.x * 0.54, sz.x * 0.05, 6, 18, Math.PI), col);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(sz.x * 0.6, sz.x * 0.09, 6, 18, Math.PI), col);
     band.position.set(0, c.y + sz.y * 0.05, c.z); add(headBone, band);
-    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.y * 0.17, sz.y * 0.17, sz.x * 0.1, 12), col); cup.rotation.z = Math.PI / 2; cup.position.set(sx * sz.x * 0.54, c.y + sz.y * 0.02, c.z); add(headBone, cup); }
+    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.y * 0.24, sz.y * 0.24, sz.x * 0.16, 12), col); cup.rotation.z = Math.PI / 2; cup.position.set(sx * sz.x * 0.6, c.y + sz.y * 0.02, c.z); add(headBone, cup); }
   } else if (L.acc === "hat") {
     const col = std([0x0b1b3a, 0xf8fafc, 0x475569][(L.h >>> 4) % 3], { roughness: 0.8 });
     const cap = new THREE.Mesh(new THREE.SphereGeometry(sz.x * 0.54, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), col);
@@ -1263,16 +1253,23 @@ function accessories(body, name, L) {
     brim.position.set(0, rig.head.max.y - sz.y * 0.2, rig.head.max.z + sz.z * 0.1); add(headBone, brim);
   }
   // Hair shape: the silhouette mark (Design Studio sketches): top bun, side bun, low bun at the neck, bob, moustache.
-  const hm = std(HAIR_HEX[L.hair] ?? HAIR_HEX.keep, { roughness: 0.9 }), hr = sz.x * 0.19;
+  const hm = std(HAIR_HEX[L.hair] ?? HAIR_HEX.keep, { roughness: 0.9 }), hr = sz.x * 0.27; // big enough to read from above
   const ball = (x, y, z, r = hr) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), hm); m.position.set(x, y, z); add(headBone, m); };
   const slab = (w, h2, d, x, y, z, mat = hm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h2, d), mat); m.position.set(x, y, z); add(headBone, m); };
   if (L.hairShape === "topbun") ball(0, rig.head.max.y + hr * 0.45, c.z);
   else if (L.hairShape === "sidebun") ball(sz.x * 0.46, rig.head.max.y - sz.y * 0.12, c.z - sz.z * 0.08);
   else if (L.hairShape === "lowbun") ball(0, c.y - sz.y * 0.12, rig.head.min.z - hr * 0.35);
   else if (L.hairShape === "bob") {
-    for (const sx of [-1, 1]) slab(sz.x * 0.12, sz.y * 0.62, sz.z * 0.85, sx * sz.x * 0.53, c.y - sz.y * 0.05, c.z - sz.z * 0.05);
-    slab(sz.x * 1.14, sz.y * 0.62, sz.z * 0.12, 0, c.y - sz.y * 0.05, rig.head.min.z - sz.z * 0.02);
+    for (const sx of [-1, 1]) slab(sz.x * 0.16, sz.y * 0.72, sz.z * 0.95, sx * sz.x * 0.55, c.y - sz.y * 0.05, c.z - sz.z * 0.05);
+    slab(sz.x * 1.26, sz.y * 0.75, sz.z * 0.16, 0, c.y - sz.y * 0.02, rig.head.min.z - sz.z * 0.04);
+    slab(sz.x * 1.2, sz.y * 0.1, sz.z * 1.0, 0, rig.head.max.y + sz.y * 0.02, c.z - sz.z * 0.05);
   } else if (L.hairShape === "moustache") slab(sz.x * 0.34, sz.y * 0.07, sz.z * 0.05, 0, c.y - sz.y * 0.16, rig.head.max.z + sz.z * 0.01, std(L.hair === "gray" ? 0x9ca3af : 0x2a1d17));
+  // Shoulder color: seen from above and behind, a calm per-person tone on both shoulders (Design Studio review).
+  const torsoB = body.getObjectByName("torso");
+  if (torsoB) {
+    const sc = std([0xf8fafc, 0x94a3b8, 0x7dd3fc, 0xd6c3a3, 0x9fbf9a, 0xe7b8c4][(L.h >>> 5) % 6], { roughness: 0.8 });
+    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.34, sz.y * 0.1, sz.z * 0.62), sc); sh.position.set(sx * sz.x * 0.3, -sz.y * 0.02, 0); add(torsoB, sh); }
+  }
   // The one small yellow accent: a pin on the chest.
   const torso = body.getObjectByName("torso");
   if (torso) {
@@ -1720,10 +1717,8 @@ function buildPeople() {
     peopleGroup.add(hit);
     const ss = st(a.status);
     const quiet = a.status === "idle" || a.status === "offline";
-    const model = agentModel(a);
     const bubble = el("div", { class: "of-name" + (a.status === "offline" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${ss.label}` },
-      el("i"), el("span", {}, bubbleName(a.role, s.room.key)),
-      model ? el("small", { class: "of-mdl " + model.toLowerCase(), title: model }, model[0]) : null,
+      el("i"), el("span", {}, personaOf(a).name), // Design Studio review: the persona name; the model is in the side panel
       a.status === "blocked" ? el("em", {}, "takıldı") : null,
       a.status === "waiting_owner" ? el("b", {}, "!") : null);
     bubble.addEventListener("click", () => { openPanel(a.id); flyToPerson(a.id); });
@@ -1739,7 +1734,7 @@ function buildPeople() {
     // The name board of a room sits by its door on the hall side. Rooms of the home (living room, kitchen, meeting
     // room) get a plain board; a tap on it moves the camera into the room.
     const main = r.place ? [] : deptSkills(r.key).slice(0, 5);
-    const e = el("div", { class: "of-dept" + (r.place ? " of-place" : ""), style: `--c:${r.color}`, title: r.place ? r.name : main.length ? "Ana beceriler: " + main.join(", ") : "Beceri yazılmamış", role: "button", tabindex: "0", "data-room": r.key }, el("i"), roomLabel(r));
+    const e = el("div", { class: "of-dept" + (r.place ? " of-place" : ""), style: `--c:${r.color}`, title: r.place ? r.name : main.length ? "Ana beceriler: " + main.join(", ") : "Beceri yazılmamış", role: "button", tabindex: "0", "data-room": r.key }, el("i"), roomLabel(r) + (r.place ? "" : roomState(r)));
     const go = () => { if (r.place) closePanel(); else openDeptPanel(r); flyToRoom(r); };
     e.addEventListener("click", go);
     e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
@@ -1752,6 +1747,13 @@ function buildPeople() {
   tagsKey = "";
   // Check for the tests: nobody stands or sits inside a wall.
   if (stage && NAV.wall) stage.dataset.badSpots = String(people.filter((p) => p.actor && !freeAt(p.actor.position.x, p.actor.position.z, NAV.wall)).length);
+}
+// "HAULING EMPIRE · 11 · 2 takıldı": the head count and the one status that matters most in the room.
+function roomState(r) {
+  const list = slots.filter((s) => s.room === r && s.agent).map((s) => s.agent);
+  const n = (st2) => list.filter((a) => a.status === st2).length;
+  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : "boşta";
+  return ` · ${list.length} · ${top}`;
 }
 function syncBubbles() { for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }
 
@@ -1822,6 +1824,7 @@ function settle(items, taken) {
     if (it.kind === "name" && !it.full) elm.classList.add("mini"); // hover shows the name (CSS)
     let spot = trySpot(it, taken);
     if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)); }
+    if (!spot && it.kind === "dept") spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // a room label always shows
     if (!spot) { elm.classList.add("nospot"); elm.style.display = "none"; continue; }
     elm.style.display = "";
     taken.push(spot.r);
@@ -1850,7 +1853,9 @@ function placeTags() {
     const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
     const standing = p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console");
     head.set(base.x, (standing ? 2.02 : 1.55) + (base.y || 0), base.z);
-    const xy = project(head), ok = visible(xy) && seen(head);
+    const xy = project(head), far = !(walk.on || camera.zoom >= 1.7);
+    // From far away idle and offline people have no dot at all (Design Studio review), unless selected.
+    const ok = visible(xy) && seen(head) && !(far && p.rank > 0 && p.agent.id !== selected);
     p.bubble.style.display = ok ? "" : "none";
     if (!ok) continue;
     const badge = p.agent.status === "blocked" || p.agent.status === "waiting_owner";
@@ -1872,8 +1877,10 @@ function placeTags() {
   const named = new Set(close ? pool.slice(0, 8) : []);
   for (const n of names) n.full = n.rank === -1 || n.badge || named.has(n);
   names.sort((a, b) => a.rank - b.rank || b.full - a.full || b.y - a.y);
-  const taken = [...heads];
+  // Room labels win over everything (Design Studio review): placed first, and never hidden.
+  const taken = [];
   settle(depts, taken);
+  taken.push(...heads);
   settle(names, taken);
 }
 

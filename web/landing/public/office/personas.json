@@ -687,7 +687,7 @@
     "hairShape": "short",
     "shirt": 5,
     "second": 9,
-    "glasses": false,
+    "glasses": true,
     "headphones": false,
     "hat": false
    },

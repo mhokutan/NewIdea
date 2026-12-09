@@ -93,7 +93,7 @@ def look_of(k):
         lk["shirt"] = clothes[0]
     if len(clothes) > 1:
         lk["second"] = clothes[1]
-    lk["glasses"] = "gözlük" in acc
+    lk["glasses"] = "gözlü" in acc  # gözlük, gözlüğü
     lk["headphones"] = "kulaklık" in acc
     lk["hat"] = bool(re.search(r"şapka(?! izi)|\bkep\b|bere", acc))
     if "tablet" in acc:

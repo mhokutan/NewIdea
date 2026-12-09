@@ -315,7 +315,7 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
       assert.ok(overflow <= 0, `${name}: no horizontal scroll (${overflow}px)`);
       // Labels: every department, name bubbles for all 9, "!" for the waiting one, "takıldı" for the blocked one.
       const depts = await page.locator(".of-dept").allInnerTexts();
-      for (const d of ["HAULING EMPIRE", "DROPOLIS", "PROMOVOTE", "DOVELET", "ORTAK BİRİMLER", "GENEL MÜDÜR", "SALESFORCE", "DOPAZON", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "TEST PANELİ"]) assert.ok(depts.includes(d), `${name}: label ${d}`);
+      for (const d of ["HAULING EMPIRE", "DROPOLIS", "PROMOVOTE", "DOVELET", "ORTAK BİRİMLER", "GENEL MÜDÜR", "SALESFORCE", "DOPAZON", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "TEST PANELİ"]) assert.ok(depts.some((t) => t === d || t.startsWith(d + " · ")), `${name}: label ${d}`);
       // Villa 2 (2026-12-09): no empty spare room any more, a department with nobody gets no room.
       assert.ok(!depts.includes("BOŞ ODA"), `${name}: no empty room`);
       assert.equal(await page.locator(".of-name").count(), AGENTS.length);
@@ -364,7 +364,9 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
       if (name === "desktop") {
         // At desktop every person in view gets a bubble (a name, or at least a status dot), none is dropped for space.
         assert.equal(await page.locator("#of-tags .of-name.nospot").count(), 0, "desktop: no bubble dropped for lack of space");
-        assert.ok(overlaps.names + overlaps.walking >= AGENTS.length - 2, `desktop: bubbles on screen (${overlaps.names}, ${overlaps.walking} walking)`);
+        // Villa 3 (Design Studio review): from far away idle and offline people have no bubble, the others all do.
+        const active = AGENTS.filter((a) => a[2] !== "idle" && a[2] !== "offline").length;
+        assert.ok(overlaps.names + overlaps.walking >= active - 2, `desktop: bubbles on screen (${overlaps.names}, ${overlaps.walking} walking)`);
       }
       await page.screenshot({ path: join(SHOTS, `office-${name}.png`) });
       await page.locator('#of-list [data-id="hauling-dev"]').click();
@@ -517,7 +519,7 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     await page.click("#of-seg-tasks");
     assert.ok(await page.locator("#of-b-cols").isVisible());
     // A person's panel shows the model and the skills; a department label shows its main skills.
-    await page.locator('#of-tags .of-name', { hasText: "Lider Geliştirici" }).first().evaluate((e) => e.click());
+    await page.locator('#of-tags .of-name', { hasText: "Masa Usta" }).first().evaluate((e) => e.click()); // bubbles show the persona name (villa 3)
     const hdRow = await page.evaluate(() => document.getElementById("of-p-body").innerText);
     assert.match(hdRow, /Model[\s\S]*(Opus|Sonnet|Haiku)[\s\S]*Beceriler/);
     const hauling = page.locator(".of-dept", { hasText: "HAULING EMPIRE" });
@@ -530,7 +532,9 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     // (at most 8 at once on a big screen), the panel says what a person does now, offline desks are empty, and the
     // light follows New York time.
     const withModel = AGENTS.filter((a) => /\((Opus|Sonnet|Haiku)\)/.test(a[1])).length;
-    assert.equal(await page.locator("#of-tags .of-name .of-mdl").count(), withModel, "model letter in every bubble with a model");
+    // Villa 3 (Design Studio review): the model letter moved from the bubble to the side panel.
+    assert.ok(withModel > 0);
+    assert.equal(await page.locator("#of-tags .of-name .of-mdl").count(), 0, "no model letter in the bubbles");
     await page.waitForFunction(() => Number(document.getElementById("of-stage").dataset.out || 0) >= 1, null, { timeout: 90000 });
     const outNow = Number(await page.locator("#of-stage").getAttribute("data-out"));
     assert.ok(outNow >= 1 && outNow <= 8, `people on a break: ${outNow}`);
@@ -692,10 +696,16 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     const want = ["hauling", "dropolis", "dovelet", "poleris", "promovote", "store", "social", "ortak", "ceo", "salon", "mutfak", "toplanti"];
     assert.deepEqual(d.rooms.split(",").sort(), [...want].sort(), "rooms of the house");
     const labels = await page.locator(".of-dept:not(.of-place)").allInnerTexts();
-    for (const n of ["HAULING EMPIRE", "DROPOLIS", "DOVELET", "POLERIS", "PROMOVOTE", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "ORTAK BİRİMLER", "GENEL MÜDÜR"]) assert.ok(labels.includes(n), `label ${n}`);
-    for (const n of ["SALESFORCE", "DOPAZON", "TEST PANELİ", "BOŞ ODA", "DİĞER"]) assert.ok(!labels.includes(n), `no room for ${n}`);
+    for (const n of ["HAULING EMPIRE", "DROPOLIS", "DOVELET", "POLERIS", "PROMOVOTE", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "ORTAK BİRİMLER", "GENEL MÜDÜR"]) assert.ok(labels.some((t) => t.startsWith(n + " · ")), `label ${n}`);
+    for (const n of ["SALESFORCE", "DOPAZON", "TEST PANELİ", "BOŞ ODA", "DİĞER"]) assert.ok(!labels.some((t) => t.startsWith(n)), `no room for ${n}`);
     assert.deepEqual((await page.locator(".of-dept.of-place").allInnerTexts()).sort(), ["MUTFAK", "SALON", "TOPLANTI ODASI"]);
     assert.equal(d.badSpots, "0", "nobody sits or stands inside a wall");
+    // Villa 3 (Design Studio review): every room label shows with its head count, and no text is under 11 px.
+    const hiddenRooms = await page.evaluate(() => [...document.querySelectorAll("#of-tags .of-dept")].filter((e) => getComputedStyle(e).display === "none").map((e) => e.textContent));
+    assert.deepEqual(hiddenRooms, [], "room labels are never hidden");
+    assert.match(labels.find((t) => t.startsWith("HAULING EMPIRE")), /^HAULING EMPIRE · 11 · 1 takıldı$/);
+    const tiny = await page.evaluate(() => [...document.querySelectorAll("#of-stage *")].filter((e) => e.offsetParent && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 11).map((e) => e.className + ":" + getComputedStyle(e).fontSize));
+    assert.deepEqual(tiny, [], "no text under 11 px");
     assert.equal(await page.locator(".of-name").count(), fx.agents.length);
     const overlaps = await page.evaluate(() => {
       const els = [...document.querySelectorAll("#of-tags .of-dept, #of-tags .of-name")].filter((e) => getComputedStyle(e).display !== "none");
@@ -742,7 +752,7 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.notEqual(d.cam, `${cx.toFixed(2)},${cz.toFixed(2)}`, "the camera walked");
     // Back to the room view for the picture.
     // Then in front of the person waiting for the owner, so the face shows; names show close up, 8 at most.
-    await page.locator("#of-tags .of-name", { hasText: "Günlük Video" }).evaluate((e) => e.click());
+    await page.locator("#of-tags .of-name", { hasText: "Mira Kesit" }).evaluate((e) => e.click());
     await page.waitForTimeout(2500);
     await page.click("#of-close");
     await page.waitForTimeout(800);
