@@ -66,12 +66,28 @@ git log --oneline -1          # bu commit'i rapora yaz
 5. **Hızlı tekrar (kontrol 3 ve 7 için, hata 3 ve 7):** iOS ve Android'de büyük başlıklarda harf üstü işaretler tam:
    "HENÜZ ZİNCİR YOK", "AÚN NO HAY CADENA", "PAS ENCORE DE CHAÎNE", "FÜNF PLÄTZE. MEHR NICHT.", "HEPSİ BU".
    Bir zinciri olmayan kaşifle Türkçe, İspanyolca, Fransızca birer ekran görüntüsü yeter.
-6. **Mağaza ekran görüntüleri (yalnız 1 ile 5 geçerse):** iPhone 6.9 inç simülatör (iPhone Pro Max), 6 dil, bu sırayla:
+6. **Zincir yarışı tanıtım penceresi (yeni, 1.1.0):** yerel API'yi `--var CHAINS_ON:1 --var CHAIN_INTRO_ON:1` ile başlat.
+   * Uygulamayı silip yeniden kur, aç: ilk açılışta **bir kez** lacivert pencere çıkar: zincir çizimi, "ZİNCİR YARIŞI
+     BAŞLADI" (dile göre), tek cümle, "ZİNCİRİNİ BAŞLAT" düğmesi ve altında "Sonra".
+   * "Sonra"ya bas: kapanır. Uygulamayı tamamen kapatıp aç: **bir daha çıkmaz.**
+   * Yeniden kur, pencere açıkken Android'de geri tuşuna bas: kapanır, bir daha açılmaz.
+   * Yeniden kur, "Zincirini başlat"a bas: zincir ekranı açılır (oturum yoksa zincir ekranı giriş ister).
+   * Davetle açılış: uygulamayı yeniden kur, ilk açılışı `promovote://z/<kod>` ile yap (kodu Koltuklar ekranından al,
+     başka bir kaşifin daveti olsun): pencerede düğme **"KOLTUĞUNU AL"** yazar ve davete götürür.
+   * Yerel API'yi `CHAIN_INTRO_ON` olmadan yeniden başlat ve uygulamayı yeniden kur: pencere **çıkmaz** (yarış açık olsa da).
+   * VoiceOver ve TalkBack: pencere açılınca odak başlıkta; "Sonra" ve ana düğme okunur; düğmeler en az 44 pt.
+   * Reduce Motion açıkken pencere kayarak değil, doğrudan görünür.
+   * 6 dilde ekran görüntüsü (iPhone SE ve Pro Max): kelime ortadan bölünmez, yazı kesilmez.
+7. **Akış şeridi ve Profil notu (yeni):** zinciri olmayan kaşifle akışın üstünde küçük şerit "The chain race is on..."
+   çıkar, X ile kapanır; uygulamayı yeniden açınca aynı hafta **tekrar çıkmaz** (üretici hesabında hiç çıkmaz).
+   Zinciri olan kaşifte: dalından biri sayılınca (yerelde 3 tahmin ve saatlik iş) Profil'deki zincir kartının altında
+   sarı tek satır not çıkar ("Dalındaki bir arkadaşın artık sayılıyor."); zincir ekranını açıp dönünce not kaybolur.
+8. **Mağaza ekran görüntüleri (yalnız 1 ile 7 geçerse):** iPhone 6.9 inç simülatör (iPhone Pro Max), 6 dil, bu sırayla:
    Akış, Düello, Keşfet, bir üretici sayfası, Zincir, Yarış. Sadece uygulama ekranı, cihaz çerçevesi yok.
    `store/assets/1.1.0/<lang>/` klasörüne koy. Android için de aynı altı ekran, Pixel emülatöründen,
    `store/assets/1.1.0/android/<lang>/`.
 
 ## 4. Rapor
 `docs/review/2026-12-mac-test-zincir-2/REPORT.md`, Türkçe, sade, tire yok: en üstte sonuç satırı (GEÇTİ / GEÇMEDİ),
-test edilen commit, yukarıdaki 6 kontrolün tablosu, ekran görüntüleri aynı klasörde. Commit ve push
+test edilen commit, yukarıdaki kontrollerin tablosu, ekran görüntüleri aynı klasörde. Commit ve push
 `test/zincir-renk-b` dalına (build işareti yok). Sonunda yerel API'yi durdur (`kill %1`).

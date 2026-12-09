@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
+import { mountPush, sendRacePush } from "./push.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
 
@@ -1386,6 +1387,9 @@ app.delete("/v1/me", async (c) => {
   if (v.profile) stmts.unshift(db.prepare("update profiles set status = 'pending_deletion', deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
   stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) values (?, ?, 'delete_account')").bind(uuid(), v.user.id));
   await db.batch(stmts);
+  // Race news stops at once: the push tokens go now, not after the 30 day grace. Apart from the batch, so the
+  // deletion never fails on a database without migration 0042.
+  if (v.profile) await db.prepare("delete from push_tokens where profile_id = ?").bind(v.profile.id).run().catch(() => {});
   return c.json({ ok: true, deleteAfterDays: 30 });
 });
 
@@ -1882,6 +1886,9 @@ async function daily(env) {
   ).bind(cutoff).all();
   for (const r of results) {
     const req = await db.prepare("select min(created_at) as at from data_requests where user_id = ? and kind = 'delete_account'").bind(r.user_id).first();
+    // Push tokens also go by the profile cascade; deleted by name so it never depends on it (and apart from the batch,
+    // so a database without migration 0042 still deletes the account).
+    await db.prepare("delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?)").bind(r.user_id).run().catch(() => {});
     await db.batch([
       db.prepare("insert into deletion_log (user_id, requested_at, completed_at) values (?, ?, ?)").bind(r.user_id, req?.at || null, now()),
       db.prepare('delete from "user" where id = ?').bind(r.user_id),
@@ -2012,6 +2019,8 @@ async function postDueSocial(env, graceMs = 0) {
 
 // Zincir Yarışı (chain race), behind CHAINS_ON (off by default). See src/chains.js.
 mountChains(app, { viewer, requireProfile, fail, adminOk });
+// Race news push (opt in, at most one a week), behind CHAINS_ON and CHAIN_PUSH_ON. See src/push.js.
+mountPush(app, { viewer, fail });
 
 export default {
   fetch: app.fetch,
@@ -2027,6 +2036,7 @@ export default {
           .then(() => collectReviews(env)).catch((e) => console.error("store_reviews_failed", e?.message))
         : resolveCalls(env.DB).catch((e) => console.error("resolve_calls_failed", e?.message))
           .then(() => countChains(env)).catch((e) => console.error("chains_failed", e?.message))
+          .then(() => sendRacePush(env)).catch((e) => console.error("race_push_failed", e?.message))
           .then(() => postDueSocial(env, 5 * 60 * 1000)).catch((e) => console.error("social_failed", e?.message))
           .then(() => refreshSocialStats(env)).catch((e) => console.error("social_stats_failed", e?.message))
           .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message)),

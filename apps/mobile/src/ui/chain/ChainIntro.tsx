@@ -39,7 +39,8 @@ export function ChainIntroCard({ onGo, onLater, invite }: { onGo: () => void; on
   const { width } = useWindowDimensions();
   const title = useRef<Text>(null);
   const action = introAction(invite);
-  const inner = Math.min(width - 32, 420) - 40;
+  // The drawing follows the card's real inner width (measured), with the window as the first guess.
+  const [inner, setInner] = useState(Math.min(width - 32, 420) - 40);
   // Screen readers start on the title (the modal traps focus on iOS through accessibilityViewIsModal).
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -48,7 +49,9 @@ export function ChainIntroCard({ onGo, onLater, invite }: { onGo: () => void; on
   }, []);
   return (
     <View style={s.card} accessibilityViewIsModal>
-      <IntroChain width={inner} />
+      <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && Math.abs(w - inner) > 1) setInner(w); }}>
+        <IntroChain width={inner} />
+      </View>
       <Text ref={title} style={s.title} accessibilityRole="header">{up(t('z_intro_t'))}</Text>
       <Text style={s.p}>{fillText(t('z_intro_p'), {}, lang)}</Text>
       <ArrowButton label={t(action.label)} onPress={onGo} />

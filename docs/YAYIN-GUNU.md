@@ -130,6 +130,12 @@ Sahip kararı (2026-12-08, CEO sohbeti: "b"): canlı promovote.com'a yeni görü
    3. Site: aşağıdaki kontrol listesiyle promovote-landing dağıtımı (`CHAINS_ON` kapalı).
    4. Kontrol (aşağıda, 15 dakika).
 4. **Yarışın açılışı:** sahip kararı "yayından sonraki ilk Pazartesi". O gün ayrı bir evet ile API'de ve sitede `CHAINS_ON=1` (Worker değişkeni, dashboard'da; kod dağıtımı gerekmez). Açılışta `/z/*` iPhone bağlantıları da etkinleşir.
+5. **Tanıtım penceresi ve hatırlatmalar (1.1.0, sahibin aynı sözüyle, `CHAINS_ON` ile birlikte):** promovote-api Worker değişkenleri:
+   * `CHAIN_INTRO_ON=1`: uygulamadaki tek seferlik "Zincir yarışı başladı" penceresi açılır. `CHAINS_ON` kapalıyken pencere hiç çıkmaz; uygulama incelemesi sırasında `CHAIN_INTRO_ON` yok ya da kapalı kalır.
+   * `CHAIN_SEASON_START=YYYY-AA-GG` (yarışın açıldığı gün, örnek `2026-12-14`): sezon sonu bu günden 90 gün sonra hesaplanır; Profil notu "sezonun bitmesine 7 gün kaldı" bunu kullanır. Aynı tarih kurallar sayfasının `#season-dates` paragrafına yazılır.
+   * Site: ana sayfadaki ince "The chain race is on" şeridi **ayrı bir ayar istemez**, promovote-landing'de `CHAINS_ON=1` olunca kendiliğinden çıkar ve `/zincir`e gider.
+   * Kontrol: `curl https://api.promovote.com/v1/app/flags` cevabı `{"chainRace":true,"chainIntro":true,...}`; ana sayfa kaynağında `data-chain-banner` var.
+   * Kapatmak için: `CHAIN_INTRO_ON` silinir (pencereyi görmüş olanlarda zaten bir daha açılmaz).
 
 ## Site dağıtımı kontrol listesi
 
