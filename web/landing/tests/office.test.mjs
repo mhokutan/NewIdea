@@ -643,7 +643,7 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 3
     await page.locator(".of-mstrip").click();
     await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 60000 });
     await page.waitForTimeout(5500);
-    await page.locator(".of-mb:not([hidden])").first().click({ force: true });
+    await page.locator(".of-mb:not([hidden]):visible").last().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.deepEqual(errors, [], "motion page errors");
     await ctx.close();
@@ -704,7 +704,23 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
       return out;
     });
     assert.deepEqual(overlaps, [], "no overlapping labels");
-    await page.screenshot({ path: join(SHOTS, "villa2-genel.png") });
+    // Quiet labels (founder 2026-12-09, "karakterleri büyüt yazıları küçült"): idle and offline people are status dots.
+    const loud = await page.evaluate(() => [...document.querySelectorAll("#of-tags .of-name.quiet:not(.mini)")].filter((e) => getComputedStyle(e).display !== "none").length);
+    assert.equal(loud, 0, "idle and offline people show only a dot");
+    // From far away names show only as badges for blocked and waiting people (Design Studio review).
+    const full = await page.evaluate(() => [...document.querySelectorAll("#of-tags .of-name:not(.mini)")].filter((e) => getComputedStyle(e).display !== "none").length);
+    assert.ok(full <= fx.agents.filter((a) => a.status === "blocked" || a.status === "waiting_owner").length, `names from far away: ${full}`);
+    await page.screenshot({ path: join(SHOTS, "villa3-genel.png") });
+    // Close-up of a few characters: a tap on a person moves the camera there, then zoom in.
+    await page.locator('#of-list [data-id="dovelet-ui"]').evaluate((e) => e.click());
+    await page.locator("#of-tags .of-name.sel").evaluate((e) => e.click());
+    await page.waitForTimeout(2000);
+    await page.click("#of-close");
+    const cb = await page.locator("#of-stage canvas").boundingBox();
+    await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    for (let i = 0; i < 2; i++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(800); }
+    await page.screenshot({ path: join(SHOTS, "villa3-karakter.png") });
+    await page.locator("#of-home").click();
     // 2) Walk inside: perspective camera, a tap on a room label moves the camera into the room, walls stop the camera.
     await page.locator("#of-walk").click();
     assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
@@ -725,11 +741,13 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.equal(d.camCell, "free", "walls stop the walking camera");
     assert.notEqual(d.cam, `${cx.toFixed(2)},${cz.toFixed(2)}`, "the camera walked");
     // Back to the room view for the picture.
-    await page.locator('.of-dept[data-room="hauling"]').evaluate((e) => e.click());
+    // Then in front of the person waiting for the owner, so the face shows; names show close up, 8 at most.
+    await page.locator("#of-tags .of-name", { hasText: "Günlük Video" }).evaluate((e) => e.click());
     await page.waitForTimeout(2500);
     await page.click("#of-close");
     await page.waitForTimeout(800);
-    await page.screenshot({ path: join(SHOTS, "villa2-ic.png") });
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll("#of-tags .of-name:not(.mini)")].filter((e) => getComputedStyle(e).display !== "none").length) <= 8 + 3, "at most 8 names close up plus badges");
+    await page.screenshot({ path: join(SHOTS, "villa3-ic.png") });
     await page.locator("#of-home").click();
     assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "false");
     assert.equal((await ds(page)).walk, "0");
@@ -751,11 +769,31 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     const bubbles = await page.locator(".of-mb:not([hidden])").allInnerTexts();
     assert.ok(bubbles.length >= 1 && /PromoVote Geliştirici: PromoVote 1\.1\.0/.test(bubbles[0]), "the writer's bubble: " + bubbles.join(" | "));
     assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "the style note never starts a meeting");
-    await page.screenshot({ path: join(SHOTS, "villa2-toplanti.png") });
-    await page.locator(".of-mb:not([hidden])").first().click({ force: true });
+    await page.screenshot({ path: join(SHOTS, "villa3-toplanti.png") });
+    await page.locator(".of-mb:not([hidden]):visible").last().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.match(await page.locator("#of-p-body").innerText(), /Cevap: CEO[\s\S]*Bugün başlat/);
     assert.deepEqual(page.errors, [], "meeting page errors");
+    await ctx.close();
+    // The same meeting on a phone (newest two bubbles at most, 160 px wide).
+    ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, httpCredentials: { username: "admin", password: PASS } });
+    await ctx.addInitScript(() => { try { localStorage.removeItem("of-mtg-seen"); } catch { /* fine */ } });
+    page = await open(ctx, "/admin/office/full?saat=13");
+    await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 30000 });
+    await page.locator(".of-mstrip").click();
+    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 90000 });
+    await page.waitForTimeout(6500);
+    const pb = await page.evaluate(() => [...document.querySelectorAll(".of-mb")].filter((e) => !e.hidden && getComputedStyle(e).display !== "none").map((e) => e.getBoundingClientRect().width));
+    assert.ok(pb.length === 1 && pb.every((w) => w <= 161), "phone meeting bubbles: " + pb.join(","));
+    // The counter pill does not cover the tool buttons.
+    const cover = await page.evaluate(() => {
+      const a = document.querySelector(".of-fullpage>.of-top")?.getBoundingClientRect();
+      if (!a) return [];
+      return [...document.querySelectorAll(".of-tool")].filter((t) => t.offsetParent).map((t) => t.getBoundingClientRect()).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).length;
+    });
+    assert.equal(cover, 0, "the counter does not cover the buttons");
+    await page.screenshot({ path: join(SHOTS, "villa3-telefon-toplanti.png") });
+    assert.deepEqual(page.errors, [], "phone meeting page errors");
     await ctx.close();
     // 4) Phone, 390 x 844: the simple look (no shadows), no sideways scroll, the meeting strip and the stick in the walk view.
     ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: "reduce", httpCredentials: { username: "admin", password: PASS } });
@@ -766,7 +804,7 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.equal(d.simple, "1", "simple look on a phone");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, "no sideways scroll on the phone");
     await page.evaluate(() => window.scrollBy(0, -60));
-    await page.screenshot({ path: join(SHOTS, "villa2-telefon.png") });
+    await page.screenshot({ path: join(SHOTS, "villa3-telefon.png") });
     await page.locator("#of-walk").click();
     assert.ok(await page.locator(".of-stick").isVisible(), "the stick on a phone");
     await page.locator("#of-home").click();

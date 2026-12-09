@@ -1628,7 +1628,8 @@ function stepMeetings(dt) {
 let people = []; // { agent, slot, actor, mixer, body, bubble }
 let peopleGroup = null;
 let deptTags = [];
-const SHADOW_GEO = new THREE.CircleGeometry(0.3, 24).scale(1, 0.78, 1);
+const CHAR_H = 1.9;
+const SHADOW_GEO = new THREE.CircleGeometry(0.42, 24).scale(1, 0.78, 1);
 const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.2, depthWrite: false });
 function makeActor(name, agent) {
   const src = M[name];
@@ -1637,7 +1638,7 @@ function makeActor(name, agent) {
   body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
   const L = agent ? look(agent) : null;
   if (L) recolor(body, L);
-  const actor = fit(body, { h: 1.35 });
+  const actor = fit(body, { h: CHAR_H }); // founder 2026-12-09: characters first, text second (1.4x bigger)
   if (L) { try { accessories(body, name, L); } catch { /* a missing bone only drops the extras */ } }
   // A soft one tone shadow under every character (style note 9).
   const sh = new THREE.Mesh(SHADOW_GEO, SHADOW_MAT); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.renderOrder = 1; actor.add(sh);
@@ -1780,7 +1781,7 @@ function trySpot(it, taken) {
   const sy = h + GAP + 2, sx = w / 2 + GAP + 2;
   const tries = kind === "dept"
     ? [[0, 0], [0, sy], [0, -sy], [sx, 0], [-sx, 0], [0, 2 * sy], [sx, sy], [-sx, sy], [0, -2 * sy]]
-    : [[0, 0], [0, -sy], [sx, 0], [-sx, 0], [sx, -sy], [-sx, -sy], [0, -2 * sy], [0, sy], [sx, -2 * sy], [-sx, -2 * sy], [0, -3 * sy]];
+    : [[0, 0], [0, -sy], [sx, 0], [-sx, 0], [sx, -sy], [-sx, -sy], [0, -2 * sy], [sx, -2 * sy], [-sx, -2 * sy], [0, -3 * sy]]; // never below the head
   // Idle and offline names only take a spot right next to the person; otherwise they become a dot, so no name
   // floats far from its owner.
   // On a big stage (full screen, the full page) idle and offline people may take any free spot, so names show for
@@ -1796,12 +1797,16 @@ function trySpot(it, taken) {
   }
   return null;
 }
+// Villa 2 (founder 2026-12-09, "karakterleri büyüt yazıları küçült"): idle and offline people show only a status dot
+// unless selected or hovered, and no label may cover a head (heads are in the taken list; a dot that finds no free
+// place may sit over a head as the last resort).
 function settle(items, taken) {
   for (const it of items) {
     const { elm } = it;
     elm.classList.remove("mini", "nospot");
+    if (it.kind === "name" && !it.full) elm.classList.add("mini"); // hover shows the name (CSS)
     let spot = trySpot(it, taken);
-    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken); }
+    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)); }
     if (!spot) { elm.classList.add("nospot"); elm.style.display = "none"; continue; }
     elm.style.display = "";
     taken.push(spot.r);
@@ -1817,7 +1822,7 @@ function placeTags() {
   if (key === tagsKey) return;
   tagsKey = key;
   const visible = ([x, y]) => x > -60 && x < W0 + 60 && y > -40 && y < H0 + 40;
-  const depts = [], names = [];
+  const depts = [], names = [], heads = [];
   for (const t of deptTags) {
     t.pos.copy(walk.on ? t.walk : t.home);
     const xy = project(t.pos), ok = visible(xy) && seen(t.pos);
@@ -1828,13 +1833,31 @@ function placeTags() {
     p.bubble.classList.toggle("walk", !!p.walking);
     if (p.walking) { p.bubble.style.display = "none"; continue; }
     const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
-    head.set(base.x, (p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console") ? 1.6 : 1.45) + (base.y || 0), base.z);
+    const standing = p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console");
+    head.set(base.x, (standing ? 2.02 : 1.55) + (base.y || 0), base.z);
     const xy = project(head), ok = visible(xy) && seen(head);
     p.bubble.style.display = ok ? "" : "none";
-    if (ok) names.push({ elm: p.bubble, x: xy[0], y: xy[1], kind: "name", rank: p.agent.id === selected ? -1 : p.rank });
+    if (!ok) continue;
+    const badge = p.agent.status === "blocked" || p.agent.status === "waiting_owner";
+    names.push({ elm: p.bubble, x: xy[0], y: xy[1], kind: "name", p, badge, rank: p.agent.id === selected ? -1 : badge ? 0 : p.rank + 1 });
+    if (p.actor) {
+      // The head on screen: from just under the anchor down about half a meter.
+      head.y -= 0.55;
+      const lo = project(head), hh = Math.max(6, lo[1] - xy[1]), hw = hh * 0.55;
+      heads.push({ l: xy[0] - hw, r: xy[0] + hw, t: xy[1] + 4, b: xy[1] + hh, head: true });
+    }
   }
-  names.sort((a, b) => a.rank - b.rank || b.y - a.y);
-  const taken = [];
+  // Design Studio review (2026-12-09): from far away only room labels, the selected person and small badges for blocked
+  // and waiting people. Close up (zoomed in, a tapped room, or the walk view) names for at most 8 people: those in the
+  // tapped room first, then the ones nearest the middle of the screen. Everyone else is a status dot.
+  const close = walk.on || camera.zoom >= 1.7;
+  const cx0 = W0 / 2, cy0 = H0 / 2;
+  const pool = names.filter((n) => !n.badge && n.rank !== -1)
+    .sort((a, b) => (b.p.slot?.room === focusRoom) - (a.p.slot?.room === focusRoom) || Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b.x - cx0, b.y - cy0));
+  const named = new Set(close ? pool.slice(0, 8) : []);
+  for (const n of names) n.full = n.rank === -1 || n.badge || named.has(n);
+  names.sort((a, b) => a.rank - b.rank || b.full - a.full || b.y - a.y);
+  const taken = [...heads];
   settle(depts, taken);
   settle(names, taken);
 }
@@ -2075,10 +2098,11 @@ function frame() {
   const target = center.clone().add(shift);
   camera.position.copy(target).addScaledVector(VIEW_DIR, 60);
   camera.lookAt(target);
-  const half = Math.max(hh, hw / aspect) * 1.06; // room for the bubbles over the back row
+  const half = Math.max(hh, hw / aspect) * (small ? 0.78 : 1.06); // a phone starts closer, so people read first
   camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
   camera.zoom = 1;
   camera.updateProjectionMatrix();
+  focusRoom = null;
   if (controls) { controls.target.copy(target); controls.update(); }
 }
 // ?basit=1 or ?basit=0 forces the simple look on or off (for checking).
@@ -2106,6 +2130,7 @@ let activeCam = camera;
 const EYE = 1.6;
 const walk = { on: false, keys: new Set(), x: 0, z: 0, yaw: Math.PI / 2, pitch: -0.08, path: null, stick: [0, 0], placed: false, drag: null };
 let fly = null;
+let focusRoom = null; // the room the camera went to (names show there first)
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 let padEl = null;
 function setWalk(on) {
@@ -2193,12 +2218,13 @@ function flyWalk(x, z, lookX, lookZ, pitch = -0.12) {
   fly = { mode: "walk", t: 0, dur: reduce ? 0 : 0.8, x0: walk.x, z0: walk.z, x1: x, z1: z, y0: walk.yaw, dy, p0: walk.pitch, p1: pitch };
 }
 // A free standing place near (x, z) that sees it (no wall between), the closest one to where the camera is.
-function standNear(x, z, r0 = 1.7) {
+function standNear(x, z, r0 = 1.7, front = null) {
   let best = null, bd = Infinity;
   for (const r of [r0, r0 + 0.6, r0 + 1.2]) for (let i = 0; i < 16; i++) {
     const an = (i / 16) * Math.PI * 2, cx = x + Math.cos(an) * r, cz = z + Math.sin(an) * r;
     if (!freeAt(cx, cz) || !losFree(NAV.wall, cx, cz, x, z)) continue;
-    const d = Math.hypot(cx - walk.x, cz - walk.z);
+    // With a facing direction, places in front of the person win by a lot.
+    const d = Math.hypot(cx - walk.x, cz - walk.z) - (front ? (front[0] * Math.cos(an) + front[1] * Math.sin(an)) * 40 : 0);
     if (d < bd) { bd = d; best = [cx, cz]; }
   }
   return best;
@@ -2210,6 +2236,7 @@ function flyToPoint(x, z, zoom = 2.2) {
 }
 function flyToRoom(r) {
   if (!r) return;
+  focusRoom = r; tagsKey = "";
   if (!walk.on) { flyHome(r.x + r.w / 2, r.z + r.d / 2, stage.clientWidth < 600 ? 1.6 : 1.9); return; }
   // Stand in a free corner on the door side (or a back corner) and look over the room.
   const inX = [r.x + r.w - 0.75, r.x + 0.75], doorT = [r.d - 0.75, 0.75];
@@ -2221,8 +2248,14 @@ function flyToRoom(r) {
 function flyToPerson(id) {
   const p = people.find((q) => q.agent.id === id);
   if (!p) return;
+  focusRoom = p.slot?.room || null; tagsKey = "";
   const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
-  flyToPoint(pos.x, pos.z);
+  if (walk.on && p.actor) {
+    // Stand in front of the person, so the face shows.
+    const ry = p.actor.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry);
+    const at = standNear(pos.x, pos.z, 2.6, [fx, fz]);
+    if (at) flyWalk(at[0], at[1], pos.x, pos.z, -0.22);
+  } else flyToPoint(pos.x, pos.z);
   react(p);
 }
 // A short reaction (0.3 s) when a person is tapped or a message comes in; none with reduced motion.
@@ -2814,8 +2847,8 @@ window.__placeMeet = () => {
   if (!mt) return;
   const W0 = stage.clientWidth, H0 = stage.clientHeight;
   const shown = mt.lines.filter((l) => !l.b.hidden);
-  // On a phone only the newest bubble, so it fits.
-  const keep = W0 < 600 ? shown.slice(-1) : shown;
+  // Only the newest bubble (Design Studio review), so the room stays readable; the side panel has all of it.
+  const keep = shown.slice(-1);
   const taken = [];
   for (const l of mt.lines) if (!keep.includes(l)) l.b.style.display = "none";
   for (const l of [...keep].reverse()) {
@@ -2828,7 +2861,7 @@ window.__placeMeet = () => {
     l.b.style.display = "";
     let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
     // Keep the bubble inside the stage (it is about 240 px wide, 160 on a phone) and above the ones already placed.
-    const bw = W0 < 600 ? 160 : 240, bh = l.b.offsetHeight || 48;
+    const bw = W0 < 600 ? 160 : 220, bh = l.b.offsetHeight || 48;
     x = Math.max(bw / 2 + 6, Math.min(W0 - bw / 2 - 6, x)); y = Math.max(bh + 50, y);
     for (let n = 0; n < 6; n++) {
       const hit = taken.find((t) => Math.abs(t.x - x) < bw && y > t.y - t.h - 6 && y - bh < t.y + 6);
@@ -2843,6 +2876,7 @@ window.__stepMtg = stepMtg;
 // The strip: a tap moves the camera to the meeting room (smoothly, in both views).
 mtgStrip.addEventListener("click", () => {
   if (MEET.x === null) return;
+  focusRoom = ROOMS.find((r) => r.place === "toplanti") || null;
   if (walk.on) { const at = standNear(MEET.x, MEET.z, 2.4); if (at) flyWalk(at[0], at[1], MEET.x, MEET.z, -0.2); }
   else flyHome(MEET.x, MEET.z, stage.clientWidth < 600 ? 2.0 : 2.4);
 });
