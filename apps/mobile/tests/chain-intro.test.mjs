@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chainNote, FLAGS_OFF, INTRO_KEY, introAction, readFlags, readSnapshot, seenSnapshot, shouldShowIntro, shouldShowStrip, WEEK_MS } from "../src/lib/chain-intro.ts";
+import { onPendingInvite, pendingInvite, setPendingInvite, chainNote, FLAGS_OFF, INTRO_KEY, introAction, readFlags, readSnapshot, seenSnapshot, shouldShowIntro, shouldShowStrip, WEEK_MS } from "../src/lib/chain-intro.ts";
 
 const ON = { chainIntro: true, chainRace: true, seasonEndsAt: null };
 const NOW = Date.parse("2026-12-20T15:00:00Z");
@@ -101,4 +101,19 @@ test("every new text exists in all 6 languages, numbers through placeholders", (
     assert.match(b, /z_intro_p: "[^"]*\{k\}/, "the finish is {k}, never a typed number");
   }
   assert.ok(!/[–—]/.test(src), "no en or em dashes");
+});
+
+test("a waiting invite is announced to the popup, also after it opened", () => {
+  let heard = 0;
+  const off = onPendingInvite(() => heard++);
+  setPendingInvite("K7QX4M2PZA");
+  assert.equal(pendingInvite.code, "K7QX4M2PZA");
+  setPendingInvite("K7QX4M2PZA");
+  assert.equal(heard, 1, "same code: no news");
+  setPendingInvite(null);
+  assert.equal(heard, 2);
+  off();
+  setPendingInvite("ABCDEFGH");
+  assert.equal(heard, 2, "unsubscribed");
+  setPendingInvite(null);
 });

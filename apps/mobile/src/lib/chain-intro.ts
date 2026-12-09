@@ -102,5 +102,16 @@ export function seenSnapshot(prev: NoteSnapshot | null, d: NoteInput, nowMs: num
   };
 }
 
-/** Invite code kept while this app run came in through an invite link (memory only). */
+/** Invite code kept while this app run came in through an invite link (memory only). The popup listens, because the
+ * invite screen may set it a moment after the popup opened. */
 export const pendingInvite: { code: string | null } = { code: null };
+const inviteListeners = new Set<() => void>();
+export function setPendingInvite(code: string | null) {
+  if (pendingInvite.code === code) return;
+  pendingInvite.code = code;
+  inviteListeners.forEach((l) => l());
+}
+export function onPendingInvite(l: () => void): () => void {
+  inviteListeners.add(l);
+  return () => { inviteListeners.delete(l); };
+}

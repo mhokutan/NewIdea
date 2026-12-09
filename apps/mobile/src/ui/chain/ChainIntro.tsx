@@ -10,7 +10,7 @@ import Svg from 'react-native-svg';
 
 import { CHAIN_FONTS } from '@/app/chain';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introAction, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introAction, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { lang, t } from '@/lib/i18n';
@@ -67,6 +67,8 @@ export function ChainIntroHost() {
   const [open, setOpen] = useState(false);
   const [calm, setCalm] = useState(false);
   const decided = useRef(false);
+  const [invite, setInvite] = useState(pendingInvite.code);
+  useEffect(() => onPendingInvite(() => setInvite(pendingInvite.code)), []);
   // The review account sees the race while it is off for everyone else, so the answer depends on who is signed in.
   const who = me?.user?.id || '';
   useEffect(() => { if (!loading) loadFlags(true); }, [who, loading]);
@@ -79,12 +81,12 @@ export function ChainIntroHost() {
       if (!alive || decided.current || !shouldShowIntro(flags, seen)) return;
       decided.current = true;
       setLocal(INTRO_KEY, new Date().toISOString());
+      setInvite(pendingInvite.code);
       setOpen(true);
       api.event('chain_intro_view');
     });
     return () => { alive = false; };
   }, [flags, loading, me?.needsOnboarding]);
-  const invite = pendingInvite.code;
   const close = () => setOpen(false);
   const go = () => {
     const a = introAction(invite);
