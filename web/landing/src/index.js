@@ -1859,6 +1859,18 @@ async function serveMedia(request, env) {
 }
 
 // Adds the visit counter script to every HTML page served from static assets.
+// Chain race banner on the home page (1.1.0): a slim link to /zincir, only while CHAINS_ON is "1" (the same switch as
+// the /zincir pages, so it never links to a 404). Injected here instead of build.py so it follows the switch without a
+// new build. English like the site; plain text, no script, styles inline (the CSP allows inline styles only).
+export const CHAIN_BANNER = '<a class="chain-banner" href="/zincir" data-chain-banner style="position:fixed;z-index:31;left:50%;transform:translateX(-50%);top:calc(max(12px, env(safe-area-inset-top)) + 60px);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:12px;background:#0B1B3A;border:1px solid rgba(255,255,255,0.28);color:#fff;font:600 14px/1.35 Geist,system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,0.35)">'
+  + '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="flex:none"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" fill="none" stroke="#FFD60A" stroke-width="3"/></svg>'
+  + '<span>The chain race is on. Invite 5 friends and race to 1,000 live members. <span style="text-decoration:underline;text-underline-offset:3px;white-space:nowrap">See the race</span></span></a>';
+export function withChainBanner(res, env, url) {
+  if (env.CHAINS_ON !== "1" || !(url.pathname === "/" || url.pathname === "/index.html")) return res;
+  if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
+  return new HTMLRewriter().on("body", { element: (el) => el.prepend(CHAIN_BANNER, { html: true }) }).transform(res);
+}
+
 function withCounter(res) {
   if (!(res.headers.get("Content-Type") || "").includes("text/html")) return res;
   return new HTMLRewriter()
@@ -1978,6 +1990,6 @@ export default {
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    return withCounter(out);
+    return withCounter(withChainBanner(out, env, url));
   },
 };

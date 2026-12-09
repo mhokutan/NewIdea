@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { reportInstallSource } from '@/lib/install-source';
 import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
+import { ChainIntroHost } from '@/ui/chain/ChainIntro';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +46,7 @@ export default function RootLayout() {
         <Stack.Screen name="z/[code]" />
       </Stack>
       <GateHost />
+      <ChainIntroHost />
     </ThemeProvider>
     </GestureHandlerRootView>
   );

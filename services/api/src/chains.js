@@ -32,6 +32,14 @@ export const NEAR_MAX = 22;  // above it: my neighbourhood one to one, the rest 
 // Season 1 (founder 2026-12-08, "Altısı da önerin gibi"): 90 days, the first chain to 1,000 live members wins.
 // Rewards are badges and the wall only; one million stays the legend goal.
 export const SEASON = { id: "s1", days: 90, target: 1000 };
+// Season dates come from the Worker var CHAIN_SEASON_START (YYYY-MM-DD, set on release day, docs/YAYIN-GUNU.md);
+// without it the season has no dates yet and nothing counts down.
+export function seasonOf(env) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(env.CHAIN_SEASON_START || ""));
+  const start = m ? Date.parse(`${m[1]}-${m[2]}-${m[3]}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(start)) return { ...SEASON, startsAt: null, endsAt: null };
+  return { ...SEASON, startsAt: iso(start), endsAt: iso(start + SEASON.days * 864e5) };
+}
 
 // The chain for drawing (design studio handoff, docs/tasarim/promovote/TESLIM.md section 6, direction 1).
 // Status per member: live (counted, called in 7 days), wait (joined, not counted yet), fade (counted but quiet, or
@@ -67,8 +75,16 @@ async function ev(db, name, profileId) {
   try { await db.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(name, `p:${profileId}`, new Date().toISOString().slice(0, 10)).run(); } catch { /* table missing in tests */ }
 }
 
-const iso = (ms) => new Date(ms).toISOString();
+function iso(ms) { return new Date(ms).toISOString(); }
 const on = (c) => c.env.CHAINS_ON === "1";
+// The race as this viewer sees it: on for everyone with CHAINS_ON, and for the review account (REVIEW_EMAIL) even
+// while it is off (Apple 2.3.1, the reviewer sees what the notes describe).
+async function raceOpenFor(c, viewer) {
+  if (on(c)) return true;
+  if (!c.env.REVIEW_EMAIL) return false;
+  const v = await viewer(c).catch(() => null);
+  return v?.user?.email === c.env.REVIEW_EMAIL;
+}
 // Invite codes: 10 characters from an alphabet without look alike letters.
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function code() {
@@ -129,11 +145,20 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
   // App review (Apple 2.3.1, no hidden features): while the switch is off the race is still open for the review
   // account only (REVIEW_EMAIL), so the reviewer sees the screens the notes describe.
   const gate = async (c, next) => {
-    if (on(c)) return next();
-    if (c.env.REVIEW_EMAIL) { const v = await viewer(c).catch(() => null); if (v?.user?.email === c.env.REVIEW_EMAIL) return next(); }
+    if (await raceOpenFor(c, viewer)) return next();
     return fail(c, 404, "not_found", "Not found.");
   };
   for (const p of ["/v1/chains/*", "/v1/chains", "/v1/invites/*", "/v1/me/chain", "/v1/me/chain/*"]) app.use(p, gate);
+
+  // App switches (1.1.0). chainRace: the race is open for this viewer. chainIntro: the one time intro popup may open;
+  // it has its own Worker var CHAIN_INTRO_ON ("1" on, default off) so it can stay off during app review even with
+  // the race on, and it is never on while the race is off. seasonEndsAt: the profile note's "7 days left".
+  // Guests get the same answer as everyone (the popup shows to guests too). Never cached: the switches change live.
+  app.get("/v1/app/flags", async (c) => {
+    const race = await raceOpenFor(c, viewer);
+    c.header("Cache-Control", "no-store");
+    return c.json({ chainRace: race, chainIntro: race && c.env.CHAIN_INTRO_ON === "1", seasonEndsAt: race ? seasonOf(c.env).endsAt : null });
+  });
 
   // Start a chain. Scouts and creators can; one chain per person, and a member of a chain cannot start another.
   app.post("/v1/chains", async (c) => {
@@ -323,7 +348,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
       seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: shownStatus(p.status), live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
       branch: { members: branch?.members || 0, live: branch?.live || 0 },
       drawing: { ...chainDrawing(order.results, v.profile.id, nearQ.results.map((r) => r.id)), live, nextMark: tierOf(live).next },
-      season: SEASON,
+      season: seasonOf(c.env),
       lately: lately.results.map((r) => ({ handle: r.handle, name: r.name, kind: r.kind, at: r.at, via: r.via === v.profile.handle ? "you" : r.via })),
       race: { ahead: near(board.results[idx - 1]), behind: near(board.results[idx + 1]), chains: board.results.length },
       requests,
@@ -398,7 +423,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     // the gap to the chain ahead.
     const finish = SEASON.target;
     return c.json({
-      tiers: TIERS, finish, season: SEASON,
+      tiers: TIERS, finish, season: seasonOf(c.env),
       chains: results.map((r, i) => ({ rank: i + 1, ...r, tier: tierOf(r.live), lane: Math.min(1, r.live / finish), gapAhead: i ? results[i - 1].live - r.live : 0 })),
     });
   });

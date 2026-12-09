@@ -14,8 +14,9 @@ import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
-import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig } from '@/lib/store';
-import { fillText, groupNum, nextCard, upper, type CardState } from '@/lib/chain-text';
+import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
+import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
+import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
@@ -93,6 +94,8 @@ function ChainEntry() {
   // The last good card stays when the network fails (marked offline, it still opens the offline chain view); it goes
   // away only when the race is off (404) or the account cannot see it (Mac mini test 2026-12-08).
   const [state, setState] = useState<CardState>(null);
+  // One line when something changed since the chain screen was last opened (lib/chain-intro, tested).
+  const [note, setNote] = useState<string | null>(null);
   const answered = useRef(false); // once the API answered, the saved copy is never put back
   useEffect(() => {
     getBig(CHAIN_CARD).then((x) => {
@@ -108,22 +111,31 @@ function ChainEntry() {
       answered.current = true;
       const next = nextCard(null, { ok: true, live: r.chain?.live ?? null, name: r.chain?.name ?? null });
       setState(next); setBig(CHAIN_CARD, JSON.stringify(next));
+      const input = noteInputFrom(r);
+      if (!input) { setNote(null); return; }
+      getLocal(NOTE_KEY).then((raw) => {
+        if (gen !== chainMem.gen) return;
+        const prev = readSnapshot(raw), now = Date.now();
+        if (!prev) setLocal(NOTE_KEY, JSON.stringify(seenSnapshot(null, input, now)));
+        const n = chainNote(prev, input, now);
+        setNote(n ? fillText(t(n.key), { ...n.vars, n: groupNum(n.vars.n, lang), ...('m' in n.vars ? { m: groupNum(n.vars.m, lang), dat: trDative(n.vars.m) } : {}) }, lang) : null);
+      });
     }).catch((e) => {
       if (gen !== chainMem.gen) return;
       const status = e instanceof ApiError ? e.status : undefined;
       const gone = status === 404 || status === 403 || status === 401;
-      if (gone) { answered.current = true; setBig(CHAIN_CARD, null); }
+      if (gone) { answered.current = true; setBig(CHAIN_CARD, null); setNote(null); }
       setState((prev) => nextCard(prev, { ok: false, status: gone ? status : undefined }));
     });
   }, []));
   if (!state) return null;
   const entryP = fillText(t('z_entry_p'), {}, lang);
   return (
-    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${entryP}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${state.name || t('z_entry')}. ${state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}${note && !state.offline ? `. ${note}` : ''}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
         <Text style={chainStyles.title}>{upper(state.name || t('z_entry'), lang)}</Text>
         <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}</Text>
-        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : null}
+        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : note ? <Text style={chainStyles.note}>{note}</Text> : null}
       </View>
       <Icon name="chevrons" size={22} color="#FFD60A" />
     </Pressable>
@@ -134,6 +146,7 @@ const chainStyles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0B1B3A', borderRadius: 14, padding: 16, marginBottom: 16, minHeight: 64 },
   title: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
   sub: { color: '#B6C2D9', fontSize: 13, marginTop: 2 },
+  note: { color: '#FFD60A', fontSize: 13, fontWeight: '600', marginTop: 6 },
 });
 
 // ------------------------------------------------------------------ header shared by both profiles

@@ -5,6 +5,8 @@ const en = {
   z_drop_line: "Your chain {name}: {n} live links. Calls today keep you live.", z_drop_start: "Chain race: invite 5 friends and grow a chain together.", z_names_shown: "Members of your chain see your display name and handle.", z_counting_starts: "Counting starts after 3 calls on 2 days. {n} joined so far.",
   // Chain race (Zincir Yarışı, direction 1, founder 2026-12-08)
   z_entry: "Chain race", z_entry_p: "Invite 5 friends. Which chain reaches {k} first?", z_rules: "Race rules",
+  // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
+  z_intro_t: "The chain race is on", z_intro_p: "Invite 5 friends, keep calling and race other chains to {k} live members.", z_intro_start: "Start your chain", z_intro_take: "Take your seat", z_intro_later: "Later", z_strip: "The chain race is on. Start a chain with 5 friends.", z_strip_close: "Hide", z_note_counted_1: "A friend in your branch counts now.", z_note_counted_n: "{n} friends in your branch count now.", z_note_close: "Only {n} to go to {m}.", z_note_season: "{n} days left in the season.", z_note_season_1: "1 day left in the season.",
   z_tab_chain: "Chain", z_tab_seats: "Seats", z_tab_branch: "Branch", z_tab_race: "Race", z_tab_climb: "Climb",
   z_live_links: "live links, ", z_to_mark: "{n} to go to {m}", z_million: "one million reached", z_start: "Your chain starts with you. Fill a seat to add the second link.",
   z_live: "live", z_waiting: "waiting", z_faded: "faded", z_unit: "= {n} members",
@@ -113,6 +115,8 @@ type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
   z_drop_line: "Tu cadena {name}: {n} eslabones activos. Tus predicciones de hoy te mantienen activo.", z_drop_start: "Carrera de cadenas: invita a 5 amigos y hagan crecer una cadena juntos.", z_names_shown: "Los miembros de tu cadena ven tu nombre visible y tu usuario.", z_counting_starts: "El conteo empieza tras 3 predicciones en 2 días. {n} se unieron hasta ahora.",
   z_entry: "Carrera de cadenas", z_entry_p: "Invita a 5 amigos. ¿Qué cadena llega primero a {k}?", z_rules: "Reglas de la carrera",
+  // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
+  z_intro_t: "La carrera de cadenas ya empezó", z_intro_p: "Invita a 5 amigos, sigue prediciendo y compite con otras cadenas por llegar a {k} miembros activos.", z_intro_start: "Empieza tu cadena", z_intro_take: "Toma tu asiento", z_intro_later: "Más tarde", z_strip: "La carrera de cadenas empezó. Arma una cadena con 5 amigos.", z_strip_close: "Ocultar", z_note_counted_1: "Un amigo de tu rama ya cuenta.", z_note_counted_n: "{n} amigos de tu rama ya cuentan.", z_note_close: "Solo faltan {n} para {m}.", z_note_season: "Quedan {n} días de temporada.", z_note_season_1: "Queda 1 día de temporada.",
   z_tab_chain: "Cadena", z_tab_seats: "Asientos", z_tab_branch: "Rama", z_tab_race: "Carrera", z_tab_climb: "Ascenso",
   z_live_links: "enlaces activos, ", z_to_mark: "faltan {n} para {m}", z_million: "se alcanzó un millón", z_start: "Tu cadena empieza contigo. Ocupa un asiento para añadir el segundo enlace.",
   z_live: "activo", z_waiting: "en espera", z_faded: "apagado", z_unit: "= {n} miembros",
@@ -220,6 +224,8 @@ const es: Partial<Record<Key, string>> = {
 const tr: Partial<Record<Key, string>> = {
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
   z_entry: "Zincir yarışı", z_entry_p: "5 arkadaşını davet et. Hangi zincir önce {k}'e ulaşacak?", z_rules: "Yarış kuralları",
+  // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
+  z_intro_t: "Zincir yarışı başladı", z_intro_p: "5 arkadaşını davet et, tahmin yapmaya devam et ve {k} canlı üyeye ulaşmak için diğer zincirlerle yarış.", z_intro_start: "Zincirini başlat", z_intro_take: "Koltuğunu al", z_intro_later: "Sonra", z_strip: "Zincir yarışı başladı. 5 arkadaşınla bir zincir kur.", z_strip_close: "Gizle", z_note_counted_1: "Dalındaki bir arkadaşın artık sayılıyor.", z_note_counted_n: "Dalındaki {n} arkadaşın artık sayılıyor.", z_note_close: "{m}{dat} sadece {n} kaldı.", z_note_season: "Sezonun bitmesine {n} gün kaldı.", z_note_season_1: "Sezonun bitmesine 1 gün kaldı.",
   z_tab_chain: "Zincir", z_tab_seats: "Koltuklar", z_tab_branch: "Dal", z_tab_race: "Yarış", z_tab_climb: "Tırmanış",
   z_live_links: "canlı halka, ", z_to_mark: "{m}{dat} {n} halka kaldı", z_million: "bir milyona ulaşıldı", z_start: "Zincirin seninle başlar. İkinci halkayı eklemek için bir koltuğu doldur.",
   z_live: "canlı", z_waiting: "bekliyor", z_faded: "soldu", z_unit: "= {n} üye",
@@ -329,6 +335,8 @@ const tr: Partial<Record<Key, string>> = {
 const pt: Partial<Record<Key, string>> = {
   z_drop_line: "Sua corrente {name}: {n} elos ativos. Seus palpites de hoje mantêm você ativo.", z_drop_start: "Corrida de correntes: convide 5 amigos e façam uma corrente crescer juntos.", z_names_shown: "Os membros da sua corrente veem seu nome de exibição e seu usuário.", z_counting_starts: "A contagem começa após 3 palpites em 2 dias. {n} entraram até agora.",
   z_entry: "Corrida de correntes", z_entry_p: "Convide 5 amigos. Qual corrente chega primeiro a {k}?", z_rules: "Regras da corrida",
+  // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
+  z_intro_t: "A corrida de correntes começou", z_intro_p: "Convide 5 amigos, continue palpitando e dispute com outras correntes para chegar a {k} membros ativos.", z_intro_start: "Comece sua corrente", z_intro_take: "Pegue sua vaga", z_intro_later: "Depois", z_strip: "A corrida de correntes começou. Monte uma corrente com 5 amigos.", z_strip_close: "Ocultar", z_note_counted_1: "Um amigo do seu ramo já conta.", z_note_counted_n: "{n} amigos do seu ramo já contam.", z_note_close: "Faltam só {n} para {m}.", z_note_season: "Faltam {n} dias para o fim da temporada.", z_note_season_1: "Falta 1 dia para o fim da temporada.",
   z_tab_chain: "Corrente", z_tab_seats: "Vagas", z_tab_branch: "Ramo", z_tab_race: "Corrida", z_tab_climb: "Subida",
   z_live_links: "links ativos, ", z_to_mark: "faltam {n} para {m}", z_million: "um milhão alcançado", z_start: "Sua corrente começa com você. Preencha uma vaga para adicionar o segundo link.",
   z_live: "ativo", z_waiting: "aguardando", z_faded: "apagado", z_unit: "= {n} membros",
@@ -487,6 +495,8 @@ const pt: Partial<Record<Key, string>> = {
 const de: Partial<Record<Key, string>> = {
   z_drop_line: "Deine Kette {name}: {n} aktive Glieder. Tipps von heute halten dich aktiv.", z_drop_start: "Kettenrennen: Lade 5 Freunde ein und lasst gemeinsam eine Kette wachsen.", z_names_shown: "Mitglieder deiner Kette sehen deinen Anzeigenamen und Benutzernamen.", z_counting_starts: "Gezählt wird nach 3 Tipps an 2 Tagen. Bisher {n} beigetreten.",
   z_entry: "Ketten-Rennen", z_entry_p: "Lade 5 Freunde ein. Welche Kette erreicht zuerst {k}?", z_rules: "Regeln des Rennens",
+  // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
+  z_intro_t: "Das Kettenrennen läuft", z_intro_p: "Lade 5 Freunde ein, tippe weiter und lauf mit anderen Ketten um die Wette bis {k} aktive Mitglieder.", z_intro_start: "Kette starten", z_intro_take: "Platz sichern", z_intro_later: "Später", z_strip: "Das Kettenrennen läuft. Starte eine Kette mit 5 Freunden.", z_strip_close: "Ausblenden", z_note_counted_1: "Ein Freund in deinem Zweig zählt jetzt.", z_note_counted_n: "{n} Freunde in deinem Zweig zählen jetzt.", z_note_close: "Nur noch {n} bis {m}.", z_note_season: "Noch {n} Tage in dieser Saison.", z_note_season_1: "Noch 1 Tag in dieser Saison.",
   z_tab_chain: "Kette", z_tab_seats: "Plätze", z_tab_branch: "Zweig", z_tab_race: "Rennen", z_tab_climb: "Aufstieg",
   z_live_links: "aktive Glieder, ", z_to_mark: "noch {n} bis {m}", z_million: "eine Million erreicht", z_start: "Deine Kette beginnt mit dir. Besetze einen Platz, um das zweite Glied hinzuzufügen.",
   z_live: "aktiv", z_waiting: "wartet", z_faded: "verblasst", z_unit: "= {n} Mitglieder",
@@ -651,6 +661,8 @@ const de: Partial<Record<Key, string>> = {
 const fr: Partial<Record<Key, string>> = {
   z_drop_line: "Ta chaîne {name} : {n} maillons actifs. Tes pronostics du jour te gardent actif.", z_drop_start: "Course des chaînes : invite 5 amis et faites grandir une chaîne ensemble.", z_names_shown: "Les membres de ta chaîne voient ton nom affiché et ton identifiant.", z_counting_starts: "Le comptage commence après 3 pronostics sur 2 jours. {n} inscrits pour le moment.",
   z_entry: "Course des chaînes", z_entry_p: "Invite 5 amis. Quelle chaîne atteindra {k} en premier ?", z_rules: "Règles de la course",
+  // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
+  z_intro_t: "La course des chaînes est lancée", z_intro_p: "Invite 5 amis, continue tes pronostics et affronte les autres chaînes pour atteindre {k} membres actifs.", z_intro_start: "Lance ta chaîne", z_intro_take: "Prends ta place", z_intro_later: "Plus tard", z_strip: "La course des chaînes est lancée. Crée une chaîne avec 5 amis.", z_strip_close: "Masquer", z_note_counted_1: "Un ami de ta branche compte maintenant.", z_note_counted_n: "{n} amis de ta branche comptent maintenant.", z_note_close: "Plus que {n} avant {m}.", z_note_season: "Plus que {n} jours dans la saison.", z_note_season_1: "Plus qu'un jour dans la saison.",
   z_tab_chain: "Chaîne", z_tab_seats: "Places", z_tab_branch: "Branche", z_tab_race: "Course", z_tab_climb: "Ascension",
   z_live_links: "liens actifs, ", z_to_mark: "encore {n} jusqu'à {m}", z_million: "un million atteint", z_start: "Ta chaîne commence avec toi. Prends une place pour ajouter le deuxième lien.",
   z_live: "actif", z_waiting: "en attente", z_faded: "estompé", z_unit: "= {n} membres",

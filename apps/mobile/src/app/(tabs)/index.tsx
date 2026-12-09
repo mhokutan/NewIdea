@@ -13,7 +13,10 @@ import { setStatusBarStyle } from 'expo-status-bar';
 
 import { api, type Promo, type ScoutSummary } from '@/lib/api';
 import { nextRound } from '@/lib/fair-queue';
+import { STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
 import { fillText, groupNum } from '@/lib/chain-text';
+import { useFlags } from '@/lib/flags';
+import { getLocal, setLocal } from '@/lib/store';
 import { lang, t } from '@/lib/i18n';
 import { D, theme, F } from '@/lib/theme';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
@@ -269,6 +272,7 @@ export default function Feed() {
         {tab === 'picks' && items.length > 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}
         {tab === 'drop' && fresh > 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('drop_fresh').replace('{n}', String(fresh))}</Text> : null}
         {tab === 'drop' && fresh === 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('drop_nothing_new')}</Text> : null}
+        {active <= 2 ? <ChainStrip isScout={isScout} /> : null}
       </View>
     </View>
     </GestureDetector>
@@ -328,6 +332,36 @@ function ChainLine() {
   );
 }
 
+// Chain race strip (1.1.0): a scout without a chain sees it at most once a week while the race is on; never creators,
+// never guests (they get the intro popup). Dismissible; rules in lib/chain-intro (tested).
+function ChainStrip({ isScout }: { isScout: boolean }) {
+  const flags = useFlags();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!flags.chainRace || !isScout) return;
+    let alive = true;
+    Promise.all([getLocal(STRIP_KEY), api.myChain().then((r) => !!r.chain).catch(() => null)]).then(([last, hasChain]) => {
+      if (!alive || !shouldShowStrip({ flags, isScout, hasChain, lastShown: last, nowMs: Date.now() })) return;
+      setLocal(STRIP_KEY, new Date().toISOString());
+      setShow(true);
+      api.event('chain_strip_view');
+    });
+    return () => { alive = false; };
+  }, [flags, isScout]);
+  if (!show || !flags.chainRace || !isScout) return null;
+  return (
+    <View style={styles.chainStrip}>
+      <Pressable onPress={() => { setShow(false); api.event('chain_strip_go'); router.push('/chain'); }} accessibilityRole="button" style={styles.chainStripMain}>
+        <Icon name="chevrons" size={16} color={D.lime} />
+        <Text style={styles.chainStripText} maxFontSizeMultiplier={1.3}>{t('z_strip')}</Text>
+      </Pressable>
+      <Pressable onPress={() => setShow(false)} accessibilityRole="button" accessibilityLabel={t('z_strip_close')} style={styles.chainStripX} hitSlop={4}>
+        <Icon name="close" size={16} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
 const shadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 } as const;
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
@@ -351,4 +385,8 @@ const styles = StyleSheet.create({
   endText: { color: D.text2, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
   note: { alignSelf: 'flex-start', marginTop: 8, marginLeft: 4, maxWidth: 320, color: '#fff', fontSize: 12, fontWeight: '600', backgroundColor: 'rgba(10,10,10,0.78)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+  chainStrip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: 360, marginTop: 8, marginLeft: 4, backgroundColor: '#0B1B3A', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  chainStripMain: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minHeight: 44, paddingLeft: 12, paddingVertical: 8 },
+  chainStripText: { color: '#fff', fontSize: 13, lineHeight: 18, fontWeight: '600', flexShrink: 1 },
+  chainStripX: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

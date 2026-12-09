@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
+import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
 import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
 import { t } from '@/lib/i18n';
 import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
@@ -73,6 +74,9 @@ export default function ChainScreen() {
       setData(me); setTree(tr); Object.assign(cache, { data: me, tree: tr, at });
       setBig(CHAIN_CACHE, JSON.stringify({ data: me, tree: tr, board: lb, at }));
       setMode('ok');
+      // The profile note counts changes from here (lib/chain-intro).
+      const ni = noteInputFrom(me);
+      if (ni && !quiet) getLocal(NOTE_KEY).then((raw) => { if (gen === cache.gen) setLocal(NOTE_KEY, JSON.stringify(seenSnapshot(readSnapshot(raw), ni, Date.now()))); });
       // The moment plays once when someone in my branch started to count since the last visit, the first one
       // (0 to 1) included; a first visit ever only remembers the number.
       // The last seen value lives in memory after the first read, and is read and written in one step, so two
