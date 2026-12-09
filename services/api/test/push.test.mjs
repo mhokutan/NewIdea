@@ -217,3 +217,51 @@ test("Expo answers: DeviceNotRegistered on the ticket or the receipt removes the
   assert.equal(w.rows("select count(*) as n from push_tokens")[0].n, 0);
   assert.equal(w.rows("select count(*) as n from push_receipts")[0].n, 0);
 });
+
+test("review fixes: test and closed chains get nothing; turning it on again starts the count again; unanswered receipts wait", async () => {
+  const w = world();
+  for (const p of ["ann", "bob"]) w.person(p);
+  w.chain([{ id: "ann" }, { id: "bob", via: "ann", status: "counted", live: 1, counted: iso(NOON_NY - 3600e3) }]);
+  w.q(`insert into push_tokens (token, profile_id, platform, tz) values ('${TOK("ann")}', 'p-ann', 'ios', 'America/New_York')`);
+  w.q(`insert into push_race_state (profile_id, since) values ('p-ann', '${iso(NOON_NY - 864e5)}')`);
+  w.q("update chains set is_test = 1");
+  assert.equal(await sendRacePush(w.env, NOON_NY, expo().fetchFn), 0, "test chain");
+  w.q("update chains set is_test = 0, status = 'closed'");
+  assert.equal(await sendRacePush(w.env, NOON_NY, expo().fetchFn), 0, "closed chain");
+  w.q("update chains set status = 'active'");
+  // Off, a friend counts while it is off, on again: the old news is not sent.
+  await w.call("ann", "DELETE", "/v1/me/push", {});
+  await w.call("ann", "POST", "/v1/me/push", { token: TOK("ann"), platform: "ios", tz: "America/New_York" });
+  const since = w.rows("select since from push_race_state where profile_id = 'p-ann'")[0].since;
+  assert.ok(Math.abs(Date.parse(since) - Date.now()) < 60e3, "count starts at the new opt in");
+  // A receipt Expo has not answered yet stays for the next hour.
+  w.q(`insert into push_receipts (id, token, created_at) values ('late', '${TOK("ann")}', '${iso(Date.now() - 3600e3)}')`);
+  const x = expo();
+  const silent = async (url, init) => (url.endsWith("getReceipts") ? new Response(JSON.stringify({ data: {} })) : x.fetchFn(url, init));
+  await sendRacePush(w.env, Date.now(), silent);
+  assert.equal(w.rows("select count(*) as n from push_receipts where id = 'late'")[0].n, 1);
+});
+
+test("people without news never fill the batch: only news is picked", async () => {
+  const w = world();
+  for (const p of ["ann", "bob", "cyd", "dee"]) w.person(p);
+  w.chain([{ id: "ann" }, { id: "bob", via: "ann", status: "counted", live: 1, counted: iso(NOON_NY - 3600e3) }, { id: "cyd", via: "ann" }, { id: "dee", via: "cyd" }]);
+  for (const p of ["ann", "cyd", "dee"]) {
+    w.q(`insert into push_tokens (token, profile_id, platform, tz) values ('${TOK(p)}', 'p-${p}', 'ios', 'America/New_York')`);
+    w.q(`insert into push_race_state (profile_id, since) values ('p-${p}', '${iso(NOON_NY - 864e5)}')`);
+  }
+  const x = expo();
+  assert.equal(await sendRacePush(w.env, NOON_NY, x.fetchFn), 1);
+  assert.deepEqual(x.sent.map((m) => m.to), [TOK("ann")]);
+  // The chain at 98 live: everyone with a token hears "almost at 100" once (ann's week already used).
+  w.q("update chain_members set status = 'counted', live = 1");
+  for (let i = 0; i < 94; i++) {
+    w.q(`insert into user (id, name, email, emailVerified, createdAt, updatedAt) values ('f${i}', 'f', 'f${i}@x.test', 1, '${later}', '${later}')`);
+    w.q(`insert into profiles (id, owner_user_id, type, handle, display_name, status) values ('p-f${i}', 'f${i}', 'scout', 'fil${i}', 'f', 'active')`);
+    w.q(`insert into chain_members (profile_id, chain_id, status, live) values ('p-f${i}', 'c1', 'counted', 1)`);
+  }
+  const y = expo();
+  assert.equal(await sendRacePush(w.env, NOON_NY + 3600e3, y.fetchFn), 2);
+  assert.deepEqual(y.sent.map((m) => m.body).sort(), ["Your chain is 2 away from 100 live members.", "Your chain is 2 away from 100 live members."]);
+  assert.deepEqual(w.rows("select close_for from push_race_state where profile_id = 'p-cyd'"), [{ close_for: 100 }]);
+});

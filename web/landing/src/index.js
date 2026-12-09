@@ -1865,8 +1865,15 @@ async function serveMedia(request, env) {
 export const CHAIN_BANNER = '<a class="chain-banner" href="/zincir" data-chain-banner style="position:fixed;z-index:31;left:50%;transform:translateX(-50%);top:calc(max(12px, env(safe-area-inset-top)) + 60px);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:12px;background:#0B1B3A;border:1px solid rgba(255,255,255,0.28);color:#fff;font:600 14px/1.35 Geist,system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,0.35)">'
   + '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="flex:none"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" fill="none" stroke="#FFD60A" stroke-width="3"/></svg>'
   + '<span>The chain race is on. Invite 5 friends and race to 1,000 live members. <span style="text-decoration:underline;text-underline-offset:3px;white-space:nowrap">See the race</span></span></a>';
+const isHome = (url) => url.pathname === "/" || url.pathname === "/index.html";
 export function withChainBanner(res, env, url) {
-  if (env.CHAINS_ON !== "1" || !(url.pathname === "/" || url.pathname === "/index.html")) return res;
+  if (!isHome(url)) return res;
+  // The home page changes with the switch, so a browser must never keep an old copy by revalidation (a 304 would
+  // keep a page without the banner, or one that links to a /zincir that is 404 again). No validators, always ask.
+  res.headers.delete("ETag");
+  res.headers.delete("Last-Modified");
+  res.headers.set("Cache-Control", "no-cache");
+  if (env.CHAINS_ON !== "1") return res;
   if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
   return new HTMLRewriter().on("body", { element: (el) => el.prepend(CHAIN_BANNER, { html: true }) }).transform(res);
 }
@@ -1987,7 +1994,13 @@ export default {
       }
     }
 
-    const res = await env.ASSETS.fetch(request);
+    // The home page is asked for in full (no 304 from the assets), because the chain race banner depends on CHAINS_ON.
+    let assetReq = request;
+    if (isHome(url) && (request.headers.has("If-None-Match") || request.headers.has("If-Modified-Since"))) {
+      const h = new Headers(request.headers); h.delete("If-None-Match"); h.delete("If-Modified-Since");
+      assetReq = new Request(request, { headers: h });
+    }
+    const res = await env.ASSETS.fetch(assetReq);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
     return withCounter(withChainBanner(out, env, url));

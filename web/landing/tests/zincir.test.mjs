@@ -78,3 +78,16 @@ test("home page banner: only with CHAINS_ON, only on the home page, links to /zi
   await go("/", { CHAINS_ON: "true" });
   assert.equal(prepended.length, 1, "only \"1\" turns it on");
 });
+
+test("home page is never revalidated to an old copy (the banner follows the switch)", async () => {
+  let asked = null;
+  const etagAssets = { fetch: async (req) => { asked = req; return new Response("asset", { headers: { "Content-Type": "text/html", ETag: '"abc"', "Last-Modified": "Mon, 07 Dec 2026 10:00:00 GMT" } }); } };
+  const r = await worker.fetch(new Request("https://promovote.com/", { headers: { "If-None-Match": '"abc"' } }), { ASSETS: etagAssets }, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(asked.headers.get("If-None-Match"), null, "the assets never answer 304 for the home page");
+  assert.equal(r.headers.get("ETag"), null);
+  assert.equal(r.headers.get("Last-Modified"), null);
+  assert.equal(r.headers.get("Cache-Control"), "no-cache");
+  const other = await worker.fetch(new Request("https://promovote.com/explore", { headers: { "If-None-Match": '"abc"' } }), { ASSETS: etagAssets }, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(asked.headers.get("If-None-Match"), '"abc"', "other pages keep normal caching");
+  assert.equal(other.headers.get("ETag"), '"abc"');
+});

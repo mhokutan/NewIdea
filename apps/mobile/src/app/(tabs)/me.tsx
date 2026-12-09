@@ -47,12 +47,13 @@ export default function MeScreen() {
   const newsNext = useRef<(() => void) | null>(null);
   const showNews = showRaceNewsSwitch({ platform: Platform.OS, isScout: me?.profile?.type === 'scout', raceOn: flags.chainRace, isOn: raceNews, pushReady });
   const closeNewsCard = (then?: () => void) => { newsNext.current = then || null; setNewsCard(false); };
-  const startNews = () => turnOnRaceNews().then((r) => {
+  const myHandle = me?.profile?.handle || '';
+  const startNews = () => turnOnRaceNews(myHandle).then((r) => {
     if (r === 'on') setRaceNews(true);
     else Alert.alert(t('race_news'), r === 'denied' ? t('remind_denied') : t('error'));
   });
   const stopNews = () => turnOffRaceNews().then((ok) => { if (ok) setRaceNews(false); else Alert.alert(t('race_news'), t('error')); });
-  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn().then(setRaceNews).catch(() => {}); setSettings(true); };
+  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn(me?.profile?.handle).then(setRaceNews).catch(() => {}); setSettings(true); };
   useEffect(() => { refresh(); }, [refresh]);
 
   let body;

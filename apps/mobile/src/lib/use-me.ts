@@ -20,7 +20,7 @@ export async function refreshMe() {
 
 export async function signOut() {
   // Race news belongs to the account: the server forgets this phone before the session ends.
-  await turnOffRaceNews().catch(() => {});
+  await turnOffRaceNews(true).catch(() => {});
   await authClient.signOut().catch(() => {});
   // The offline chain copy belongs to this account only.
   await clearChainCopy();

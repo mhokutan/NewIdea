@@ -8,7 +8,7 @@
 // * Behind CHAINS_ON and its own switch CHAIN_PUSH_ON ("1" on, default off).
 // Transport: the Expo push service (exp.host), which hands the message to APNs and FCM with the credentials stored on
 // EAS. An optional Worker secret EXPO_ACCESS_TOKEN is sent when "enhanced push security" is on in the Expo project.
-import { seasonOf, SEASON, tierOf } from "./chains.js";
+import { seasonOf, SEASON, TIERS, tierOf } from "./chains.js";
 
 export const PUSH_WEEK_MS = 7 * 864e5;
 const SEND_URL = "https://exp.host/--/api/v2/push/send";
@@ -84,12 +84,16 @@ export function mountPush(app, { viewer, fail }) {
     const lang = LANGS.includes(b.lang) ? b.lang : "en";
     const tz = localHour(b.tz, Date.now()) === null ? null : b.tz;
     const db = c.env.DB, t = iso(Date.now());
+    // News counts from the moment race news is turned on: a fresh opt in (no phone registered yet) starts the count
+    // again, so nothing from a time when it was off is sent.
+    const had = await db.prepare("select 1 from push_tokens where profile_id = ? limit 1").bind(v.profile.id).first();
     await db.batch([
       // A token moves to the account signed in on that phone now (one phone, one owner).
       db.prepare(`insert into push_tokens (token, profile_id, platform, lang, tz, opt_in, created_at, updated_at) values (?1, ?2, ?3, ?4, ?5, 1, ?6, ?6)
         on conflict (token) do update set profile_id = excluded.profile_id, platform = excluded.platform, lang = excluded.lang, tz = excluded.tz, opt_in = 1, updated_at = excluded.updated_at`).bind(b.token, v.profile.id, b.platform, lang, tz, t),
-      // News counts from now: nothing that happened before turning it on.
-      db.prepare("insert or ignore into push_race_state (profile_id, since) values (?, ?)").bind(v.profile.id, t),
+      had
+        ? db.prepare("insert or ignore into push_race_state (profile_id, since) values (?, ?)").bind(v.profile.id, t)
+        : db.prepare("insert into push_race_state (profile_id, since) values (?, ?) on conflict (profile_id) do update set since = excluded.since").bind(v.profile.id, t),
     ]);
     return c.json({ ok: true });
   });
@@ -120,10 +124,12 @@ async function checkReceipts(env, nowMs, fetchFn) {
       if (r.ok) data = (await r.json())?.data || {};
     } catch { /* try again next hour */ }
     if (!data) continue;
-    const gone = part.filter((x) => data[x.id]?.status === "error" && data[x.id]?.details?.error === "DeviceNotRegistered").map((x) => x.token);
-    await db.batch([
+    // Only receipts Expo answered are done; the others are asked again next hour (until the one day cleanup).
+    const done = part.filter((x) => data[x.id]);
+    const gone = done.filter((x) => data[x.id].status === "error" && data[x.id].details?.error === "DeviceNotRegistered").map((x) => x.token);
+    if (done.length) await db.batch([
       ...gone.map((tok) => db.prepare("delete from push_tokens where token = ?").bind(tok)),
-      ...part.map((x) => db.prepare("delete from push_receipts where id = ?").bind(x.id)),
+      ...done.map((x) => db.prepare("delete from push_receipts where id = ?").bind(x.id)),
     ]);
   }
   // Receipts Expo no longer keeps (older than a day) are dropped.
@@ -136,15 +142,26 @@ export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
   const db = env.DB;
   await checkReceipts(env, nowMs, fetchFn).catch((e) => console.error("push_receipts_failed", e?.message));
   const weekAgo = iso(nowMs - PUSH_WEEK_MS);
+  // Only people who have news right now are picked (before the limit), so a crowd without news never blocks the
+  // rest: a friend counted since the last message, the chain within 2 of a mark not told yet, or the season's last
+  // week not told yet. Active, non test chains only. Never sent first, then the longest ago, ties at random.
+  const end = seasonOf(env).endsAt, left = end ? Date.parse(end) - nowMs : -1;
+  const seasonDue = left > 0 && left <= PUSH_WEEK_MS ? 1 : 0;
+  const markRows = TIERS.map((v) => `select ${Number(v)} as v`).join(" union all ");
   const { results: people } = await db.prepare(
-    `select p.id as profile_id, s.since, s.close_for, s.season_sent, s.last_sent_at,
-       (select count(*) from chain_members f where f.inviter_profile_id = p.id and f.counted_at is not null and f.counted_at > s.since and f.counted_at >= ?1) as friends,
-       (select coalesce(sum(x.status = 'counted' and x.live = 1), 0) from chain_members x where x.chain_id = m.chain_id) as live
-     from push_race_state s join profiles p on p.id = s.profile_id join chain_members m on m.profile_id = p.id
-     where p.type = 'scout' and p.status = 'active' and (s.last_sent_at is null or s.last_sent_at <= ?1)
-       and exists (select 1 from push_tokens t where t.profile_id = p.id and t.opt_in = 1)
-     order by s.last_sent_at is not null, s.last_sent_at limit ${MAX_PEOPLE}`,
-  ).bind(weekAgo).all();
+    `select * from (
+       select p.id as profile_id, s.since, s.close_for, s.season_sent, s.last_sent_at,
+         (select count(*) from chain_members f where f.inviter_profile_id = p.id and f.counted_at is not null and f.counted_at > s.since and f.counted_at >= ?1) as friends,
+         (select coalesce(sum(x.status = 'counted' and x.live = 1), 0) from chain_members x where x.chain_id = m.chain_id) as live
+       from push_race_state s join profiles p on p.id = s.profile_id join chain_members m on m.profile_id = p.id join chains c on c.id = m.chain_id
+       where p.type = 'scout' and p.status = 'active' and c.status = 'active' and c.is_test = 0
+         and (s.last_sent_at is null or s.last_sent_at <= ?1)
+         and exists (select 1 from push_tokens t where t.profile_id = p.id and t.opt_in = 1))
+     where friends > 0
+       or exists (select 1 from (${markRows}) k where k.v > live and k.v - live <= 2 and close_for is not k.v)
+       or (?2 = 1 and season_sent is not ?3)
+     order by last_sent_at is not null, last_sent_at, random() limit ${MAX_PEOPLE}`,
+  ).bind(weekAgo, seasonDue, SEASON.id).all();
   const news = people.map((r) => ({ r, e: raceEvent(r, env, nowMs) })).filter((x) => x.e);
   if (!news.length) return 0;
   const tokens = new Map();

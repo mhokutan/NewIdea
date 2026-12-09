@@ -124,10 +124,20 @@ export function showRaceNewsSwitch(p: { platform: string; isScout: boolean; race
   if (p.pushReady === false && !p.isOn) return false; // Android build without the Firebase file: no token possible
   return p.raceOn || p.isOn;
 }
-/** At app start: keep the server's copy of this phone in step. Off stays off; permission taken away in the phone
+/** What this phone remembers while race news is on: the token and the account (handle) that turned it on. */
+export type RaceNewsStored = { token: string; owner: string };
+export function readRaceNews(raw: string | null | undefined): RaceNewsStored | null {
+  try {
+    const o = raw ? JSON.parse(raw) : null;
+    return o && typeof o.token === 'string' && o.token && typeof o.owner === 'string' && o.owner ? { token: o.token, owner: o.owner } : null;
+  } catch { return null; }
+}
+/** At app start: keep the server's copy of this phone in step. Off stays off. A token that another account turned on
+ * is only forgotten on the phone (never sent for the account signed in now). Permission taken away in the phone
  * settings removes the token on the server; otherwise the token (it can change) is sent again with the time zone. */
-export function raceNewsSync(p: { stored: string | null | undefined; permission: 'granted' | 'denied' | 'undetermined' | string; current: string | null | undefined }): 'none' | 'register' | 'remove' {
+export function raceNewsSync(p: { stored: RaceNewsStored | null; me: string | null | undefined; permission: 'granted' | 'denied' | 'undetermined' | string; current: string | null | undefined }): 'none' | 'register' | 'remove' | 'forget' {
   if (!p.stored) return 'none';
+  if (!p.me || p.me !== p.stored.owner) return 'forget';
   if (p.permission !== 'granted') return 'remove';
   return p.current ? 'register' : 'none';
 }

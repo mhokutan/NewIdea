@@ -5,11 +5,11 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './api';
-import { raceNewsSync } from './chain-intro';
+import { raceNewsSync, readRaceNews } from './chain-intro';
 import { lang, t } from './i18n';
 import { getLocal, setLocal } from './store';
 
-/** The registered token while race news is on (empty when off). One per install. */
+/** While race news is on: the registered token and the account that turned it on (JSON, empty when off). */
 export const RACE_NEWS_KEY = 'pv_race_news';
 export type RaceNewsResult = 'on' | 'denied' | 'unavailable' | 'error';
 
@@ -26,14 +26,14 @@ async function register(token: string) {
 /** False only on an Android build made without google-services.json (no FCM, no token). */
 export const pushReady = Platform.OS !== 'android' || Constants.expoConfig?.extra?.pushAndroid === true;
 
-export async function raceNewsOn(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  return !!(await getLocal(RACE_NEWS_KEY));
+export async function raceNewsOn(me: string | null | undefined): Promise<boolean> {
+  if (Platform.OS === 'web' || !me) return false;
+  return readRaceNews(await getLocal(RACE_NEWS_KEY))?.owner === me;
 }
 
-/** Called only after the person read the card and pressed "Turn on race news". */
-export async function turnOnRaceNews(): Promise<RaceNewsResult> {
-  if (Platform.OS === 'web') return 'unavailable';
+/** Called only after the person read the card and pressed "Turn on race news". `me` is the signed in handle. */
+export async function turnOnRaceNews(me: string): Promise<RaceNewsResult> {
+  if (Platform.OS === 'web' || !me) return 'unavailable';
   try {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
@@ -42,39 +42,44 @@ export async function turnOnRaceNews(): Promise<RaceNewsResult> {
     const token = await currentToken();
     if (!token) return 'unavailable';
     await register(token);
-    await setLocal(RACE_NEWS_KEY, token);
+    await setLocal(RACE_NEWS_KEY, JSON.stringify({ token, owner: me }));
     api.event('race_news_on');
     return 'on';
   } catch { return 'error'; }
 }
 
-/** Off: the server forgets this phone. Returns false when the server could not be told (the switch stays on). */
-export async function turnOffRaceNews(): Promise<boolean> {
-  const token = await getLocal(RACE_NEWS_KEY);
-  if (!token) return true;
+/** Off: the server forgets this phone. Returns false when the server could not be told (the switch stays on).
+ * `force` (sign out): the phone forgets it in any case, so it can never be sent again for the next account. */
+export async function turnOffRaceNews(force = false): Promise<boolean> {
+  const stored = readRaceNews(await getLocal(RACE_NEWS_KEY));
+  if (!stored) { await setLocal(RACE_NEWS_KEY, ''); return true; }
   try {
-    await api.deletePush(token);
+    await api.deletePush(stored.token);
     await setLocal(RACE_NEWS_KEY, '');
     api.event('race_news_off');
     return true;
-  } catch { return false; }
+  } catch {
+    if (force) await setLocal(RACE_NEWS_KEY, '');
+    return false;
+  }
 }
 
 /** App start: send the token again (it can change; time zone and language too) or remove it when the phone's
  * permission was taken away. Never asks for permission. */
-export async function syncRaceNews() {
+export async function syncRaceNews(me: string | null | undefined) {
   if (Platform.OS === 'web') return;
-  const stored = await getLocal(RACE_NEWS_KEY);
+  const stored = readRaceNews(await getLocal(RACE_NEWS_KEY));
   if (!stored) return;
   const { status } = await Notifications.getPermissionsAsync().catch(() => ({ status: 'undetermined' as const }));
-  const current = status === 'granted' ? await currentToken() : null;
-  const step = raceNewsSync({ stored, permission: status, current });
+  const current = status === 'granted' && me === stored.owner ? await currentToken() : null;
+  const step = raceNewsSync({ stored, me, permission: status, current });
   try {
-    if (step === 'remove') { await api.deletePush(stored); await setLocal(RACE_NEWS_KEY, ''); }
+    if (step === 'forget') await setLocal(RACE_NEWS_KEY, '');
+    if (step === 'remove') { await api.deletePush(stored.token); await setLocal(RACE_NEWS_KEY, ''); }
     if (step === 'register' && current) {
-      if (current !== stored) await api.deletePush(stored).catch(() => {});
+      if (current !== stored.token) await api.deletePush(stored.token).catch(() => {});
       await register(current);
-      if (current !== stored) await setLocal(RACE_NEWS_KEY, current);
+      if (current !== stored.token) await setLocal(RACE_NEWS_KEY, JSON.stringify({ token: current, owner: stored.owner }));
     }
   } catch { /* next start */ }
 }

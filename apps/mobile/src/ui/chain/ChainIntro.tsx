@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import { INTRO_KEY, introAction, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
+import { syncRaceNews } from '@/lib/push';
 import { lang, t } from '@/lib/i18n';
 import { getLocal, setLocal } from '@/lib/store';
 import { useMe } from '@/lib/use-me';
@@ -75,6 +76,9 @@ export function ChainIntroHost() {
   // The review account sees the race while it is off for everyone else, so the answer depends on who is signed in.
   const who = me?.user?.id || '';
   useEffect(() => { if (!loading) loadFlags(true); }, [who, loading]);
+  // Race news: keep the server's copy of this phone in step with the account signed in now (lib/push).
+  const handle = me?.profile?.handle || null;
+  useEffect(() => { if (!loading) syncRaceNews(handle); }, [handle, loading]);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setCalm).catch(() => {}); }, []);
   useEffect(() => {
     // Not over account creation; after it the next check opens it.
