@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
+import { mountFeedback, deleteFeedbackOf, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
 
@@ -1386,6 +1387,8 @@ app.delete("/v1/me", async (c) => {
   if (v.profile) stmts.unshift(db.prepare("update profiles set status = 'pending_deletion', deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
   stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) values (?, ?, 'delete_account')").bind(uuid(), v.user.id));
   await db.batch(stmts);
+  // Feedback (Geri bildirim) goes right away, not after the 30 days (docs/geri-bildirim.md).
+  await deleteFeedbackOf(db, v.profile?.id);
   return c.json({ ok: true, deleteAfterDays: 30 });
 });
 
@@ -1876,7 +1879,7 @@ async function daily(env) {
     await db.prepare("delete from promos where id = ? and status = 'draft'").bind(r.id).run();
   }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
-  // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls).
+  // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
   const { results } = await db.prepare(
     "select dr.user_id from data_requests dr where dr.kind = 'delete_account' and dr.status = 'pending' and dr.created_at < ?",
   ).bind(cutoff).all();
@@ -1894,6 +1897,7 @@ async function daily(env) {
     db.prepare("delete from view_events where day < ?").bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)),
     db.prepare("insert into job_runs (name, ran_at) values ('daily', ?) on conflict (name) do update set ran_at = excluded.ran_at").bind(now()),
   ]);
+  await cleanOldFeedback(db);
 }
 
 // ------------------------------------------------------------------ social posting (PromoVote's own X account)
@@ -2012,6 +2016,8 @@ async function postDueSocial(env, graceMs = 0) {
 
 // Zincir Yarışı (chain race), behind CHAINS_ON (off by default). See src/chains.js.
 mountChains(app, { viewer, requireProfile, fail, adminOk });
+// Geri bildirim (in-app feedback). See src/feedback.js and docs/geri-bildirim.md.
+mountFeedback(app, { viewer, fail, adminOk });
 
 export default {
   fetch: app.fetch,
