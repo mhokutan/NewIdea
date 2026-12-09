@@ -115,3 +115,19 @@ export function onPendingInvite(l: () => void): () => void {
   inviteListeners.add(l);
   return () => { inviteListeners.delete(l); };
 }
+
+// ---- race news push (opt in from Settings, 1.1.0)
+/** The "Race news" switch: phones only, scouts only (creators never get race news), while the race is on. Someone who
+ * already turned it on keeps the switch to turn it off, even when the race is off. */
+export function showRaceNewsSwitch(p: { platform: string; isScout: boolean; raceOn: boolean; isOn: boolean; pushReady?: boolean }): boolean {
+  if (p.platform === 'web' || !p.isScout) return false;
+  if (p.pushReady === false && !p.isOn) return false; // Android build without the Firebase file: no token possible
+  return p.raceOn || p.isOn;
+}
+/** At app start: keep the server's copy of this phone in step. Off stays off; permission taken away in the phone
+ * settings removes the token on the server; otherwise the token (it can change) is sent again with the time zone. */
+export function raceNewsSync(p: { stored: string | null | undefined; permission: 'granted' | 'denied' | 'undetermined' | string; current: string | null | undefined }): 'none' | 'register' | 'remove' {
+  if (!p.stored) return 'none';
+  if (p.permission !== 'granted') return 'remove';
+  return p.current ? 'register' : 'none';
+}

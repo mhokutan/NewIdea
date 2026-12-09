@@ -16,7 +16,9 @@ import { lang, outcomeText, t } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
 import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
-import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
+import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, showRaceNewsSwitch } from '@/lib/chain-intro';
+import { useFlags } from '@/lib/flags';
+import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
@@ -38,7 +40,19 @@ export default function MeScreen() {
   const [reminder, setReminder] = useState(false);
   const [themeSheet, setThemeSheet] = useState(false);
   const pickTheme = (pref: SchemePref) => { setThemeSheet(false); setTimeout(() => { setThemePref(pref); setTimeout(() => router.navigate('/me'), 60); }, 350); };
-  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); setSettings(true); };
+  // Race news (1.1.0): its own switch, off until turned on; the card explains it before the phone asks.
+  const flags = useFlags();
+  const [raceNews, setRaceNews] = useState(false);
+  const [newsCard, setNewsCard] = useState(false);
+  const newsNext = useRef<(() => void) | null>(null);
+  const showNews = showRaceNewsSwitch({ platform: Platform.OS, isScout: me?.profile?.type === 'scout', raceOn: flags.chainRace, isOn: raceNews, pushReady });
+  const closeNewsCard = (then?: () => void) => { newsNext.current = then || null; setNewsCard(false); };
+  const startNews = () => turnOnRaceNews().then((r) => {
+    if (r === 'on') setRaceNews(true);
+    else Alert.alert(t('race_news'), r === 'denied' ? t('remind_denied') : t('error'));
+  });
+  const stopNews = () => turnOffRaceNews().then((ok) => { if (ok) setRaceNews(false); else Alert.alert(t('race_news'), t('error')); });
+  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn().then(setRaceNews).catch(() => {}); setSettings(true); };
   useEffect(() => { refresh(); }, [refresh]);
 
   let body;
@@ -74,10 +88,16 @@ export default function MeScreen() {
         onDismissed={() => { const n = next.current; next.current = null; n?.(); }} actions={[
         { label: t('edit_profile'), tone: 'primary', onPress: () => closeSettings(() => router.push('/edit-profile')) },
         ...(Platform.OS !== 'web' ? [{ label: reminder ? t('reminder_off') : t('reminder_turn_on'), onPress: () => closeSettings(() => { (reminder ? turnOffReminder() : turnOnReminder()).catch(() => {}); }) }] : []),
+        ...(showNews ? [{ label: raceNews ? t('race_news_label_on') : t('race_news_label_off'), onPress: () => closeSettings(() => (raceNews ? stopNews() : setNewsCard(true))) }] : []),
         { label: `${t('appearance')}: ${t(theme.pref === 'light' ? 'theme_light' : theme.pref === 'dark' ? 'theme_dark' : 'theme_system')}`, onPress: () => closeSettings(() => setThemeSheet(true)) },
         { label: t('sign_out'), onPress: () => closeSettings(async () => { await signOut(); refresh(); }) },
         { label: t('delete_account'), tone: 'danger', onPress: () => closeSettings(confirmDelete) },
         { label: t('cancel'), onPress: () => closeSettings() },
+      ]} />
+      <Sheet visible={newsCard} title={t('race_news')} text={t('race_news_card_p')} onClose={() => closeNewsCard()}
+        onDismissed={() => { const n = newsNext.current; newsNext.current = null; n?.(); }} actions={[
+        { label: t('race_news_turn_on'), tone: 'primary', onPress: () => closeNewsCard(startNews) },
+        { label: t('race_news_not_now'), onPress: () => closeNewsCard() },
       ]} />
       <Sheet visible={themeSheet} title={t('appearance')} onClose={() => setThemeSheet(false)} actions={(['system', 'light', 'dark'] as const).map((k) => ({
         label: `${theme.pref === k ? '✓  ' : ''}${t(k === 'light' ? 'theme_light' : k === 'dark' ? 'theme_dark' : 'theme_system')}`,

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { onPendingInvite, pendingInvite, setPendingInvite, chainNote, FLAGS_OFF, INTRO_KEY, introAction, readFlags, readSnapshot, seenSnapshot, shouldShowIntro, shouldShowStrip, WEEK_MS } from "../src/lib/chain-intro.ts";
+import { raceNewsSync, showRaceNewsSwitch, onPendingInvite, pendingInvite, setPendingInvite, chainNote, FLAGS_OFF, INTRO_KEY, introAction, readFlags, readSnapshot, seenSnapshot, shouldShowIntro, shouldShowStrip, WEEK_MS } from "../src/lib/chain-intro.ts";
 
 const ON = { chainIntro: true, chainRace: true, seasonEndsAt: null };
 const NOW = Date.parse("2026-12-20T15:00:00Z");
@@ -116,4 +116,35 @@ test("a waiting invite is announced to the popup, also after it opened", () => {
   setPendingInvite("ABCDEFGH");
   assert.equal(heard, 2, "unsubscribed");
   setPendingInvite(null);
+});
+
+test("race news switch: phones, scouts, race on; whoever turned it on can always turn it off", () => {
+  const b = { platform: "ios", isScout: true, raceOn: true, isOn: false };
+  assert.equal(showRaceNewsSwitch(b), true);
+  assert.equal(showRaceNewsSwitch({ ...b, platform: "web" }), false);
+  assert.equal(showRaceNewsSwitch({ ...b, isScout: false }), false, "never creators or guests");
+  assert.equal(showRaceNewsSwitch({ ...b, raceOn: false }), false);
+  assert.equal(showRaceNewsSwitch({ ...b, raceOn: false, isOn: true }), true, "off must stay reachable");
+  assert.equal(showRaceNewsSwitch({ ...b, platform: "android", pushReady: false }), false, "Android build without Firebase");
+  assert.equal(showRaceNewsSwitch({ ...b, platform: "android", pushReady: true }), true);
+});
+
+test("race news at app start: off stays off, permission taken away removes the token, else send it again", () => {
+  assert.equal(raceNewsSync({ stored: "", permission: "granted", current: "T2" }), "none", "never turns itself on");
+  assert.equal(raceNewsSync({ stored: null, permission: "granted", current: "T2" }), "none");
+  assert.equal(raceNewsSync({ stored: "T1", permission: "denied", current: null }), "remove");
+  assert.equal(raceNewsSync({ stored: "T1", permission: "undetermined", current: null }), "remove");
+  assert.equal(raceNewsSync({ stored: "T1", permission: "granted", current: "T1" }), "register");
+  assert.equal(raceNewsSync({ stored: "T1", permission: "granted", current: "T2" }), "register", "token changed");
+  assert.equal(raceNewsSync({ stored: "T1", permission: "granted", current: null }), "none", "no token right now: try next start");
+});
+
+test("race news texts in all 6 languages, the card says what, how often and how to turn it off", () => {
+  const src = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  const blocks = src.split(/^const (?:en|es|tr|pt|de|fr)\b/m).slice(1);
+  for (const b of blocks) for (const k of ["race_news", "race_news_label_on", "race_news_label_off", "race_news_card_p", "race_news_turn_on", "race_news_not_now"]) assert.match(b, new RegExp(`\\b${k}: "[^"]+"`), k);
+  const en = blocks[0].match(/race_news_card_p: "([^"]+)"/)[1];
+  assert.match(en, /once a week/);
+  assert.match(en, /never at night/);
+  assert.match(en, /Turn it off any time/);
 });
