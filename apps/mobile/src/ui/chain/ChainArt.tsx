@@ -4,7 +4,7 @@ import { memo, useEffect, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { at, chainPath, layout, sample, type Drawing, type LinkState, type PlacedNode } from '@/lib/chain-draw';
+import { at, chainPath, layout, sample, type Avoid, type Drawing, type LinkState, type PlacedNode } from '@/lib/chain-draw';
 
 export const Z = { page: '#0B1B3A', white: '#FFFFFF', muted: '#B6C2D9', dim: '#3A527F', fadeText: '#8FA0C2', accent: '#FFD60A', line: '#1D3566' };
 
@@ -25,9 +25,9 @@ export function Link({ x, y, ang, i, state, me, scale = 1, id }: { x: number; y:
   );
 }
 
-export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height, youLabel }: { drawing: Drawing; width: number; height: number; youLabel: string }) {
+export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height, youLabel, avoid }: { drawing: Drawing; width: number; height: number; youLabel: string; avoid?: Avoid | null }) {
   if (width < 10 || height < 10) return null;
-  const L = layout(drawing, width, height);
+  const L = layout(drawing, width, height, avoid);
   const edge = L.me ? L.me.x > width - 50 : false;
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -45,7 +45,7 @@ export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height,
 });
 
 // Where the next link would hook on (for the signature moment).
-export function chainEnd(drawing: Drawing, width: number, height: number) { return layout(drawing, width, height).end; }
+export function chainEnd(drawing: Drawing, width: number, height: number, avoid?: Avoid | null) { return layout(drawing, width, height, avoid).end; }
 
 // Loading: dim links that glow one after another. Error: the same dim chain, broken in the middle.
 export function Skeleton({ width, height, broken }: { width: number; height: number; broken?: boolean }) {

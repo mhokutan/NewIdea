@@ -13,6 +13,7 @@ import { setStatusBarStyle } from 'expo-status-bar';
 
 import { api, type Promo, type ScoutSummary } from '@/lib/api';
 import { nextRound } from '@/lib/fair-queue';
+import { fillText, groupNum } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
 import { D, theme, F } from '@/lib/theme';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
@@ -315,7 +316,7 @@ function ChainLine() {
   const [txt, setTxt] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    api.myChain().then((r) => { if (alive) setTxt(r.chain ? t('z_drop_line').replace('{name}', r.chain.name).replace('{n}', r.chain.live.toLocaleString(lang)) : t('z_drop_start')); }).catch(() => {});
+    api.myChain().then((r) => { if (alive) setTxt(r.chain ? fillText(t('z_drop_line'), { name: r.chain.name, n: groupNum(r.chain.live, lang) }, lang) : t('z_drop_start')); }).catch(() => {});
     return () => { alive = false; };
   }, []);
   if (!txt) return null;

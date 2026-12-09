@@ -2,6 +2,8 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { upper } from '@/lib/chain-text';
+import { lang } from '@/lib/i18n';
 import { C, themed } from '@/lib/theme';
 
 export function Avatar({ uri, mono, size = 40, radius }: { uri: string | null; mono?: string | null; size?: number; radius?: number }) {
@@ -12,7 +14,7 @@ export function Avatar({ uri, mono, size = 40, radius }: { uri: string | null; m
   }
   return (
     <View style={[styles.mono, { width: size, height: size, borderRadius: r }]}>
-      <Text style={[styles.monoText, { fontSize: size * 0.46 }]} maxFontSizeMultiplier={1}>{(mono || '?').trim().slice(0, 1).toUpperCase()}</Text>
+      <Text style={[styles.monoText, { fontSize: size * 0.46 }]} maxFontSizeMultiplier={1}>{upper((mono || '?').trim().slice(0, 1), lang)}</Text>
     </View>
   );
 }

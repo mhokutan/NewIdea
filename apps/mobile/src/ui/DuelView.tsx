@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { api, type Promo } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { upper } from '@/lib/chain-text';
+import { lang, t } from '@/lib/i18n';
 import { D, F } from '@/lib/theme';
 import { Icon } from './Icon';
 import { Button } from './Pill';
@@ -85,7 +86,7 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
         <View key={`${round}-${p.id}`} style={{ flex: 1 }}>
           <Side promo={p} active={active} sound={sound === p.id} state={picked ? (picked === p.id ? 'picked' : 'other') : 'open'}
             onSound={() => setSound(sound === p.id ? null : p.id)} onPick={() => pick(p)} />
-          {i === 0 ? <View style={styles.vsWrap} pointerEvents="none"><Text style={styles.vs}>{t('d_vs')}</Text></View> : null}
+          {i === 0 ? <View style={styles.vsWrap} pointerEvents="none"><Text style={styles.vs}>{upper(t('d_vs'), lang)}</Text></View> : null}
         </View>
       ))}
       <View style={styles.foot}>
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   pickOn: { backgroundColor: D.lime },
   pickT: { color: '#fff', fontWeight: '800', fontSize: 13 },
   vsWrap: { position: 'absolute', left: 0, right: 0, bottom: -17, alignItems: 'center', zIndex: 2 },
-  vs: { color: D.ink, backgroundColor: D.lime, fontWeight: '900', fontSize: 13, textTransform: 'uppercase', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 10, overflow: 'hidden' },
+  vs: { color: D.ink, backgroundColor: D.lime, fontWeight: '900', fontSize: 13, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 10, overflow: 'hidden' },
   foot: { minHeight: 28, justifyContent: 'center' },
   hint: { color: D.muted, textAlign: 'center', fontSize: 13 },
   endT: { color: D.text, fontSize: 26, textAlign: 'center', ...F.display },

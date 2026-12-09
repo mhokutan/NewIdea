@@ -8,13 +8,15 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, type ChainInvite } from '@/lib/api';
+import { fillText, isOwnInvite } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
+import { useMe } from '@/lib/use-me';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
-import { ArrowButton, FONT } from '@/ui/chain/ChainViews';
-import { CHAIN_FONTS } from '../chain';
+import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
+import { CHAIN_FONTS, goBack } from '../chain';
 
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
 
 export default function InviteScreen() {
   useFonts(CHAIN_FONTS);
@@ -24,6 +26,8 @@ export default function InviteScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [h, setH] = useState(0);
+  const { me } = useMe();
+  const own = !!inv && isOwnInvite(me?.profile?.handle, inv.inviterHandle);
   useEffect(() => { api.invite(String(code || '')).then((r) => { setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch(() => setInv(null)); }, [code]);
 
   const take = async () => {
@@ -37,22 +41,31 @@ export default function InviteScreen() {
   };
   return (
     <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
-      <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
+      <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
       {inv === undefined ? <ActivityIndicator color={Z.page} style={{ marginTop: 40 }} /> : !inv ? (
-        <><Text style={s.h1}>{t('z_inv_missing').toLocaleUpperCase(lang)}</Text></>
+        <><Text style={s.h1}>{up(t('z_inv_missing'))}</Text></>
       ) : !inv.open ? (
-        <><Text style={s.h1}>{fill(t('z_inv_gone'), { chain: inv.chain }).toLocaleUpperCase(lang)}</Text><Text style={s.p}>{t('z_inv_gone_p')}</Text></>
+        <><Text style={s.h1}>{up(fill(t('z_inv_gone'), { chain: inv.chain }))}</Text><Text style={s.p}>{t('z_inv_gone_p')}</Text></>
       ) : (
         <>
-          <Text style={s.h1}>{fill(t('z_inv_t'), { name: inv.inviter }).toLocaleUpperCase(lang)}</Text>
+          <Text style={s.h1}>{up(own ? t('z_inv_own_t') : fill(t('z_inv_t'), { name: inv.inviter }))}</Text>
           <View style={s.pass} accessible accessibilityLabel={`${inv.chain}, ${fill(t('z_hours_left'), { n: h })}`}>
             <Text style={s.passSub}>{t('z_inv_seat')}</Text>
-            <View style={s.passRow}><Text style={s.passChain} numberOfLines={2}>{inv.chain.toLocaleUpperCase(lang)}</Text><Text style={s.passH}>{fill(t('z_hours_left'), { n: h })}</Text></View>
+            <View style={s.passRow}><Text style={s.passChain} numberOfLines={2}>{up(inv.chain)}</Text><Text style={s.passH}>{fill(t('z_hours_left'), { n: h })}</Text></View>
             <View style={[s.notch, { left: -10 }]} /><View style={[s.notch, { right: -10 }]} />
           </View>
-          <Text style={s.p}>{fill(t('z_inv_p'), { n: inv.live.toLocaleString(lang) })}</Text>
-          {busy ? <ActivityIndicator color={Z.page} /> : <ArrowButton label={t('z_inv_take')} onPress={take} light />}
-          <Text style={[s.p, { fontSize: 13 }]}>{t('z_names_shown')}</Text>
+          {own ? (
+            <>
+              <Text style={s.p}>{fill(t('z_inv_own_p'), { n: h })}</Text>
+              <ArrowButton label={t('z_inv_share')} onPress={() => shareInvite(`https://promovote.com/z/${encodeURIComponent(String(code))}`)} light />
+            </>
+          ) : (
+            <>
+              <Text style={s.p}>{fill(t('z_inv_p'), { n: fmt(inv.live) })}</Text>
+              {busy ? <ActivityIndicator color={Z.page} /> : <ArrowButton label={t('z_inv_take')} onPress={take} light />}
+              <Text style={[s.p, { fontSize: 13 }]}>{t('z_names_shown')}</Text>
+            </>
+          )}
         </>
       )}
       {msg ? <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
@@ -63,12 +76,13 @@ export default function InviteScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#FFFFFF', paddingHorizontal: 18, gap: 14 },
   back: { width: 32, height: 32, justifyContent: 'center', marginLeft: -6 },
-  h1: { fontFamily: FONT.d8, fontSize: 46, lineHeight: 44, color: Z.page },
+  // Big Shoulders Display needs a line of 1.2 x the size for İ, Ü (Mac mini test 2026-12-08, bug 3).
+  h1: { fontFamily: FONT.d8, fontSize: 44, lineHeight: 53, color: Z.page },
   p: { fontFamily: FONT.b4, fontSize: 15, lineHeight: 21, color: '#51607A' },
   pass: { backgroundColor: Z.page, paddingHorizontal: 18, paddingVertical: 14, marginHorizontal: -4, transform: [{ rotate: '-2deg' }], overflow: 'hidden' },
   passSub: { fontFamily: FONT.b6, fontSize: 12.5, color: Z.muted },
   passRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, marginTop: 6 },
-  passChain: { flex: 1, fontFamily: FONT.d9, fontSize: 34, lineHeight: 32, color: Z.white },
+  passChain: { flex: 1, fontFamily: FONT.d9, fontSize: 34, lineHeight: 41, color: Z.white },
   passH: { fontFamily: FONT.d9, fontSize: 44, lineHeight: 42, color: Z.accent },
   notch: { position: 'absolute', top: '50%', marginTop: -10, width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
 });

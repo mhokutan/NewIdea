@@ -9,12 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as Clipboard from 'expo-clipboard';
 import { openExternal } from '@/lib/links';
-import { api, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
+import { api, ApiError, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
-import { ACTIVITY_SEEN, getLocal } from '@/lib/store';
+import { ACTIVITY_SEEN, CHAIN_CARD, getBig, getLocal, setBig } from '@/lib/store';
+import { fillText, groupNum, nextCard, upper, type CardState } from '@/lib/chain-text';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
@@ -89,16 +90,28 @@ export default function MeScreen() {
 // ------------------------------------------------------------------ chain race entry
 // Shown only while the race is on: the API answers 404 on /v1/me/chain when it is switched off.
 function ChainEntry() {
-  const [state, setState] = useState<null | { live: number | null; name: string | null }>(null);
+  // The last good card stays when the network fails (marked offline, it still opens the offline chain view); it goes
+  // away only when the race is off (404) or the account cannot see it (Mac mini test 2026-12-08).
+  const [state, setState] = useState<CardState>(null);
+  useEffect(() => { getBig(CHAIN_CARD).then((x) => { if (x) setState((s) => s || { ...JSON.parse(x), offline: false }); }).catch(() => {}); }, []);
   useFocusEffect(useCallback(() => {
-    api.myChain().then((r) => setState({ live: r.chain?.live ?? null, name: r.chain?.name ?? null })).catch(() => setState(null));
+    api.myChain().then((r) => {
+      const next = nextCard(null, { ok: true, live: r.chain?.live ?? null, name: r.chain?.name ?? null });
+      setState(next); setBig(CHAIN_CARD, JSON.stringify(next));
+    }).catch((e) => {
+      const status = e instanceof ApiError ? e.status : undefined;
+      setState((prev) => nextCard(prev, { ok: false, status: status && status >= 500 ? undefined : status }));
+      if (status === 404 || status === 403 || status === 401) setBig(CHAIN_CARD, null);
+    });
   }, []));
   if (!state) return null;
+  const entryP = fillText(t('z_entry_p'), {}, lang);
   return (
-    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${t('z_entry_p')}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${entryP}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={chainStyles.title}>{(state.name || t('z_entry')).toUpperCase()}</Text>
-        <Text style={chainStyles.sub}>{state.live !== null ? `${state.live.toLocaleString(lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : t('z_entry_p')}</Text>
+        <Text style={chainStyles.title}>{upper(state.name || t('z_entry'), lang)}</Text>
+        <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}</Text>
+        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : null}
       </View>
       <Icon name="chevrons" size={22} color="#FFD60A" />
     </Pressable>
@@ -195,7 +208,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
       <View style={styles.segment} accessibilityRole="tablist">
         {(['open', 'saved', 'following', 'gifts'] as const).map((k) => (
           <Pressable key={k} onPress={() => setTab(k)} style={[styles.segBtn, tab === k && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
-            <Text style={[styles.segText, tab === k && { color: C.bg }]}>{t(k === 'open' ? 'tab_calls' : k === 'saved' ? 'tab_saved' : k === 'gifts' ? 'tab_gifts' : 'tab_following')}</Text>
+            <Text style={[styles.segText, tab === k && { color: C.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(k === 'open' ? 'tab_calls' : k === 'saved' ? 'tab_saved' : k === 'gifts' ? 'tab_gifts' : 'tab_following')}</Text>
           </Pressable>
         ))}
       </View>
@@ -481,7 +494,9 @@ const styles = themed(() => ({
   walletCode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, marginTop: 4 },
   walletCodeText: { color: C.text, fontSize: 15, fontWeight: '800', letterSpacing: 1.5 },
   segment: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 14, padding: 4, gap: 4 },
-  segBtn: { flex: 1, minHeight: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  // Each tab is as wide as its word, then the row shares what is left, so long words (Pronósticos, Gespeichert)
+  // never break or get cut (Mac mini test 2026-12-08, bug 8).
+  segBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   typeIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.text },
   segText: { color: C.text2, fontWeight: '700', fontSize: 13, textAlign: 'center' },

@@ -77,7 +77,27 @@ export type Layout = { links: Placed[]; empty: Placed[]; me: Placed | null; end:
 // Where every link goes. `near` is one link per member; what does not fit one to one moves into the body (oldest
 // first, never my own link); the body is drawn full size while it fits, else in small links of `unit` members.
 // A new chain (one member) gets five dashed empty seat links after it.
-export function layout(d0: Drawing, W: number, H: number): Layout {
+// A box in the top left (the score text) that the links should stay out of: x < right and y < bottom.
+export type Avoid = { right: number; bottom: number };
+// Move the run of links [l, l + need] off the part of the path that runs through the box: after it when there is
+// room, else before it, else leave it (a long chain fills the whole path). Mac mini test 2026-12-08, bug 7.
+export function avoidBox(s: Sampled, l: number, need: number, box: Avoid | null | undefined): number {
+  if (!box || box.right <= 0 || box.bottom <= 0) return l;
+  let enter = -1, exit = -1;
+  for (let k = 0; k < s.pts.length; k++) {
+    const p = s.pts[k], inside = p.x < box.right + 14 && p.y < box.bottom + 14 && p.y > -14;
+    if (inside) { if (enter < 0) enter = s.len[k]; exit = s.len[k]; } else if (enter >= 0) break;
+  }
+  if (enter < 0) return l;
+  const span = Math.max(0, need - STEP), lo = enter - 12, hi = exit + 12;
+  if (l + span <= lo || l >= hi) return l;
+  const after = s.total - 20 - hi - span;
+  if (after >= 0) return hi + Math.min(after / 2, 3 * STEP);
+  if (lo - 8 >= span) return Math.max(8, lo - span - Math.min((lo - 8 - span) / 2, 3 * STEP));
+  return l;
+}
+
+export function layout(d0: Drawing, W: number, H: number, avoid?: Avoid | null): Layout {
   const s = sample(chainPath(W, H)), len = s.total;
   const d: Drawing = { ...d0, near: d0.near.slice(), body: { ...d0.body } };
   const empties = d.members === 1 ? 5 : 0;
@@ -94,7 +114,7 @@ export function layout(d0: Drawing, W: number, H: number): Layout {
     nb = Math.ceil(d.body.count / unit);
   }
   const need = full ? (d.body.count + d.near.length + empties) * STEP : nb * SMALL + (d.near.length + empties) * STEP;
-  let l = Math.max(8, Math.min(len * 0.45, (len - need) / 2));
+  let l = avoidBox(s, Math.max(8, Math.min(len * 0.45, (len - need) / 2)), need, avoid);
   const links: Placed[] = [];
   let i = 0;
   if (full) for (const st of spread(d.body.count, d.body)) { links.push({ ...at(s, l), i: i++, state: st, me: false, small: false }); l += STEP; }

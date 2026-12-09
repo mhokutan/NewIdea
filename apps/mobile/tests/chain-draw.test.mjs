@@ -66,3 +66,23 @@ test("tiers, short numbers and the big counter size", () => {
   assert.equal(bigSize("37", 390, 844), 132);
   assert.ok(bigSize("580,000", 390, 844) < 80);
 });
+
+// Mac mini test 2026-12-08, bug 7: in de, fr, pt, es the score text is taller and the links ran over it.
+test("short chains keep out of the score text box", () => {
+  const box = { right: 225, bottom: 262 };
+  const inBox = (p) => p.x < box.right && p.y < box.bottom;
+  for (const n of [1, 2, 4, 8, 12]) {
+    const near = [{ state: "live", me: true }, ...L(n - 1, "wait")];
+    const plain = layout(D(n, near), 375, 420), kept = layout(D(n, near), 375, 420, box);
+    assert.equal([...kept.links, ...kept.empty].filter(inBox).length, 0, `${n} members`);
+    assert.equal(kept.links.length, plain.links.length, "same links, only moved");
+    assert.ok(kept.me, "my link is still drawn");
+  }
+  assert.ok([1, 2, 4, 8, 12].some((n) => { const l = layout(D(n, [{ state: "live", me: true }, ...L(n - 1)]), 375, 420); return l.links.some(inBox); }), "without the box some overlapped");
+});
+
+test("a long chain that fills the path is left as it was", () => {
+  const near = [{ state: "live", me: true }, ...L(39)];
+  const a = layout(D(40, near), 375, 420), b = layout(D(40, near), 375, 420, { right: 225, bottom: 262 });
+  assert.equal(b.links.length, a.links.length);
+});

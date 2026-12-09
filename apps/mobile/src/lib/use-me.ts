@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Me } from './api';
 import { authClient } from './auth';
+import { CHAIN_CACHE, CHAIN_CARD, chainMem, setBig } from './store';
 
 type State = { loading: boolean; me: Me | null };
 let state: State = { loading: true, me: null };
@@ -18,6 +19,9 @@ export async function refreshMe() {
 
 export async function signOut() {
   await authClient.signOut().catch(() => {});
+  // The offline chain copy belongs to this account only.
+  Object.assign(chainMem, { data: null, tree: null, board: null, at: null });
+  await Promise.all([setBig(CHAIN_CACHE, null), setBig(CHAIN_CARD, null)]);
   set({ loading: false, me: null });
 }
 
