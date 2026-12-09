@@ -457,7 +457,7 @@ function Stat({ n, label }: { n: number | string; label: string }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statN}>{n}</Text>
-      <Text style={styles.statL} numberOfLines={2}>{label}</Text>
+      <Text style={styles.statL} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
     </View>
   );
 }

@@ -172,7 +172,7 @@ const es: Partial<Record<Key, string>> = {
   onb_step: 'Paso {n} de {total}', onb_type_t: '¿Cómo usarás PromoVote?', next: 'Siguiente', back: "Atrás", handle_hint: 'Este es tu enlace: promovote.com/@',
   cats_more: 'También encaja (hasta 2)', settings: 'Ajustes', edit_profile: 'Editar perfil', view_page: 'Ver página pública',
   scout_score: 'Puntos de explorador', score_note: 'Solo reputación. Sin valor en dinero.', level: 'Nivel', to_next: '{n} puntos para el nivel {l}',
-  open_calls: 'Predicciones abiertas', right_calls: 'Aciertos', called_it: "Aciertos tempranos", tab_saved: 'Guardados', tab_following: 'Siguiendo',
+  open_calls: 'Pronósticos abiertos', right_calls: 'Aciertos', called_it: "Aciertos tempranos", tab_saved: 'Guardados', tab_following: 'Siguiendo',
   no_open_calls: 'Aún no tienes predicciones abiertas. Haz una en el Drop de hoy.', no_saved: 'Aún no guardaste nada.', no_following: 'Aún no sigues a nadie.',
   setup_t: 'Prepara tu página', setup_logo: "Agrega tu logo", setup_banner: "Agrega una portada", setup_bio: 'Escribe una bio corta', setup_links: "Agrega tus enlaces", setup_promo: 'Publica tu primera promo',
   uploads_soon: 'La subida de promos abre pronto. Envíanos tu primer tráiler por email y lo publicamos.', email_trailer: 'Enviar tráiler por email',

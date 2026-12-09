@@ -1,3 +1,9 @@
+> **KAYMA (Çar 9 Ara 2026, NY): Mac mini testi 1. tur GEÇMEDİ** (`docs/review/2026-12-mac-test-zincir/REPORT.md`, 8 Ara akşamı). 10 hata ve küçük bulgular **düzeltildi**: commit `f26cf74` (iOS koyu açılışta siyah ekran), `129134d` (zincir ekranları: imza anı sayısı, ilk sayım, Türkçe büyük harf, 1.000 biçimi, şikâyet penceresi, kesik satırlar, çizimin yazıya binmesi, sekmeler, küçük bulgular), `f18ff35` (bağımsız inceleme bulguları). Kanıt: testler ve web derlemesinde 6 dil, iki ekran boyu, açık ve koyu ekran görüntüleri (`docs/review/2026-12-mac-test-zincir/fix/`).
+> **Yüklenen build 7700190 mağazaya GÖNDERİLEMEZ** (bu hatalar içinde). Yeni build gerekir: sahip geliştirici oturumuna kendisi **"build al"** yazınca, `test/zincir-renk-b` build dalına birleştirilir ve işaretli commit atılır. Ondan önce: **Mac mini testi 2. tur** (`docs/prompts/mac-test-zincir-2.md`, sadece geçmeyen kontroller ve mağaza ekran görüntüleri) GEÇTİ olmalı.
+> **Tarih etkisi:** en az bir gün kayma. En erken gerçekçi: 2. tur Per 10 Ara, build ve gönderim Per 10 ya da Cum 11 Ara, yayın Cmt 12 ile Sal 15 Ara arası (Apple ve Google hızına bağlı).
+> **Sahibin dağıtım işi (canlı 404):** "Race rules" sayfası `promovote.com/zincir-kurallar` dalda var, canlıda 404. Apple incelemesinde bağlantı açılabilsin diye **gönderimden önce** sadece bu sayfa canlıya alınmalı (sahibin evet'iyle; bu oturum dağıtım yapmadı).
+> **İçerik notu (uygulama kodu değil):** üretici sayfasında Hauling Empire tanıtım yazısı ve "Indie game" etiketi de, fr, pt dillerinde İngilizce. Bu, içerik verisi (`web/landing/content/promos.json` ve API tohum verisi); çevirisi ayrı bir iş, canlı veritabanı yazması gerektirir.
+
 > **Sahip kararı (2026-12-08 akşam, CEO aracılığıyla):** "build yapilsin ve websitesi her sey hazir hale gelsin magazalarda yayinlaninca baslatiriz". Yani: build onaylı (şartlar: uzman ve bağımsız inceleme puanı her rolde 8+, Mac mini testi GEÇTİ, testler yeşil); **yarış, uygulamanın mağazalarda yayına girdiği gün açılır** (21 Aralık kararı yerine); kapalı ön deneme yok. Gönderim, canlı göç, canlı site dağıtımı ve `CHAINS_ON` için sahibin o anki tek kelimelik onayı alınır.
 > **Build tetiği hakkında not:** bu geliştirici oturumunun kuralı gereği build işaretli commit (`[build ios]`, `[build android]`), sahibin **bu oturuma kendi yazdığı** sözle atılır; başka oturumdan aktarılan onay build ve dağıtım için yetmez. Şartlar sağlanınca burada "GÖNDERİME HAZIR" yazar; sahip bu oturuma "build al" yazınca dakikalar içinde başlar.
 
@@ -51,8 +57,8 @@ Fikir: mağaza onayını beklemeden canlıda göç 0040, API ve web zincir sayfa
 
 > **KUTU HAZIR (2026-12-08):** Mac mini test kutusu son halinde ve tek başına anlaşılır: `docs/prompts/mac-test-zincir-renk-b.md` (dal `test/zincir-renk-b`). Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır; bağlanamazsa durur.
 > **Eski karar (2026-12-08, sonra değişti):** Sezon 1, 21 Aralık 2026 Pazartesi başlayacaktı; yeni karar: yayın günü başlar. Yayın 17 Aralık'tan sonraya kayarsa 21 Aralık tehlikeye girer; kayma işareti görülen gün buraya yazılır.
-> **Durum (Sal 8 Ara akşam):** kod bitti, bağımsız inceleme ve uzman puanı GEÇTİ, testler yeşil. **GÖNDERİME HAZIR için kalan tek şart: Mac mini testi GEÇTİ.** Gönderimden önce canlıya alınması gerekenler: kurallar sayfası ve güncellenen gizlilik sayfası (sahibin evet'i).
-> **Kayma işareti:** şu an yok.
+> **Durum (Sal 8 Ara akşam, eski):** kod bitti, bağımsız inceleme ve uzman puanı GEÇTİ, testler yeşil. **GÖNDERİME HAZIR için kalan tek şart: Mac mini testi GEÇTİ.** (9 Ara: 1. tur GEÇMEDİ, yukarıya bak.) Gönderimden önce canlıya alınması gerekenler: kurallar sayfası ve güncellenen gizlilik sayfası (sahibin evet'i).
+> **Kayma işareti:** VAR (9 Ara, en üstteki not): Mac mini 1. tur GEÇMEDİ, düzeltildi, 2. tur bekleniyor.
 
 # Tek build planı: PromoVote 1.1.0 (yazıldı 2026-12-08, New York saati)
 
