@@ -1,0 +1,37 @@
+diff --git a/services/api/src/index.js b/services/api/src/index.js
+index 2e73f25..f847cef 100644
+--- a/services/api/src/index.js
++++ b/services/api/src/index.js
+@@ -1186,7 +1187,31 @@ app.get("/v1/admin/office", async (c) => {
+   try {
+     notes = (await c.env.OFFICE_DB.prepare("select id, created_at, text, status, answer from office_notes order by created_at desc limit 30").all()).results;
+   } catch { notes = []; }
+-  return c.json({ agents: results, mail, tasks, notes, skill_use: skillUse });
++  return c.json({ agents: results, mail, tasks, notes, skill_use: skillUse, messages: await officeMessages(c.env) });
++});
++// Meeting room (founder 2026-12-08): last 200 messages, newest first. Falls back to none while the table is missing.
++async function officeMessages(env) {
++  try {
++    return (await env.OFFICE_DB.prepare("select id, from_id, to_id, kind, text, reply_to, created_at from office_messages order by created_at desc limit 200").all()).results;
++  } catch { return []; }
++}
++app.get("/v1/admin/office/messages", async (c) => {
++  if (!adminOk(c)) return fail(c, 401, "admin_only", "Not allowed.");
++  if (!c.env.OFFICE_DB) return fail(c, 503, "office_not_ready", "office-db is not connected yet.");
++  return c.json({ messages: await officeMessages(c.env) });
++});
++// The founder writes in the meeting room (from_id 'owner', kind 'owner'); the sessions write with the D1 tool.
++app.post("/v1/admin/office/messages", async (c) => {
++  if (!adminOk(c)) return fail(c, 401, "admin_only", "Not allowed.");
++  if (!c.env.OFFICE_DB) return fail(c, 503, "office_not_ready", "office-db is not connected yet.");
++  const body = await c.req.json().catch(() => null);
++  const text = typeof body?.text === "string" ? body.text.trim() : "";
++  if (!text || text.length > 1500) return fail(c, 400, "bad_text", "Message must be 1 to 1500 characters.");
++  const to = typeof body?.to === "string" && /^[a-z0-9_-]{2,64}$/i.test(body.to) ? body.to : "all";
++  const replyTo = typeof body?.replyTo === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(body.replyTo) ? body.replyTo : null;
++  const id = uuid();
++  await c.env.OFFICE_DB.prepare("insert into office_messages (id, from_id, to_id, kind, text, reply_to) values (?, 'owner', ?, 'owner', ?, ?)").bind(id, to, text, replyTo).run();
++  return c.json({ ok: true, id }, 201);
+ });
+ // The owner's answer on one task card (founder 2026-11-13). Only owner_answer, owner_note and answered_at change, and
+ // only on a card that waits for the owner. Everything else on the card belongs to the CEO session (D1 tool).
