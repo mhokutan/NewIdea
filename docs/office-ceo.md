@@ -7,7 +7,7 @@ applied the same day; promovote-api reads it through the `OFFICE_DB` binding).
 Paragraph for the CEO Claude session (the founder passes it on):
 
 ```
-The office page promovote.com/admin/office reads two tables in the Cloudflare D1 database office-db (id 3419c845-6e07-4dca-97de-dde5446bf70f). Write to them directly with the Cloudflare D1 tool (d1_database_query on office-db); there is no API endpoint and no key. Only use office-db; never write to any other database. Table office_agents: id (text, 2 to 40 characters, a to z, 0 to 9 and -, for example ceo, hauling-dev, empire-desktop, robo-works), role (text up to 60, the shown name, for example "Hauling Geliştirici"), status (one of working, idle, waiting_owner, blocked, offline), last_action (text up to 160 or NULL), needs_owner (text up to 300 or NULL; the yes you need from the founder), updated_at (ISO time UTC). Example: INSERT INTO office_agents (id, role, status, last_action, needs_owner, updated_at) VALUES ('hauling-dev', 'Hauling Geliştirici', 'waiting_owner', '2.5.2 derlemesi hazır', '2.5.2 derlemesi için evet', strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO UPDATE SET role=excluded.role, status=excluded.status, last_action=excluded.last_action, needs_owner=excluded.needs_owner, updated_at=excluded.updated_at; Remove a session with DELETE FROM office_agents WHERE id = '...'. Table office_notes (for later: notes from the founder): id (text, a UUID), created_at (ISO time), text (up to 1000), status (new, read or answered), answer (text up to 2000 or NULL). Never write personal data (e-mails, player or customer names, keys, secrets). Set needs_owner back to NULL once the founder answered. The page refreshes every 30 seconds.
+The office page promovote.com/admin/office reads two tables in the Cloudflare D1 database office-db (id 3419c845-6e07-4dca-97de-dde5446bf70f). Write to them directly with the Cloudflare D1 tool (d1_database_query on office-db); there is no API endpoint and no key. Only use office-db; never write to any other database. Who writes (founder 2026-12-08): every session may write to `office_messages` with its own from_id (never another id); all other office tables (office_agents, office_notes, office_tasks, office_task_log, office_mail) are written only by the CEO session. Table office_agents: id (text, 2 to 40 characters, a to z, 0 to 9 and -, for example ceo, hauling-dev, empire-desktop, robo-works), role (text up to 60, the shown name, for example "Hauling Geliştirici"), status (one of working, idle, waiting_owner, blocked, offline), last_action (text up to 160 or NULL), needs_owner (text up to 300 or NULL; the yes you need from the founder), updated_at (ISO time UTC). Example: INSERT INTO office_agents (id, role, status, last_action, needs_owner, updated_at) VALUES ('hauling-dev', 'Hauling Geliştirici', 'waiting_owner', '2.5.2 derlemesi hazır', '2.5.2 derlemesi için evet', strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO UPDATE SET role=excluded.role, status=excluded.status, last_action=excluded.last_action, needs_owner=excluded.needs_owner, updated_at=excluded.updated_at; Remove a session with DELETE FROM office_agents WHERE id = '...'. Table office_notes (for later: notes from the founder): id (text, a UUID), created_at (ISO time), text (up to 1000), status (new, read or answered), answer (text up to 2000 or NULL). Never write personal data (e-mails, player or customer names, keys, secrets). Set needs_owner back to NULL once the founder answered. The page refreshes every 30 seconds.
 ```
 
 ## Version 3 (2026-11-13): departments, notes and mail
@@ -133,7 +133,15 @@ Tablo `office_messages` (office-db; dosya `services/api/office-migrations/0006_o
 `promovote.com/admin/office`, "Toplantı Odası" bölümü (10 saniyede bir yenilenir, "Yalnız bana sorulanlar" süzgeci:
 `to_id = 'owner'` ya da `kind = 'owner'`). Sahip sayfadan yazar (`from_id 'owner'`, `kind 'owner'`); oturumlar D1 aracıyla yazar.
 
-Tür (`kind`): `info`, `done` (yeşil), `question` (sarı), `answer`, `blocked` (kırmızı), `owner`. Metin 1 ile 1500 karakter.
+Kim yazar: bütün oturumlar `office_messages` tablosuna yazabilir, ama yalnız kendi `from_id`'leriyle. Diğer ofis tablolarına yalnız CEO yazar.
+
+3D ofiste canlanma (2026-12-09, villa dalı): yeni bir satır gelince yazan kişi masasından kalkıp dinlenme alanındaki
+"Toplantı Odası" masasına yürür, alıcı da gelir (`ceo` ise CEO; `all` ise CEO ve o an boşta iki kişi; başka kimlikse o
+kişi; `owner` ise yalnız yazan). Balonda ilk 120 karakter, dokununca tam metin yan panelde; `reply_to` cevapları sırayla
+alıcının balonu olur; 20 ile 30 saniye sonra herkes masasına döner. Mesajlar sırayla oynar; sayfa açılınca son 10
+dakikanınkiler tarayıcı başına bir kez oynar. `KARAKTER:` ile başlayan satırlar yalnız veridir, toplantı açmaz.
+
+Tür (`kind`): `info`, `done` (yeşil), `question` (sarı), `answer`, `blocked` (kırmızı), `owner` (mor, belirgin). Metin 1 ile 1500 karakter.
 Anahtar, link, e-posta ya da kişisel veri yazılmaz.
 
 Yazma:

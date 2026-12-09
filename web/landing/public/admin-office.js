@@ -236,7 +236,8 @@ function personaLine(a) {
   const ps = personaOf(a);
   if (!ps) return null;
   return el("span", { class: "of-persona" }, el("b", {}, ps.name), ps.style ? ` · ${ps.style}` : "", ps.bio ? el("small", {}, ps.bio) : null,
-    ps.likes || ps.dislikes ? el("small", {}, [ps.expertise ? `Uzmanlık: ${ps.expertise}.` : "", ps.likes ? ` Sever: ${ps.likes}.` : "", ps.dislikes ? ` Sevmez: ${ps.dislikes}.` : ""].join("").trim()) : null);
+    ps.likes || ps.dislikes ? el("small", {}, [ps.expertise ? `Uzmanlık: ${ps.expertise}.` : "", ps.likes ? ` Sever: ${ps.likes}.` : "", ps.dislikes ? ` Sevmez: ${ps.dislikes}.` : ""].join("").trim()) : null,
+    ps.desk ? el("small", {}, `Masasında: ${ps.desk}.`) : null);
 }
 function lastTalk(p) {
   const t = p?.lastTopic;
@@ -857,6 +858,18 @@ function roomKit(g, r) {
 
 // The break area in the right column: coffee bar, sofas and a game corner. Spots are places people go to.
 let SPOTS = [];
+function meetSign(g, x, z) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#1e1b4b"; ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = "#ffd60a"; ctx.fillRect(0, 112, 512, 16);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 58px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("TOPLANTI ODASI", 256, 58);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.58, 0.06), [MAT.black, MAT.black, MAT.black, MAT.black, new THREE.MeshBasicMaterial({ map: tex }), MAT.black]);
+  board.position.set(x, 1.55, z); board.castShadow = true; g.add(board);
+  for (const sx of [-1, 1]) box(g, 0.06, 1.3, 0.06, 0, x + sx * 1.05, 0.65, z, { mat: MAT.black });
+}
 function lounge(g) {
   const ceo = ROOMS.find((r) => r.ceo);
   const top = ceo.z + ceo.d + 2; // just under the first corridor
@@ -889,10 +902,13 @@ function lounge(g) {
   flat(g, 3.6, 3.6, 0xc6b9dd, cx, cz, 0.016, { circle: true });
   prop(g, "couch_medium1", { w: 2.4 }, cx, cz - 1.7, 0);
   prop(g, "couch_medium1", { w: 2.4 }, cx - 1.75, cz + 0.5, Math.PI / 2);
-  prop(g, "table_roundlarge", { w: 1.0 }, cx + 0.3, cz + 0.3, 0);
-  // Meeting corner (founder 2026-12-08): the sofas are the meeting room; the latest office_messages float over the
-  // table (a separate room would grow the plan and push name bubbles out).
+  // Meeting room (founder 2026-12-08, "odaya birisi yazdı mı ofiste bir alan aç"): a round table with four chairs on
+  // the rug and a "Toplantı Odası" sign. When a new office_messages row comes in, the writer and the reader walk here
+  // and talk (see the meeting room section at the end of the file). It stays in the lounge so the plan does not grow.
   MEET.x = cx + 0.3; MEET.z = cz + 0.3;
+  prop(g, "table_roundlarge", { w: 1.25 }, MEET.x, MEET.z, 0);
+  for (let k = 0; k < 4; k++) { const an = Math.PI / 4 + k * (Math.PI / 2); prop(g, "chair_1", { h: 0.9 }, MEET.x + Math.sin(an) * 1.0, MEET.z + Math.cos(an) * 1.0, an + Math.PI); }
+  meetSign(g, MEET.x, MEET.z - 2.65); // behind the north sofa, so it never hides the table
   prop(g, "light_floor1", { h: 1.7 }, cx + 1.9, cz - 1.9);
   prop(g, "houseplant_6", { h: 1.3 }, cx + 2.3, cz + 2.0);
   const lane2 = cz - 0.85;
@@ -972,6 +988,16 @@ const MODEL_TONE = { Opus: 0xf59e0b, Sonnet: 0x3b82f6, Haiku: 0x22c55e };
 function look(a) {
   const h = hash("look:" + a.id);
   const shirt = (h >>> 3) % 8;
+  // KARAKTER (2026-12-09): a session that chose its own look (personas.json "look") gets it; the rest comes from the id.
+  const own = PERSONAS[a.id]?.look;
+  if (own) {
+    const sh = Number.isInteger(own.shirt) ? own.shirt : shirt;
+    return {
+      h, skin: [5, 6, 7][h % 3], shirt: sh, second: Number.isInteger(own.second) ? own.second : (sh % 8 + 1 + ((h >>> 6) % 7)) % 8,
+      hair: own.hair || "keep", glasses: !!own.glasses, hat: !!own.hat && !own.headphones, headphones: !!own.headphones,
+      phones: own.phones || (/qa|test|tester|panel/i.test(a.id + " " + a.role) ? "phone" : null),
+    };
+  }
   return {
     h, skin: [5, 6, 7][h % 3], shirt, second: (shirt + 1 + ((h >>> 6) % 7)) % 8,
     hair: ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6],
@@ -990,14 +1016,15 @@ function recolor(body, L) {
     const count = new Map();
     for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v >= 0.5 && v < 0.75) { const c = Math.min(7, Math.floor(uv.getX(i) * 8)); count.set(c, (count.get(c) || 0) + 1); } }
     const order = [...count.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
-    const map = new Map(order.map((c, i) => [c, i === 0 ? L.shirt : i === 1 ? L.second : (L.shirt + 3 + i) % 8]));
+    // Columns 0..7 are the colored band; 8..12 are the neutrals one band lower (black, slate, navy gray, light gray, white).
+    const map = new Map(order.map((c, i) => [c, i === 0 ? L.shirt : i === 1 ? L.second : (L.shirt % 8 + 3 + i) % 8]));
     let midY = 0;
     if (isHead) { for (let i = 0; i < pos.count; i++) midY += pos.getY(i); midY /= pos.count || 1; }
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i), v = uv.getY(i), col = Math.min(7, Math.floor(u * 8));
       let nc = col, nv = v;
       if (v >= 0.75 && col >= 5) nc = L.skin; // skin tones
-      else if (v >= 0.5 && v < 0.75) nc = map.get(col) ?? col; // clothes
+      else if (v >= 0.5 && v < 0.75) { nc = map.get(col) ?? col; if (nc >= 8) { nc -= 8; nv = v + 0.25; } } // clothes
       else if (isHead && v >= 0.75 && col === 0 && pos.getY(i) > midY && L.hair !== "keep") {
         // Dark hair on the top half of the head gets the person's hair color.
         if (L.hair === "brown") { nc = L.skin === 6 ? 7 : 6; }
@@ -1100,7 +1127,7 @@ const CHAT = [
   ["Bu hafta video var mı?", "İki tane, pazar."], ["Harika iş!", "Teşekkürler!"], ["Toplantı kaçta?", "Saat üçte."],
 ];
 const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
-const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor" };
+const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor", mtg: "Toplantı odasında" };
 const SPEED = 1.9; // meters per second
 const outMax = () => (reduce ? 0 : stage.clientWidth < 600 ? 3 : 8);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -1148,7 +1175,8 @@ function sitAtDesk(p) {
   p.life.doing = null;
 }
 function startOuting(p, budget = 1) {
-  if (Math.random() < 0.55 && startMeeting(p, budget)) return;
+  // Real office_messages replace the made up desk meetings (founder 2026-12-08); with no messages the old talks stay.
+  if (!messages.length && Math.random() < 0.55 && startMeeting(p, budget)) return;
   const options = [];
   const free = (k) => SPOTS.filter((x) => x.kind === k && !x.used);
   for (const k of ["coffee", "coffee", "water", "sofa", "sofa", "foosball", "console"]) if (free(k).length) options.push(k);
@@ -1194,7 +1222,13 @@ function arrive(p) {
   const L = p.life;
   L.state = "do"; L.t = 0;
   p.walking = false;
-  if (L.kind === "meeting") {
+  if (L.kind === "mtg") {
+    p.actor.position.set(L.target.x, 0, L.target.z);
+    p.actor.rotation.y = L.target.rot; // face the table
+    act(p, "idle");
+    L.dur = Infinity; // the meeting room ends it
+    L.lines = [];
+  } else if (L.kind === "meeting") {
     p.actor.rotation.y = L.target.rot; // face the colleague at the desk
     act(p, "idle");
     L.dur = Infinity; // the meeting ends it
@@ -1260,11 +1294,11 @@ function stepLife(dt) {
     }
     if (L.state === "host") continue;
     if (L.state === "go" || L.state === "back") {
-      L.d += SPEED * dt;
+      L.d += SPEED * dt * (L.kind === "mtg" ? 2.2 : 1); // people hurry to the meeting room
       const { p: at, dir } = pointOn(L, Math.min(L.d, L.len));
       p.actor.position.copy(at);
       if (dir.lengthSq() > 1e-6) p.actor.rotation.y = Math.atan2(dir.x, dir.z);
-      if (L.d >= L.len) { if (L.state === "go") arrive(p); else sitAtDesk(p); }
+      if (L.d >= L.len) { if (L.state === "go") arrive(p); else if (L.kind === "mtg") backFromMtg(p); else sitAtDesk(p); }
       continue;
     }
     // Doing the activity.
@@ -1279,6 +1313,7 @@ function stepLife(dt) {
 function doingText(p) {
   const a = p?.agent;
   if (!a) return "-";
+  if (p.mtg) return "Toplantı odasında";
   if (a.status === "offline") return "Masası boş, oturum kapalı";
   if (a.status === "working") return "Masasında çalışıyor";
   if (a.status === "waiting_owner") return "Masasının yanında, senden evet bekliyor";
@@ -1841,6 +1876,7 @@ function animate() {
   if (!reduce) for (const p of people) p.mixer?.update(dt);
   stepMail(Math.min(0.25, raw)); // real time, so a mail takes 5 to 6 s even on a slow device
   stepLife(Math.min(0.25, raw)); // real time too, so breaks last as long on a slow device
+  window.__stepMtg?.(Math.min(0.25, raw)); // the meeting room plays real office_messages
   if (!reduce && SCREEN.code) {
     // Code and designs scroll up, charts slide on, the game moves, and the server lights blink.
     SCREEN.code.map.offset.y -= dt * 0.05; SCREEN.design.map.offset.y -= dt * 0.02; SCREEN.chart.map.offset.x += dt * 0.04; SCREEN.game.map.offset.x += dt * 0.08;
@@ -2097,31 +2133,207 @@ document.getElementById("of-room-form")?.addEventListener("submit", async (e) =>
   } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
 });
 async function pollRoom() {
-  if (document.hidden || !roomList) return;
+  if (document.hidden) return;
   try {
     const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
     if (!r.ok) return;
     const j = await r.json();
-    if (Array.isArray(j.messages)) { messages = j.messages; renderRoom(); }
+    if (Array.isArray(j.messages)) { messages = j.messages; renderRoom(); mtgTake(); }
   } catch { /* keep the last list */ }
 }
 renderRoom();
 setInterval(pollRoom, 10000);
 
-// The meeting room in the 3D office shows the latest messages as bubbles over its table (same data as the list).
-const meetEl = el("div", { class: "of-meet", "aria-hidden": "true" });
-meetEl.hidden = true;
-stage.append(meetEl);
-let meetKey = "";
-window.__placeMeet = () => {
-  if (MEET.x === null) { meetEl.hidden = true; return; }
-  const n = stage.clientWidth < 600 ? 1 : 3, last = messages.slice(0, n);
-  const key = last.map((m) => m.id).join(",");
-  if (key !== meetKey) {
-    meetKey = key;
-    meetEl.replaceChildren(...last.slice().reverse().map((m) => el("div", { class: "b k-" + m.kind }, el("b", {}, who(m.from_id) + ": "), m.text.length > 110 ? m.text.slice(0, 107) + "…" : m.text)));
+// ---------- the meeting room comes alive (founder 2026-12-08: "odaya birisi yazdı mı ... oraya gitsin, sen de git") ----------
+// A new office_messages row: the writer gets up and walks to the meeting table, the reader comes too (to 'ceo' the CEO,
+// to 'all' the CEO and up to two people who are free, to an id that person). They stand face to face, the writer's
+// bubble shows the text (first 120 characters, a tap opens all of it in the side panel), replies (reply_to) follow as
+// the reader's bubbles, and after 20 to 30 s everyone goes back to the desk. One meeting at a time, the rest wait in a
+// queue. On the first open the messages of the last 10 minutes play once per browser; older ones stay in the list.
+// KARAKTER lines are data only and never start a meeting. Text always goes in through textContent (el()), and
+// anything that looks like a link, an email, a key or a long number is hidden in the bubble.
+const MTG_SEATS = [
+  { dx: 0, dz: 1.15, rot: Math.PI, via: [[1.15, -1.15], [1.15, 1.15]] }, // the writer, south side
+  { dx: 1.15, dz: 0, rot: -Math.PI / 2, via: [[1.15, -1.15]] }, // the reader, east side
+  { dx: 0, dz: -0.95, rot: 0, via: [[0, -1.15]] },
+  { dx: -1.1, dz: 0, rot: Math.PI / 2, via: [[-1.1, -1.15]] },
+];
+const MTG_KIND = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
+const MTG_SEEN_KEY = "of-mtg-seen";
+const mtgEl = el("div", { class: "of-mtg" });
+const mtgStrip = el("button", { type: "button", class: "of-mstrip", hidden: "" });
+stage.append(mtgEl, mtgStrip);
+let mtgSeen = new Set();
+try { mtgSeen = new Set(JSON.parse(localStorage.getItem(MTG_SEEN_KEY) || "[]")); } catch { /* private window: play again next time */ }
+const mtgQueue = [];
+let mtgNow = null;
+let mtgFirst = true;
+let mtgWait = 0;
+const isKarakter = (m) => /^\s*KARAKTER:/i.test(m.text || "");
+function mtgSave() { try { localStorage.setItem(MTG_SEEN_KEY, JSON.stringify([...mtgSeen].slice(-400))); } catch { /* fine */ } }
+function maskText(t) { return String(t || "").replace(/\S+@\S+|https?:\/\/\S+|\b[A-Za-z0-9_-]{28,}\b|\d{7,}/g, "…"); }
+function shortText(t) { const s = maskText(t).replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 120).trimEnd() + "..." : s; }
+// Put new messages in the queue (oldest first). Called on load and after every poll.
+function mtgTake() {
+  const now = Date.now();
+  const fresh = messages.filter((m) => !mtgSeen.has(m.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  for (const m of fresh) {
+    mtgSeen.add(m.id);
+    if (isKarakter(m)) continue;
+    if (mtgFirst && !(now - Date.parse(m.created_at) < 10 * 60 * 1000)) continue; // older: only in the list
+    // A reply to a message that is still waiting or playing joins that meeting instead of opening its own.
+    const parent = m.reply_to && (mtgQueue.find((q) => q.id === m.reply_to) || (mtgNow?.msg.id === m.reply_to ? mtgNow.msg : null));
+    if (parent) { if (mtgNow?.msg === parent) mtgAddLine(mtgNow, m); continue; } // a waiting parent picks it up when it starts
+    mtgQueue.push(m);
   }
-  meetEl.hidden = !last.length;
-  const v = new THREE.Vector3(MEET.x, 2.6, MEET.z).project(camera);
-  meetEl.style.transform = `translate(${((v.x + 1) / 2) * stage.clientWidth}px, ${((1 - v.y) / 2) * stage.clientHeight}px) translate(-50%, -100%)`;
+  mtgFirst = false;
+  mtgSave();
+  if (stage) stage.dataset.mtgQueue = String(mtgQueue.length);
+}
+const personOf = (id) => people.find((q) => q.agent.id === id);
+const mtgFree = (q) => q && q.actor && !q.walking && !q.meeting && !q.mtg && (!q.life || q.life.state === "desk");
+function mtgReaders(m) {
+  const out = [];
+  const add = (q) => { if (q && !out.includes(q) && q.agent.id !== m.from_id) out.push(q); };
+  if (m.to_id === "all") {
+    add(personOf("ceo"));
+    for (const q of people.filter((x) => x.agent.status === "idle" && mtgFree(x) && x.agent.id !== m.from_id && x.agent.id !== "ceo").sort(() => Math.random() - 0.5).slice(0, 2)) add(q);
+  } else if (m.to_id !== "owner") add(personOf(m.to_id));
+  return out;
+}
+function mtgStart(m) {
+  const writer = personOf(m.from_id);
+  const readers = mtgReaders(m).slice(0, 3);
+  const members = [writer, ...readers];
+  const mt = { msg: m, members: [], lines: [], t: 0, started: false, shown: 0, ids: [m.from_id, m.to_id] };
+  members.forEach((p, i) => {
+    const seat = MTG_SEATS[i];
+    const at = [MEET.x + seat.dx, MEET.z + seat.dz];
+    const rec = { p, id: i === 0 ? m.from_id : p?.agent.id, at, rot: seat.rot };
+    rec.seat = seat;
+    mt.members.push(rec);
+    mtgSend(mt, rec);
+  });
+  mtgAddLine(mt, m);
+  for (const r of messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(0, 3)) { mtgSeen.add(r.id); mtgAddLine(mt, r); }
+  mtgSave();
+  mtgNow = mt;
+  mtgStrip.replaceChildren("Toplantıda: ", el("b", {}, who(m.from_id)), " ile ", el("b", {}, m.to_id === "all" ? "herkes" : who(m.to_id)));
+  mtgStrip.className = "of-mstrip k-" + m.kind;
+  mtgStrip.hidden = false;
+  if (stage) { stage.dataset.mtg = m.id; stage.dataset.mtgWho = mt.members.map((r) => (r.id || "?") + (r.walks ? "*" : "")).join(","); }
+}
+function mtgSend(mt, rec) {
+  const p = rec.p;
+  if (!p || rec.walks || reduce || !mtgFree(p)) return;
+  p.mtg = mt;
+  goTo(p, { x: rec.at[0], z: rec.at[1], via: rec.seat.via.map(([x, z]) => [MEET.x + x, MEET.z + z]), rot: rec.seat.rot }, "mtg");
+  rec.walks = true;
+}
+// One bubble per line: the writer's message first, then each reply from its own writer (or the reader's seat).
+function mtgAddLine(mt, m) {
+  let spot = mt.members.find((r) => r.id === m.from_id);
+  if (!spot) {
+    // A reply from someone who is not at the table yet: they speak from the next free seat.
+    const i = Math.min(mt.members.length, MTG_SEATS.length - 1), seat = MTG_SEATS[i];
+    spot = { p: null, id: m.from_id, at: [MEET.x + seat.dx, MEET.z + seat.dz], rot: seat.rot };
+    mt.members.push(spot);
+  }
+  const b = el("button", { type: "button", class: "of-mb k-" + m.kind, hidden: "" }, el("b", {}, who(m.from_id) + ": "), shortText(m.text));
+  b.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m.reply_to ? messages.find((x) => x.id === m.reply_to) || m : m); });
+  mtgEl.append(b);
+  mt.lines.push({ m, spot, b });
+}
+function openMsgPanel(m) {
+  if (!panel || !m) return;
+  selected = null;
+  const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
+  const replies = messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  pTitle.replaceChildren("Toplantı Odası");
+  pBody.replaceChildren(...row("Kimden", who(m.from_id)), ...row("Kime", m.to_id === "all" ? "herkes" : who(m.to_id)),
+    ...row("Tür", MTG_KIND[m.kind] || m.kind), ...row("Saat", ny(m.created_at)), ...row("Mesaj", el("span", { class: "of-mfull" }, m.text)),
+    ...replies.flatMap((r) => row("Cevap: " + who(r.from_id), el("span", { class: "of-mfull" }, r.text))));
+  panel.classList.add("on");
+  syncBubbles();
+}
+function mtgEnd(mt) {
+  for (const r of mt.members) {
+    const p = r.p;
+    if (!p || p.mtg !== mt) continue;
+    if (p.life?.kind === "mtg" && (p.life.state === "do" || p.life.state === "go")) leave(p);
+    p.mtg = null;
+  }
+  for (const l of mt.lines) l.b.remove();
+  mtgNow = null;
+  mtgStrip.hidden = true;
+  if (stage) { delete stage.dataset.mtg; stage.dataset.mtgDone = String((Number(stage.dataset.mtgDone) || 0) + 1); }
+}
+// Back at the desk after a meeting: the pose of the person's own status (an idle person sits back, as after a break).
+function backFromMtg(p) {
+  const a = p.agent;
+  if (a.status === "idle") { sitAtDesk(p); return; }
+  const s = p.slot;
+  p.walking = false; p.life = null; p.body.rotation.x = 0;
+  p.mx.stopAllAction();
+  if (a.status === "waiting_owner") { p.actor.position.set(s.x + 0.95, 0, s.z + 0.2); p.actor.rotation.y = -0.6; p.play("idle"); }
+  else {
+    p.actor.position.set(s.x, 0.02, s.z + 0.72); p.actor.rotation.y = Math.PI; p.play("sit");
+    if (a.status === "working") p.play("interact-right", 0.65, 1.7);
+    if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
+  }
+  p.mx.update(0.5);
+  p.mixer = a.status === "working" || a.status === "waiting_owner" || a.status === "blocked" ? p.mx : null;
+}
+const LINE_S = 5; // seconds per bubble
+function stepMtg(dt) {
+  if (MEET.x === null) return;
+  // The next meeting waits until everyone from the last one is back at the desk (at most 25 s).
+  const returning = people.some((q) => q.life?.kind === "mtg" && (q.life.state === "back" || q.life.state === "go"));
+  mtgWait = returning ? mtgWait + dt : 0;
+  if (!mtgNow && mtgQueue.length && people.length && (!returning || mtgWait > 25)) mtgStart(mtgQueue.shift());
+  const mt = mtgNow;
+  if (!mt) return;
+  // A rebuild of the people (new data) drops the old actors: end the meeting cleanly.
+  if (mt.members.some((r) => r.p && !people.includes(r.p))) { mtgEnd(mt); return; }
+  mt.t += dt;
+  // Someone who was busy (carrying mail, on a break) at the start joins as soon as they are free.
+  if (!mt.started || mt.t - mt.t0 < 10) for (const r of mt.members) if (r.p && !r.walks && r.seat) mtgSend(mt, r);
+  const walkers = mt.members.filter((r) => r.walks);
+  if (!mt.started && (walkers.every((r) => r.p.life?.state === "do") || mt.t > 30)) { mt.started = true; mt.t0 = mt.t; if (stage) stage.dataset.mtgStarted = mt.msg.id; }
+  if (!mt.started) return;
+  const k = Math.floor((mt.t - mt.t0) / LINE_S);
+  for (let i = 0; i < mt.lines.length; i++) mt.lines[i].b.hidden = i > k;
+  const len = Math.min(30, Math.max(20, mt.lines.length * LINE_S + 6));
+  if (mt.t - mt.t0 > len) mtgEnd(mt);
+}
+const mtgV = new THREE.Vector3();
+window.__placeMeet = () => {
+  const mt = mtgNow;
+  if (!mt) return;
+  const W0 = stage.clientWidth, H0 = stage.clientHeight;
+  const shown = mt.lines.filter((l) => !l.b.hidden);
+  // On a phone only the newest bubble, so it fits.
+  const keep = W0 < 600 ? shown.slice(-1) : shown;
+  for (const l of mt.lines) if (!keep.includes(l)) l.b.style.display = "none"; else l.b.style.display = "";
+  for (const l of keep) {
+    // The bubble sits over the speaker once they are at the table; before that over their seat.
+    const a = l.spot.p?.mtg === mt && l.spot.p.life?.state === "do" ? l.spot.p.actor : null;
+    if (a) mtgV.set(a.position.x, a.position.y + 1.75, a.position.z); else mtgV.set(l.spot.at[0], 1.75, l.spot.at[1]);
+    mtgV.project(camera);
+    let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
+    // Keep the bubble inside the stage (it is about 240 px wide, 160 on a phone).
+    const half = (W0 < 600 ? 160 : 240) / 2;
+    x = Math.max(half + 6, Math.min(W0 - half - 6, x)); y = Math.max(70, y);
+    l.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+  }
 };
+window.__stepMtg = stepMtg;
+// The strip: a tap moves the camera to the meeting table.
+mtgStrip.addEventListener("click", () => {
+  if (MEET.x === null || !controls) return;
+  const d = new THREE.Vector3(MEET.x, 0, MEET.z).sub(controls.target);
+  controls.target.add(d); camera.position.add(d);
+  camera.zoom = Math.max(camera.zoom, stage.clientWidth < 600 ? 2.2 : 2.4); camera.updateProjectionMatrix();
+  controls.update();
+});
+mtgTake();

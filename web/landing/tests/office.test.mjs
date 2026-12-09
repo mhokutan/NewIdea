@@ -537,7 +537,7 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     await page.waitForFunction(() => Number(document.getElementById("of-stage").dataset.talks || 0) >= 1, null, { timeout: 150000 });
     await page.locator('#of-list [data-id="hauling-dev"]').evaluate((e) => e.click());
     const hd = await page.locator("#of-p-body").innerText();
-    assert.match(hd, /Kim\s*Emre · sakin lider/);
+    assert.match(hd, /Kim\s*Masa Usta · kısa ve net/);
     assert.match(hd, /Şu an\s*Masasında çalışıyor/);
     const off = AGENTS.find((a) => a[2] === "offline");
     await page.locator(`#of-list [data-id="${off[0]}"]`).evaluate((e) => e.click());
@@ -587,8 +587,9 @@ test("meeting room: sessions write with SQL, the page reads them, the founder wr
   assert.deepEqual(rows, [{ from_id: "owner", kind: "owner", reply_to: "m-seed-0001" }]);
 });
 
-test("villa: meeting room bubbles, 360 walk, Poleris room; preview screenshots", { timeout: 300000 }, async () => {
-  sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-villa-0001', 'ceo', 'all', 'info', 'Saat 10:00 durum toplantısı: 1.1.0 build yüklendi.'), ('m-villa-0002', 'hauling-dev', 'ceo', 'blocked', 'Mac mini bağlantısı düştü, tekrar deniyorum.')");
+test("villa: meeting room walks and talks, 360 walk, Poleris room; preview screenshots", { timeout: 300000 }, async () => {
+  sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-villa-0001', 'ceo', 'all', 'info', 'Saat 10:00 durum toplantısı: 1.1.0 build yüklendi.'), ('m-villa-0002', 'hauling-dev', 'ceo', 'blocked', 'Mac mini bağlantısı düştü, tekrar deniyorum. Bağlantı adresi https://example.com/x ve uzun bir metin ki balonda yüz yirmi karakterden sonra kesilsin ve sonunda üç nokta görünsün, tam metin panelde açılsın.'), ('m-villa-0003', 'promovote-dev', 'promovote-dev', 'info', 'KARAKTER: ad=Deniz; beden=f')");
+  sql("insert into office_messages (id, from_id, to_id, kind, text, reply_to) values ('m-villa-0004', 'ceo', 'hauling-dev', 'answer', 'Tamam, Mac mini gelince haber ver.', 'm-villa-0002')");
   sql("insert or ignore into office_agents (id, role, status, last_action) values ('poleris-ui', 'Poleris Tasarımcı (Sonnet)', 'working', 'Takvim ekranı')");
   const req = createRequire(import.meta.url);
   let pw;
@@ -607,7 +608,9 @@ test("villa: meeting room bubbles, 360 walk, Poleris room; preview screenshots",
         if (ok) break;
       }
       await page.waitForTimeout(2500);
-      assert.ok(await page.locator(".of-meet .b").count() >= 1, "meeting room bubbles");
+      await page.waitForSelector(".of-mb:not([hidden])", { timeout: 20000 });
+      assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: /, "meeting strip");
+      assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "KARAKTER lines never start a meeting");
       if (name === "desktop") {
         await page.screenshot({ path: join(SHOTS, "villa-genel.png") });
         await page.locator("#of-walk").click();
@@ -627,5 +630,25 @@ test("villa: meeting room bubbles, 360 walk, Poleris room; preview screenshots",
       assert.deepEqual(errors, [], name + " page errors");
       await ctx.close();
     }
+    // With motion: the writer and the reader walk to the meeting table and talk; a tap on the bubble opens the full text.
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: { username: "admin", password: PASS } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    for (let i = 0; i < 10; i++) {
+      await page.goto(WEB + "/admin/office/full?saat=13", { waitUntil: "domcontentloaded" }).catch(() => {});
+      const ok = await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 }).then(() => true).catch(() => false);
+      if (ok) break;
+    }
+    await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 20000 });
+    console.log("# meeting:", await page.locator("#of-stage").getAttribute("data-mtg-who"));
+    await page.locator(".of-mstrip").click();
+    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 60000 });
+    await page.waitForTimeout(5500);
+    await page.screenshot({ path: join(SHOTS, "villa-toplanti-masa.png") });
+    await page.locator(".of-mb:not([hidden])").first().click({ force: true });
+    assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
+    assert.deepEqual(errors, [], "motion page errors");
+    await ctx.close();
   } finally { await browser.close(); }
 });
