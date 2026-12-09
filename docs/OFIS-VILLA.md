@@ -1,5 +1,15 @@
 # Ofis villası
 
+## Üçüncü tur (villa 3, 2026-12-09)
+
+Sahip: "karakterleri büyüt yazıları küçült şimdi yap". Tasarım Stüdyosu incelemesi ve karakter taslakları da eklendi. Canlı değil.
+* **Karakterler 1,4 kat büyük**, gölge elipsi de büyüdü. Saç biçimi kişiyi ayırır (KARAKTER satırındaki saç sözünden): tepe topuz (Derin), yan topuz (Vitrin), ensede düşük topuz (Nora Şafak), küt saç (Mina Defter), bıyık (Masa Usta), kısa saç. Ana giysi lacivert değilse kişinin kendi rengi (ör. bej, bordo); sarı yine göğüste tek küçük rozet; kişi başına tek aksesuar.
+* **Yazılar sakin:** uzaktan yalnız oda etiketleri, takılan ve senden evet bekleyen kişiler için küçük rozet; diğerleri durum noktası. Yaklaşınca, bir odaya dokununca ya da gezintide en çok 8 kişinin adı görünür (dokunulan oda önce). Etiket kafanın üstüne çıkmaz. Balonlar 10,5 px, oda etiketleri 10 px. Toplantıda yalnız en yeni balon (masaüstü 220 px, telefon 160 px).
+* **Telefon:** 3D sahne ekranın daha çoğunu alır, düğmeler küçük ama dokunma alanı 44 px, "Senden beklenen" düğmelerin üstünü kapatmaz (alta indi), pano kapalı başlar.
+* **Ev hissi:** koridorda her kapının yanında tablo, koridor uçlarında ve antrede bitki.
+* Önizleme: `villa3-genel.png`, `villa3-ic.png` (bekleyen kişinin yüzü), `villa3-toplanti.png`, `villa3-telefon.png`, `villa3-karakter.png`, `villa3-telefon-toplanti.png`. villa2 dosyaları duruyor.
+* Eksik: iki kat yok; oturanlar kuzeye baktığı için kuş bakışında yüzler değil saçlar görünür (yüz için gezintide kişiye dokun).
+
 ## İkinci tur (villa 2, 2026-12-09, yarıda durduruldu)
 
 Sahip isteği: "hepsi önerin gibi olsun, villa ikinci turu başlat". CEO 2026-12-09 öncelik değişikliğiyle işi durdurdu; bu bölüm nerede kalındığını yazar. Canlı değil, dağıtım yok.

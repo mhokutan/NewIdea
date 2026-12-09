@@ -68,10 +68,27 @@ def colors_in(text):
     return found
 
 
+def hair_shape(text):
+    """The silhouette mark from the hair line (Design Studio sketches 2026-12-09): top bun, side bun, low bun at the
+    neck, bob, moustache or short."""
+    t = text.lower()
+    if "bıyık" in t:
+        return "moustache"
+    if "ense" in t or "düşük topuz" in t:
+        return "lowbun"
+    if "topuz" in t:
+        return "sidebun"
+    if "toplu" in t or "toplan" in t:
+        return "topbun"
+    if "omuz" in t:
+        return "bob"
+    return "short"
+
+
 def look_of(k):
     clothes = colors_in(k.get("clothes", ""))
     acc = (k.get("acc", "") + " " + k.get("type", "")).lower()
-    lk = {"hair": first_hit(k.get("hair", ""), HAIR) or "keep"}
+    lk = {"hair": first_hit(k.get("hair", ""), HAIR) or "keep", "hairShape": hair_shape(k.get("hair", ""))}
     if clothes:
         lk["shirt"] = clothes[0]
     if len(clothes) > 1:

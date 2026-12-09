@@ -1161,8 +1161,10 @@ function look(a) {
   // clothes follow the style note (navy or white, a calm second color).
   const own = PERSONAS[a.id]?.look;
   const ownMain = Number.isInteger(own?.shirt) ? own.shirt : null;
-  const light = ownMain !== null ? [0, 11, 12].includes(ownMain) : (h >>> 3) % 3 === 0;
-  const shirt = light ? WHITE_COL : NAVY;
+  const light = ownMain !== null ? [11, 12].includes(ownMain) : (h >>> 3) % 3 === 0;
+  // The persona's own main garment color when it is not navy (blue counts as navy) and not yellow (yellow stays the
+  // one small accent); otherwise navy or white.
+  const shirt = ownMain !== null && ![2, 5, 10, 11, 12].includes(ownMain) ? ownMain : light ? WHITE_COL : NAVY;
   const sec = Number.isInteger(own?.second) ? own.second : null;
   const second = sec !== null && CALM.has(sec) ? sec : light ? NAVY : WHITE_COL;
   const role = a.id + " " + a.role;
@@ -1172,7 +1174,8 @@ function look(a) {
   else if (/ui|tasar|design/i.test(role)) acc = "tablet";
   else acc = [null, "glasses", "headphones", null, "hat", "glasses"][(h >>> 12) % 6];
   if (a.id === "ceo" && !acc) acc = "glasses";
-  return { h, skin: [5, 6, 7][h % 3], shirt, second, hair: own?.hair || ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6], acc };
+  const hairShape = own?.hairShape || ["short", "topbun", "sidebun", "lowbun", "bob", "short"][(h >>> 21) % 6];
+  return { h, skin: [5, 6, 7][h % 3], shirt, second, hair: own?.hair || ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6], acc, hairShape };
 }
 function recolor(body, L) {
   body.traverse((m) => {
@@ -1234,6 +1237,7 @@ function rigOf(name, body) {
   };
   return (RIG[name] = { head: hb, handR: handOf(armR), handL: armL ? handOf(armL) : null });
 }
+const HAIR_HEX = { keep: 0x2a1d17, brown: 0x5b3a24, blonde: 0xd9b26a, ginger: 0xa4532d, gray: 0xa1a1aa };
 const ACC = { glass: std(0x111111, { roughness: 0.3 }), phone: std(0x111111), cup: std(0xffffff), pin: new THREE.MeshBasicMaterial({ color: 0xffd60a }) };
 function accessories(body, name, L) {
   const rig = rigOf(name, body);
@@ -1258,6 +1262,17 @@ function accessories(body, name, L) {
     const brim = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.7, sz.y * 0.04, sz.z * 0.4), col);
     brim.position.set(0, rig.head.max.y - sz.y * 0.2, rig.head.max.z + sz.z * 0.1); add(headBone, brim);
   }
+  // Hair shape: the silhouette mark (Design Studio sketches): top bun, side bun, low bun at the neck, bob, moustache.
+  const hm = std(HAIR_HEX[L.hair] ?? HAIR_HEX.keep, { roughness: 0.9 }), hr = sz.x * 0.19;
+  const ball = (x, y, z, r = hr) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), hm); m.position.set(x, y, z); add(headBone, m); };
+  const slab = (w, h2, d, x, y, z, mat = hm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h2, d), mat); m.position.set(x, y, z); add(headBone, m); };
+  if (L.hairShape === "topbun") ball(0, rig.head.max.y + hr * 0.45, c.z);
+  else if (L.hairShape === "sidebun") ball(sz.x * 0.46, rig.head.max.y - sz.y * 0.12, c.z - sz.z * 0.08);
+  else if (L.hairShape === "lowbun") ball(0, c.y - sz.y * 0.12, rig.head.min.z - hr * 0.35);
+  else if (L.hairShape === "bob") {
+    for (const sx of [-1, 1]) slab(sz.x * 0.12, sz.y * 0.62, sz.z * 0.85, sx * sz.x * 0.53, c.y - sz.y * 0.05, c.z - sz.z * 0.05);
+    slab(sz.x * 1.14, sz.y * 0.62, sz.z * 0.12, 0, c.y - sz.y * 0.05, rig.head.min.z - sz.z * 0.02);
+  } else if (L.hairShape === "moustache") slab(sz.x * 0.34, sz.y * 0.07, sz.z * 0.05, 0, c.y - sz.y * 0.16, rig.head.max.z + sz.z * 0.01, std(L.hair === "gray" ? 0x9ca3af : 0x2a1d17));
   // The one small yellow accent: a pin on the chest.
   const torso = body.getObjectByName("torso");
   if (torso) {
@@ -2365,6 +2380,36 @@ function animate() {
   placeSay();
 }
 
+// Home touches for the walk view: a framed picture by every room door on the hall side, plants at the hall ends and
+// in the foyer. Pictures sit high on the wall, so they show only with the full walls.
+const artCache = new Map();
+function artMat(color) {
+  if (!artCache.has(color)) {
+    const tex = canvasTex(128, 96, (ctx) => {
+      ctx.fillStyle = "#f8f5ef"; ctx.fillRect(0, 0, 128, 96);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(46, 52, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0b1b3a"; ctx.fillRect(70, 22, 36, 52);
+      ctx.fillStyle = "#ffd60a"; ctx.fillRect(70, 66, 36, 8);
+    });
+    artCache.set(color, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  }
+  return artCache.get(color);
+}
+function homeTouches(g) {
+  for (const r of ROOMS) {
+    const x = doorX(r) + 1.7;
+    if (x > r.x + r.w - 0.9) continue;
+    const out = r.door === "s" ? WALL_T / 2 + 0.03 : -(WALL_T / 2 + 0.03);
+    const pic = new THREE.Group();
+    const frameM = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.04), MAT.dark); pic.add(frameM);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), artMat(r.color)); art.position.z = 0.025; pic.add(art);
+    pic.position.set(x, 1.65, doorZ(r) + out); pic.rotation.y = r.door === "s" ? 0 : Math.PI;
+    LAYERS.walk.add(pic);
+  }
+  for (const h of plan.halls) sprop(g, "houseplant_6", { h: 1.2 }, 0.55, (h.z0 + h.z1) / 2);
+  sprop(g, "houseplant_3", { h: 1.2 }, RX + FOYER / 2, 0.6);
+}
+
 // Static house (floors, walls, rooms, garden). Built again when the room plan changes.
 let officeGroup = null, sunLight = null, roomPick = null;
 function buildOffice() {
@@ -2381,6 +2426,7 @@ function buildOffice() {
   villaOutside(office);
   for (const r of ROOMS) buildRoom(office, r);
   deskKits(office);
+  homeTouches(office);
   buildNav();
   // Invisible room floors: a tap on a room moves the camera into it.
   roomPick = new THREE.Group();

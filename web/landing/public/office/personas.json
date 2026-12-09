@@ -24,6 +24,7 @@
    "desk": "büyük bir takvim, dört uygulamanın küçük maketleri, bir bardak su",
    "look": {
     "hair": "keep",
+    "hairShape": "topbun",
     "shirt": 5,
     "second": 12,
     "glasses": true,
@@ -86,6 +87,7 @@
    "desk": "sulanmayı bekleyen gerçek bir kalp yapraklı çiçek, iki telefon, kareli defter, renkli yapışkan notlar",
    "look": {
     "hair": "ginger",
+    "hairShape": "short",
     "shirt": 4,
     "second": 0,
     "glasses": false,
@@ -137,6 +139,7 @@
    "desk": "saksıda kalp yapraklı filiz, cetvel, kırmızı ve pembe iki mürekkep şişesi, 320 piksellik eski bir telefon",
    "look": {
     "hair": "keep",
+    "hairShape": "sidebun",
     "shirt": 0,
     "second": 4,
     "glasses": false,
@@ -228,6 +231,7 @@
    "desk": "üç ekranlı kontrol panosu, küçük oyuncak tır, üzerinde 'kapı' yazan kırmızı düğme, çay bardağı",
    "look": {
     "hair": "gray",
+    "hairShape": "moustache",
     "shirt": 5,
     "second": 2,
     "glasses": false,
@@ -379,6 +383,7 @@
    "desk": "iki ekran, Mac mini kablosu, kahve",
    "look": {
     "hair": "brown",
+    "hairShape": "short",
     "shirt": 5,
     "second": 12,
     "glasses": false,
@@ -520,6 +525,7 @@
    "desk": "iki ekran, bir bardak çay, duvarda sarı post-it notlar",
    "look": {
     "hair": "keep",
+    "hairShape": "bob",
     "shirt": 2,
     "glasses": false,
     "headphones": true,
@@ -560,6 +566,7 @@
    "desk": "karakter sayacı, sekiz dilde yapışkan notlar, iki mağazanın ekran görüntüleri yan yana asılı bir pano, soğumuş bir bardak çay",
    "look": {
     "hair": "keep",
+    "hairShape": "sidebun",
     "shirt": 5,
     "second": 12,
     "glasses": false,
@@ -611,6 +618,7 @@
    "desk": "küçük bir tanker maketi, sekiz dilde \"yol açık olsun\" yazan kartlar, soğumuş çay, simülasyon çıktısı",
    "look": {
     "hair": "keep",
+    "hairShape": "topbun",
     "shirt": 5,
     "second": 1,
     "glasses": false,
@@ -632,6 +640,7 @@
    "desk": "kum saati, 320 piksel genişliğinde eski bir telefon, üstü çizili tahmin listesi",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 5,
     "second": 9,
     "glasses": false,
@@ -653,6 +662,7 @@
    "desk": "altı bölgenin iğneli haritası, eski bir kur tahtası, küçük ekranlı bir telefon maketi, \"önce ölç\" yazan kupa",
    "look": {
     "hair": "keep",
+    "hairShape": "lowbun",
     "shirt": 5,
     "second": 6,
     "glasses": false,
@@ -674,6 +684,7 @@
    "desk": "pirinç bir el terazisi, kareli defter, iki ekran (biri hep test çıktısı), \"önce tart, sonra yaz\" yazılı küçük bir kart",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 5,
     "second": 9,
     "glasses": false,
@@ -695,6 +706,7 @@
    "desk": "iki kefeli küçük bir terazi, kilometre sayacı sökülmüş eski bir gösterge, üstünde \"önce test\" yazan kupa",
    "look": {
     "hair": "keep",
+    "hairShape": "lowbun",
     "shirt": 5,
     "second": 0,
     "glasses": false,
@@ -726,6 +738,7 @@
    "desk": "küçük bir kargo uçağı maketi, hat haritası, üstünde 'yüzde 85' yazan sarı not, terazi, soğumuş çay",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 3,
     "second": 9,
     "glasses": false,
@@ -747,6 +760,7 @@
    "desk": "duvarda hat haritası, renkli raptiyeler, bir cetvel, soğumuş çay, üstü çizilmiş eski takvimler",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 5,
     "second": 0,
     "glasses": true,
@@ -768,6 +782,7 @@
    "desk": "ortasından katlanan karton telefon maketi, küçük bir kum saati, üstünde tır resmi olan bardak altlığı, 'önce Mac'te derle' yazılı not",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 11,
     "second": 5,
     "glasses": false,
@@ -789,6 +804,7 @@
    "desk": "minik bir Paket Deposu maketi, üç renkli yapışkan notlar, çatlak ama sevilen bir kupa",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 2,
     "second": 3,
     "glasses": false,
@@ -810,6 +826,7 @@
    "desk": "kalın kağıt defter, küçük kum saati, saksıda kaktüs, Dropolis elması biçiminde kağıt ağırlığı",
    "look": {
     "hair": "keep",
+    "hairShape": "bob",
     "shirt": 5,
     "second": 12,
     "glasses": false,
@@ -831,6 +848,7 @@
    "desk": "tahta çubuklardan küçük bir köprü maketi, ortasından katlanan karton telefon, Rovi çıkartmalı defter, 'önce özet, sonra eylem' yazılı not",
    "look": {
     "hair": "ginger",
+    "hairShape": "short",
     "shirt": 6,
     "second": 0,
     "glasses": false,
@@ -852,6 +870,7 @@
    "desk": "minik sarı forklift maketi, tahta palet bardak altlığı, renk paleti kartları, üstünde üçgen sayıları yazan yapışkan notlar",
    "look": {
     "hair": "keep",
+    "hairShape": "bob",
     "shirt": 2,
     "second": 9,
     "glasses": false,
@@ -873,6 +892,7 @@
    "desk": "bir cetvel, 320 piksel genişliğinde eski bir küçük telefon, yarım bardak çay, ufuk çizgisi çizili bir kart",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 0,
     "second": 5,
     "glasses": true,
@@ -904,6 +924,7 @@
    "desk": "iki telefon maketi (biri küçük ekran), renk kartelası, yarısı çizilmiş bir zincir eskizi, soğumuş çay",
    "look": {
     "hair": "keep",
+    "hairShape": "short",
     "shirt": 5,
     "second": 0,
     "glasses": false,
@@ -925,6 +946,7 @@
    "desk": "bir fincan çay, 3-6-9 yazılı küçük defter, minik bir ufuk çizimi",
    "look": {
     "hair": "keep",
+    "hairShape": "lowbun",
     "shirt": 0,
     "second": 5,
     "glasses": true,
