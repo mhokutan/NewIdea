@@ -198,7 +198,7 @@ export async function fileSize(uri: string): Promise<number | null> {
 
 // Random id for guest view counting. Not linked to the person, reset by reinstalling.
 let cachedDevice: string | null = null;
-export async function deviceId() {
+async function deviceId() {
   if (cachedDevice) return cachedDevice;
   if (Platform.OS === 'web') return (cachedDevice = Crypto.randomUUID());
   let id = await SecureStore.getItemAsync('pv_device');

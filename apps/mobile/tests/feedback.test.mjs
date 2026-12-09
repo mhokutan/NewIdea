@@ -53,7 +53,7 @@ test("6 languages, every key, no dashes, French marks never start a line", () =>
     assert.deepEqual(Object.keys(d).sort(), [...keys].sort(), l);
     for (const [k, v] of Object.entries(d)) {
       assert.ok(v && v.trim() === v, `${l}.${k} empty or padded`);
-      assert.ok(!/[–—]/.test(v), `${l}.${k} has a dash`);
+      assert.ok(!/[\u2013\u2014]/.test(v), `${l}.${k} has a dash`);
       if (k.startsWith("fb_err_daily")) assert.match(v, /\{n\}/, `${l}.${k}`);
       if (k === "fb_err_too_long") assert.match(v, /\{max\}/, `${l}.${k}`);
     }

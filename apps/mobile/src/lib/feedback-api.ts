@@ -1,12 +1,16 @@
 // Geri bildirim (in-app feedback): calls to the API and the small diagnostics that go with a message.
-// Signed in people are known by their session; guests by the random install id (the API keeps only a salted hash).
+// Signed in people are known by their session; guests by a random feedback id made for this only. It is kept on the
+// phone (SecureStore; localStorage on web) and sent only to the feedback routes, in a body or a header, never in a URL,
+// so it cannot be matched with the view counting id. The API keeps only a salted hash.
 import * as Application from 'expo-application';
+import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
-import { ApiError, call, deviceId } from './api';
+import { ApiError, call } from './api';
 import type { Diag, FbCategory, FbItem } from './feedback-text';
 import { lang } from './i18n';
+import { getLocal, setLocal } from './store';
 
 /** App version, platform and OS version, device model and language. Nothing that names the person. */
 export function diagnostics(): Diag {
@@ -21,11 +25,23 @@ export function diagnostics(): Diag {
   };
 }
 
+const FEEDBACK_ID = 'pv_feedback_id';
+// One promise per app run, so the Profile row and the screen asking at the same time never make two ids.
+let idOnce: Promise<string> | null = null;
+function feedbackId(): Promise<string> {
+  idOnce ||= (async () => {
+    let id = await getLocal(FEEDBACK_ID);
+    if (!id || !/^[a-f0-9-]{36}$/i.test(id)) { id = Crypto.randomUUID(); await setLocal(FEEDBACK_ID, id); }
+    return id;
+  })();
+  return idOnce;
+}
+
 export const feedbackApi = {
   send: async (category: FbCategory, text: string) =>
-    call<{ ok: true; item: FbItem }>('/v1/feedback', { method: 'POST', body: JSON.stringify({ category, text, deviceId: await deviceId(), ...diagnostics() }) }),
-  mine: async () => call<{ items: FbItem[]; unseen: number }>(`/v1/feedback/mine?device=${encodeURIComponent(await deviceId())}`),
-  seen: async (id: string) => call<{ ok: true }>(`/v1/feedback/${encodeURIComponent(id)}/seen`, { method: 'POST', body: JSON.stringify({ deviceId: await deviceId() }) }),
+    call<{ ok: true; item: FbItem }>('/v1/feedback', { method: 'POST', body: JSON.stringify({ category, text, deviceId: await feedbackId(), ...diagnostics() }) }),
+  mine: async () => call<{ items: FbItem[]; unseen: number }>('/v1/feedback/mine', { headers: { 'X-Feedback-Device': await feedbackId() } }),
+  seen: async (id: string) => call<{ ok: true }>(`/v1/feedback/${encodeURIComponent(id)}/seen`, { method: 'POST', body: JSON.stringify({ deviceId: await feedbackId() }) }),
 };
 
 /** HTTP status of a failed call, or null when the request never got an answer (offline). */

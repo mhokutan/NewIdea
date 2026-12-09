@@ -1,17 +1,22 @@
 // Geri bildirim (in-app feedback), 2026-12-09, following the Hauling Empire pattern. Docs: docs/geri-bildirim.md.
 // Table `feedback` (migration 0041). Everyone can send from the Profile tab: signed in people by profile, guests by a
-// salted hash of the app install id (the raw id is never stored). No email, no name, no IP is ever stored.
+// salted hash of a random id the app makes only for feedback (kept on the phone, never sent anywhere else, never
+// stored raw). No email, no name, no IP is ever stored.
 //
 // Routes:
 //   POST /v1/feedback              send one (category, text, small diagnostics)
-//   GET  /v1/feedback/mine         own items with replies (guests pass ?device=<install id>)
+//   GET  /v1/feedback/mine         own items with replies (guests send the X-Feedback-Device header, never a URL part)
 //   POST /v1/feedback/:id/seen     the reply was read in the app
 //   GET  /v1/admin/feedback        admin list (status, category, page), X-Admin-Token
 //   POST /v1/admin/feedback/:id/reply    admin answer (sets status answered)
 //   POST /v1/admin/feedback/:id/status   admin status (new, read, answered, closed)
-// Limits: 5 per rolling 24 hours per profile or device, 1 per 30 seconds, guests together at most GUEST_DAILY_CAP a
-// day, text 1 to 2000 characters, no links-only text, at most MAX_LINKS links. New feedback writes one short line to
-// office-db office_messages (category, version, platform; never the text), at most OFFICE_PER_HOUR an hour.
+// Limits: 5 per rolling 24 hours per profile or device, 1 per 30 seconds, guests at most GUEST_IP_PER_DAY a UTC day per
+// network (table feedback_limits keyed by a daily salted hash of the IP, never the IP; rows go after 2 days) and
+// together at most GUEST_DAILY_CAP a day, text 1 to 2000 characters, no links-only text, at most MAX_LINKS links.
+// The profile, device, gap and cap checks run inside the insert itself, so parallel requests cannot slip past them.
+// With FEEDBACK_OFFICE_ALERT = "1" (Worker var, founder's yes needed: office-db is otherwise written only by the CEO
+// session) new feedback writes one short line to office-db office_messages (category, version, platform; never the
+// text), at most OFFICE_PER_HOUR an hour.
 
 export const CATEGORIES = ["idea", "bug", "question", "complaint"];
 export const STATUSES = ["new", "read", "answered", "closed"];
@@ -19,6 +24,7 @@ export const TEXT_MAX = 2000;
 export const PER_DAY = 5;
 export const GAP_SECONDS = 30;
 export const GUEST_DAILY_CAP = 500;
+export const GUEST_IP_PER_DAY = 10;
 export const MAX_LINKS = 3;
 export const OFFICE_PER_HOUR = 10;
 export const KEEP_DAYS = 730; // older items are removed by the daily job (two years, like Hauling Empire screenshots)
@@ -33,12 +39,16 @@ const ID_RE = /^[a-f0-9-]{36}$/;
 const LINK_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|app|gg|ly|co|me|xyz|ru|cn|info|biz|link|site|online|shop|top)\b\S*/gi;
 const iso = (ms) => new Date(ms).toISOString();
 
-// Salted hash of the install id. Own prefix, so it never matches the chain race hash of the same phone.
+// Salted hash of the feedback id. Without a secret salt there is no hash (a plain SHA-256 could be recomputed).
+const saltOf = (env) => env.FEEDBACK_DEVICE_SALT || env.BETTER_AUTH_SECRET || "";
+const sha = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
 export async function feedbackDeviceHash(env, id) {
-  if (typeof id !== "string" || !DEVICE_RE.test(id)) return null;
-  const salt = env.CHAIN_DEVICE_SALT || env.BETTER_AUTH_SECRET || "";
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`feedback:${salt}:${id.toLowerCase()}`));
-  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+  if (typeof id !== "string" || !DEVICE_RE.test(id) || !saltOf(env)) return null;
+  return sha(`feedback:${saltOf(env)}:${id.toLowerCase()}`);
+}
+// Network key for the guest limit: changes every UTC day, so it cannot follow anyone across days.
+async function ipKey(env, ip, day) {
+  return ip && saltOf(env) ? sha(`feedback-ip:${saltOf(env)}:${day}:${ip}`) : null;
 }
 
 // Text as the person wrote it, minus control characters and long runs of empty lines.
@@ -80,21 +90,38 @@ const itemOut = (r) => ({
   reply: r.reply || null, repliedAt: r.replied_at || null, replySeen: !!r.reply_seen_at,
 });
 
-// Removes every item of a profile (DELETE /v1/me). The 30 day hard delete also removes them (on delete cascade).
+// Removes every item of a profile (DELETE /v1/me, and the 30 day hard delete before the user row goes), plus the guest
+// items sent from the same phone (same device hash), which are provably the same person's.
+const missingTable = (e) => /no such table/i.test(String(e?.message || e));
 export async function deleteFeedbackOf(db, profileId) {
   if (!profileId) return;
-  try { await db.prepare("delete from feedback where profile_id = ?").bind(profileId).run(); } catch { /* table not there yet */ }
+  try {
+    await db.batch([
+      db.prepare("delete from feedback where profile_id is null and device_hash in (select device_hash from feedback where profile_id = ? and device_hash is not null)").bind(profileId),
+      db.prepare("delete from feedback where profile_id = ?").bind(profileId),
+    ]);
+  } catch (e) { if (!missingTable(e)) console.error("feedback_delete_failed", e?.message); }
 }
-// Daily job: items older than KEEP_DAYS go away.
+export async function deleteFeedbackOfUser(db, userId) {
+  const p = await db.prepare("select id from profiles where owner_user_id = ?").bind(userId).first().catch(() => null);
+  if (p?.id) await deleteFeedbackOf(db, p.id);
+}
+// Daily job: items older than KEEP_DAYS and network counts older than 2 days go away.
 export async function cleanOldFeedback(db) {
-  try { await db.prepare("delete from feedback where created_at < ?").bind(iso(Date.now() - KEEP_DAYS * 864e5)).run(); } catch { /* table not there yet */ }
+  try {
+    await db.batch([
+      db.prepare("delete from feedback where created_at < ?").bind(iso(Date.now() - KEEP_DAYS * 864e5)),
+      db.prepare("delete from feedback_limits where day < ?").bind(iso(Date.now() - 2 * 864e5).slice(0, 10)),
+    ]);
+  } catch (e) { if (!missingTable(e)) console.error("feedback_clean_failed", e?.message); }
 }
 
 export function mountFeedback(app, { viewer, fail, adminOk }) {
-  // Who is asking: an active profile, else the device (guests, and accounts that are not set up or not active).
+  // Who is asking: the profile (whatever its status, so account deletion finds it), else the device (guests, and
+  // accounts that have not finished sign up; the app hides the row during sign up).
   async function who(c, deviceId) {
     const v = await viewer(c);
-    const profileId = v?.profile?.status === "active" ? v.profile.id : null;
+    const profileId = v?.profile?.id || null;
     const dh = await feedbackDeviceHash(c.env, deviceId);
     return { profileId, dh };
   }
@@ -115,24 +142,37 @@ export function mountFeedback(app, { viewer, fail, adminOk }) {
     const { profileId, dh } = await who(c, b.deviceId);
     if (!profileId && !dh) return fail(c, 400, "bad_device", "Missing device id.");
     const now = Date.now();
-    // Limits count the profile and the phone together, so a second account on one phone shares them.
-    const keySql = profileId && dh ? "(profile_id = ?1 or device_hash = ?2)" : profileId ? "profile_id = ?1" : "device_hash = ?2";
-    const lim = await db.prepare(`select count(*) as n, max(created_at) as last from feedback where ${keySql} and created_at >= ?3`)
-      .bind(profileId, dh, iso(now - 864e5)).first();
-    if (lim?.last && Date.parse(lim.last) > now - GAP_SECONDS * 1000) {
-      return c.json({ error: { code: "too_fast", message: "Wait a moment before sending again.", retryAfter: GAP_SECONDS } }, 429);
-    }
-    if ((lim?.n || 0) >= PER_DAY) return c.json({ error: { code: "daily_limit", message: `At most ${PER_DAY} messages a day.`, limit: PER_DAY } }, 429);
+    // Guests: at most GUEST_IP_PER_DAY a day per network, counted atomically (a daily salted hash, never the IP).
     if (!profileId) {
-      const g = await db.prepare("select count(*) as n from feedback where profile_id is null and created_at >= ?").bind(iso(now - 864e5)).first();
-      if ((g?.n || 0) >= GUEST_DAILY_CAP) return c.json({ error: { code: "busy", message: "Too many messages right now. Sign in or try again tomorrow." } }, 429);
+      const day = iso(now).slice(0, 10);
+      const key = await ipKey(c.env, c.req.header("CF-Connecting-IP"), day);
+      if (key) {
+        const r = await db.prepare("insert into feedback_limits (key, day, n) values (?, ?, 1) on conflict (key, day) do update set n = n + 1 where n < ?")
+          .bind(key, day, GUEST_IP_PER_DAY).run();
+        if (!r.meta.changes) return c.json({ error: { code: "busy", message: "Too many messages from this network today. Sign in or try again tomorrow." } }, 429);
+      }
     }
     const diag = cleanDiag(b);
     const id = crypto.randomUUID();
-    await db.prepare(`insert into feedback (id, profile_id, device_hash, category, text, app_version, platform, os_version, device_model, lang, created_at)
-      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, profileId, dh, b.category, text, diag.app_version, diag.platform, diag.os_version, diag.device_model, diag.lang, iso(now)).run();
+    // One statement: the row goes in only if the limits allow it, so parallel requests cannot all pass the checks.
+    // Limits count the profile and the phone together, so a second account on one phone shares them.
+    const KEY = "(profile_id = ?2 or device_hash = ?3)";
+    const ins = await db.prepare(`insert into feedback (id, profile_id, device_hash, category, text, app_version, platform, os_version, device_model, lang, created_at)
+      select ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+      where (select count(*) from feedback where ${KEY} and created_at >= ?12) < ?13
+        and not exists (select 1 from feedback where ${KEY} and created_at > ?14)
+        and (?2 is not null or (select count(*) from feedback where profile_id is null and created_at >= ?12) < ?15)`)
+      .bind(id, profileId, dh, b.category, text, diag.app_version, diag.platform, diag.os_version, diag.device_model, diag.lang, iso(now),
+        iso(now - 864e5), PER_DAY, iso(now - GAP_SECONDS * 1000), GUEST_DAILY_CAP).run();
+    if (!ins.meta.changes) {
+      const lim = await db.prepare(`select count(*) as n, max(created_at) as last from feedback where (profile_id = ?1 or device_hash = ?2) and created_at >= ?3`)
+        .bind(profileId, dh, iso(now - 864e5)).first();
+      if (lim?.last && Date.parse(lim.last) > now - GAP_SECONDS * 1000) return c.json({ error: { code: "too_fast", message: "Wait a moment before sending again.", retryAfter: GAP_SECONDS } }, 429);
+      if ((lim?.n || 0) >= PER_DAY) return c.json({ error: { code: "daily_limit", message: `At most ${PER_DAY} messages a day.`, limit: PER_DAY } }, 429);
+      return c.json({ error: { code: "busy", message: "Too many messages right now. Sign in or try again tomorrow." } }, 429);
+    }
     // Team alert: one short line in the office meeting room (office-db, table office_messages). Never the text.
-    if (c.env.OFFICE_DB) {
+    if (c.env.OFFICE_DB && c.env.FEEDBACK_OFFICE_ALERT === "1") {
       try {
         const hour = await db.prepare("select count(*) as n from feedback where created_at >= ?").bind(iso(now - 36e5)).first();
         if ((hour?.n || 0) <= OFFICE_PER_HOUR) {
@@ -147,7 +187,7 @@ export function mountFeedback(app, { viewer, fail, adminOk }) {
   app.get("/v1/feedback/mine", async (c) => {
     const db = c.env.DB;
     if (!(await ready(db))) return c.json({ items: [], unseen: 0 });
-    const { profileId, dh } = await who(c, c.req.query("device"));
+    const { profileId, dh } = await who(c, c.req.header("X-Feedback-Device"));
     if (!profileId && !dh) return fail(c, 400, "bad_device", "Missing device id.");
     // Signed in: the account's items only. Guest: this phone's guest items only (never an account's).
     const { results } = profileId

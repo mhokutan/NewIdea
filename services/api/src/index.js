@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
-import { mountFeedback, deleteFeedbackOf, cleanOldFeedback } from "./feedback.js";
+import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
 
@@ -37,7 +37,7 @@ app.use("*", cors({
   // Local development (DEV_LOG_OTP=1 in .dev.vars) also allows localhost so the app's web build can be tested.
   origin: (o, c) => (o === "https://promovote.com" || (c.env.DEV_LOG_OTP === "1" && /^http:\/\/localhost:\d+$/.test(o || "")) ? o : null),
   credentials: true,
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Feedback-Device"],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 }));
 
@@ -1885,6 +1885,7 @@ async function daily(env) {
   ).bind(cutoff).all();
   for (const r of results) {
     const req = await db.prepare("select min(created_at) as at from data_requests where user_id = ? and kind = 'delete_account'").bind(r.user_id).first();
+    await deleteFeedbackOfUser(db, r.user_id); // with the guest items from the same phone (the cascade only takes the account's)
     await db.batch([
       db.prepare("insert into deletion_log (user_id, requested_at, completed_at) values (?, ?, ?)").bind(r.user_id, req?.at || null, now()),
       db.prepare('delete from "user" where id = ?').bind(r.user_id),

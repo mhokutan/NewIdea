@@ -35,7 +35,7 @@ function world({ migrate = true, office = true } = {}) {
     q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-${id}', '${later}', 'tok-${id}', '${later}', '${later}', '${id}')`);
     q(`insert into profiles (id, owner_user_id, type, handle, display_name, status) values ('p-${id}', '${id}', 'scout', '${id}', '${id}', '${status}')`);
   };
-  const env = { DB, OFFICE_DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test", ADMIN_API_TOKEN: "admin-token-123" };
+  const env = { DB, OFFICE_DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test", ADMIN_API_TOKEN: "admin-token-123", FEEDBACK_OFFICE_ALERT: "1" };
   const call = async (who, method, path, body, extra = {}) => {
     const headers = { "content-type": "application/json", ...extra };
     if (who) headers.cookie = await cookieFor("tok-" + who);
@@ -69,6 +69,7 @@ test("pure helpers: text, links, diagnostics, office line", async () => {
   assert.match(h, /^[a-f0-9]{64}$/);
   assert.notEqual(h, DEV_A);
   assert.equal(await feedbackDeviceHash({}, "not a device"), null);
+  assert.equal(await feedbackDeviceHash({}, DEV_A), null, "no secret salt, no hash");
 });
 
 test("signed in: send, read own with reply, mark seen; office gets one line without the text", async () => {
@@ -117,10 +118,10 @@ test("guest by device: own items only, never someone else's, never an account's"
   w.age();
   assert.equal((await send(w, "ann", { deviceId: DEV_A, text: "Signed in now, same phone." })).status, 201);
   assert.equal((await send(w, null, { deviceId: DEV_B, text: "Another phone." })).status, 201);
-  const a = await w.call(null, "GET", `/v1/feedback/mine?device=${DEV_A}`);
+  const a = await w.call(null, "GET", "/v1/feedback/mine", null, { "X-Feedback-Device": DEV_A });
   assert.equal(a.body.items.length, 1, "the account's item does not show to a guest on the same phone");
   assert.equal(a.body.items[0].text, "The drop did not load on Monday.");
-  const b = await w.call(null, "GET", `/v1/feedback/mine?device=${DEV_B}`);
+  const b = await w.call(null, "GET", "/v1/feedback/mine", null, { "X-Feedback-Device": DEV_B });
   assert.deepEqual(b.body.items.map((x) => x.text), ["Another phone."]);
   assert.equal((await w.call(null, "GET", "/v1/feedback/mine")).status, 400);
   // Seen only by the owner device.
@@ -229,7 +230,61 @@ test("before the migration: sending answers 503, reading answers empty, nothing 
   const w = world({ migrate: false });
   w.person("ann");
   assert.equal((await send(w, null, { deviceId: DEV_A })).status, 503);
-  assert.deepEqual((await w.call(null, "GET", `/v1/feedback/mine?device=${DEV_A}`)).body, { items: [], unseen: 0 });
+  assert.deepEqual((await w.call(null, "GET", "/v1/feedback/mine", null, { "X-Feedback-Device": DEV_A })).body, { items: [], unseen: 0 });
   assert.equal((await w.admin("GET", "/v1/admin/feedback")).body.ready, false);
   assert.equal((await w.call("ann", "DELETE", "/v1/me")).status, 200, "account deletion still works");
+});
+
+test("parallel sends cannot get past the limits (checks run inside the insert)", async () => {
+  const w = world();
+  w.person("ann");
+  const rs = await Promise.all(Array.from({ length: 20 }, () => send(w, "ann", { deviceId: DEV_A })));
+  assert.equal(rs.filter((r) => r.status === 201).length, 1, "one passes, the 30 second gap stops the rest");
+  assert.equal(w.rows("select count(*) n from feedback")[0].n, 1);
+});
+
+test("guests: at most 10 a day per network, the IP itself is never stored, old counts are cleaned", async () => {
+  const w = world();
+  const ip = { "CF-Connecting-IP": "203.0.113.7" };
+  for (let i = 0; i < 10; i++) assert.equal((await w.call(null, "POST", "/v1/feedback", { category: "idea", text: "Hello there", deviceId: (i + 16).toString(16).repeat(16) }, ip)).status, 201, `guest ${i}`);
+  const r = await w.call(null, "POST", "/v1/feedback", { category: "idea", text: "Hello there", deviceId: "ab".repeat(16) }, ip);
+  assert.equal(r.status, 429);
+  assert.equal(r.body.error.code, "busy");
+  assert.equal((await w.call(null, "POST", "/v1/feedback", { category: "idea", text: "Hello there", deviceId: "ab".repeat(16) }, { "CF-Connecting-IP": "198.51.100.9" })).status, 201, "another network is fine");
+  const lim = w.rows("select * from feedback_limits");
+  assert.equal(lim.length, 2);
+  assert.ok(!JSON.stringify(lim).includes("203.0.113.7") && !JSON.stringify(w.rows("select * from feedback")).includes("203.0.113.7"));
+  w.person("ann");
+  assert.equal((await w.call("ann", "POST", "/v1/feedback", { category: "idea", text: "Signed in", deviceId: DEV_A }, ip)).status, 201, "accounts are not held by the network limit");
+  w.q("update feedback_limits set day = '2020-01-01'");
+  const { cleanOldFeedback } = await import("../src/feedback.js");
+  await cleanOldFeedback(w.DB);
+  assert.equal(w.rows("select count(*) n from feedback_limits")[0].n, 0);
+});
+
+test("account deletion also removes guest items from the same phone; the hard delete does too", async () => {
+  const w = world();
+  w.person("ann"); w.person("bob");
+  assert.equal((await send(w, null, { deviceId: DEV_A, text: "Guest before sign in" })).status, 201);
+  w.age();
+  assert.equal((await send(w, "ann", { deviceId: DEV_A })).status, 201);
+  assert.equal((await send(w, null, { deviceId: DEV_B, text: "Someone else" })).status, 201);
+  assert.equal((await w.call("ann", "DELETE", "/v1/me")).status, 200);
+  assert.deepEqual(w.rows("select text from feedback").map((r) => r.text), ["Someone else"]);
+  // Hard delete path (daily job) for bob, with a guest item from his phone sent after the delete request.
+  const DEV_C = "c0ffee00c0ffee00c0ffee00c0ffee00";
+  assert.equal((await send(w, "bob", { deviceId: DEV_C })).status, 201);
+  w.age();
+  assert.equal((await send(w, null, { deviceId: DEV_C, text: "Bob as a guest" })).status, 201);
+  const { deleteFeedbackOfUser } = await import("../src/feedback.js");
+  await deleteFeedbackOfUser(w.DB, "bob");
+  w.q("delete from user where id = 'bob'");
+  assert.deepEqual(w.rows("select text from feedback").map((r) => r.text), ["Someone else"]);
+});
+
+test("office alert stays off without FEEDBACK_OFFICE_ALERT", async () => {
+  const w = world();
+  delete w.env.FEEDBACK_OFFICE_ALERT;
+  assert.equal((await send(w, null, { deviceId: DEV_A })).status, 201);
+  assert.equal(w.OFFICE_DB.sqlite.prepare("select count(*) n from office_messages").get().n, 0);
 });

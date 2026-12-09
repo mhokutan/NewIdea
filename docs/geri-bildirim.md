@@ -10,14 +10,16 @@ Durum: kod hazır, testler geçiyor. **Canlıda değil.** Göç, API dağıtım�
 3. Mesajla birlikte giden küçük teknik satır kişiye **gönderimden önce gösterilir**: uygulama sürümü, platform ve sistem sürümü, telefon modeli, dil. Örnek: `PromoVote 1.1.0 · iOS 18.2 · iPhone 15 · TR`. Ad, e-posta, rehber, konum, IP gitmez.
 4. "Gönder"e basınca teşekkür ekranı çıkar. İnternet yoksa mesaj ekranda kalır, "bağlanınca gönder" yazar.
 5. Aynı ekranın altında "Mesajların" listesi var: kişinin kendi mesajları ve senin cevapların. Yeni bir cevap gelince Profil'deki satırda küçük bir **nokta** çıkar; ekran açılınca cevap "görüldü" olur.
-6. Yeni mesaj gelince ofisteki Toplantı Odası'na (office-db, `office_messages`) tek satır düşer: `Yeni geri bildirim: hata, PromoVote 1.1.0, iOS`. **Kişinin yazdığı metin ofise gitmez.** Saatte en fazla 10 satır (fazlası sadece admin sayfasında görünür).
+6. Yeni mesaj gelince ofisteki Toplantı Odası'na (office-db, `office_messages`) tek satır düşer: `Yeni geri bildirim: hata, PromoVote 1.1.0, iOS`. **Kişinin yazdığı metin ofise gitmez.** Saatte en fazla 10 satır (fazlası sadece admin sayfasında görünür). **Bu uyarı kapalı gelir:** CLAUDE.md'ye göre office-db'ye sadece CEO oturumu yazar. Açmak için senin evet'in gerekir; sonra API Worker'ına `FEEDBACK_OFFICE_ALERT` = `1` değişkeni eklenir ve CLAUDE.md'deki ofis kuralına bu istisna yazılır. `office_messages` tablosu canlı office-db'de var (8 Aralık); göç kaydı `office-migrations/0006_office_messages.sql` başka dalda (`feat/zincir`).
 
 Uygulama metinleri 6 dilde (en, es, tr, pt, de, fr), kendi dosyasında: `apps/mobile/src/lib/feedback-text.ts`.
 
 ## Sınırlar (kötüye kullanıma karşı)
 
 * Kişi başına (hesap ya da telefon) **günde 5 mesaj**, iki mesaj arası en az **30 saniye**. Aynı telefondaki hesap ve misafir aynı sınırı paylaşır.
-* Misafirlerin toplamı günde en fazla 500 mesaj (biri sahte cihaz kimlikleriyle doldurmaya çalışırsa veritabanı ve ofis dolmasın diye).
+* Misafir için ağ başına (IP) günde en fazla **10 mesaj**. IP saklanmaz: tablo `feedback_limits` içinde günün tarihi ve gizli tuzla karıştırılmış özet tutulur, her gün değişir, 2 günden eski satırlar günlük işte silinir. Böylece tek bir kişi sahte kimliklerle herkesin hakkını bitiremez.
+* Misafirlerin toplamı günde en fazla 500 mesaj (çok sayıda ağdan gelen saldırıya karşı son sınır).
+* Bütün sınır kontrolleri kaydı yazan tek SQL cümlesinin içinde; aynı anda gönderilen istekler sınırı aşamaz.
 * Metin 1 ile 2000 karakter. Sadece linkten oluşan metin ve 3'ten fazla link reddedilir.
 * API'nin genel yazma sınırı da geçerli (IP başına dakikada 60 yazma).
 * Teknik satırda tuhaf bir değer gelirse (ör. sürüm yerine HTML) o alan boş kaydedilir, mesaj reddedilmez.
@@ -25,10 +27,10 @@ Uygulama metinleri 6 dilde (en, es, tr, pt, de, fr), kendi dosyasında: `apps/mo
 ## Ne saklanıyor
 
 Tablo `feedback` (promovote-db, göç `services/api/migrations/0041_feedback.sql`):
-id, profile_id (giriş yapmışsa), device_hash (misafir için; cihaz kimliğinin tuzlu özeti, kimliğin kendisi değil), category, text, app_version, platform, os_version, device_model, lang, status (new, read, answered, closed), reply, replied_at, reply_seen_at, created_at.
+id, profile_id (giriş yapmışsa), device_hash (misafir için; uygulamanın sadece geri bildirim için ürettiği rastgele kimliğin tuzlu özeti, kimliğin kendisi değil; izlenme sayacının cihaz kimliğinden ayrı, URL'de hiç gitmez), category, text, app_version, platform, os_version, device_model, lang, status (new, read, answered, closed), reply, replied_at, reply_seen_at, created_at.
 
 * **E-posta, ad, IP saklanmaz.**
-* Hesap silme isteğinde (`DELETE /v1/me`) kişinin geri bildirimleri **hemen silinir**; 30 günlük kesin silmede de profil silinince satırlar zaten gider (on delete cascade).
+* Hesap silme isteğinde (`DELETE /v1/me`) kişinin geri bildirimleri ve aynı telefondan misafirken gönderdikleri **hemen silinir**; 30 günlük kesin silmede de aynı silme bir kez daha çalışır (profil silinince hesabın satırları zaten gider, on delete cascade).
 * Günlük iş 24 aydan eski tüm geri bildirimleri siler.
 * Admin sayfası kişinin hesabını ya da cihaz özetini göstermez, sadece "Hesaplı" ya da "Misafir" yazar.
 
@@ -48,7 +50,7 @@ Teknik: sayfa aynı kökenden JSON gönderir (`/admin/geri-bildirim/<id>/reply` 
 1. **Göç:** `cd services/api && npx wrangler d1 migrations apply promovote-db --remote` (0041 yeni ve boş bir tablo ekler). Geri alma: `services/api/rollback/0041_feedback.down.sql` (sadece senin evet'inle), sonra `d1_migrations` içindeki 0041 satırı silinir.
 2. **API dağıtımı:** `cd services/api && npx wrangler deploy`. Göçten önce dağıtılırsa da bozulmaz: gönderim "henüz açık değil" der, liste boş döner, hesap silme çalışır.
 3. **Site dağıtımı:** canlı commit'ten worktree, dalı üstüne birleştir, `cd web/landing && npx wrangler deploy` (admin sayfası ve gizlilik sayfası).
-4. **Kontrol:** test telefonundan bir mesaj gönder, admin sayfasında görün, cevap yaz, telefonda nokta ve cevap görünsün; ofiste tek satır çıksın.
+4. **Kontrol:** test telefonundan bir mesaj gönder, admin sayfasında görün, cevap yaz, telefonda nokta ve cevap görünsün; ofis uyarısı açıldıysa ofiste tek satır çıksın.
 5. **Mağaza formları:** aşağıda.
 
 **1.1.0'a girerse:** uygulama kısmı sadece bir build ile mağazaya çıkar. 1.1.0 build'i bu dal birleşmeden alınırsa özellik bir sonraki sürüme kalır; API ve site yine önceden yayına alınabilir (uygulama olmadan kimse göndermez).
