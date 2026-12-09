@@ -1,4 +1,32 @@
-# Ofis villası (ilk sürüm, 2026-12-09)
+# Ofis villası
+
+## İkinci tur (villa 2, 2026-12-09, yarıda durduruldu)
+
+Sahip isteği: "hepsi önerin gibi olsun, villa ikinci turu başlat". CEO 2026-12-09 öncelik değişikliğiyle işi durdurdu; bu bölüm nerede kalındığını yazar. Canlı değil, dağıtım yok.
+
+### Olan
+* **Gerçek ev:** cam ofis ızgarası gitti. Ev dış duvarları, pencereleri, kapı boşlukları olan iç duvarları ve bir giriş kapısı var. Kuş bakışında duvarlar mimar maketi gibi bel hizasında kesik (koyu kapakla), kuzey ve batı dış duvarları tam boy, üstünde çatı saçağı. Gezinti görünümünde bütün duvarlar tam boy.
+* **Odalar:** her birim, en az bir kişisi varsa, evin bir odası (kişisi olmayan birime oda açılmaz; boş "BOŞ ODA" kalktı). Oda kişi sayısına göre büyür (en çok 16 masa). Odalar bir koridorun iki yanında sıralı; büyük ekipte iki koridor ve dört sıra. Doğuda antre: giriş kapısı terasa açılır, GENEL MÜDÜR odası girişin yanında ve antreye de kapısı var. Evin odaları: SALON (kanepeler, TV ve konsol, langırt), MUTFAK (kahve tezgahı, su, buzdolabı, yemek masası, salona kapısı var), TOPLANTI ODASI (uzun masa, sandalyeler, kapının üstünde "Toplantı Odası" tabelası). Salonun cam kapısı terasa ve havuza açılır. Birim renkleri kapı çerçevesinde, halıda ve isim etiketinde.
+* **Yürüme ızgarası:** 25 cm hücreler; duvarlar ve eşyalar dolu, kapı boşlukları boş. Herkes (mola, sohbet, posta, toplantı) A* ile kapılardan geçerek yürür. Test duvar içinde kimse olmadığını kontrol eder.
+* **İçeride gez:** "360° gez" artık göz hizasında perspektif kamera. Sürükle bak, WASD ya da oklar (sol ve sağ ok döner), ekrandaki ok düğmeleri, telefonda çubuk ya da yere dokunup oraya yürü. Duvarlar kamerayı durdurur (duvar boyunca kayar). Kişiye ya da odaya dokununca kamera 0,8 sn yumuşak geçişle oraya gider (kuş bakışında da). "Ev görünümü" kuş bakışına döner. Gezintide etiketler yalnız duvar arkasında değilse görünür.
+* **Toplantı odası:** office_messages toplantısı yeni odaya taşındı. Yazan masanın batı ucunda, okuyan doğu ucunda yüz yüze durur, kapılardan yürüyerek gelirler. Cevaplar (reply_to) aynı toplantıda sırayla. "KARAKTER STİL NOTU" satırı da toplantı açmaz. Şerit kameraya yumuşak geçişle toplantı odasını gösterir.
+* **Karakterler:** herkes lacivert ya da beyaz giyer (atlasın bir sütunu lacivert boyanır), ikinci renk sakin bir ton, sarı yalnız göğüste küçük bir rozet. Kişi başına tek aksesuar (kulaklık, şapka, gözlük, telefon ya da tablet). Her karakterin altında yumuşak tek ton gölge elipsi. Dokununca 0,3 sn kısa tepki (hareket azaltmada yok). Rol sonundaki "(Fable)" de model harfi olarak görünür.
+* **Gece:** New York gecesinde havuz ışığı ve teras lambaları yanar (`?saat=22`).
+* **Zayıf cihaz:** 4 çekirdek ve altı, küçük ekran ya da telefon: gölge yok, daha az ağaç, düşük piksel oranı. `?basit=0` ya da `?basit=1` ile zorlanabilir.
+
+### Önizleme
+`docs/office-screenshots/villa2-genel.png` (kuş bakışı, gerçek veri), `villa2-ic.png` (gezinti, Hauling odası), `villa2-toplanti.png` (PromoVote ve CEO toplantı odasında), `villa2-telefon.png` (390 telefon). Eski `villa-*.png` dosyaları silindi.
+
+### Testler
+`node --test web/landing/tests/office.test.mjs`: 16 test. Yeni "villa 2" testi yerel office tablolarını temizler, yalnız `tests/fixtures/office-real-2026-12-09.json` (canlı 27 oturum ve açık kartlar) verisini yükler; odaları, duvar içinde kimse olmadığını, gezinti ve duvar çarpışmasını, toplantı odasını ve telefonu kontrol eder. Değişen beklenti: 52 kişilik testte "BOŞ ODA" etiketi artık beklenmiyor (bilerek kaldırıldı).
+
+### Eksik ve buradan devam
+* **Sahip geri bildirimi (henüz yapılmadı):** "çok kalabalık, ya yazılar küçülsün ya karakterler büyüsün". Yapılacaklar: karakterleri 1,3 ile 1,5 kat büyüt (`makeActor` içindeki `fit(body, { h: 1.35 })`, masa ve duvara girmediğini kontrol et); isim balonları 10 ile 11 px, adlar yalnız çalışan, bekleyen, takılan ve seçili kişide, boştakiler ve kapalılar yalnız nokta; oda etiketleri daha küçük; telefonda üstteki "Senden beklenen" ve düğmeler daha küçük; etiket kafayı örtmesin; toplantı balonu masaüstünde en çok 220 px, telefonda 160 px, yalnız son iki balon.
+* Ev dokunuşları hazır ama eklenmedi: koridor tabloları ve bitkiler (oturum notlarında `homeTouches`).
+* İki kat yok (tek kat, açık çatı kesiti). İstenirse üst kat yarı saydam ya da kat seçici düğmeyle eklenir.
+* Gerçek sahip cihazında (telefon) akıcılık denenmedi; test ortamı swiftshader.
+
+## İlk tur (2026-12-09)
 
 Sahip isteği (2026-12-08, CEO aracılığıyla): "ofiste 360 derece gezmek istiyorum ve bunu villa gibi bir şey yap".
 Dal: `feat/ofis-villa` (üstünde `feat/zincir` ve Toplantı Odası). Canlı değil; canlıya alma sahibin bu geliştirici oturumuna yazdığı sözle (site ve API dağıtımı).

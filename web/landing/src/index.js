@@ -1245,7 +1245,7 @@ ${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a
 .of-say{position:absolute;transform:translate(-50%,-100%);padding:5px 9px;border-radius:12px;background:#fff;color:#18181b;font:600 11px/1.2 system-ui,sans-serif;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(0,0,0,.25);pointer-events:none;animation:of-pop 2.3s ease-out forwards;z-index:2}
 .of-clock{position:absolute;left:12px;bottom:12px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(24,24,27,.78);color:#fff;font:700 11px/1.2 system-ui,sans-serif;pointer-events:none}
 .of-persona small{display:block;margin-top:3px;color:var(--muted);font-size:12px;line-height:1.35}
-.of-mdl{flex:none;font:800 9px/1 system-ui,sans-serif;padding:2px 4px;border-radius:5px;background:#e4e4e7;color:#27272a}.of-mdl.opus{background:#fef3c7;color:#92400e}.of-mdl.sonnet{background:#dbeafe;color:#1e40af}.of-mdl.haiku{background:#dcfce7;color:#166534}.of-name.mini .of-mdl{display:none}
+.of-mdl{flex:none;font:800 9px/1 system-ui,sans-serif;padding:2px 4px;border-radius:5px;background:#e4e4e7;color:#27272a}.of-mdl.opus{background:#fef3c7;color:#92400e}.of-mdl.sonnet{background:#dbeafe;color:#1e40af}.of-mdl.haiku{background:#dcfce7;color:#166534}.of-mdl.fable{background:#0b1b3a;color:#ffd60a}.of-name.mini .of-mdl{display:none}
 @media (prefers-reduced-motion:reduce){.of-name b{animation:none}}
 .of-panel{position:absolute;top:12px;right:12px;width:min(320px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:14px 16px;border-radius:14px;background:rgba(16,16,20,.95);border:1px solid var(--line);display:none;z-index:3}
 .of-panel.on{display:block}.of-panel h2{font-size:18px;margin:0 44px 8px 0}.of-panel dl{margin:0;display:grid;gap:8px}.of-panel dt{color:var(--muted);font-size:13px}.of-panel dd{margin:0;overflow-wrap:anywhere}
@@ -1264,6 +1264,14 @@ ${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a
 .of-tools{position:absolute;top:10px;left:10px;z-index:4;display:flex;gap:6px;flex-wrap:wrap}
 .of-tool{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.92);color:#18181b;font:700 13px system-ui,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .of-tool:hover,.of-tool:focus-visible{background:#fff;outline:2px solid #ffd60a}.of-tool[hidden]{display:none}
+.of-pad,.of-stick{display:none}
+.of-stage.walking .of-pad{position:absolute;right:14px;bottom:14px;z-index:4;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:6px}
+.of-pad button{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(11,27,58,.78);color:#fff;font:700 15px system-ui,sans-serif;touch-action:none;cursor:pointer}
+.of-pad button:active,.of-pad button:focus-visible{background:#0b1b3a;outline:2px solid #ffd60a}
+.of-pad [data-key=ArrowUp]{grid-column:2;grid-row:1}.of-pad [data-key=ArrowLeft]{grid-column:1;grid-row:2}.of-pad [data-key=ArrowDown]{grid-column:2;grid-row:2}.of-pad [data-key=ArrowRight]{grid-column:3;grid-row:2}
+@media (pointer:coarse),(max-width:599px){.of-stage.walking .of-stick{position:absolute;left:16px;bottom:16px;z-index:4;display:block;width:112px;height:112px;border-radius:50%;background:rgba(11,27,58,.35);border:2px solid rgba(255,255,255,.55);touch-action:none}.of-stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.3)}.of-stage.walking .of-pad{bottom:16px}.of-stage.walking .of-clock{display:none}}
+.of-stage.walking .of-mstrip{bottom:122px}
+.of-dept.of-place{background:rgba(250,250,249,.94);color:#1c1917;border:1px solid rgba(0,0,0,.12)}
 .of-stage.of-max{position:fixed!important;inset:0;z-index:60;height:100dvh!important;min-height:0;border-radius:0;border:0}
 .of-stage:fullscreen{height:100%!important;border-radius:0;border:0}
 body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:none}

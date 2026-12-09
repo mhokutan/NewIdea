@@ -18,6 +18,8 @@ Departments come from the id PREFIX (founder 2026-11-13, 52 person team), so a n
 `store-*` = MAĞAZA VE BÜYÜME; `social-*` = SOSYAL MEDYA; `panel-*` = TEST PANELİ; `ortak-*`, `analyst`,
 `mac-mini-test` = ORTAK BİRİMLER; anything else = DİĞER (the room opens when the first such id arrives). Rooms size
 themselves by member count (one spare desk, at most 9 desks; a tenth member sits in DİĞER). One BOŞ ODA always stays.
+Villa 2 (branch feat/ofis-villa, not live yet): rooms of a house, one per department with at least one person, up to
+16 desks (more go to DİĞER), no BOŞ ODA; the role may end in "(Fable)" too.
 Put the model in brackets at the end of `role`, for example `Hauling QA (Haiku)`: the side panel shows it as a tag,
 bubbles show the name without it. The API returns up to 200 rows.
 

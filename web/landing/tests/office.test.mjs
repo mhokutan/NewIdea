@@ -315,7 +315,9 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
       assert.ok(overflow <= 0, `${name}: no horizontal scroll (${overflow}px)`);
       // Labels: every department, name bubbles for all 9, "!" for the waiting one, "takıldı" for the blocked one.
       const depts = await page.locator(".of-dept").allInnerTexts();
-      for (const d of ["HAULING EMPIRE", "DROPOLIS", "PROMOVOTE", "DOVELET", "ORTAK BİRİMLER", "GENEL MÜDÜR", "SALESFORCE", "DOPAZON", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "TEST PANELİ", "BOŞ ODA"]) assert.ok(depts.includes(d), `${name}: label ${d}`);
+      for (const d of ["HAULING EMPIRE", "DROPOLIS", "PROMOVOTE", "DOVELET", "ORTAK BİRİMLER", "GENEL MÜDÜR", "SALESFORCE", "DOPAZON", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "TEST PANELİ"]) assert.ok(depts.includes(d), `${name}: label ${d}`);
+      // Villa 2 (2026-12-09): no empty spare room any more, a department with nobody gets no room.
+      assert.ok(!depts.includes("BOŞ ODA"), `${name}: no empty room`);
       assert.equal(await page.locator(".of-name").count(), AGENTS.length);
       assert.equal(await page.locator(".of-name b").count(), AGENTS.filter((a) => a[2] === "waiting_owner").length);
       assert.equal(await page.locator(".of-name em").innerText(), "takıldı");
@@ -587,7 +589,7 @@ test("meeting room: sessions write with SQL, the page reads them, the founder wr
   assert.deepEqual(rows, [{ from_id: "owner", kind: "owner", reply_to: "m-seed-0001" }]);
 });
 
-test("villa: meeting room walks and talks, 360 walk, Poleris room; preview screenshots", { timeout: 300000 }, async () => {
+test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 300000 }, async () => {
   sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-villa-0001', 'ceo', 'all', 'info', 'Saat 10:00 durum toplantısı: 1.1.0 build yüklendi.'), ('m-villa-0002', 'hauling-dev', 'ceo', 'blocked', 'Mac mini bağlantısı düştü, tekrar deniyorum. Bağlantı adresi https://example.com/x ve uzun bir metin ki balonda yüz yirmi karakterden sonra kesilsin ve sonunda üç nokta görünsün, tam metin panelde açılsın.'), ('m-villa-0003', 'promovote-dev', 'promovote-dev', 'info', 'KARAKTER: ad=Deniz; beden=f')");
   sql("insert into office_messages (id, from_id, to_id, kind, text, reply_to) values ('m-villa-0004', 'ceo', 'hauling-dev', 'answer', 'Tamam, Mac mini gelince haber ver.', 'm-villa-0002')");
   sql("insert or ignore into office_agents (id, role, status, last_action) values ('poleris-ui', 'Poleris Tasarımcı (Sonnet)', 'working', 'Takvim ekranı')");
@@ -612,7 +614,6 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room; preview scree
       assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: /, "meeting strip");
       assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "KARAKTER lines never start a meeting");
       if (name === "desktop") {
-        await page.screenshot({ path: join(SHOTS, "villa-genel.png") });
         await page.locator("#of-walk").click();
         assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
         const box = await page.locator("#of-stage canvas").boundingBox();
@@ -621,11 +622,8 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room; preview scree
         await page.mouse.wheel(0, -500);
         for (let i = 0; i < 12; i++) await page.keyboard.press("KeyW");
         await page.waitForTimeout(1200);
-        await page.screenshot({ path: join(SHOTS, "villa-oda.png") });
         await page.locator("#of-home").click();
         assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "false");
-      } else {
-        await page.screenshot({ path: join(SHOTS, "villa-toplanti.png") });
       }
       assert.deepEqual(errors, [], name + " page errors");
       await ctx.close();
@@ -645,10 +643,134 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room; preview scree
     await page.locator(".of-mstrip").click();
     await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 60000 });
     await page.waitForTimeout(5500);
-    await page.screenshot({ path: join(SHOTS, "villa-toplanti-masa.png") });
     await page.locator(".of-mb:not([hidden])").first().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.deepEqual(errors, [], "motion page errors");
+    await ctx.close();
+  } finally { await browser.close(); }
+});
+
+// Villa 2 (founder 2026-12-09, "hepsi önerin gibi olsun, villa ikinci turu başlat"): the office is a house with real
+// walls, doors and windows, one room per department that has people, a living room, a kitchen, a meeting room, the
+// terrace and the pool. This test clears the local office tables and loads ONLY the real snapshot of 2026-12-09
+// (tests/fixtures/office-real-2026-12-09.json: the live 27 sessions and the open cards), then checks the rooms, the walk
+// view with wall collision, the meeting room and the phone, and saves the villa2-*.png preview screenshots.
+test("villa 2: real data, rooms by department, walk inside, meeting room, phone; preview screenshots", { timeout: 480000 }, async () => {
+  const fx = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/office-real-2026-12-09.json"), "utf8"));
+  const v = (x) => (x === null || x === undefined ? "null" : typeof x === "number" ? x : q(x));
+  const seed = sql(["delete from office_task_log", "delete from office_tasks", "delete from office_mail", "delete from office_messages", "delete from office_agents",
+    "insert into office_agents (id, role, status) values " + fx.agents.map((a) => `(${q(a.id)}, ${q(a.role)}, ${q(a.status)})`).join(", "),
+    "insert into office_tasks (id, title, project, assignee_id, status, kind, priority, stage, progress) values " + fx.tasks.map((t) => `(${[t.id, t.title, t.project, t.assignee_id, t.status, t.kind, t.priority, t.stage, t.progress].map(v).join(", ")})`).join(", "),
+  ].join(";\n"));
+  assert.equal(seed.status, 0, seed.stdout + seed.stderr);
+  const req = createRequire(import.meta.url);
+  let pw;
+  try { pw = req("playwright"); } catch { pw = req(join(execFileSync("npm", ["root", "-g"]).toString().trim(), "playwright")); }
+  const browser = await pw.chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const open = async (ctx, url) => {
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(e.message));
+    for (let i = 0; i < 10; i++) {
+      await page.goto(WEB + url, { waitUntil: "domcontentloaded" }).catch(() => {});
+      const n = await page.evaluate(() => { try { return (JSON.parse(document.getElementById("of-data").textContent).agents || []).length; } catch { return 0; } }).catch(() => 0);
+      const ok = n === fx.agents.length && await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 }).then(() => true).catch(() => false);
+      if (ok) return page;
+      await page.waitForTimeout(3000);
+    }
+    throw new Error("office page did not load the real data (local stack busy)");
+  };
+  const ds = (page) => page.evaluate(() => ({ ...document.getElementById("of-stage").dataset }));
+  try {
+    await new Promise((r) => setTimeout(r, 4000));
+    // 1) Bird's eye view of the whole house (desktop, still, full look).
+    let ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce", httpCredentials: { username: "admin", password: PASS } });
+    let page = await open(ctx, "/admin/office/full?saat=13&basit=0");
+    await page.waitForTimeout(2500);
+    let d = await ds(page);
+    // One room per department with people, plus the CEO room and the rooms of the home; no empty department rooms.
+    const want = ["hauling", "dropolis", "dovelet", "poleris", "promovote", "store", "social", "ortak", "ceo", "salon", "mutfak", "toplanti"];
+    assert.deepEqual(d.rooms.split(",").sort(), [...want].sort(), "rooms of the house");
+    const labels = await page.locator(".of-dept:not(.of-place)").allInnerTexts();
+    for (const n of ["HAULING EMPIRE", "DROPOLIS", "DOVELET", "POLERIS", "PROMOVOTE", "MAĞAZA VE BÜYÜME", "SOSYAL MEDYA", "ORTAK BİRİMLER", "GENEL MÜDÜR"]) assert.ok(labels.includes(n), `label ${n}`);
+    for (const n of ["SALESFORCE", "DOPAZON", "TEST PANELİ", "BOŞ ODA", "DİĞER"]) assert.ok(!labels.includes(n), `no room for ${n}`);
+    assert.deepEqual((await page.locator(".of-dept.of-place").allInnerTexts()).sort(), ["MUTFAK", "SALON", "TOPLANTI ODASI"]);
+    assert.equal(d.badSpots, "0", "nobody sits or stands inside a wall");
+    assert.equal(await page.locator(".of-name").count(), fx.agents.length);
+    const overlaps = await page.evaluate(() => {
+      const els = [...document.querySelectorAll("#of-tags .of-dept, #of-tags .of-name")].filter((e) => getComputedStyle(e).display !== "none");
+      const r = els.map((e) => e.getBoundingClientRect()), out = [];
+      for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right && r[j].left < r[i].right && r[i].top < r[j].bottom && r[j].top < r[i].bottom) out.push(els[i].textContent + " / " + els[j].textContent);
+      return out;
+    });
+    assert.deepEqual(overlaps, [], "no overlapping labels");
+    await page.screenshot({ path: join(SHOTS, "villa2-genel.png") });
+    // 2) Walk inside: perspective camera, a tap on a room label moves the camera into the room, walls stop the camera.
+    await page.locator("#of-walk").click();
+    assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
+    assert.equal((await ds(page)).walk, "1");
+    assert.ok(await page.locator(".of-pad").isVisible(), "on-screen arrows in the walk view");
+    await page.locator('.of-dept[data-room="hauling"]').evaluate((e) => e.click());
+    await page.waitForTimeout(2500);
+    await page.click("#of-close");
+    d = await ds(page);
+    const [cx, cz] = d.cam.split(",").map(Number);
+    assert.equal(d.camCell, "free");
+    // Walk forward for a while: the camera may slide along walls but never ends inside one.
+    await page.locator("#of-stage").focus();
+    await page.keyboard.down("KeyW"); await page.waitForTimeout(2500); await page.keyboard.up("KeyW");
+    await page.keyboard.down("ArrowLeft"); await page.waitForTimeout(700); await page.keyboard.up("ArrowLeft");
+    await page.keyboard.down("KeyW"); await page.waitForTimeout(2500); await page.keyboard.up("KeyW");
+    d = await ds(page);
+    assert.equal(d.camCell, "free", "walls stop the walking camera");
+    assert.notEqual(d.cam, `${cx.toFixed(2)},${cz.toFixed(2)}`, "the camera walked");
+    // Back to the room view for the picture.
+    await page.locator('.of-dept[data-room="hauling"]').evaluate((e) => e.click());
+    await page.waitForTimeout(2500);
+    await page.click("#of-close");
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: join(SHOTS, "villa2-ic.png") });
+    await page.locator("#of-home").click();
+    assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "false");
+    assert.equal((await ds(page)).walk, "0");
+    assert.deepEqual(page.errors, [], "desktop page errors");
+    await ctx.close();
+    // 3) Meeting room: a question from PromoVote to the CEO and the CEO's answer. Both walk to the meeting room through
+    // the doors and talk. The Design Studio style note (a KARAKTER line) never starts a meeting.
+    const m = sql(`insert into office_messages (id, from_id, to_id, kind, text) values ('m-v2-style', 'ortak-tasarim', 'all', 'info', ${q(fx.style_note)}), ('m-v2-0001', 'promovote-dev', 'ceo', 'question', 'PromoVote 1.1.0 Mac mini testine hazır. Testi bugün başlatayım mı, yoksa kurallar sayfası canlıya çıktıktan sonra mı?');
+      insert into office_messages (id, from_id, to_id, kind, text, reply_to, created_at) values ('m-v2-0002', 'ceo', 'promovote-dev', 'answer', 'Bugün başlat. Kurallar sayfası ayrı ilerlesin.', 'm-v2-0001', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 seconds'))`);
+    assert.equal(m.status, 0, m.stdout + m.stderr);
+    ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: { username: "admin", password: PASS } });
+    page = await open(ctx, "/admin/office/full?saat=13&basit=0");
+    await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 30000 });
+    assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: PromoVote Geliştirici ile CEO$/);
+    assert.equal((await ds(page)).mtgWho, "promovote-dev*,ceo*", "the writer and the reader walk to the meeting room");
+    await page.locator(".of-mstrip").click();
+    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 90000 });
+    await page.waitForTimeout(6500);
+    const bubbles = await page.locator(".of-mb:not([hidden])").allInnerTexts();
+    assert.ok(bubbles.length >= 1 && /PromoVote Geliştirici: PromoVote 1\.1\.0/.test(bubbles[0]), "the writer's bubble: " + bubbles.join(" | "));
+    assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "the style note never starts a meeting");
+    await page.screenshot({ path: join(SHOTS, "villa2-toplanti.png") });
+    await page.locator(".of-mb:not([hidden])").first().click({ force: true });
+    assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
+    assert.match(await page.locator("#of-p-body").innerText(), /Cevap: CEO[\s\S]*Bugün başlat/);
+    assert.deepEqual(page.errors, [], "meeting page errors");
+    await ctx.close();
+    // 4) Phone, 390 x 844: the simple look (no shadows), no sideways scroll, the meeting strip and the stick in the walk view.
+    ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: "reduce", httpCredentials: { username: "admin", password: PASS } });
+    page = await open(ctx, "/admin/office?saat=13");
+    await page.locator("#of-stage").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(2500);
+    d = await ds(page);
+    assert.equal(d.simple, "1", "simple look on a phone");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, "no sideways scroll on the phone");
+    await page.evaluate(() => window.scrollBy(0, -60));
+    await page.screenshot({ path: join(SHOTS, "villa2-telefon.png") });
+    await page.locator("#of-walk").click();
+    assert.ok(await page.locator(".of-stick").isVisible(), "the stick on a phone");
+    await page.locator("#of-home").click();
+    assert.deepEqual(page.errors, [], "phone page errors");
     await ctx.close();
   } finally { await browser.close(); }
 });
