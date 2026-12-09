@@ -68,7 +68,7 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public body?: any) { super(message); }
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   // Native apps send the stored session cookie; the web build relies on the browser's own cookies.
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
   const res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
@@ -198,7 +198,7 @@ export async function fileSize(uri: string): Promise<number | null> {
 
 // Random id for guest view counting. Not linked to the person, reset by reinstalling.
 let cachedDevice: string | null = null;
-async function deviceId() {
+export async function deviceId() {
   if (cachedDevice) return cachedDevice;
   if (Platform.OS === 'web') return (cachedDevice = Crypto.randomUUID());
   let id = await SecureStore.getItemAsync('pv_device');
