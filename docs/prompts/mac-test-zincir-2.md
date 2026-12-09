@@ -66,7 +66,7 @@ git log --oneline -1          # bu commit'i rapora yaz
 5. **Hızlı tekrar (kontrol 3 ve 7 için, hata 3 ve 7):** iOS ve Android'de büyük başlıklarda harf üstü işaretler tam:
    "HENÜZ ZİNCİR YOK", "AÚN NO HAY CADENA", "PAS ENCORE DE CHAÎNE", "FÜNF PLÄTZE. MEHR NICHT.", "HEPSİ BU".
    Bir zinciri olmayan kaşifle Türkçe, İspanyolca, Fransızca birer ekran görüntüsü yeter.
-6. **Zincir yarışı tanıtım penceresi (yeni, 1.1.0):** yerel API'yi `--var CHAINS_ON:1 --var CHAIN_INTRO_ON:1` ile başlat.
+6. **Zincir yarışı tanıtım penceresi (yeni, 1.1.0):** kodu `feat/zincir-duyuru` dalından al (CEO birleştirdiyse `test/zincir-renk-b`), yerel API'yi `--var CHAINS_ON:1 --var CHAIN_INTRO_ON:1` ile başlat.
    * Uygulamayı silip yeniden kur, aç: ilk açılışta **bir kez** lacivert pencere çıkar: zincir çizimi, "ZİNCİR YARIŞI
      BAŞLADI" (dile göre), tek cümle, "ZİNCİRİNİ BAŞLAT" düğmesi ve altında "Sonra".
    * "Sonra"ya bas: kapanır. Uygulamayı tamamen kapatıp aç: **bir daha çıkmaz.**
@@ -82,7 +82,27 @@ git log --oneline -1          # bu commit'i rapora yaz
    çıkar, X ile kapanır; uygulamayı yeniden açınca aynı hafta **tekrar çıkmaz** (üretici hesabında hiç çıkmaz).
    Zinciri olan kaşifte: dalından biri sayılınca (yerelde 3 tahmin ve saatlik iş) Profil'deki zincir kartının altında
    sarı tek satır not çıkar ("Dalındaki bir arkadaşın artık sayılıyor."); zincir ekranını açıp dönünce not kaybolur.
-8. **Mağaza ekran görüntüleri (yalnız 1 ile 7 geçerse):** iPhone 6.9 inç simülatör (iPhone Pro Max), 6 dil, bu sırayla:
+8. **Yarış haberleri bildirimi, izin akışı (yeni):** yerel API'yi ek olarak `--var CHAIN_PUSH_ON:1` ile başlat,
+   yerel D1'e `services/api/migrations/0042_push_tokens.sql` göçünü uygula (sadece yerel, `--local`).
+   * Kaşif hesabıyla Profil > Ayarlar: "Race news: off" (dile göre "Yarış haberleri: kapalı") görünür, **başta kapalı**.
+     Üretici hesabında bu satır **hiç yok**.
+   * Satıra dokun: önce açıklama kartı çıkar (ne gelir, haftada en fazla bir, nasıl kapanır), **telefonun izin sorusu
+     henüz yok**. "Şimdi değil": kart kapanır, izin sorulmaz, anahtar kapalı kalır.
+   * Tekrar dokun, "Yarış haberlerini aç": şimdi telefonun izin sorusu gelir (Android 13 üstü ve iOS). İzin ver: satır
+     "açık" olur; yerel D1'de `select count(*) from push_tokens` 1 (token değerini rapora yazma, sadece sayıyı).
+   * İzin verme durumunu da dene (uygulamayı silip kur): "Bildirimler kapalı..." uyarısı, satır kapalı kalır, D1'de satır yok.
+   * Kapat: satır "kapalı" olur ve D1'de satır **silinir** (sayı 0). Çıkış yap: yine 0.
+   * Ayarlar'dan izni geri al, uygulamayı aç: D1'deki satır silinir.
+   * Bildirime dokununca zincir ekranı açılır: iOS simülatörde `race.apns` adlı bir dosya yaz:
+     `{"Simulator Target Bundle":"com.miapera.promovote","aps":{"alert":{"title":"Your chain grew","body":"A friend you invited now counts in the race."}},"body":{"url":"/chain"}}`
+     (Expo, bildirim verisini `body` alanından okur), sonra `xcrun simctl push booted race.apns`. Bildirime dokun: zincir
+     ekranı açılmalı. Uygulama kapalıyken de dene.
+   * **Bu ortamda doğrulanamayanlar (raporda "doğrulanamadı" yaz, hata sayma):** iOS simülatörü gerçek APNs'ten bildirim
+     almaz (sadece `simctl push` ile taklit) ve Expo push token alamayabilir; Android emülatörü token için Google Play
+     servisli bir sistem görüntüsü ve Firebase dosyası ister (yerel derlemede `google-services.json` yoksa Android'de
+     anahtar gizlidir, bu doğru davranış). Uçtan uca gönderim (API > Expo > APNs/FCM > telefon), sessiz saatler ve haftada
+     bir sınırı sadece API testleriyle doğrulanır (`node --test services/api/test/push.test.mjs`); bunu çalıştır ve sonucunu yaz.
+9. **Mağaza ekran görüntüleri (yalnız 1 ile 8 geçerse):** iPhone 6.9 inç simülatör (iPhone Pro Max), 6 dil, bu sırayla:
    Akış, Düello, Keşfet, bir üretici sayfası, Zincir, Yarış. Sadece uygulama ekranı, cihaz çerçevesi yok.
    `store/assets/1.1.0/<lang>/` klasörüne koy. Android için de aynı altı ekran, Pixel emülatöründen,
    `store/assets/1.1.0/android/<lang>/`.
