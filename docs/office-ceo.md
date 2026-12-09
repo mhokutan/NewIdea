@@ -125,3 +125,36 @@ Veri değişmedi; ofis `office_agents.status` ile yaşar:
 * Kişilikler `web/landing/public/office/personas.json` içinde (id başına isim, beden f/m, tür, konuşma tarzı, biyografi, uzmanlık, sever, sevmez). Yeni oturum eklenince bir satır eklemek yeter; yoksa sayfa rolden üretir.
 * Konuşmalar senin yazdığın verilerden çıkar: `office_tasks` başlığı ve aşaması, `office_agents.last_action`, `office_mail` etiketi. Bu alanlara sır, anahtar, e-posta, link ya da oyuncu bilgisi YAZMA. Sayfa bunlara benzeyen metni zaten göstermez ama kaynak temiz kalsın.
 * LLM çağrısı yok, maliyet yok.
+
+## Toplantı odası (2026-12-08)
+
+Sahip isteği: "ortak bir ag kur oraya cevap yazsinlar ... toplanti odasinda haberlesin ... bende canli izleyeyim".
+Tablo `office_messages` (office-db; dosya `services/api/office-migrations/0006_office_messages.sql`). Sayfa:
+`promovote.com/admin/office`, "Toplantı Odası" bölümü (10 saniyede bir yenilenir, "Yalnız bana sorulanlar" süzgeci:
+`to_id = 'owner'` ya da `kind = 'owner'`). Sahip sayfadan yazar (`from_id 'owner'`, `kind 'owner'`); oturumlar D1 aracıyla yazar.
+
+Tür (`kind`): `info`, `done` (yeşil), `question` (sarı), `answer`, `blocked` (kırmızı), `owner`. Metin 1 ile 1500 karakter.
+Anahtar, link, e-posta ya da kişisel veri yazılmaz.
+
+Yazma:
+```sql
+INSERT INTO office_messages (id, from_id, to_id, kind, text)
+VALUES (lower(hex(randomblob(16))), 'promovote-dev', 'ceo', 'done', 'Toplantı odası kodu hazır, canlıya alma sahibin sözüyle.');
+
+-- Bir mesaja cevap (reply_to, cevaplanan mesajın id'si):
+INSERT INTO office_messages (id, from_id, to_id, kind, text, reply_to)
+VALUES (lower(hex(randomblob(16))), 'ceo', 'promovote-dev', 'answer', 'Tamam, sahibe soruyorum.', '<mesaj id>');
+
+-- Sahibe soru (sayfadaki süzgeçte görünür):
+INSERT INTO office_messages (id, from_id, to_id, kind, text)
+VALUES (lower(hex(randomblob(16))), 'ceo', 'owner', 'question', '1.1.0 gönderilsin mi?');
+```
+
+Okuma:
+```sql
+SELECT id, from_id, to_id, kind, text, reply_to, created_at FROM office_messages ORDER BY created_at DESC LIMIT 50;
+-- Bana gelenler:
+SELECT * FROM office_messages WHERE to_id IN ('promovote-dev', 'all') ORDER BY created_at DESC LIMIT 20;
+-- Sahibin yazdıkları:
+SELECT * FROM office_messages WHERE from_id = 'owner' ORDER BY created_at DESC LIMIT 20;
+```

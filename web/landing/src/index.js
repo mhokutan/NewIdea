@@ -1162,7 +1162,7 @@ const OFFICE_STATUS = {
 async function officeAgents(env) {
   // Read through promovote-api (founder 2026-11-12): the API answers only with ADMIN_API_TOKEN, held by this admin site.
   const r = await reviewApi(env, "GET", "/v1/admin/office");
-  return r.ok ? { ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [] } : { ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], reason: r.reason };
+  return r.ok ? { ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [], messages: r.data.messages || [] } : { ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], messages: [], reason: r.reason };
 }
 // Writes from the office page (founder 2026-11-12 and 2026-11-13): a note to the CEO, and the owner's yes or no on one
 // task card. Basic auth is sent by the browser on cross site posts too, so only same origin JSON requests may write.
@@ -1180,6 +1180,15 @@ async function officeNote(request, env, url) {
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text || text.length > 1000) return officeJson({ ok: false, error: "bad_text" }, 400);
   const r = await reviewApi(env, "POST", "/v1/admin/office/notes", { text });
+  return r.ok ? officeJson({ ok: true }) : officeJson({ ok: false, error: r.reason }, 502);
+}
+// Meeting room (founder 2026-12-08): the founder writes as 'owner'; 1 to 1500 characters, optional reply.
+async function officeMessage(request, env, url) {
+  const { res, body } = await officeBody(request, url);
+  if (res) return res;
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > 1500) return officeJson({ ok: false, error: "bad_text" }, 400);
+  const r = await reviewApi(env, "POST", "/v1/admin/office/messages", { text, to: typeof body?.to === "string" ? body.to : "all", replyTo: typeof body?.replyTo === "string" ? body.replyTo : null });
   return r.ok ? officeJson({ ok: true }) : officeJson({ ok: false, error: r.reason }, 502);
 }
 async function officeTaskAnswer(request, env, url, id) {
@@ -1304,6 +1313,16 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-drawer textarea{width:100%;min-height:72px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg,#111);color:inherit;font:inherit;font-size:15px;box-sizing:border-box}
 .of-d-small{margin:6px 0 0;font-size:12px;color:var(--muted)}
 .of-notes{margin:14px 0 0}.of-notes h2{font-size:16px;margin:0 0 8px}
+.of-tab-link{display:inline-flex;align-items:center;padding:0 12px;min-height:36px;color:var(--muted);text-decoration:none;font-weight:600}
+.of-room{margin:18px 0 0}.of-room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.of-room-head h2{font-size:16px;margin:0}
+.of-room-f{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:36px}
+.of-room-list{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px;max-height:60vh;overflow:auto}
+.of-msg{padding:8px 10px;border-radius:10px;background:var(--surface-2,rgba(255,255,255,.04));border-left:3px solid var(--line);overflow-wrap:anywhere}
+.of-msg.reply{margin-left:22px}.of-msg.k-blocked{border-left-color:#ef4444}.of-msg.k-question{border-left-color:#facc15}.of-msg.k-done{border-left-color:#22c55e}.of-msg.k-owner{border-left-color:#60a5fa}
+.of-msg .meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}.of-msg .meta b{color:var(--text)}
+.of-msg .kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.08)}
+.of-msg.k-blocked .kind{color:#f87171}.of-msg.k-question .kind{color:#facc15}.of-msg.k-done .kind{color:#4ade80}
+.of-msg p{margin:4px 0 0;white-space:pre-wrap}.of-msg button{font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
 .of-notes-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .of-note-item{padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
 .of-note-item p{margin:0;white-space:pre-wrap;line-height:1.45}
@@ -1314,7 +1333,7 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 </style>
 <div class="top"><h1>Ofis</h1></div>
 <div class="of-top"><p class="of-ask" id="of-ask" aria-live="polite">Senden beklenen: <b>${waiting}</b> evet</p><p class="dim" style="margin:0;font-size:13px">30 saniyede bir yenilenir. Karaktere dokun.</p></div>
-<div class="of-tabs" role="tablist" aria-label="Görünüm"><button type="button" role="tab" id="of-tab-office" aria-selected="true" aria-controls="of-stage">Ofis</button><button type="button" role="tab" id="of-tab-board" aria-selected="false" aria-controls="of-board">Görevler <span id="of-tab-count"></span></button></div>
+<div class="of-tabs" role="tablist" aria-label="Görünüm"><button type="button" role="tab" id="of-tab-office" aria-selected="true" aria-controls="of-stage">Ofis</button><button type="button" role="tab" id="of-tab-board" aria-selected="false" aria-controls="of-board">Görevler <span id="of-tab-count"></span></button><a class="of-tab-link" href="#of-room">Toplantı Odası</a></div>
 <div class="of-main${full ? " full" : ""}" id="of-main">
 <div class="of-stage" id="of-stage" aria-label="Claude oturumları ofisi, 3D görünüm"><div class="of-tags" id="of-tags" aria-hidden="true"></div><div class="of-tools">${full
     ? '<a class="of-tool" href="/admin/office">‹ Panele dön</a><button type="button" class="of-tool" id="of-board-toggle" aria-controls="of-board" aria-expanded="true">Görevler</button>'
@@ -1324,10 +1343,14 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 </div>
 <form class="of-note" id="of-note"><label for="of-note-text">CEO'ya not bırak</label><textarea id="of-note-text" name="text" maxlength="1000" rows="1" placeholder="CEO'ya not bırak" required></textarea><button type="submit">Gönder</button></form>
 <p class="of-note-msg dim" id="of-note-msg" aria-live="polite"></p>
+<section class="of-room" id="of-room" aria-labelledby="of-room-h"><div class="of-room-head"><h2 id="of-room-h">Toplantı Odası</h2><label class="of-room-f"><input type="checkbox" id="of-room-mine"> Yalnız bana sorulanlar</label></div>
+<ol class="of-room-list" id="of-room-list" aria-live="polite"><li class="dim">Henüz mesaj yok.</li></ol>
+<form class="of-note" id="of-room-form"><label for="of-room-text">Toplantı odasına yaz</label><textarea id="of-room-text" maxlength="1500" rows="1" placeholder="Herkese yaz (bir mesaja cevap için satırdaki Cevapla)" required></textarea><button type="submit">Gönder</button></form>
+<p class="of-note-msg dim" id="of-room-msg" aria-live="polite"></p></section>
 <section class="of-notes" aria-labelledby="of-notes-h"><h2 id="of-notes-h">Notların</h2><ul class="of-notes-list" id="of-notes-list"><li class="dim">Henüz not yok.</li></ul></section>
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
 <ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul>
-<script type="application/json" id="of-data">${JSON.stringify({ agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse }).replace(/</g, "\\u003c")}</script>
+<script type="application/json" id="of-data">${JSON.stringify({ agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages }).replace(/</g, "\\u003c")}</script>
 <script type="module" src="/admin-office.js?v=3"></script>`;
 }
 
@@ -1705,6 +1728,11 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     return officeTaskAnswer(request, env, url, path.slice("/admin/office/task/".length, -"/answer".length));
   }
   if (path === "/admin/office/note") return request.method === "POST" ? officeNote(request, env, url) : new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
+  if (path === "/admin/office/message") return request.method === "POST" ? officeMessage(request, env, url) : new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
+  if (path === "/admin/office/messages.json") {
+    const r = await reviewApi(env, "GET", "/v1/admin/office/messages");
+    return new Response(JSON.stringify(r.ok ? { ok: true, messages: r.data.messages || [] } : { ok: false, messages: [] }), { headers: { "Content-Type": "application/json; charset=utf-8", ...ADMIN_HEADERS } });
+  }
   if (path === "/admin/office") return adminPage(path, "Ofis", await officePage(env));
   // Big view (founder 2026-11-13): only the 3D office and the task board, filling the whole window.
   if (path === "/admin/office/full") return adminPage(path, "Ofis tam ekran", await officePage(env, true), { bare: true });

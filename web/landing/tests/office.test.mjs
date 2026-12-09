@@ -119,7 +119,7 @@ test("promovote-db has nothing of the office", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)[0].results, []);
   const m = d1("office-db", "select name from sqlite_master where type = 'table' and name like 'office%' order by name");
-  assert.deepEqual(JSON.parse(m.stdout)[0].results.map((x) => x.name), ["office_agents", "office_mail", "office_notes", "office_task_log", "office_tasks"]);
+  assert.deepEqual(JSON.parse(m.stdout)[0].results.map((x) => x.name), ["office_agents", "office_mail", "office_messages", "office_notes", "office_task_log", "office_tasks"]);
 });
 
 test("no write endpoint: anon cannot write through the API", async () => {
@@ -570,4 +570,19 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     assert.deepEqual(errors, [], "no page errors");
     await ctx.close();
   } finally { await browser.close(); }
+});
+
+test("meeting room: sessions write with SQL, the page reads them, the founder writes as owner", async () => {
+  const w = sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-seed-0001', 'promovote-dev', 'owner', 'question', 'Build alayım mı?')");
+  assert.equal(w.status, 0, w.stderr);
+  const r = await get(WEB + "/admin/office/messages.json", { headers: { Authorization: AUTH } });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.messages[0].text, "Build alayım mı?");
+  const bad = await fetch(WEB + "/admin/office/message", { method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json", Origin: "https://evil.example" }, body: JSON.stringify({ text: "x" }) });
+  assert.equal(bad.status, 403);
+  const ok = await fetch(WEB + "/admin/office/message", { method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json", Origin: WEB }, body: JSON.stringify({ text: "Evet, al.", replyTo: "m-seed-0001" }) });
+  assert.equal(ok.status, 200);
+  const rows = JSON.parse(d1("office-db", "select from_id, kind, reply_to from office_messages where from_id = 'owner'").stdout)[0].results;
+  assert.deepEqual(rows, [{ from_id: "owner", kind: "owner", reply_to: "m-seed-0001" }]);
 });

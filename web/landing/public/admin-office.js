@@ -1984,3 +1984,57 @@ async function refresh() {
 }
 setInterval(refresh, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---------- "Toplantı Odası" (founder 2026-12-08): the sessions and the founder write to each other; live every 10 s ----------
+// Messages come from office_messages (newest first from the API). Text always goes in through textContent (el()).
+let messages = [];
+try { const j = JSON.parse(document.getElementById("of-data").textContent || "{}"); messages = Array.isArray(j.messages) ? j.messages : []; } catch { messages = []; }
+const roomList = document.getElementById("of-room-list");
+const roomMine = document.getElementById("of-room-mine");
+let replyTo = null;
+const KIND_TR = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
+const who = (id) => (id === "owner" ? "Sen" : id === "all" ? "herkes" : (agents.find((a) => a.id === id)?.role || id).split(/[([]/)[0].trim());
+function renderRoom() {
+  if (!roomList) return;
+  const mine = roomMine?.checked;
+  const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
+  if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
+  // Oldest at the top of each thread: a reply sits under the message it answers (only when that message is shown).
+  const byId = new Map(list.map((m) => [m.id, m]));
+  const roots = list.filter((m) => !m.reply_to || !byId.has(m.reply_to));
+  const kids = (id) => list.filter((m) => m.reply_to === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const row = (m, isReply) => {
+    const btn = el("button", { type: "button" }, "Cevapla");
+    btn.addEventListener("click", () => { replyTo = m.id; const t = document.getElementById("of-room-text"); t.placeholder = `${who(m.from_id)} kişisine cevap`; t.focus(); });
+    return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
+      el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
+      el("p", {}, m.text), btn);
+  };
+  const out = [];
+  for (const m of roots) { out.push(row(m, false)); for (const k of kids(m.id)) out.push(row(k, true)); }
+  roomList.replaceChildren(...out);
+}
+roomMine?.addEventListener("change", renderRoom);
+document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg");
+  const text = t.value.trim();
+  if (!text) return;
+  try {
+    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo }) });
+    if (!r.ok) throw new Error(String(r.status));
+    t.value = ""; replyTo = null; t.placeholder = "Herkese yaz (bir mesaja cevap için satırdaki Cevapla)";
+    msg.textContent = "Gönderildi."; pollRoom();
+  } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
+});
+async function pollRoom() {
+  if (document.hidden || !roomList) return;
+  try {
+    const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Array.isArray(j.messages)) { messages = j.messages; renderRoom(); }
+  } catch { /* keep the last list */ }
+}
+renderRoom();
+setInterval(pollRoom, 10000);
