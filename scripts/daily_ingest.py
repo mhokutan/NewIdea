@@ -88,6 +88,10 @@ def check(app, meta, mp4):
     if len(tags) > 2 or any(not re.fullmatch(r"\w{2,30}", str(x).lstrip("#")) for x in tags): errs.append("hashtags")
     if LINK.search(t + " " + d): errs.append("link in text")
     if app in GOOGLE_ONLY and re.search(r"app store|iphone|ios", t + " " + d, re.I): errs.append("App Store claim for a Google Play only app")
+    # 2026-12-09: some Hauling videos show the Google Play build only (deck tickets, gone on the App Store since 2.5.7).
+    # PromoVote and X reach iPhone users too, so a Google Play only video of an App Store app is not posted.
+    if app not in GOOGLE_ONLY and re.search(r"google play", d, re.I) and not re.search(r"app store", d, re.I):
+        errs.append("Google Play only content of an App Store app")
     v, dur, audio = probe(mp4)
     if not v or v["codec_name"] != "h264": errs.append("not H.264")
     elif abs(v["width"] / v["height"] - 9 / 16) > 0.02: errs.append(f"not 9:16 ({v['width']}x{v['height']})")
