@@ -1,5 +1,6 @@
 -- dropolis-db, migration 0004 (owner decision 2026-11-21, Dropolis 1.1): in-app purchase ledger.
--- NOT applied on the live database yet: the owner applies it with
+-- APPLIED on the live dropolis-db on 2026-12-09 (owner request) with the Cloudflare D1 tool, recorded by hand in
+-- d1_migrations ('0004_purchases.sql') so wrangler stays in sync. On a new database:
 --   npx wrangler d1 migrations apply dropolis-db --remote
 -- One row per store purchase. transaction_id is the ledger key, unique per platform: iOS the Apple transactionId,
 -- Android the Google Play purchaseToken (unique per purchase; the order id is kept in order_id).

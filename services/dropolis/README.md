@@ -93,7 +93,7 @@ Tests: `node --test services/dropolis/test/is-test.test.mjs` (local only).
 
 ## In-app purchases (Dropolis 1.1, 2026-11-21)
 
-Code: `src/purchases.js`, schema: `migrations/0004_purchases.sql` (NOT applied on the live database yet).
+Code: `src/purchases.js`, schema: `migrations/0004_purchases.sql` (applied on the live dropolis-db on 2026-12-09 with the D1 tool, plus a `d1_migrations` row; live since 2026-12-09 in dropolis-api version 26b68747, the version before was 46dacf72).
 **Deploy order: apply 0004 first, then deploy.** The new Worker reads `purchases` when an account is deleted, so a
 Worker without the tables would answer 500 to `DELETE /v1/me` (App Store rule 5.1.1(v)). The store is
 the judge, D1 table `purchases` is the ledger. Both endpoints need the player's bearer token. These answers use the
@@ -162,7 +162,7 @@ Secrets (the owner sets them with `npx wrangler secret put <NAME>` in this folde
 `GOOGLE_PLAY_SERVICE_ACCOUNT` (the whole JSON key file), `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`,
 `APPLE_IAP_PRIVATE_KEY` (the `.p8` file contents; only for the receipt fallback, StoreKit 2 JWS needs no secret).
 
-Refunds (code ready 2026-11-26, not live): `src/notifications.js`. Both routes skip the player token; the store
+Refunds (live since 2026-12-09, but the stores are not pointed at it yet, see the owner steps below): `src/notifications.js`. Both routes skip the player token; the store
 signature is the auth. The game does not take gems back in 1.1; a refunded row leaves `GET /v1/purchases` and
 revenue, and verifying it again answers 402 `not_valid` reason `refunded`.
 
