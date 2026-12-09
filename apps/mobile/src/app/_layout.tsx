@@ -61,6 +61,7 @@ export default function RootLayout() {
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="perk" options={{ presentation: 'modal' }} />
         <Stack.Screen name="upload" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity" />
         <Stack.Screen name="chain" />
         <Stack.Screen name="z/[code]" />

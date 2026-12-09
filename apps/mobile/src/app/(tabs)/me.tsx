@@ -23,6 +23,7 @@ import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
+import { FeedbackEntry } from '@/ui/FeedbackEntry';
 import { LegalLinks } from '@/ui/LegalLinks';
 import { Button, Pill } from '@/ui/Pill';
 import { Onboarding } from '@/ui/Onboarding';
@@ -84,6 +85,7 @@ export default function MeScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
       {me?.profile && !me.needsOnboarding ? <ChainEntry /> : null}
       {body}
+      {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
       {me?.needsOnboarding ? null : <LegalLinks />}
       <Sheet visible={settings} title={t('settings')} onClose={() => closeSettings()}
         onDismissed={() => { const n = next.current; next.current = null; n?.(); }} actions={[

@@ -6,6 +6,7 @@ import { collectStoreStats } from "./stats.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
+import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
 
@@ -37,7 +38,7 @@ app.use("*", cors({
   // Local development (DEV_LOG_OTP=1 in .dev.vars) also allows localhost so the app's web build can be tested.
   origin: (o, c) => (o === "https://promovote.com" || (c.env.DEV_LOG_OTP === "1" && /^http:\/\/localhost:\d+$/.test(o || "")) ? o : null),
   credentials: true,
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Feedback-Device"],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 }));
 
@@ -1390,6 +1391,8 @@ app.delete("/v1/me", async (c) => {
   // Race news stops at once: the push tokens go now, not after the 30 day grace. Apart from the batch, so the
   // deletion never fails on a database without migration 0042.
   if (v.profile) await db.prepare("delete from push_tokens where profile_id = ?").bind(v.profile.id).run().catch(() => {});
+  // Feedback (Geri bildirim) goes right away, not after the 30 days (docs/geri-bildirim.md).
+  await deleteFeedbackOf(db, v.profile?.id);
   return c.json({ ok: true, deleteAfterDays: 30 });
 });
 
@@ -1880,7 +1883,7 @@ async function daily(env) {
     await db.prepare("delete from promos where id = ? and status = 'draft'").bind(r.id).run();
   }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
-  // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls).
+  // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
   const { results } = await db.prepare(
     "select dr.user_id from data_requests dr where dr.kind = 'delete_account' and dr.status = 'pending' and dr.created_at < ?",
   ).bind(cutoff).all();
@@ -1889,6 +1892,7 @@ async function daily(env) {
     // Push tokens also go by the profile cascade; deleted by name so it never depends on it (and apart from the batch,
     // so a database without migration 0042 still deletes the account).
     await db.prepare("delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?)").bind(r.user_id).run().catch(() => {});
+    await deleteFeedbackOfUser(db, r.user_id); // with the guest items from the same phone (the cascade only takes the account's)
     await db.batch([
       db.prepare("insert into deletion_log (user_id, requested_at, completed_at) values (?, ?, ?)").bind(r.user_id, req?.at || null, now()),
       db.prepare('delete from "user" where id = ?').bind(r.user_id),
@@ -1901,6 +1905,7 @@ async function daily(env) {
     db.prepare("delete from view_events where day < ?").bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)),
     db.prepare("insert into job_runs (name, ran_at) values ('daily', ?) on conflict (name) do update set ran_at = excluded.ran_at").bind(now()),
   ]);
+  await cleanOldFeedback(db);
 }
 
 // ------------------------------------------------------------------ social posting (PromoVote's own X account)
@@ -2021,6 +2026,8 @@ async function postDueSocial(env, graceMs = 0) {
 mountChains(app, { viewer, requireProfile, fail, adminOk });
 // Race news push (opt in, at most one a week), behind CHAINS_ON and CHAIN_PUSH_ON. See src/push.js.
 mountPush(app, { viewer, fail });
+// Geri bildirim (in-app feedback). See src/feedback.js and docs/geri-bildirim.md.
+mountFeedback(app, { viewer, fail, adminOk });
 
 export default {
   fetch: app.fetch,
