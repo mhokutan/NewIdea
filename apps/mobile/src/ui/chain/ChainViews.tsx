@@ -63,7 +63,7 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
   const avoid: Avoid | null = text.w && text.h ? { right: 16 + text.w, bottom: 4 + text.h } : null;
   // Signature moment (1.2 s): a link spins in and hooks on, a yellow ring opens, the counter steps up once.
   useEffect(() => {
-    if (!sig.delta || !size.w) return;
+    if (!sig.delta || !size.w || !text.h || doneKey === sig.key) return;
     let alive = true;
     const end = chainEnd(d, size.w, size.h, avoid);
     AccessibilityInfo.isReduceMotionEnabled().then((calm) => {
@@ -80,7 +80,7 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
       });
     }).catch(() => setDoneKey(sig.key));
     return () => { alive = false; };
-  }, [sig.key, sig.delta, size.w]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sig.key, sig.delta, size.w, text.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const t2 = tierOf(live);
   const ev = (e: NonNullable<MyChain['lately']>[number]) => e.kind === 'counted' ? fill(t('z_ev_counted'), { name: e.name }) : e.via === 'you' ? fill(t('z_ev_seat'), { name: e.name }) : fill(t('z_ev_joined'), { name: e.name, via: e.via || '' });
   const W = size.w;
@@ -220,7 +220,7 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
 }
 
 /* ---- 4 race ---- */
-export function RaceView({ data, board, refresh }: { data: MyChain | null; board: ChainBoard | null; refresh?: Refresh }) {
+export function RaceView({ data, board, refresh, reportable = true }: { data: MyChain | null; board: ChainBoard | null; refresh?: Refresh; reportable?: boolean }) {
   const [size, onLayout] = useSize();
   const [report, setReport] = useState<null | { id: string; name: string }>(null);
   const B = board || { finish: 1000, chains: [] }, mineId = data?.chain?.id, R = data?.race;
@@ -241,9 +241,9 @@ export function RaceView({ data, board, refresh }: { data: MyChain | null; board
       <View style={st.lanes} onLayout={onLayout}>
         <View style={st.finish}><Text style={st.finishText} numberOfLines={1}>{scale < B.finish ? fill(t('z_race_to'), { n: fmt(B.finish) }) : fmt(B.finish)}</Text></View>
         {B.chains.slice(0, 8).map((c, i) => {
-          const me = c.id === mineId, col = i === 0 ? Z.accent : me ? Z.white : Z.fadeText;
+          const me = c.id === mineId, locked = me || !reportable, col = i === 0 ? Z.accent : me ? Z.white : Z.fadeText;
           return (
-            <Pressable key={c.id} style={st.lane} disabled={me} onPress={() => setReport({ id: c.id, name: c.name })} accessibilityRole={me ? undefined : 'button'} accessibilityHint={me ? undefined : t('report')} accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
+            <Pressable key={c.id} style={st.lane} disabled={locked} onPress={() => setReport({ id: c.id, name: c.name })} accessibilityRole={locked ? undefined : 'button'} accessibilityHint={locked ? undefined : t('report')} accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
               <Text style={[st.lanePos, { color: i === 0 ? Z.accent : me ? Z.white : Z.muted }]}>{c.rank}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={st.laneNm}><Text style={st.laneName} numberOfLines={1}>{c.name}</Text>{me ? <Text style={st.sub} numberOfLines={1}>{t('z_your_chain')}</Text> : c.flag ? <Text style={[st.sub, { textDecorationLine: 'underline' }]} numberOfLines={1} suppressHighlighting onPress={() => router.push(`/creator/${c.flag}`)} accessibilityRole="link">@{c.flag}</Text> : null}</View>

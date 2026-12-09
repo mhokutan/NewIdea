@@ -40,8 +40,15 @@ export async function setBig(key: string, value: string | null) {
     else await FileSystem.writeAsStringAsync(fileFor(key), value);
   } catch {}
 }
-/** Last good chain answers for the offline chain screen and the profile card (cleared on sign out). */
+/** Last good chain answers for the offline chain screen and the profile card, and the last seen "live through you"
+ * for the signature moment. All of it belongs to one account and is cleared on sign out (lib/use-me). */
 export const CHAIN_CACHE = 'pv_chain_cache';
 export const CHAIN_CARD = 'pv_chain_card';
-/** The same copy in memory for this app run (typed by the chain screen). */
-export const chainMem: { data: unknown; tree: unknown; board: unknown; at: string | null } = { data: null, tree: null, board: null, at: null };
+export const CHAIN_SEEN = 'pv_chain_seen';
+/** The same copy in memory for this app run (typed by the chain screen). `gen` goes up on every sign out, so an
+ * answer that was still on its way for the old account is never saved; `seen` undefined means not read yet. */
+export const chainMem: { data: unknown; tree: unknown; board: unknown; at: string | null; seen: number | null | undefined; gen: number } = { data: null, tree: null, board: null, at: null, seen: undefined, gen: 0 };
+export async function clearChainCopy() {
+  Object.assign(chainMem, { data: null, tree: null, board: null, at: null, seen: undefined, gen: chainMem.gen + 1 });
+  await Promise.all([setBig(CHAIN_CACHE, null), setBig(CHAIN_CARD, null), setLocal(CHAIN_SEEN, '')]);
+}

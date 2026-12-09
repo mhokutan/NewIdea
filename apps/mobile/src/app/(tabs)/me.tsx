@@ -14,7 +14,7 @@ import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
-import { ACTIVITY_SEEN, CHAIN_CARD, getBig, getLocal, setBig } from '@/lib/store';
+import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig } from '@/lib/store';
 import { fillText, groupNum, nextCard, upper, type CardState } from '@/lib/chain-text';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
@@ -93,15 +93,27 @@ function ChainEntry() {
   // The last good card stays when the network fails (marked offline, it still opens the offline chain view); it goes
   // away only when the race is off (404) or the account cannot see it (Mac mini test 2026-12-08).
   const [state, setState] = useState<CardState>(null);
-  useEffect(() => { getBig(CHAIN_CARD).then((x) => { if (x) setState((s) => s || { ...JSON.parse(x), offline: false }); }).catch(() => {}); }, []);
+  const answered = useRef(false); // once the API answered, the saved copy is never put back
+  useEffect(() => {
+    getBig(CHAIN_CARD).then((x) => {
+      let saved: CardState = null;
+      try { const o = x ? JSON.parse(x) : null; if (o && typeof o === 'object' && 'live' in o) saved = { live: typeof o.live === 'number' ? o.live : null, name: typeof o.name === 'string' ? o.name : null }; } catch {}
+      if (saved && !answered.current) setState((s) => s || saved);
+    }).catch(() => {});
+  }, []);
   useFocusEffect(useCallback(() => {
+    const gen = chainMem.gen;
     api.myChain().then((r) => {
+      if (gen !== chainMem.gen) return; // signed out meanwhile
+      answered.current = true;
       const next = nextCard(null, { ok: true, live: r.chain?.live ?? null, name: r.chain?.name ?? null });
       setState(next); setBig(CHAIN_CARD, JSON.stringify(next));
     }).catch((e) => {
+      if (gen !== chainMem.gen) return;
       const status = e instanceof ApiError ? e.status : undefined;
-      setState((prev) => nextCard(prev, { ok: false, status: status && status >= 500 ? undefined : status }));
-      if (status === 404 || status === 403 || status === 401) setBig(CHAIN_CARD, null);
+      const gone = status === 404 || status === 403 || status === 401;
+      if (gone) { answered.current = true; setBig(CHAIN_CARD, null); }
+      setState((prev) => nextCard(prev, { ok: false, status: gone ? status : undefined }));
     });
   }, []));
   if (!state) return null;

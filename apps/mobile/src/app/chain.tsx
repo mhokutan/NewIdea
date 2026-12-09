@@ -6,7 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -14,7 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
 import { t } from '@/lib/i18n';
-import { CHAIN_CACHE, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
+import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { theme } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
@@ -28,10 +28,10 @@ export const CHAIN_FONTS = {
   [FONT.b6]: require('@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf'),
   [FONT.b7]: require('@expo-google-fonts/instrument-sans/700Bold/InstrumentSans_700Bold.ttf'),
 };
-const SEEN = 'pv_chain_seen'; // last seen "live through you", for the signature moment
 // Last good answer for the offline view: in memory for this run and in a file for a start without network
 // (cleared on sign out, lib/use-me).
-const cache = chainMem as { data: MyChain | null; tree: ChainTree | null; board: ChainBoard | null; at: string | null };
+const cache = chainMem as { data: MyChain | null; tree: ChainTree | null; board: ChainBoard | null; at: string | null; seen: number | null | undefined; gen: number };
+let busy = 0; // loads on their way; a background refresh skips while one runs
 const POLL_MS = 30000; // light refresh while the screen is open (someone may take a seat)
 export function goBack() { if (backTarget(router.canGoBack()) === 'back') router.back(); else router.replace('/'); }
 
@@ -53,25 +53,36 @@ export default function ChainScreen() {
   const [name, setName] = useState('');
   const pager = useRef<ScrollView>(null);
   const [pageH, setPageH] = useState(0);
+  const modeRef = useRef<Mode>('loading');
+  useEffect(() => { modeRef.current = mode; }, [mode]);
 
   // quiet: a refresh in the background (polling, pull) keeps what is on screen if it fails.
   const load = useCallback(async (quiet = false) => {
+    if (quiet && busy) return;
     if (!quiet) setMode((m) => (m === 'ok' || m === 'offline' ? m : 'loading'));
+    const gen = cache.gen;
+    busy++;
     try {
       const [me, lb] = await Promise.all([api.myChain(), api.chainBoard()]);
       setBoard(lb); cache.board = lb;
+      if (gen !== cache.gen) return; // signed out meanwhile
       if (!me.chain) { setData(me); setMode('none'); setBig(CHAIN_CACHE, null); return; }
       const tr = await api.chainTree().catch(() => null);
       const at = new Date().toISOString();
+      if (gen !== cache.gen) return;
       setData(me); setTree(tr); Object.assign(cache, { data: me, tree: tr, at });
       setBig(CHAIN_CACHE, JSON.stringify({ data: me, tree: tr, board: lb, at }));
       setMode('ok');
       // The moment plays once when someone in my branch started to count since the last visit, the first one
       // (0 to 1) included; a first visit ever only remembers the number.
-      const last = readSeen(await getLocal(SEEN).catch(() => null));
-      const now = me.branch?.live || 0, delta = signatureDelta(last, now);
+      // The last seen value lives in memory after the first read, and is read and written in one step, so two
+      // loads at the same time never both play it.
+      if (cache.seen === undefined) { const stored = readSeen(await getLocal(CHAIN_SEEN).catch(() => null)); if (cache.seen === undefined) cache.seen = stored; }
+      if (gen !== cache.gen) return;
+      const last = cache.seen ?? null, now = me.branch?.live || 0, delta = signatureDelta(last, now);
+      cache.seen = now;
       if (delta > 0) setSig((x) => ({ delta, key: x.key + 1 }));
-      if (last !== now) setLocal(SEEN, String(now));
+      if (last !== now) setLocal(CHAIN_SEEN, String(now));
       if (!quiet) api.event('chain_open');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setMode('closed');
@@ -85,12 +96,12 @@ export default function ChainScreen() {
       const offline = !(e instanceof ApiError) || (net && net.isInternetReachable === false);
       if (offline && cache.data) return setMode('offline');
       if (!quiet) setMode('error');
-    }
+    } finally { busy--; }
   }, []);
   useFocusEffect(useCallback(() => {
     setStatusBarStyle('light');
     load();
-    const timer = setInterval(() => load(true), POLL_MS);
+    const timer = setInterval(() => { if (modeRef.current === 'ok' || modeRef.current === 'offline') load(true); }, POLL_MS);
     return () => { clearInterval(timer); setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); };
   }, [load]));
   const onRefresh = useCallback(async () => { setRefreshing(true); await load(true); setRefreshing(false); }, [load]);
@@ -113,9 +124,10 @@ export default function ChainScreen() {
   const page = (i: number) => {
     if (mode === 'ok' || (mode === 'offline' && shown?.chain)) {
       const d = shown!;
-      return [<ChainView key="c" data={d} onInvite={invite} sig={mode === 'ok' ? sig : { delta: 0, key: sig.key }} refresh={refresh} />, <SeatsView key="s" data={d} onInvite={invite} onShare={share} refresh={refresh} />, <BranchView key="b" data={d} tree={mode === 'offline' ? cache.tree : tree} />, <RaceView key="r" data={d} board={board} refresh={refresh} />, <ClimbView key="l" data={d} refresh={refresh} />][i];
+      return [<ChainView key="c" data={d} onInvite={invite} sig={sig} refresh={refresh} />, <SeatsView key="s" data={d} onInvite={invite} onShare={share} refresh={refresh} />, <BranchView key="b" data={d} tree={mode === 'offline' ? cache.tree : tree} />, <RaceView key="r" data={d} board={board} refresh={refresh} />, <ClimbView key="l" data={d} refresh={refresh} />][i];
     }
-    if (i === 3) return <RaceView data={null} board={board} refresh={refresh} />;
+    // Without my own chain id (still loading or failed) no lane can be reported, so nobody reports their own chain.
+    if (i === 3) return <RaceView data={mode === 'none' ? data : null} board={board} refresh={refresh} reportable={mode === 'none'} />;
     if (i !== 0) return <StateView kind={mode === 'error' ? 'error' : 'loading'} />;
     if (mode === 'none') return (
       <StateView kind="none">
