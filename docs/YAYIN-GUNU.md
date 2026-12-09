@@ -2,7 +2,7 @@
 > **Yüklenen build 7700190 mağazaya GÖNDERİLEMEZ** (bu hatalar içinde). Yeni build gerekir: sahip geliştirici oturumuna kendisi **"build al"** yazınca, `test/zincir-renk-b` build dalına birleştirilir ve işaretli commit atılır. Ondan önce: **Mac mini testi 2. tur** (`docs/prompts/mac-test-zincir-2.md`, sadece geçmeyen kontroller ve mağaza ekran görüntüleri) GEÇTİ olmalı.
 > **Tarih etkisi:** en az bir gün kayma. En erken gerçekçi: 2. tur Per 10 Ara, build ve gönderim Per 10 ya da Cum 11 Ara, yayın Cmt 12 ile Sal 15 Ara arası (Apple ve Google hızına bağlı).
 > **Sahibin dağıtım işi (canlı 404):** "Race rules" sayfası `promovote.com/zincir-kurallar` dalda var, canlıda 404. Apple incelemesinde bağlantı açılabilsin diye **gönderimden önce** sadece bu sayfa canlıya alınmalı (sahibin evet'iyle; bu oturum dağıtım yapmadı).
-> **İçerik notu (uygulama kodu değil):** üretici sayfasında Hauling Empire tanıtım yazısı ve "Indie game" etiketi de, fr, pt dillerinde İngilizce. Bu, içerik verisi (`web/landing/content/promos.json` ve API tohum verisi); çevirisi ayrı bir iş, canlı veritabanı yazması gerektirir.
+> **İçerik notu (uygulama kodu değil):** üretici sayfasında Hauling Empire tanıtım yazısı ve "Indie game" etiketi de, fr, pt dillerinde İngilizce. Bu, içerik verisi (`web/landing/content/promos.json` ve API tohum verisi); çevirisi ayrı bir iş, canlı veritabanı yazması gerektirir. **Hazır (9 Ara):** çeviriler `promos.json` içinde, canlı yazma dosyası `services/api/release/2026-12-hauling-de-fr-pt.sql`, metinler `docs/store/hauling-ceviri-de-fr-pt.md`; yayın günü 3.3 numaralı adımda uygulanır.
 
 > **Sahip kararı (2026-12-08 akşam, CEO aracılığıyla):** "build yapilsin ve websitesi her sey hazir hale gelsin magazalarda yayinlaninca baslatiriz". Yani: build onaylı (şartlar: uzman ve bağımsız inceleme puanı her rolde 8+, Mac mini testi GEÇTİ, testler yeşil); **yarış, uygulamanın mağazalarda yayına girdiği gün açılır** (21 Aralık kararı yerine); kapalı ön deneme yok. Gönderim, canlı göç, canlı site dağıtımı ve `CHAINS_ON` için sahibin o anki tek kelimelik onayı alınır.
 > **Build tetiği hakkında not:** bu geliştirici oturumunun kuralı gereği build işaretli commit (`[build ios]`, `[build android]`), sahibin **bu oturuma kendi yazdığı** sözle atılır; başka oturumdan aktarılan onay build ve dağıtım için yetmez. Şartlar sağlanınca burada "GÖNDERİME HAZIR" yazar; sahip bu oturuma "build al" yazınca dakikalar içinde başlar.
@@ -127,8 +127,9 @@ Sahip kararı (2026-12-08, CEO sohbeti: "b"): canlı promovote.com'a yeni görü
 3. **Yayın günü sabahı (New York):**
    1. Uygulamayı iki mağazada yayınla (sahip).
    2. API: `0040_chains.sql` göçünü uygula (`npx wrangler d1 migrations apply promovote-db --remote`), sonra API'yi dağıt. `CHAINS_ON` henüz **kapalı** kalır.
-   3. Site: aşağıdaki kontrol listesiyle promovote-landing dağıtımı (`CHAINS_ON` kapalı).
-   4. Kontrol (aşağıda, 15 dakika).
+   3. Hauling Empire tanıtım yazısı ve etiketi de, fr, pt: sahibin onayı 9 Aralık ("evet uygulansın"); yayın günü diğer canlı adımlarla aynı sırada: `npx wrangler d1 execute promovote-db --remote --file services/api/release/2026-12-hauling-de-fr-pt.sql`, sonra kontrol sorgusu (dosyanın sonunda; tek satır döner, `kind_de` "Indie-Spiel", `kind_fr` "Jeu indé", `kind_pt` "Jogo indie", `en_kept` 1). Dosya tekrar çalışırsa zararı yok (sadece de, fr, pt alanlarını yazar). Metinler: `docs/store/hauling-ceviri-de-fr-pt.md`. Geri alma gerekmez; istenirse aynı alanlar `json_remove` ile silinir.
+   4. Site: aşağıdaki kontrol listesiyle promovote-landing dağıtımı (`CHAINS_ON` kapalı).
+   5. Kontrol (aşağıda, 15 dakika). Ek: uygulamada dil Almanca, Fransızca ya da Portekizce iken `@haulingempire` sayfasında yazı ve etiket o dilde.
 4. **Yarışın açılışı:** sahip kararı "yayından sonraki ilk Pazartesi". O gün ayrı bir evet ile API'de ve sitede `CHAINS_ON=1` (Worker değişkeni, dashboard'da; kod dağıtımı gerekmez). Açılışta `/z/*` iPhone bağlantıları da etkinleşir.
 
 ## Site dağıtımı kontrol listesi
