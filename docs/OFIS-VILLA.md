@@ -11,7 +11,7 @@ Dal: `feat/ofis-villa` (üstünde `feat/zincir` ve Toplantı Odası). Canlı de�
 * **Kişilikler:** `public/office/personas.json` yeni kimliklerle güncellendi (hauling-sosyal, hauling-tempo, hauling-yurtdisi, hauling-p1, hauling-p2, hauling-p3, hauling-h1, hauling-plan, hauling-apple, dropolis-iap, dropolis-apple, dropolis-asset, dovelet-ui, dovelet-desktop, poleris-ui, poleris-desktop); eski kayıtlar duruyor, listede olmayan kimlik görünmez.
 
 ## Önizleme
-`docs/office-screenshots/villa-1-plan.png` (plan görünümü, çim, teras, havuz, toplantı balonları), `villa-2-gezinti.png` (gezinti açık, döndürülmüş ve yaklaşılmış), `villa-3-telefon.png` (telefon).
+`docs/office-screenshots/villa-genel.png` (masaüstü genel plan, çim, teras, havuz, toplantı balonları), `villa-oda.png` (gezinti açık, döndürülmüş ve yaklaşılmış), `villa-toplanti.png` (390 telefon, toplantı balonları).
 
 ## Testler
 `node --test web/landing/tests/office.test.mjs`: 15 test geçiyor (yeni: villa testi; mevcut pano, notlar, görev kartları ve isim balonu testleri bozulmadı).

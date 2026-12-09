@@ -609,7 +609,7 @@ test("villa: meeting room bubbles, 360 walk, Poleris room; preview screenshots",
       await page.waitForTimeout(2500);
       assert.ok(await page.locator(".of-meet .b").count() >= 1, "meeting room bubbles");
       if (name === "desktop") {
-        await page.screenshot({ path: join(SHOTS, "villa-1-plan.png") });
+        await page.screenshot({ path: join(SHOTS, "villa-genel.png") });
         await page.locator("#of-walk").click();
         assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
         const box = await page.locator("#of-stage canvas").boundingBox();
@@ -618,11 +618,11 @@ test("villa: meeting room bubbles, 360 walk, Poleris room; preview screenshots",
         await page.mouse.wheel(0, -500);
         for (let i = 0; i < 12; i++) await page.keyboard.press("KeyW");
         await page.waitForTimeout(1200);
-        await page.screenshot({ path: join(SHOTS, "villa-2-gezinti.png") });
+        await page.screenshot({ path: join(SHOTS, "villa-oda.png") });
         await page.locator("#of-home").click();
         assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "false");
       } else {
-        await page.screenshot({ path: join(SHOTS, "villa-3-telefon.png") });
+        await page.screenshot({ path: join(SHOTS, "villa-toplanti.png") });
       }
       assert.deepEqual(errors, [], name + " page errors");
       await ctx.close();
