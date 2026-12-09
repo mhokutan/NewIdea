@@ -31,7 +31,8 @@ function IntroChain({ width }: { width: number }) {
   });
   return (
     <Svg width={width} height={h} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {pts.map((p, i) => <Link key={i} id={`in${i}`} x={p.x} y={p.y} ang={p.ang} i={i} state={i === n - 1 ? 'live' : STATES[i % STATES.length]} me={i === n - 1} />)}
+      {/* Links alternate face on and side on; the viewer's own (last) link is always a face on one. */}
+      {pts.map((p, i) => <Link key={i} id={`in${i}`} x={p.x} y={p.y} ang={p.ang} i={i + ((n - 1) % 2)} state={i === n - 1 ? 'live' : STATES[i % STATES.length]} me={i === n - 1} />)}
     </Svg>
   );
 }
@@ -76,9 +77,10 @@ export function ChainIntroHost() {
   // The review account sees the race while it is off for everyone else, so the answer depends on who is signed in.
   const who = me?.user?.id || '';
   useEffect(() => { if (!loading) loadFlags(true); }, [who, loading]);
-  // Race news: keep the server's copy of this phone in step with the account signed in now (lib/push).
-  const handle = me?.profile?.handle || null;
-  useEffect(() => { if (!loading) syncRaceNews(handle); }, [handle, loading]);
+  // Race news: keep the server's copy of this phone in step with the account signed in now (lib/push). Only with a
+  // known account: an offline start (me unknown) changes nothing.
+  const userId = me?.user?.id || null;
+  useEffect(() => { if (userId) syncRaceNews(userId); }, [userId]);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setCalm).catch(() => {}); }, []);
   useEffect(() => {
     // Not over account creation; after it the next check opens it.

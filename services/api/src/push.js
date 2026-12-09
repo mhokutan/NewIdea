@@ -16,7 +16,8 @@ const RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 const TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,180}\]$/;
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
 const SEP = { en: ",", es: ".", tr: ".", pt: ".", de: ".", fr: " " };
-const MAX_PEOPLE = 500; // per hourly run (Worker subrequest and time budget); the rest go next hour
+const MAX_PEOPLE = 300; // people per hourly run (3 Expo requests); the rest go next hour
+const CANDIDATES = 3000; // phones read per run, so people in their night do not crowd out the rest
 
 // Short texts, no names (a lock screen is not private). {n} and {m} are numbers in the language's style.
 export const TEXT = {
@@ -99,16 +100,20 @@ export function mountPush(app, { viewer, fail }) {
   });
 
   // Turn race news off: removes this phone's token (or every token of the account when none is given).
-  // Works for any signed in account, also during the deletion grace period.
+  // Works for any signed in account, also during the deletion grace period. A token can be removed by whoever is
+  // signed in on the phone that holds it (after a sign out without network, the next account tells the server to
+  // forget it); removing only ever stops notifications, and the token string never leaves that phone.
   app.delete("/v1/me/push", async (c) => {
     const v = await viewer(c);
     if (!v) return fail(c, 401, "auth_required", "Sign in first.");
-    if (!v.profile) return c.json({ ok: true, removed: 0 });
     const b = await c.req.json().catch(() => ({}));
     const db = c.env.DB;
-    const r = typeof b.token === "string" && b.token
-      ? await db.prepare("delete from push_tokens where profile_id = ? and token = ?").bind(v.profile.id, b.token).run()
-      : await db.prepare("delete from push_tokens where profile_id = ?").bind(v.profile.id).run();
+    if (typeof b.token === "string" && b.token) {
+      const r = await db.prepare("delete from push_tokens where token = ?").bind(b.token).run();
+      return c.json({ ok: true, removed: r.meta.changes || 0 });
+    }
+    if (!v.profile) return c.json({ ok: true, removed: 0 });
+    const r = await db.prepare("delete from push_tokens where profile_id = ?").bind(v.profile.id).run();
     return c.json({ ok: true, removed: r.meta.changes || 0 });
   });
 }
@@ -142,43 +147,42 @@ export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
   const db = env.DB;
   await checkReceipts(env, nowMs, fetchFn).catch((e) => console.error("push_receipts_failed", e?.message));
   const weekAgo = iso(nowMs - PUSH_WEEK_MS);
-  // Only people who have news right now are picked (before the limit), so a crowd without news never blocks the
-  // rest: a friend counted since the last message, the chain within 2 of a mark not told yet, or the season's last
-  // week not told yet. Active, non test chains only. Never sent first, then the longest ago, ties at random.
+  // One query, one row per phone, only people who have news right now (before the limit, so a crowd without news
+  // never blocks the rest): a friend counted since the last message, the chain within 2 of a mark not told yet, or
+  // the season's last week not told yet. Active, non test chains only. Never sent first, then the longest ago, ties
+  // at random. Quiet hours are checked per phone below; up to CANDIDATES rows are read so that people in their night
+  // do not take the places of people who can be told now. Few queries on purpose: the hourly job shares one Worker
+  // run (and its D1 query budget) with the other hourly work.
   const end = seasonOf(env).endsAt, left = end ? Date.parse(end) - nowMs : -1;
   const seasonDue = left > 0 && left <= PUSH_WEEK_MS ? 1 : 0;
   const markRows = TIERS.map((v) => `select ${Number(v)} as v`).join(" union all ");
-  const { results: people } = await db.prepare(
+  const { results: rows } = await db.prepare(
     `select * from (
-       select p.id as profile_id, s.since, s.close_for, s.season_sent, s.last_sent_at,
+       select t.token, t.lang, t.tz, p.id as profile_id, s.since, s.close_for, s.season_sent, s.last_sent_at,
          (select count(*) from chain_members f where f.inviter_profile_id = p.id and f.counted_at is not null and f.counted_at > s.since and f.counted_at >= ?1) as friends,
          (select coalesce(sum(x.status = 'counted' and x.live = 1), 0) from chain_members x where x.chain_id = m.chain_id) as live
-       from push_race_state s join profiles p on p.id = s.profile_id join chain_members m on m.profile_id = p.id join chains c on c.id = m.chain_id
-       where p.type = 'scout' and p.status = 'active' and c.status = 'active' and c.is_test = 0
-         and (s.last_sent_at is null or s.last_sent_at <= ?1)
-         and exists (select 1 from push_tokens t where t.profile_id = p.id and t.opt_in = 1))
+       from push_tokens t join push_race_state s on s.profile_id = t.profile_id join profiles p on p.id = t.profile_id
+         join chain_members m on m.profile_id = p.id join chains c on c.id = m.chain_id
+       where t.opt_in = 1 and p.type = 'scout' and p.status = 'active' and c.status = 'active' and c.is_test = 0
+         and (s.last_sent_at is null or s.last_sent_at <= ?1))
      where friends > 0
        or exists (select 1 from (${markRows}) k where k.v > live and k.v - live <= 2 and close_for is not k.v)
        or (?2 = 1 and season_sent is not ?3)
-     order by last_sent_at is not null, last_sent_at, random() limit ${MAX_PEOPLE}`,
+     order by last_sent_at is not null, last_sent_at, random(), profile_id limit ${CANDIDATES}`,
   ).bind(weekAgo, seasonDue, SEASON.id).all();
-  const news = people.map((r) => ({ r, e: raceEvent(r, env, nowMs) })).filter((x) => x.e);
-  if (!news.length) return 0;
-  const tokens = new Map();
-  for (const part of chunks(news.map((x) => x.r.profile_id), 90)) {
-    const { results } = await db.prepare(`select token, profile_id, lang, tz from push_tokens where opt_in = 1 and profile_id in (${part.map(() => "?").join(",")})`).bind(...part).all();
-    for (const t of results) tokens.set(t.profile_id, [...(tokens.get(t.profile_id) || []), t]);
+  // One message per phone that is awake; at most MAX_PEOPLE people per run (the rest keep their news for next hour).
+  const out = [], people = new Set();
+  for (const r of rows) {
+    if (isQuiet(r.tz, nowMs)) continue;
+    if (!people.has(r.profile_id) && people.size >= MAX_PEOPLE) continue;
+    const e = raceEvent(r, env, nowMs);
+    if (!e) continue;
+    people.add(r.profile_id);
+    const m = messageFor(e, r.lang);
+    out.push({ who: r.profile_id, e, token: r.token, msg: { to: r.token, title: m.title, body: m.body, sound: "default", channelId: "race", priority: "default", data: { url: "/chain" } } });
   }
-  // One message per phone; a phone in its quiet hours waits for the next run (the person keeps the news).
-  const out = [];
-  for (const { r, e } of news) {
-    for (const t of tokens.get(r.profile_id) || []) {
-      if (isQuiet(t.tz, nowMs)) continue;
-      const m = messageFor(e, t.lang);
-      out.push({ who: r.profile_id, e, token: t.token, msg: { to: t.token, title: m.title, body: m.body, sound: "default", channelId: "race", priority: "default", data: { url: "/chain" } } });
-    }
-  }
-  const t = iso(nowMs), sentTo = new Map();
+  if (!out.length) return 0;
+  const t = iso(nowMs), sentTo = new Map(), writes = [];
   for (const part of chunks(out, 100)) {
     let tickets = null;
     try {
@@ -187,20 +191,20 @@ export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
       else console.error("push_send_http", r.status);
     } catch (err) { console.error("push_send_failed", err?.message); }
     if (!Array.isArray(tickets)) continue;
-    const writes = [];
     part.forEach((x, i) => {
       const k = tickets[i];
       if (k?.status === "ok" && k.id) { writes.push(db.prepare("insert or ignore into push_receipts (id, token, created_at) values (?, ?, ?)").bind(k.id, x.token, t)); sentTo.set(x.who, x.e); }
       else if (k?.details?.error === "DeviceNotRegistered") writes.push(db.prepare("delete from push_tokens where token = ?").bind(x.token));
     });
-    if (writes.length) await db.batch(writes);
   }
-  // The week starts again for everyone who got one; the news they got is marked told.
-  const marks = [...sentTo].map(([who, e]) => db.prepare(
-    `update push_race_state set last_sent_at = ?2, since = case when ?3 then ?2 else since end,
-       close_for = coalesce(?4, close_for), season_sent = coalesce(?5, season_sent) where profile_id = ?1`,
-  ).bind(who, t, e.kind.startsWith("counted") ? 1 : 0, e.mark ?? null, e.season ?? null));
-  const tokenMarks = [...sentTo.keys()].map((who) => db.prepare("update push_tokens set last_sent_at = ? where profile_id = ?").bind(t, who));
-  for (const part of chunks([...marks, ...tokenMarks], 50)) await db.batch(part);
+  // The week starts again for everyone who got one; the news they got is marked told. One batch for all writes.
+  for (const [who, e] of sentTo) {
+    writes.push(db.prepare(
+      `update push_race_state set last_sent_at = ?2, since = case when ?3 then ?2 else since end,
+         close_for = coalesce(?4, close_for), season_sent = coalesce(?5, season_sent) where profile_id = ?1`,
+    ).bind(who, t, e.kind.startsWith("counted") ? 1 : 0, e.mark ?? null, e.season ?? null));
+    writes.push(db.prepare("update push_tokens set last_sent_at = ? where profile_id = ?").bind(t, who));
+  }
+  if (writes.length) await db.batch(writes);
   return sentTo.size;
 }

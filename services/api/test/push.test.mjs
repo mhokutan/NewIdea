@@ -265,3 +265,24 @@ test("people without news never fill the batch: only news is picked", async () =
   assert.deepEqual(y.sent.map((m) => m.body).sort(), ["Your chain is 2 away from 100 live members.", "Your chain is 2 away from 100 live members."]);
   assert.deepEqual(w.rows("select close_for from push_race_state where profile_id = 'p-cyd'"), [{ close_for: 100 }]);
 });
+
+test("second review: people in their night never block the rest; a token rotation keeps the news; any account on the phone can remove its token", async () => {
+  const w = world();
+  for (const p of ["ann", "bob", "cyd", "dee"]) w.person(p);
+  w.chain([{ id: "ann" }, { id: "bob", via: "ann", status: "counted", live: 1, counted: iso(NOON_NY - 3600e3) }, { id: "cyd" }, { id: "dee", via: "cyd", status: "counted", live: 1, counted: iso(NOON_NY - 3600e3) }]);
+  // ann (never sent, first in line) sleeps in Istanbul; cyd (sent 8 days ago) is awake in New York.
+  w.q(`insert into push_tokens (token, profile_id, platform, tz) values ('${TOK("ann")}', 'p-ann', 'ios', 'Europe/Istanbul'), ('${TOK("cyd")}', 'p-cyd', 'ios', 'America/New_York')`);
+  w.q(`insert into push_race_state (profile_id, since, last_sent_at) values ('p-ann', '${iso(NOON_NY - 864e5)}', null), ('p-cyd', '${iso(NOON_NY - 864e5)}', '${iso(NOON_NY - 8 * 864e5)}')`);
+  const x = expo();
+  assert.equal(await sendRacePush(w.env, NOON_NY, x.fetchFn), 1);
+  assert.deepEqual(x.sent.map((m) => m.to), [TOK("cyd")]);
+  // Rotation: the app registers the new token first, then removes the old one; the count keeps its start.
+  const before = w.rows("select since from push_race_state where profile_id = 'p-ann'")[0].since;
+  await w.call("ann", "POST", "/v1/me/push", { token: TOK("ann2"), platform: "ios", tz: "Europe/Istanbul" });
+  await w.call("ann", "DELETE", "/v1/me/push", { token: TOK("ann") });
+  assert.equal(w.rows("select since from push_race_state where profile_id = 'p-ann'")[0].since, before);
+  assert.deepEqual(w.rows("select token from push_tokens where profile_id = 'p-ann'"), [{ token: TOK("ann2") }]);
+  // ann signed out offline; bob signs in on the same phone and the app tells the server to forget ann's token.
+  assert.deepEqual((await w.call("bob", "DELETE", "/v1/me/push", { token: TOK("ann2") })).body, { ok: true, removed: 1 });
+  assert.equal(w.rows("select count(*) as n from push_tokens where profile_id = 'p-ann'")[0].n, 0);
+});

@@ -129,19 +129,21 @@ test("race news switch: phones, scouts, race on; whoever turned it on can always
   assert.equal(showRaceNewsSwitch({ ...b, platform: "android", pushReady: true }), true);
 });
 
-test("race news at app start: off stays off, another account's token is forgotten, permission taken away removes it", () => {
-  const st = { token: "T1", owner: "ann" };
-  assert.equal(raceNewsSync({ stored: null, me: "ann", permission: "granted", current: "T2" }), "none", "never turns itself on");
-  assert.equal(raceNewsSync({ stored: st, me: "bob", permission: "granted", current: "T1" }), "forget", "never for someone who did not opt in");
-  assert.equal(raceNewsSync({ stored: st, me: null, permission: "granted", current: "T1" }), "forget", "signed out");
-  assert.equal(raceNewsSync({ stored: st, me: "ann", permission: "denied", current: null }), "remove");
-  assert.equal(raceNewsSync({ stored: st, me: "ann", permission: "undetermined", current: null }), "remove");
-  assert.equal(raceNewsSync({ stored: st, me: "ann", permission: "granted", current: "T1" }), "register");
-  assert.equal(raceNewsSync({ stored: st, me: "ann", permission: "granted", current: "T2" }), "register", "token changed");
-  assert.equal(raceNewsSync({ stored: st, me: "ann", permission: "granted", current: null }), "none", "no token right now: try next start");
+test("race news at app start: off stays off, another account's token is removed, permission taken away removes it", () => {
+  const st = { token: "T1", owner: "u-ann" };
+  assert.equal(raceNewsSync({ stored: null, me: "u-ann", permission: "granted", current: "T2" }), "none", "never turns itself on");
+  assert.equal(raceNewsSync({ stored: st, me: null, permission: "granted", current: "T1" }), "none", "account unknown (offline start): keep everything");
+  assert.equal(raceNewsSync({ stored: st, me: "u-bob", permission: "granted", current: "T1" }), "remove", "never for someone who did not opt in");
+  assert.equal(raceNewsSync({ stored: { token: "T1", owner: "" }, me: "u-ann", permission: "granted", current: "T1" }), "remove", "old build value");
+  assert.equal(raceNewsSync({ stored: st, me: "u-ann", permission: "denied", current: null }), "remove");
+  assert.equal(raceNewsSync({ stored: st, me: "u-ann", permission: "undetermined", current: null }), "remove");
+  assert.equal(raceNewsSync({ stored: st, me: "u-ann", permission: "granted", current: "T1" }), "register");
+  assert.equal(raceNewsSync({ stored: st, me: "u-ann", permission: "granted", current: "T2" }), "register", "token changed");
+  assert.equal(raceNewsSync({ stored: st, me: "u-ann", permission: "granted", current: null }), "none", "no token right now: try next start");
   assert.deepEqual(readRaceNews(JSON.stringify(st)), st);
-  assert.equal(readRaceNews("ExponentPushToken[abc]"), null);
-  assert.equal(readRaceNews(JSON.stringify({ token: "T1" })), null);
+  assert.deepEqual(readRaceNews("ExponentPushToken[abc_DEF-1]"), { token: "ExponentPushToken[abc_DEF-1]", owner: "" });
+  assert.equal(readRaceNews(JSON.stringify({ owner: "u-ann" })), null);
+  assert.equal(readRaceNews(""), null);
 });
 
 test("race news texts in all 6 languages, the card says what, how often and how to turn it off", () => {

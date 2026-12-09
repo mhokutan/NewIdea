@@ -124,20 +124,26 @@ export function showRaceNewsSwitch(p: { platform: string; isScout: boolean; race
   if (p.pushReady === false && !p.isOn) return false; // Android build without the Firebase file: no token possible
   return p.raceOn || p.isOn;
 }
-/** What this phone remembers while race news is on: the token and the account (handle) that turned it on. */
+/** What this phone remembers while race news is on: the token and the account (user id, never changes) that turned
+ * it on. A plain token string (an early test build) reads as a token without owner. */
 export type RaceNewsStored = { token: string; owner: string };
+const TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/;
 export function readRaceNews(raw: string | null | undefined): RaceNewsStored | null {
+  const v = (raw || '').trim();
+  if (!v) return null;
+  if (TOKEN_RE.test(v)) return { token: v, owner: '' };
   try {
-    const o = raw ? JSON.parse(raw) : null;
-    return o && typeof o.token === 'string' && o.token && typeof o.owner === 'string' && o.owner ? { token: o.token, owner: o.owner } : null;
+    const o = JSON.parse(v);
+    return o && typeof o.token === 'string' && o.token && typeof o.owner === 'string' ? { token: o.token, owner: o.owner } : null;
   } catch { return null; }
 }
-/** At app start: keep the server's copy of this phone in step. Off stays off. A token that another account turned on
- * is only forgotten on the phone (never sent for the account signed in now). Permission taken away in the phone
- * settings removes the token on the server; otherwise the token (it can change) is sent again with the time zone. */
-export function raceNewsSync(p: { stored: RaceNewsStored | null; me: string | null | undefined; permission: 'granted' | 'denied' | 'undetermined' | string; current: string | null | undefined }): 'none' | 'register' | 'remove' | 'forget' {
-  if (!p.stored) return 'none';
-  if (!p.me || p.me !== p.stored.owner) return 'forget';
+/** At app start, once the account is known (`me` is the signed in user id; unknown or signed out: nothing happens).
+ * Off stays off. A token another account (or an old build) turned on is removed on the server and on the phone,
+ * never sent for the account signed in now. Permission taken away in the phone settings removes it too. Otherwise
+ * the token (it can change) is sent again with the time zone. */
+export function raceNewsSync(p: { stored: RaceNewsStored | null; me: string | null | undefined; permission: 'granted' | 'denied' | 'undetermined' | string; current: string | null | undefined }): 'none' | 'register' | 'remove' {
+  if (!p.stored || !p.me) return 'none';
+  if (p.me !== p.stored.owner) return 'remove';
   if (p.permission !== 'granted') return 'remove';
   return p.current ? 'register' : 'none';
 }

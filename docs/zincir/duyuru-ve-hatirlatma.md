@@ -47,14 +47,16 @@ Site: promovote.com ana sayfasındaki ince şerit ("The chain race is on...", `/
   ne gelir, ne sıklıkla (haftada en fazla bir), nasıl kapanır (Ayarlar). Kişi kartta "Yarış haberlerini aç" derse
   **ondan sonra** telefonun izin sorusu gelir, izin verirse cihaz anahtarı (Expo push token) API'ye kaydedilir.
   Kapatınca anahtar sunucudan **silinir**. Çıkış yapınca ve hesap silinince de silinir. Telefon ayarlarından izin
-  geri alınırsa bir sonraki açılışta sunucudan silinir.
+  geri alınırsa bir sonraki açılışta sunucudan silinir. Telefon anahtarı hangi hesabın açtığını (kullanıcı kimliği)
+  bilir; aynı telefonda başka bir hesap açılırsa eski anahtar sunucudan silinir, yeni hesaba asla geçmez. İnternetsiz
+  çıkışta silme bir sonraki açılışta tekrar denenir.
 * **Kim alır:** anahtarı açmış, izin vermiş, **zinciri olan kaşifler**. Üreticiler asla (ne anahtar görünür ne gönderim
   olur). Bekleyen bir davet (zincire henüz katılmamış kişi) için gönderim yok: davet bağlantısının kime gittiğini
   sunucu bilmiyor, bu yüzden "bekleyen davet" bildirimi yapılmadı.
 * **Ne zaman:** sadece gerçek bir olayda: davet ettiğin bir arkadaşın sayılmaya başladı (son 7 gün içinde); zincirin bir
   sonraki hedefe 2 ya da daha az uzakta (her hedef bir kez); sezonun bitmesine 7 gün ya da daha az kaldı (sezonda bir kez).
 * **Sıklık:** kişi başına **haftada en fazla bir**. Saatlik işte (`7 * * * *`, yeni cron yok) bakılır; her çalışmada en
-  fazla 500 kişi.
+  fazla 300 kişi (gecesi olanlar sırayı tutmaz, sabah gider).
 * **Sessiz saatler:** kişinin saat diliminde 21:00 ile 09:00 arası gönderilmez (olay bekletilir, sabah gider). Saat
   dilimi bilinmiyorsa sadece 15:00 ile 18:00 UTC arası.
 * **Metin:** kısa, isim yok (kilit ekranı herkese açık), 6 dil. Dokununca zincir ekranı açılır.
