@@ -586,3 +586,46 @@ test("meeting room: sessions write with SQL, the page reads them, the founder wr
   const rows = JSON.parse(d1("office-db", "select from_id, kind, reply_to from office_messages where from_id = 'owner'").stdout)[0].results;
   assert.deepEqual(rows, [{ from_id: "owner", kind: "owner", reply_to: "m-seed-0001" }]);
 });
+
+test("villa: meeting room bubbles, 360 walk, Poleris room; preview screenshots", { timeout: 300000 }, async () => {
+  sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-villa-0001', 'ceo', 'all', 'info', 'Saat 10:00 durum toplantısı: 1.1.0 build yüklendi.'), ('m-villa-0002', 'hauling-dev', 'ceo', 'blocked', 'Mac mini bağlantısı düştü, tekrar deniyorum.')");
+  sql("insert or ignore into office_agents (id, role, status, last_action) values ('poleris-ui', 'Poleris Tasarımcı (Sonnet)', 'working', 'Takvim ekranı')");
+  const req = createRequire(import.meta.url);
+  let pw;
+  try { pw = req("playwright"); } catch { pw = req(join(execFileSync("npm", ["root", "-g"]).toString().trim(), "playwright")); }
+  const browser = await pw.chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  try {
+    await new Promise((r) => setTimeout(r, 4000));
+    for (const [name, vp] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, reducedMotion: "reduce", httpCredentials: { username: "admin", password: PASS } });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      for (let i = 0; i < 10; i++) {
+        await page.goto(WEB + "/admin/office/full?saat=13", { waitUntil: "domcontentloaded" }).catch(() => {});
+        const ok = await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 }).then(() => true).catch(() => false);
+        if (ok) break;
+      }
+      await page.waitForTimeout(2500);
+      assert.ok(await page.locator(".of-meet .b").count() >= 1, "meeting room bubbles");
+      if (name === "desktop") {
+        await page.screenshot({ path: join(SHOTS, "villa-1-plan.png") });
+        await page.locator("#of-walk").click();
+        assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
+        const box = await page.locator("#of-stage canvas").boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 520, box.y + box.height / 2 + 60, { steps: 12 }); await page.mouse.up();
+        await page.mouse.wheel(0, -500);
+        for (let i = 0; i < 12; i++) await page.keyboard.press("KeyW");
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: join(SHOTS, "villa-2-gezinti.png") });
+        await page.locator("#of-home").click();
+        assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "false");
+      } else {
+        await page.screenshot({ path: join(SHOTS, "villa-3-telefon.png") });
+      }
+      assert.deepEqual(errors, [], name + " page errors");
+      await ctx.close();
+    }
+  } finally { await browser.close(); }
+});

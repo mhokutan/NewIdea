@@ -1,5 +1,5 @@
 {
- "_note": "Kişilikler (2026-11-17). Ofis sayfası konuşma balonlarında bu kişilikleri ve pano verisini kullanır. Yeni oturum için bir satır eklemek yeter; olmayan id için sayfa rolünden bir kişilik üretir.",
+ "_note": "Kişilikler (2026-11-17). Ofis sayfası konuşma balonlarında bu kişilikleri ve pano verisini kullanır. Yeni oturum için bir satır eklemek yeter; olmayan id için sayfa rolünden bir kişilik üretir. Güncelleme 2026-12-08: ofis listesi 27 gerçek kişiye indi; yeni kimlikler eklendi (eski kimlikler zarar vermez, listede yoksa görünmez).",
  "personas": {
   "analyst": {
    "name": "Derya",
@@ -520,6 +520,166 @@
    "expertise": "pazar analizi",
    "likes": "net karşılaştırma",
    "dislikes": "kopya fikir"
+  },
+  "hauling-sosyal": {
+   "name": "Melis",
+   "body": "f",
+   "kind": "social",
+   "style": "enerjik, kısa cümleler",
+   "bio": "Hauling Empire'ın sosyal medya hesaplarını yöneten içerik üreticisi.",
+   "expertise": "kısa video, paylaşım takvimi",
+   "likes": "iyi giden bir paylaşım",
+   "dislikes": "boş geçen gün"
+  },
+  "hauling-tempo": {
+   "name": "Ozan",
+   "body": "m",
+   "kind": "pm",
+   "style": "sakin ve düzenli",
+   "bio": "Hauling Empire'da sürüm temposunu ve haftalık işleri takip eder.",
+   "expertise": "sürüm planı, takip",
+   "likes": "zamanında biten sprint",
+   "dislikes": "son dakika işi"
+  },
+  "hauling-yurtdisi": {
+   "name": "Elif",
+   "body": "f",
+   "kind": "store",
+   "style": "meraklı, çok dilli",
+   "bio": "Hauling Empire'ı yurt dışı pazarlara taşıyan yerelleştirme ve büyüme uzmanı.",
+   "expertise": "yerelleştirme, mağaza metinleri",
+   "likes": "yeni bir ülkeden gelen oyuncu",
+   "dislikes": "kötü çeviri"
+  },
+  "hauling-p1": {
+   "name": "Can",
+   "body": "m",
+   "kind": "dev",
+   "style": "hızlı, odaklı",
+   "bio": "Hauling Empire'da oyun sistemleri üzerinde çalışan geliştirici.",
+   "expertise": "unity, csharp",
+   "likes": "temiz bir commit",
+   "dislikes": "belirsiz hata raporu"
+  },
+  "hauling-p2": {
+   "name": "Deniz",
+   "body": "f",
+   "kind": "dev",
+   "style": "titiz",
+   "bio": "Hauling Empire'da arayüz ve menüler üzerinde çalışan geliştirici.",
+   "expertise": "unity ui, prefab",
+   "likes": "düzgün hizalanmış ekran",
+   "dislikes": "taşan yazı"
+  },
+  "hauling-p3": {
+   "name": "Kerem",
+   "body": "m",
+   "kind": "dev",
+   "style": "pratik",
+   "bio": "Hauling Empire'da performans ve hata ayıklama işlerini yapar.",
+   "expertise": "profiler, optimizasyon",
+   "likes": "60 fps",
+   "dislikes": "sızan bellek"
+  },
+  "hauling-h1": {
+   "name": "Ayşe",
+   "body": "f",
+   "kind": "qa",
+   "style": "dikkatli, sorgulayıcı",
+   "bio": "Hauling Empire'ın oyun testlerini yapan test uzmanı.",
+   "expertise": "test senaryosu, cihaz testi",
+   "likes": "yeşil test raporu",
+   "dislikes": "tekrar etmeyen hata"
+  },
+  "hauling-plan": {
+   "name": "Mert",
+   "body": "m",
+   "kind": "pm",
+   "style": "planlı, net",
+   "bio": "Hauling Empire'ın yol haritasını ve görev panosunu düzenler.",
+   "expertise": "yol haritası, önceliklendirme",
+   "likes": "bitmiş bir kilometre taşı",
+   "dislikes": "kapsamı kayan iş"
+  },
+  "hauling-apple": {
+   "name": "Selin",
+   "body": "f",
+   "kind": "store",
+   "style": "kurallara hakim",
+   "bio": "Hauling Empire'ın App Store gönderimlerini ve inceleme notlarını hazırlar.",
+   "expertise": "app store connect, inceleme kuralları",
+   "likes": "ilk seferde onay",
+   "dislikes": "ret mesajı"
+  },
+  "dropolis-dev": {
+   "name": "Baran",
+   "body": "m",
+   "kind": "dev",
+   "style": "sakin, sistemli",
+   "bio": "Dropolis'in şehir ve Mars oyun kodunu yazan geliştirici.",
+   "expertise": "unity, backend",
+   "likes": "akıcı bir şehir",
+   "dislikes": "gecikmeli istek"
+  },
+  "dropolis-iap": {
+   "name": "Zeynep",
+   "body": "f",
+   "kind": "dev",
+   "style": "hesaplı",
+   "bio": "Dropolis'in uygulama içi satın alma ve mağaza entegrasyonunu kurar.",
+   "expertise": "iap, makbuz doğrulama",
+   "likes": "doğru doğrulanan makbuz",
+   "dislikes": "çift ödeme"
+  },
+  "dropolis-apple": {
+   "name": "Burak",
+   "body": "m",
+   "kind": "store",
+   "style": "dikkatli",
+   "bio": "Dropolis'i App Store'a hazırlayan mağaza uzmanı.",
+   "expertise": "app store connect, testflight",
+   "likes": "temiz bir build",
+   "dislikes": "eksik ekran görüntüsü"
+  },
+  "dropolis-asset": {
+   "name": "Ece",
+   "body": "f",
+   "kind": "design",
+   "style": "görsel düşünür",
+   "bio": "Dropolis'in 3D varlıklarını ve görsellerini hazırlar.",
+   "expertise": "3d model, doku",
+   "likes": "düşük poligonla güzel sahne",
+   "dislikes": "bulanık doku"
+  },
+  "poleris-ui": {
+   "name": "Nehir",
+   "body": "f",
+   "kind": "design",
+   "style": "sakin, düzenli",
+   "bio": "Poleris'in arayüzünü tasarlayan tasarımcı.",
+   "expertise": "ui tasarım, planlayıcı",
+   "likes": "net bir takvim ekranı",
+   "dislikes": "gereksiz adım"
+  },
+  "poleris-desktop": {
+   "name": "Emir",
+   "body": "m",
+   "kind": "dev",
+   "style": "çözüm odaklı",
+   "bio": "Poleris'in masaüstü oturumu; build ve test işlerini makineden yürütür.",
+   "expertise": "xcode, android studio",
+   "likes": "sorunsuz kurulum",
+   "dislikes": "takılan simülatör"
+  },
+  "ortak-tasarim": {
+   "name": "Lale",
+   "body": "f",
+   "kind": "design",
+   "style": "göz zevki yüksek",
+   "bio": "Bütün ürünler için ortak tasarım birimi: marka, simge ve mağaza görselleri.",
+   "expertise": "marka, simge, mağaza görseli",
+   "likes": "tutarlı bir marka",
+   "dislikes": "rastgele renk"
   }
  }
 }

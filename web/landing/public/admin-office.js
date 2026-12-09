@@ -29,6 +29,7 @@ const DEPTS = [
   { key: "hauling", name: "HAULING EMPIRE", color: "#f97316", match: (id) => /^hauling-/.test(id) || id === "empire-desktop" },
   { key: "dropolis", name: "DROPOLIS", color: "#3b82f6", match: (id) => /^dropolis-/.test(id) || id === "robo-works" },
   { key: "dovelet", name: "DOVELET", color: "#ec4899", match: (id) => /^dovelet-/.test(id) },
+  { key: "poleris", name: "POLERIS", color: "#06b6d4", match: (id) => /^poleris-/.test(id) }, // own room (2026-12-08), was DİĞER
   { key: "promovote", name: "PROMOVOTE", color: "#8b5cf6", match: (id) => /^promovote-/.test(id) },
   { key: "salesforce", name: "SALESFORCE", color: "#14b8c4", match: (id) => /^salesforce-/.test(id) },
   { key: "store", name: "MAĞAZA VE BÜYÜME", color: "#f59e0b", match: (id) => /^store-/.test(id) },
@@ -46,7 +47,7 @@ const modelOf = (role) => (String(role || "").match(MODEL_RE)?.[1] || "").replac
 const shortName = (role) => String(role || "").replace(MODEL_RE, "");
 // Inside its own room a bubble drops the project word (founder 2026-11-13): "Hauling Lider Geliştirici" in the
 // HAULING EMPIRE room reads "Lider Geliştirici". The side panel and the list keep the full role.
-const ROOM_WORD = { hauling: "hauling", dropolis: "dropolis", dovelet: "dovelet", promovote: "promovote", dopazon: "dopazon", salesforce: "salesforce" };
+const ROOM_WORD = { hauling: "hauling", dropolis: "dropolis", dovelet: "dovelet", poleris: "poleris", promovote: "promovote", dopazon: "dopazon", salesforce: "salesforce" };
 function bubbleName(role, deptKey) {
   const name = shortName(role), word = ROOM_WORD[deptKey];
   if (!word) return name;
@@ -62,7 +63,7 @@ function layout() {
   const rooms = [];
   for (const d of DEPTS) {
     const n = count[d.key] || 0;
-    if (d.key === "diger" && !n) continue; // DİĞER opens when an unknown id arrives
+    if ((d.key === "diger" || d.key === "poleris") && !n) continue; // DİĞER and POLERIS open when someone sits there
     const desks = Math.min(9, Math.max(2, n + (n < 9 ? 1 : 0)));
     const cols = desks <= 2 ? 2 : desks === 4 ? 2 : 3;
     const rowsN = Math.ceil(desks / cols);
@@ -889,6 +890,9 @@ function lounge(g) {
   prop(g, "couch_medium1", { w: 2.4 }, cx, cz - 1.7, 0);
   prop(g, "couch_medium1", { w: 2.4 }, cx - 1.75, cz + 0.5, Math.PI / 2);
   prop(g, "table_roundlarge", { w: 1.0 }, cx + 0.3, cz + 0.3, 0);
+  // Meeting corner (founder 2026-12-08): the sofas are the meeting room; the latest office_messages float over the
+  // table (a separate room would grow the plan and push name bubbles out).
+  MEET.x = cx + 0.3; MEET.z = cz + 0.3;
   prop(g, "light_floor1", { h: 1.7 }, cx + 1.9, cz - 1.9);
   prop(g, "houseplant_6", { h: 1.3 }, cx + 2.3, cz + 2.0);
   const lane2 = cz - 0.85;
@@ -1780,6 +1784,45 @@ function resize() {
   frame();
 }
 
+const MEET = { x: null, z: null }; // meeting corner, set by lounge()
+// 360 walk (founder 2026-12-08): "Gez" turns the camera all the way round; drag turns, wheel and pinch zoom, two
+// fingers move, WASD or the arrows walk on the floor. The look point stays inside the villa grounds, and the
+// orthographic camera never goes into a wall or under the floor. "Ev görünümü" goes back to the plan view.
+const walk = { on: false, keys: new Set() };
+function setWalk(on) {
+  walk.on = on;
+  if (!controls) return;
+  const R = THREE.MathUtils.degToRad;
+  Object.assign(controls, on
+    ? { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: R(20), maxPolarAngle: R(78), minZoom: 0.4, maxZoom: 6 }
+    : { minAzimuthAngle: R(15), maxAzimuthAngle: R(75), minPolarAngle: R(35), maxPolarAngle: R(62), minZoom: 0.8, maxZoom: 4 });
+  controls.mouseButtons = on ? { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN } : { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.touches = on ? { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN } : { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+  const b = document.getElementById("of-walk"); if (b) { b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "Gezinti açık" : "360° gez"; }
+  if (!on) frame();
+}
+function setupWalk() {
+  stage.tabIndex = 0;
+  document.getElementById("of-walk")?.addEventListener("click", () => { setWalk(!walk.on); if (walk.on) stage.focus({ preventScroll: true }); });
+  document.getElementById("of-home")?.addEventListener("click", () => setWalk(false));
+  stage.addEventListener("keydown", (e) => { if (walk.on && /^(Arrow|Key[WASD])/.test(e.code)) { walk.keys.add(e.code); e.preventDefault(); } });
+  stage.addEventListener("keyup", (e) => walk.keys.delete(e.code));
+  stage.addEventListener("blur", () => walk.keys.clear(), true);
+}
+function stepWalk(dt) {
+  if (!walk.on || !controls || !walk.keys.size) return;
+  const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+  const r = new THREE.Vector3(-f.z, 0, f.x), v = new THREE.Vector3();
+  const k = walk.keys;
+  if (k.has("KeyW") || k.has("ArrowUp")) v.add(f); if (k.has("KeyS") || k.has("ArrowDown")) v.sub(f);
+  if (k.has("KeyD") || k.has("ArrowRight")) v.add(r); if (k.has("KeyA") || k.has("ArrowLeft")) v.sub(r);
+  if (!v.lengthSq()) return;
+  v.normalize().multiplyScalar(dt * 9 / camera.zoom);
+  const t = controls.target.clone().add(v);
+  t.x = THREE.MathUtils.clamp(t.x, -6, W + 6); t.z = THREE.MathUtils.clamp(t.z, -6, D + 14); t.y = 0;
+  const d = t.clone().sub(controls.target);
+  controls.target.add(d); camera.position.add(d);
+}
 const ray = new THREE.Raycaster();
 let down = null;
 function pick(ev) {
@@ -1804,8 +1847,11 @@ function animate() {
     const blink = Math.sin(performance.now() / 260) > 0;
     MAT.led.color.setHex(blink ? 0x4ade80 : 0x14532d); MAT.led2.color.setHex(blink ? 0x0c4a6e : 0x38bdf8);
   }
+  stepWalk(dt);
   controls?.update();
+  if (camera.position.y < 2) camera.position.y = 2; // never under the floor
   renderer.render(scene, camera);
+  window.__placeMeet?.();
   placeTags();
   placeSay();
 }
@@ -1826,6 +1872,7 @@ function buildOffice() {
   office.add(floor);
   // A thin base under the floor so the plan reads as a model.
   box(office, W + 0.25, 0.3, D + 0.25, 0xcbbfae, W / 2 - 0.125, -0.151, D / 2 - 0.125 + 0.125, { shadow: false });
+  villaOutside(office);
   outerWalls(office);
   corridors(office);
   lounge(office);
@@ -1841,6 +1888,27 @@ function buildOffice() {
     sunLight.shadow.camera.updateProjectionMatrix();
   }
   if (stage.clientWidth) frame();
+}
+
+// Villa outside (founder 2026-12-08: "villa gibi bir sey yap"): lawn around the house, a wooden terrace on the
+// south side with a pool, and low poly trees. Plain shapes only (no downloaded models), few draw calls for phones.
+function villaOutside(g) {
+  flat(g, W + 36, D + 40, 0x8fbf6a, W / 2, D / 2 + 4, -0.32, { opacity: undefined });
+  const tz = D + 0.4, tw = Math.min(W - 4, 26), td = 7;
+  box(g, tw, 0.12, td, 0xb08a5e, W / 2, -0.26, tz + td / 2, { shadow: false });
+  const pw = Math.min(tw - 6, 14), pd = 3.6;
+  box(g, pw + 0.6, 0.14, pd + 0.6, 0xf1f5f9, W / 2 + 2, -0.2, tz + td / 2 + 0.6, { shadow: false });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.1, emissive: 0x0c4a6e, emissiveIntensity: 0.25 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(W / 2 + 2, -0.12, tz + td / 2 + 0.6); g.add(water);
+  for (let i = 0; i < 3; i++) box(g, 0.8, 0.35, 1.8, 0xffffff, W / 2 - pw / 2 - 1.6, -0.05, tz + 1.4 + i * 2.1);
+  const trunk = new THREE.CylinderGeometry(0.12, 0.16, 1.2, 6), crown = new THREE.IcosahedronGeometry(0.9, 0);
+  const tm = new THREE.MeshStandardMaterial({ color: 0x7c5a3a, roughness: 1 }), cm = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1, flatShading: true });
+  const spots = [];
+  for (let x = -6; x <= W + 6; x += 5.5) { spots.push([x, -5]); spots.push([x + 2.5, D + 13]); }
+  for (let z = 0; z <= D + 10; z += 6) { spots.push([-5, z]); spots.push([W + 5, z + 2]); }
+  const tI = new THREE.InstancedMesh(trunk, tm, spots.length), cI = new THREE.InstancedMesh(crown, cm, spots.length), mtx = new THREE.Matrix4();
+  spots.forEach(([x, z], i) => { mtx.makeTranslation(x, 0.3, z); tI.setMatrixAt(i, mtx); mtx.makeTranslation(x, 1.3 + (i % 3) * 0.2, z); cI.setMatrixAt(i, mtx); });
+  tI.castShadow = cI.castShadow = true; g.add(tI, cI);
 }
 
 async function start() {
@@ -1891,6 +1959,7 @@ async function start() {
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
   controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.zoomToCursor = true;
+  setupWalk();
   new ResizeObserver(resize).observe(stage);
   resize();
   renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
@@ -2038,3 +2107,21 @@ async function pollRoom() {
 }
 renderRoom();
 setInterval(pollRoom, 10000);
+
+// The meeting room in the 3D office shows the latest messages as bubbles over its table (same data as the list).
+const meetEl = el("div", { class: "of-meet", "aria-hidden": "true" });
+meetEl.hidden = true;
+stage.append(meetEl);
+let meetKey = "";
+window.__placeMeet = () => {
+  if (MEET.x === null) { meetEl.hidden = true; return; }
+  const n = stage.clientWidth < 600 ? 1 : 3, last = messages.slice(0, n);
+  const key = last.map((m) => m.id).join(",");
+  if (key !== meetKey) {
+    meetKey = key;
+    meetEl.replaceChildren(...last.slice().reverse().map((m) => el("div", { class: "b k-" + m.kind }, el("b", {}, who(m.from_id) + ": "), m.text.length > 110 ? m.text.slice(0, 107) + "…" : m.text)));
+  }
+  meetEl.hidden = !last.length;
+  const v = new THREE.Vector3(MEET.x, 2.6, MEET.z).project(camera);
+  meetEl.style.transform = `translate(${((v.x + 1) / 2) * stage.clientWidth}px, ${((1 - v.y) / 2) * stage.clientHeight}px) translate(-50%, -100%)`;
+};
