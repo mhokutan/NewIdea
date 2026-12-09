@@ -2,6 +2,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { NOTE_KEY } from './chain-intro';
 
 export async function getLocal(key: string): Promise<string | null> {
   try {
@@ -45,10 +46,11 @@ export async function setBig(key: string, value: string | null) {
 export const CHAIN_CACHE = 'pv_chain_cache';
 export const CHAIN_CARD = 'pv_chain_card';
 export const CHAIN_SEEN = 'pv_chain_seen';
+
 /** The same copy in memory for this app run (typed by the chain screen). `gen` goes up on every sign out, so an
  * answer that was still on its way for the old account is never saved; `seen` undefined means not read yet. */
 export const chainMem: { data: unknown; tree: unknown; board: unknown; at: string | null; seen: number | null | undefined; gen: number } = { data: null, tree: null, board: null, at: null, seen: undefined, gen: 0 };
 export async function clearChainCopy() {
   Object.assign(chainMem, { data: null, tree: null, board: null, at: null, seen: undefined, gen: chainMem.gen + 1 });
-  await Promise.all([setBig(CHAIN_CACHE, null), setBig(CHAIN_CARD, null), setLocal(CHAIN_SEEN, '')]);
+  await Promise.all([setBig(CHAIN_CACHE, null), setBig(CHAIN_CARD, null), setLocal(CHAIN_SEEN, ''), setLocal(NOTE_KEY, '')]);
 }

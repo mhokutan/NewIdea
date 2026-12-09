@@ -14,8 +14,11 @@ import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
-import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig } from '@/lib/store';
-import { fillText, groupNum, nextCard, upper, type CardState } from '@/lib/chain-text';
+import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
+import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
+import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, showRaceNewsSwitch } from '@/lib/chain-intro';
+import { useFlags } from '@/lib/flags';
+import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
@@ -37,7 +40,20 @@ export default function MeScreen() {
   const [reminder, setReminder] = useState(false);
   const [themeSheet, setThemeSheet] = useState(false);
   const pickTheme = (pref: SchemePref) => { setThemeSheet(false); setTimeout(() => { setThemePref(pref); setTimeout(() => router.navigate('/me'), 60); }, 350); };
-  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); setSettings(true); };
+  // Race news (1.1.0): its own switch, off until turned on; the card explains it before the phone asks.
+  const flags = useFlags();
+  const [raceNews, setRaceNews] = useState(false);
+  const [newsCard, setNewsCard] = useState(false);
+  const newsNext = useRef<(() => void) | null>(null);
+  const showNews = showRaceNewsSwitch({ platform: Platform.OS, isScout: me?.profile?.type === 'scout', raceOn: flags.chainRace, isOn: raceNews, pushReady });
+  const closeNewsCard = (then?: () => void) => { newsNext.current = then || null; setNewsCard(false); };
+  const myId = me?.user?.id || '';
+  const startNews = () => turnOnRaceNews(myId).then((r) => {
+    if (r === 'on') setRaceNews(true);
+    else Alert.alert(t('race_news'), r === 'denied' ? t('remind_denied') : t('error'));
+  });
+  const stopNews = () => turnOffRaceNews().then((ok) => { if (ok) setRaceNews(false); else Alert.alert(t('race_news'), t('error')); });
+  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn(me?.user?.id).then(setRaceNews).catch(() => {}); setSettings(true); };
   useEffect(() => { refresh(); }, [refresh]);
 
   let body;
@@ -73,10 +89,16 @@ export default function MeScreen() {
         onDismissed={() => { const n = next.current; next.current = null; n?.(); }} actions={[
         { label: t('edit_profile'), tone: 'primary', onPress: () => closeSettings(() => router.push('/edit-profile')) },
         ...(Platform.OS !== 'web' ? [{ label: reminder ? t('reminder_off') : t('reminder_turn_on'), onPress: () => closeSettings(() => { (reminder ? turnOffReminder() : turnOnReminder()).catch(() => {}); }) }] : []),
+        ...(showNews ? [{ label: raceNews ? t('race_news_label_on') : t('race_news_label_off'), onPress: () => closeSettings(() => (raceNews ? stopNews() : setNewsCard(true))) }] : []),
         { label: `${t('appearance')}: ${t(theme.pref === 'light' ? 'theme_light' : theme.pref === 'dark' ? 'theme_dark' : 'theme_system')}`, onPress: () => closeSettings(() => setThemeSheet(true)) },
         { label: t('sign_out'), onPress: () => closeSettings(async () => { await signOut(); refresh(); }) },
         { label: t('delete_account'), tone: 'danger', onPress: () => closeSettings(confirmDelete) },
         { label: t('cancel'), onPress: () => closeSettings() },
+      ]} />
+      <Sheet visible={newsCard} title={t('race_news')} text={t('race_news_card_p')} onClose={() => closeNewsCard()}
+        onDismissed={() => { const n = newsNext.current; newsNext.current = null; n?.(); }} actions={[
+        { label: t('race_news_turn_on'), tone: 'primary', onPress: () => closeNewsCard(startNews) },
+        { label: t('race_news_not_now'), onPress: () => closeNewsCard() },
       ]} />
       <Sheet visible={themeSheet} title={t('appearance')} onClose={() => setThemeSheet(false)} actions={(['system', 'light', 'dark'] as const).map((k) => ({
         label: `${theme.pref === k ? '✓  ' : ''}${t(k === 'light' ? 'theme_light' : k === 'dark' ? 'theme_dark' : 'theme_system')}`,
@@ -93,6 +115,8 @@ function ChainEntry() {
   // The last good card stays when the network fails (marked offline, it still opens the offline chain view); it goes
   // away only when the race is off (404) or the account cannot see it (Mac mini test 2026-12-08).
   const [state, setState] = useState<CardState>(null);
+  // One line when something changed since the chain screen was last opened (lib/chain-intro, tested).
+  const [note, setNote] = useState<string | null>(null);
   const answered = useRef(false); // once the API answered, the saved copy is never put back
   useEffect(() => {
     getBig(CHAIN_CARD).then((x) => {
@@ -108,22 +132,31 @@ function ChainEntry() {
       answered.current = true;
       const next = nextCard(null, { ok: true, live: r.chain?.live ?? null, name: r.chain?.name ?? null });
       setState(next); setBig(CHAIN_CARD, JSON.stringify(next));
+      const input = noteInputFrom(r);
+      if (!input) { setNote(null); return; }
+      getLocal(NOTE_KEY).then((raw) => {
+        if (gen !== chainMem.gen) return;
+        const prev = readSnapshot(raw), now = Date.now();
+        if (!prev) setLocal(NOTE_KEY, JSON.stringify(seenSnapshot(null, input, now)));
+        const n = chainNote(prev, input, now);
+        setNote(n ? fillText(t(n.key), { ...n.vars, n: groupNum(n.vars.n, lang), ...('m' in n.vars ? { m: groupNum(n.vars.m, lang), dat: trDative(n.vars.m) } : {}) }, lang) : null);
+      });
     }).catch((e) => {
       if (gen !== chainMem.gen) return;
       const status = e instanceof ApiError ? e.status : undefined;
       const gone = status === 404 || status === 403 || status === 401;
-      if (gone) { answered.current = true; setBig(CHAIN_CARD, null); }
+      if (gone) { answered.current = true; setBig(CHAIN_CARD, null); setNote(null); }
       setState((prev) => nextCard(prev, { ok: false, status: gone ? status : undefined }));
     });
   }, []));
   if (!state) return null;
   const entryP = fillText(t('z_entry_p'), {}, lang);
   return (
-    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${entryP}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${state.name || t('z_entry')}. ${state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}${note && !state.offline ? `. ${note}` : ''}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
         <Text style={chainStyles.title}>{upper(state.name || t('z_entry'), lang)}</Text>
         <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}</Text>
-        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : null}
+        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : note ? <Text style={chainStyles.note}>{note}</Text> : null}
       </View>
       <Icon name="chevrons" size={22} color="#FFD60A" />
     </Pressable>
@@ -134,6 +167,7 @@ const chainStyles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0B1B3A', borderRadius: 14, padding: 16, marginBottom: 16, minHeight: 64 },
   title: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
   sub: { color: '#B6C2D9', fontSize: 13, marginTop: 2 },
+  note: { color: '#FFD60A', fontSize: 13, fontWeight: '600', marginTop: 6 },
 });
 
 // ------------------------------------------------------------------ header shared by both profiles

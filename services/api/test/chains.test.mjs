@@ -379,3 +379,44 @@ test("expert review fixes: creator chain flag, review status hidden from others,
   assert.equal(me.seats.people[0].status, "pending");
   assert.equal((await w.call("ann", "GET", "/v1/me/chain/tree")).body.nodes[0].status, "pending");
 });
+
+test("app flags: the intro popup needs CHAIN_INTRO_ON and the race; the review account follows the race rule", async () => {
+  const flags = async (w, who) => (await w.call(who, "GET", "/v1/app/flags")).body;
+  const off = world(false);
+  off.person("ann");
+  assert.deepEqual(await flags(off, null), { chainRace: false, chainIntro: false, seasonEndsAt: null }, "default: everything off");
+  off.env.CHAIN_INTRO_ON = "1";
+  assert.equal((await flags(off, "ann")).chainIntro, false, "never while the race is off");
+  off.env.REVIEW_EMAIL = "rev@x.test";
+  off.person("rev");
+  off.q("update user set email = 'rev@x.test' where id = 'rev'");
+  assert.deepEqual(await flags(off, "rev"), { chainRace: true, chainIntro: true, seasonEndsAt: null }, "review account sees what the race shows");
+  assert.equal((await flags(off, "ann")).chainRace, false);
+  off.env.CHAIN_INTRO_ON = undefined;
+  assert.equal((await flags(off, "rev")).chainIntro, false, "intro switch off for review too");
+
+  const on = world(true);
+  on.person("bob");
+  assert.deepEqual(await flags(on, null), { chainRace: true, chainIntro: false, seasonEndsAt: null }, "race on, intro off: app review safe");
+  on.env.CHAIN_INTRO_ON = "1";
+  assert.equal((await flags(on, null)).chainIntro, true, "guests too");
+  assert.equal((await flags(on, "bob")).chainIntro, true);
+  on.env.CHAIN_INTRO_ON = "true";
+  assert.equal((await flags(on, "bob")).chainIntro, false, "only \"1\" turns it on");
+  const r = await on.call(null, "GET", "/v1/app/flags");
+  assert.equal(r.status, 200);
+});
+
+test("season dates come from CHAIN_SEASON_START (90 days) and reach the app", async () => {
+  const w = world(true);
+  w.person("ann");
+  await w.call("ann", "POST", "/v1/chains", { name: "Season Test" });
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).body.season.endsAt, null, "no date before release day");
+  w.env.CHAIN_SEASON_START = "2026-12-14";
+  const me = (await w.call("ann", "GET", "/v1/me/chain")).body.season;
+  assert.deepEqual(me, { id: "s1", days: 90, target: 1000, startsAt: "2026-12-14T00:00:00.000Z", endsAt: "2027-03-14T00:00:00.000Z" });
+  assert.equal((await w.call(null, "GET", "/v1/app/flags")).body.seasonEndsAt, "2027-03-14T00:00:00.000Z");
+  assert.equal((await w.call(null, "GET", "/v1/chains/leaderboard")).body.season.endsAt, "2027-03-14T00:00:00.000Z");
+  w.env.CHAIN_SEASON_START = "14.12.2026";
+  assert.equal((await w.call(null, "GET", "/v1/app/flags")).body.seasonEndsAt, null, "a bad value means no date");
+});

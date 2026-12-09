@@ -95,7 +95,7 @@ export type MyChain = {
   drawing?: { members: number; near: { state: ChainLinkState; me?: boolean }[]; you: { index: number }; body: { count: number; live: number; wait: number; fade: number }; live: number; nextMark: number | null };
   lately?: { handle: string; name: string; kind: 'joined' | 'counted'; at: string; via: string | null }[];
   race?: { ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null; chains: number };
-  season?: { id: string; days: number; target: number };
+  season?: { id: string; days: number; target: number; startsAt?: string | null; endsAt?: string | null };
   requests?: { id: string; handle: string; display_name: string; created_at: string }[];
 };
 export type ChainTree = { root: { id: string; name: string; depth: number; status: string; live: boolean } | null; nodes: { id: string; name: string; depth: number; status: string; live: boolean; lastCallAt: string | null }[]; edges: { from: string; to: string }[]; truncated: boolean };
@@ -104,6 +104,9 @@ export type ChainInvite = { code: string; open: boolean; expiresAt: string; chai
 
 export const api = {
   myChain: () => call<MyChain>('/v1/me/chain'),
+  appFlags: () => call<unknown>('/v1/app/flags'),
+  registerPush: (b: { token: string; platform: 'ios' | 'android'; lang: string; tz: string | null }) => call<{ ok: true }>('/v1/me/push', { method: 'POST', body: JSON.stringify(b) }),
+  deletePush: (token: string) => call<{ ok: true }>('/v1/me/push', { method: 'DELETE', body: JSON.stringify({ token }) }),
   chainTree: () => call<ChainTree>('/v1/me/chain/tree'),
   chainBoard: () => call<ChainBoard>('/v1/chains/leaderboard'),
   startChain: async (name: string) => call<{ ok: true; chain: { id: string; name: string } }>('/v1/chains', { method: 'POST', body: JSON.stringify({ name, deviceId: await deviceId() }) }),

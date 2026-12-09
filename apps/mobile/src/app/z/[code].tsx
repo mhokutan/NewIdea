@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, type ChainInvite } from '@/lib/api';
+import { setPendingInvite } from '@/lib/chain-intro';
 import { fillText, isOwnInvite } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
@@ -29,10 +30,13 @@ export default function InviteScreen() {
   const { me } = useMe();
   const own = !!inv && isOwnInvite(me?.profile?.handle, inv.inviterHandle);
   useEffect(() => { api.invite(String(code || '')).then((r) => { setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch(() => setInv(null)); }, [code]);
+  // The intro popup offers "take your seat" while this invite waits (memory only, this app run).
+  useEffect(() => { setPendingInvite(String(code || '').toUpperCase()); }, [code]);
+  useEffect(() => { if (inv === null || (inv && (!inv.open || own))) setPendingInvite(null); }, [inv, own]);
 
   const take = async () => {
     setBusy(true); setMsg(null);
-    try { await api.acceptInvite(String(code)); setMsg(t('z_inv_done')); setTimeout(() => router.replace('/chain'), 1200); }
+    try { await api.acceptInvite(String(code)); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => router.replace('/chain'), 1200); }
     catch (e) {
       if (e instanceof ApiError && e.status === 401) router.push('/sign-in');
       else if (e instanceof ApiError && e.code === 'scout_only') setMsg(t('z_inv_scout'));

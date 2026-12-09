@@ -1,14 +1,17 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { api } from '@/lib/api';
 import { reportInstallSource } from '@/lib/install-source';
 import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
+import { ChainIntroHost } from '@/ui/chain/ChainIntro';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -22,6 +25,24 @@ export default function RootLayout() {
   const ready = fontsLoaded || !!fontError;
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
   useEffect(() => { api.event('app_open'); reportInstallSource(); }, []);
+  // A race news notification opens the chain screen (also when it started the app).
+  // Waits for the first render of the navigator (ready); the launch response is cleared once used, and a response
+  // that comes both ways (launch and listener) is handled once.
+  const handled = useRef(new Set<string>());
+  useEffect(() => {
+    if (Platform.OS === 'web' || !ready) return;
+    const open = (r: Notifications.NotificationResponse | null) => {
+      if (r?.notification.request.content.data?.url !== '/chain') return;
+      const id = r.notification.request.identifier;
+      if (handled.current.has(id)) return;
+      handled.current.add(id);
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      setTimeout(() => router.navigate('/chain'), 50);
+    };
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, [ready]);
   // Light or dark: the whole tree remounts with the new palette (styles are built per scheme in lib/theme.ts).
   const [scheme, setScheme] = useState(theme.scheme);
   useEffect(() => onThemeChange(() => setScheme(theme.scheme)), []);
@@ -45,6 +66,7 @@ export default function RootLayout() {
         <Stack.Screen name="z/[code]" />
       </Stack>
       <GateHost />
+      <ChainIntroHost />
     </ThemeProvider>
     </GestureHandlerRootView>
   );
