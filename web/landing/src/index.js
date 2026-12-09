@@ -1,4 +1,5 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
+import { handleFeedbackAdmin } from "./feedback-admin.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
 // Creator perks are only revealed after a verified waitlist signup (never in page source).
@@ -230,8 +231,8 @@ const ROLE_LABELS = { creator: "Creator / Streamer", developer: "Game developer"
 // Store pages fill in when the Hauling Empire stats endpoint is connected (secret stays on this Worker).
 // Admin navigation: one row of product groups, then the pages of the chosen group (founder: flat tabs were confusing).
 const ADMIN_GROUPS = [
-  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"]]],
-  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"]]],
+  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"], ["/admin/geri-bildirim", "Geri bildirim"]]],
+  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"], ["/admin/geri-bildirim?p=promovote", "Geri bildirim"]]],
   ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]]],
   ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"]]],
   ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"]]],
@@ -1592,6 +1593,12 @@ async function handleAdmin(request, env, url) {
 
   if (path === "/admin/tiktok" || path.startsWith("/admin/tiktok/")) {
     const r = await handleTiktok(request, env, url, path, { adminPage, ADMIN_HEADERS });
+    if (r) return r;
+  }
+
+  // Geri bildirim (in-app feedback, 2026-12-09): src/feedback-admin.js, docs/geri-bildirim.md.
+  if (path.startsWith("/admin/geri-bildirim")) {
+    const r = await handleFeedbackAdmin(request, env, url, path, { adminPage, ADMIN_HEADERS, reviewApi });
     if (r) return r;
   }
 
