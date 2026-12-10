@@ -1,5 +1,5 @@
 -- dropolis-db, migration 0005 (owner decision 2026-12-09): in-game feedback, replies shown in the game.
--- NOT applied on the live database yet (needs the owner's yes). Design: docs/GERI-BILDIRIM-TASARIM.md in the game repo.
+-- APPLIED on the live dropolis-db on 2026-12-10 (owner yes) with the D1 tool, recorded by hand in d1_migrations. Design: docs/GERI-BILDIRIM-TASARIM.md in the game repo.
 -- category: idea, bug, question, complaint. text: at most 1000 characters (checked by the Worker). diag: small JSON
 -- (app version, platform, device, language, mission, level, quality). Rows go with the account (DELETE /v1/me).
 create table feedback (

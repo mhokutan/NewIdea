@@ -212,9 +212,11 @@ compromise.
 Tests: `node --test services/dropolis/test/purchases.test.mjs services/dropolis/test/notifications.test.mjs` (local only, fake D1 over `node:sqlite`, store calls
 stubbed, a fake Apple certificate chain made with openssl).
 
-## In-game feedback (Dropolis 1.1, 2026-12-10, code ready, NOT live)
+## In-game feedback (Dropolis 1.1, live since 2026-12-10)
 
-Code: `src/feedback.js`, schema: `migrations/0005_feedback.sql` (not applied yet). Design:
+Code: `src/feedback.js`, schema: `migrations/0005_feedback.sql` (applied on the live dropolis-db on 2026-12-10 with
+the D1 tool plus a `d1_migrations` row). Live in dropolis-api version 80f62776 (then ee4399b0 when the secret was
+added); the version before was 26b68747. Design:
 `docs/GERI-BILDIRIM-TASARIM.md` in mhokutan/NewRoboticGame (game side ready on its branch `claude/dropolis-1.1-server`).
 **Deploy order: apply 0005 first, then deploy** (`DELETE /v1/me` deletes the player's feedback rows).
 
@@ -235,8 +237,10 @@ Player side (player token, guests too; errors `{ error: { code, message } }` lik
   characters with emails and long numbers masked. No player name or id. Binding `OFFICE_DB` in `wrangler.jsonc`
   (owner permission 2026-12-09, `office_messages` only). An office failure never loses the message.
 
-Team side (header `Authorization: Bearer <ADMIN_API_TOKEN>`, the same shared secret promovote-api uses; it must also
-be set on dropolis-api with `npx wrangler secret put ADMIN_API_TOKEN`, value never in the repo):
+Team side (header `Authorization: Bearer <ADMIN_API_TOKEN>`). The token is its own random value, made on
+2026-12-10 without anyone seeing it and stored only as secrets: `ADMIN_API_TOKEN` on dropolis-api and
+`DROPOLIS_ADMIN_TOKEN` on promovote-landing (for the admin page; promovote-landing's own `ADMIN_API_TOKEN` is the
+promovote-api one and was not touched). To rotate: make a new value and put it in both secrets in one step.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
