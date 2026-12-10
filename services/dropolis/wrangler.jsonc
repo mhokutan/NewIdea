@@ -8,7 +8,9 @@
   "workers_dev": false,
   "routes": [{ "pattern": "dropolis-api.promovote.com", "custom_domain": true }, { "pattern": "dropolis.promovote.com", "custom_domain": true }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "dropolis-db", "database_id": "6d4ff003-a772-4123-87c2-9f22bdf18639", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "dropolis-db", "database_id": "6d4ff003-a772-4123-87c2-9f22bdf18639", "migrations_dir": "migrations" },
+    // Office room (owner permission 2026-12-09): feedback writes one line to office_messages, nothing else.
+    { "binding": "OFFICE_DB", "database_name": "office-db", "database_id": "3419c845-6e07-4dca-97de-dde5446bf70f" }
   ],
   "durable_objects": { "bindings": [{ "name": "PRESENCE", "class_name": "Presence" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Presence"] }],

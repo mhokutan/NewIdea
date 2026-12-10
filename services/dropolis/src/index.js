@@ -2,6 +2,7 @@
 import APP_ADS from "./app-ads.txt"; // copied as is from mhokutan/NewRoboticGame docs/store/app-ads.txt
 import { verifyPurchase, listPurchases, purchaseDeleteStatements } from "./purchases.js";
 import { appleNotification, googleNotification } from "./notifications.js";
+import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
 // Auth: every player starts as a guest (bearer token). Apple (iOS) and Google (Android) sign in verify the ID token
 // against the providers' public keys and link it to the guest account, so progress is never lost. No secrets needed:
 // audiences (bundle id, client ids) are public vars. Tokens are random and stored only as SHA-256 hashes.
@@ -234,6 +235,16 @@ async function route(req, env, url) {
   if (p === "/v1/store/google/rtdn" && m === "POST") {
     return googleNotification(req, env, { json, verifyGoogleToken: (token, audiences) => verifyIdToken("google", token, audiences) });
   }
+  // Team side of feedback (the admin panel): shared secret ADMIN_API_TOKEN, not a player token.
+  if (p.startsWith("/v1/admin/")) {
+    if (!await isAdmin(req, env)) return fail(401, "unauthorized", "Admin token required.");
+    const fh = { json, fail, readBody: body };
+    let fm;
+    if (p === "/v1/admin/feedback" && m === "GET") return adminList(env, url, fh);
+    if ((fm = /^\/v1\/admin\/feedback\/([0-9a-f-]{36})\/reply$/.exec(p)) && m === "POST") return adminReply(req, env, fm[1], fh);
+    if ((fm = /^\/v1\/admin\/feedback\/([0-9a-f-]{36})\/close$/.exec(p)) && m === "POST") return adminClose(env, fm[1], fh);
+    return fail(404, "not_found", "Unknown route.");
+  }
   if (p === "/v1/auth/apple" && m === "POST") return signIn(req, env, "apple");
   if (p === "/v1/auth/google" && m === "POST") return signIn(req, env, "google");
 
@@ -255,6 +266,7 @@ async function route(req, env, url) {
   if (p === "/v1/me" && m === "DELETE") {
     await db.batch([
       ...await purchaseDeleteStatements(db, me),
+      db.prepare("delete from feedback where user_id = ?").bind(me.id),
       db.prepare("delete from event_batches where user_id = ?").bind(me.id),
       db.prepare("delete from scores where user_id = ?").bind(me.id),
       db.prepare("delete from saves where user_id = ?").bind(me.id),
@@ -415,6 +427,12 @@ async function route(req, env, url) {
   // ---------- in-app purchases (Dropolis 1.1, see purchases.js) ----------
   if (p === "/v1/purchases/verify" && m === "POST") return verifyPurchase(req, env, me, { json, readBody: body });
   if (p === "/v1/purchases" && m === "GET") return listPurchases(env, me, { json });
+
+  // ---------- in-game feedback (Dropolis 1.1, see feedback.js) ----------
+  if (p === "/v1/feedback" && m === "POST") return sendFeedback(req, env, me, { json, fail, readBody: body });
+  if (p === "/v1/feedback" && m === "GET") return listFeedback(env, me, { json });
+  let fs;
+  if ((fs = /^\/v1\/feedback\/([0-9a-f-]{36})\/seen$/.exec(p)) && m === "POST") return seenFeedback(env, me, fs[1], { json, fail });
 
   // Heartbeat every 5 minutes while the game is open: counted in the Durable Object, never written to D1.
   if (p === "/v1/presence" && m === "POST") {

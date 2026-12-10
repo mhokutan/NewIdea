@@ -206,3 +206,40 @@ compromise.
 
 Tests: `node --test services/dropolis/test/purchases.test.mjs services/dropolis/test/notifications.test.mjs` (local only, fake D1 over `node:sqlite`, store calls
 stubbed, a fake Apple certificate chain made with openssl).
+
+## In-game feedback (Dropolis 1.1, 2026-12-10, code ready, NOT live)
+
+Code: `src/feedback.js`, schema: `migrations/0005_feedback.sql` (not applied yet). Design:
+`docs/GERI-BILDIRIM-TASARIM.md` in mhokutan/NewRoboticGame (game side ready on its branch `claude/dropolis-1.1-server`).
+**Deploy order: apply 0005 first, then deploy** (`DELETE /v1/me` deletes the player's feedback rows).
+
+Player side (player token, guests too; errors `{ error: { code, message } }` like the rest of this API):
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/v1/feedback` | `{ category: "idea"\|"bug"\|"question"\|"complaint", text, diag }` | 201 `{ id, createdAt, status: "new" }` |
+| GET | `/v1/feedback` | | `{ items: [{ id, category, text, created_at, status, reply, reply_lang, replied_at, reply_seen_at }] }` own, newest first, 20 |
+| POST | `/v1/feedback/:id/seen` | | `{ ok }`; sets `reply_seen_at` once when there is a reply; 404 for another player's message |
+
+* `text`: control characters removed (newlines stay), 1 to 1000 characters, else 400 (`empty_text`, `text_too_long`,
+  `bad_category`).
+* `diag`: only `app_version, platform, device, lang, mission, level, quality, os` are kept (strings cut at 120).
+* Limits per player: 1 a minute (429 `too_fast`), 5 in 24 hours (429 `daily_limit`).
+* Each new message (not from test accounts) writes one line to the office room: office-db `office_messages`,
+  from_id `dropolis-feedback`, to `ceo`, kind `info`: category, language, version, platform and the first 80
+  characters with emails and long numbers masked. No player name or id. Binding `OFFICE_DB` in `wrangler.jsonc`
+  (owner permission 2026-12-09, `office_messages` only). An office failure never loses the message.
+
+Team side (header `Authorization: Bearer <ADMIN_API_TOKEN>`, the same shared secret promovote-api uses; it must also
+be set on dropolis-api with `npx wrangler secret put ADMIN_API_TOKEN`, value never in the repo):
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/v1/admin/feedback` | `?status=new\|answered\|closed&category=...&limit=100` | `{ items: [... with user_id, diag, is_test], counts: { new, answered, closed } }` |
+| POST | `/v1/admin/feedback/:id/reply` | `{ reply, replyLang?, replyBy? }` | `{ ok }`; status `answered`, `reply_seen_at` reset so the game shows it |
+| POST | `/v1/admin/feedback/:id/close` | | `{ ok }` |
+
+The admin page itself (list and reply form at promovote.com/admin) lives in `web/landing` and is not built here: it
+can read `feedback` through its `DROPOLIS_DB` binding and send replies through these endpoints.
+
+Tests: `node --test services/dropolis/test/feedback.test.mjs`.
