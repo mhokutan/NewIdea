@@ -47,6 +47,11 @@ Send the `version` you last got. On 409 show "use cloud or this phone?" and rese
 
 Boards: `city_level`, `deliveries`, `colonists`. Send scores when they change or at session end, not every frame.
 
+## Remote config
+`GET /v1/config` (no token): `{ community: false }`. The game applies only known keys with sane values and keeps its
+own defaults for every key not sent (see `applyTuning` in the game). `community` stays false until `/v1/community`
+exists on the server (owner decision 2026-12-10). The game also reads the server time from the `Date` header.
+
 ## Events and online
 | Method | Path | Body | Returns |
 |---|---|---|---|

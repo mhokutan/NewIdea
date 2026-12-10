@@ -20,6 +20,8 @@ const INVITE_HOST = "dropolis.promovote.com";
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.promovote.dropolis";
 const APPSTORE_URL = "https://apps.apple.com/app/id6829947695";
 
+const LIVE_CONFIG = { community: false };
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
@@ -214,6 +216,11 @@ async function route(req, env, url) {
     return invitePage(mm ? mm[1].toUpperCase() : "");
   }
   if (p === "/health") return json({ ok: true, time: now() });
+
+  // Remote config for the game (GET /v1/config, no token; the game merges only known, sane keys and keeps its own
+  // defaults for the rest). community: the shared weekly goal (GET /v1/community) stays off until the server has it
+  // (owner decision 2026-12-10).
+  if (p === "/v1/config" && m === "GET") return json(LIVE_CONFIG);
 
   // Public: players online now (seen in the last 6 minutes). Used by the PromoVote admin panel.
   if (p === "/v1/online" && m === "GET") {
