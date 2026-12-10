@@ -1,3 +1,14 @@
+## SAHİBİN BUGÜNKÜ SIRASI (Per 10 Ara 2026)
+
+Kod durumu: `test/zincir-renk-b` 43be99d (zincir düzeltmeleri, tanıtım penceresi, yarış haberleri bildirimi, geri bildirim birleşik). Testler: uygulama 43/43, API 62/62, site 12/12; bağımsız inceleme bitti, bulgular düzeltildi.
+
+1. **Anahtar kurulumu** (yaklaşık 1 ile 1,5 saat): `docs/zincir/anahtar-kurulum-rehberi.md`. Apple'da Push yeteneği ve .p8 anahtarı, EAS'te iOS profilini yenileme ve anahtarı yükleme, Firebase ve FCM, GitHub sırrı `GOOGLE_SERVICES_JSON_B64`. Değerler sohbete yazılmaz. Bu olmadan iOS build'i başarısız olur.
+2. **İkinci Mac mini testi** (4 ile 6 saat, Windows oturumu Mac mini'ye bağlanır): `docs/prompts/mac-test-zincir-2.md`. Sonuç GEÇTİ olmalı.
+3. **"build al"**: geliştirici oturumuna kendiniz yazın. Build dalına birleştirilir, iOS ve Android build'i başlar.
+4. **Kurallar sayfası için evet**: `promovote.com/zincir-kurallar` canlıda 404; Apple incelemesinden önce yalnız bu sayfa canlıya alınır (geliştirici oturumuna "kurallar sayfasını canlıya al").
+5. **App Store Connect ve Play Console** (build yüklenince): App Privacy'ye Device ID (bağlı, uygulama işlevi, takip değil), Customer Support ve Other Diagnostic Data ekleyin, Purchase History'yi kaldırın; Play Data safety aynı; yaş 18+; inceleme notu metni aşağıda; sonra "Gönder".
+6. **Yayın günü** (onaydan sonra, geliştirici oturumuna sözünüzle): göçler 0040, 0041, 0042; API ve site dağıtımı; Worker ayarları CHAINS_ON, CHAIN_INTRO_ON, CHAIN_PUSH_ON, CHAIN_SEASON_START; Hauling de/fr/pt çevirisi.
+
 > **KAYMA 2 (Çar 9 Ara 2026, NY öğlen): bildirimler de 1.1.0'a girdi** (sahip kararı, CEO aracılığıyla: "bölme, bildirim hatırlatmaları da 1.1.0'da"). Dal `feat/zincir-duyuru`: tek seferlik tanıtım penceresi, akış şeridi, Profil notu, site şeridi ve **yarış haberleri bildirimleri** (Ayarlar'da ayrı anahtar, başta kapalı). Bu, iki yeni şart getiriyor: (1) sahibin Apple, Google ve Expo ayarları, yaklaşık 1 ile 1,5 saat (`docs/zincir/anahtar-kurulum-rehberi.md`), **iOS build bunlar bitmeden alınamaz**; (2) Mac mini testi 2. tura izin akışı ve pencere kontrolleri eklendi. App Store Connect gizlilik beyanına bir satır eklenir (aşağıda).
 > **Yeni tarih çizgisi (gerçekçi, NY):** Per 10 Ara: sahibin kurulum adımları (sabah) ve Mac mini testi 2. tur (öğleden sonra). Cum 11 Ara: düzeltmeler, build ve gönderim. Apple onayı Cmt 12 ile Pzt 14, Google Pzt 14 ile Çar 16. **Yayın ve yarışın açılışı: Pzt 14 ile Çar 16 Aralık arası.** En erken: Cmt 12 Ara (her şey ilk denemede geçer ve Apple 24 saatte onaylarsa). Kaydıracaklar: kurulumda takılma (yarım gün), Mac testinin GEÇMEDİ çıkması (bir gün), Apple'ın bildirimi tanıtım sayıp reddetmesi (2 ile 4 gün).
 
