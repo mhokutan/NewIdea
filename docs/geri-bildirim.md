@@ -37,13 +37,29 @@ id, profile_id (giriş yapmışsa), device_hash (misafir için; uygulamanın sad
 ## Nasıl cevap verilir
 
 1. `promovote.com/admin/geri-bildirim` (aynı admin girişi). Menüde hem **Durum** hem **PromoVote** grubunda "Geri bildirim" var.
-2. Üstte ürün seçici: PromoVote, Hauling Empire, Poleris, Dovelet, Dropolis. Şimdilik sadece PromoVote bağlı; diğerleri "bağlanmadı" yazar.
+2. Üstte ürün seçici: PromoVote, Hauling Empire, Poleris, Dovelet, Dropolis. PromoVote ve Dropolis bağlı (Dropolis aşağıda); diğerleri "bağlanmadı" yazar.
 3. Durum ve türe göre süz. Her kartta: tarih (New York saati), tür, sürüm, platform, model, dil, metin.
 4. Durumu seçiciden değiştir (Yeni, Okundu, Cevaplandı, Kapandı). "Cevaplandı" ancak cevap varsa seçilebilir.
 5. Kutucuğa cevabı yaz, "Cevabı gönder". Cevap kişinin uygulamasında görünür ve Profil'de nokta çıkar. Cevabı değiştirirsen kişi yeniden "yeni cevap" olarak görür.
 6. Cevaplar düz metindir; uygulamada ve sayfada HTML olarak işlenmez.
 
 Teknik: sayfa aynı kökenden JSON gönderir (`/admin/geri-bildirim/<id>/reply` ve `/status`), site Worker'ı bunu `ADMIN_API_TOKEN` ile API'ye iletir (ofis notu gibi). API uçları: `GET /v1/admin/feedback`, `POST /v1/admin/feedback/:id/reply`, `POST /v1/admin/feedback/:id/status`. Uygulama uçları: `POST /v1/feedback`, `GET /v1/feedback/mine`, `POST /v1/feedback/:id/seen`.
+
+## Dropolis bağlantısı (10 Aralık 2026, dal `feat/geri-bildirim-dropolis`, canlıda değil)
+
+Dropolis oyun içi geri bildirimleri aynı sayfada: `promovote.com/admin/geri-bildirim?p=dropolis` (menüde Dropolis grubunda da "Geri bildirim" var). Sunucu tarafı başka dalda hazır: `claude/dropolis-iap-server`, commit c2dec5c (`services/dropolis/src/feedback.js`, göç `services/dropolis/migrations/0005_feedback.sql`). Bu dal o kodu değiştirmez, sadece uçlarını kullanır.
+
+* **Nasıl bağlı:** site Worker'ı dropolis-api'ye **servis bağlantısıyla** (`DROPOLIS`, Worker'dan Worker'a, açık internetten değil) gider. Anahtar: `Authorization: Bearer <ADMIN_API_TOKEN>`, PromoVote API'nin kullandığı aynı ortak gizli değer (PromoVote API'ye `X-Admin-Token` başlığıyla gider, Dropolis'e Bearer ile). Bu değer dropolis-api üzerinde de Worker gizli değeri olarak tanımlı olmalı.
+* **Uçlar:** liste `GET /v1/admin/feedback?status=&category=&limit=200`, cevap `POST /v1/admin/feedback/:id/reply` (`{ reply, replyLang, replyBy: "founder" }`), kapatma `POST /v1/admin/feedback/:id/close`. Sayfa aynı kökenden JSON gönderir: `/admin/geri-bildirim/dropolis/<id>/reply` ve `/close`; Origin ve JSON kontrolü PromoVote ile aynı.
+* **Alanlar:** tür, metin, sürüm (`Dropolis 1.1.0`), platform, sistem sürümü ve cihaz (diag içinden), dil, görev ve seviye, durum, cevap, tarihler (New York saati). Oyuncu kimliği (`user_id`) tarayıcıya hiç gitmez. **Test hesaplarının mesajları gösterilmez** (CLAUDE.md, Dropolis `is_test` kuralı), sadece sayısı yazar.
+* **Durumlar:** Dropolis'te sadece Yeni, Cevaplandı, Kapandı var ("Okundu" yok). Cevap yazınca durum Cevaplandı olur ve oyunda yeni cevap olarak görünür; "Kapat" düğmesi mesajı kapatır. Liste en yeni 200 mesajı alır, sayfada 50'şer gösterir.
+* **Sunucu yayında değilse:** dropolis-api 404, 401, 5xx dönerse ya da hiç cevap vermezse sayfa hata yerine sakin bir "Dropolis sunucusu henüz yayında değil." yazar (bugünkü canlı sürüm `/v1/admin/...` için 401 döner). Sunucu yayında olduğu halde bu yazı çıkıyorsa ADMIN_API_TOKEN dropolis-api'de eksik demektir.
+* **Testler:** `node --test web/landing/tests/feedback-admin.test.mjs` (servis bağlantısı sahte, Bearer anahtar, alan eşleme, test hesabı gizleme, "yayında değil" durumu, aynı köken kontrolü).
+
+**Dropolis yayına alma sırası (her adım senin o günkü sözünle):**
+1. dropolis-api tarafı (`claude/dropolis-iap-server`): önce göç 0005 (`cd services/dropolis && npx wrangler d1 migrations apply dropolis-db --remote`), sonra `npx wrangler secret put ADMIN_API_TOKEN` (promovote-api ile aynı değer), sonra `npx wrangler deploy`.
+2. Ancak bundan sonra site: canlı commit'ten worktree, bu dalı üstüne birleştir, `cd web/landing && npx wrangler deploy`. Site önce çıkarsa da bozulmaz, Dropolis sekmesi "henüz yayında değil" yazar.
+3. Kontrol: oyundan (test olmayan bir hesapla) bir mesaj gönder, sayfada görün, cevap yaz, oyunda cevap görünsün, "Kapat" ile kapat.
 
 ## Yayına alma adımları (her biri senin o günkü sözünle)
 
@@ -91,5 +107,5 @@ Not: bunlar hukuki tavsiye değildir; son metni avukat inceler.
 
 * API: `services/api/src/feedback.js`, göç `services/api/migrations/0041_feedback.sql`, testler `services/api/test/feedback.test.mjs`.
 * Uygulama: `apps/mobile/src/app/feedback.tsx`, `apps/mobile/src/ui/FeedbackEntry.tsx`, `apps/mobile/src/lib/feedback-api.ts`, `apps/mobile/src/lib/feedback-text.ts`, testler `apps/mobile/tests/feedback.test.mjs`.
-* Admin: `web/landing/src/feedback-admin.js`, `web/landing/public/admin-feedback.js`, testler `web/landing/tests/feedback-admin.test.mjs`.
+* Admin (PromoVote ve Dropolis): `web/landing/src/feedback-admin.js`, `web/landing/public/admin-feedback.js`, testler `web/landing/tests/feedback-admin.test.mjs`.
 * Ekran görüntüleri: `docs/review/2026-12-geri-bildirim/` (6 dil, 375 genişlik açık ve koyu, 320 genişlik kontrolü, admin sayfası).

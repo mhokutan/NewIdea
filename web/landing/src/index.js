@@ -236,7 +236,7 @@ const ADMIN_GROUPS = [
   ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]]],
   ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"]]],
   ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"]]],
-  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"]]],
+  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"], ["/admin/geri-bildirim?p=dropolis", "Geri bildirim"]]],
 ];
 
 // Dropolis (founder request 2026-11-02): read only from its own D1 (binding DROPOLIS_DB); online count from the
