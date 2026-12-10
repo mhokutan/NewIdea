@@ -1,0 +1,1 @@
+YouTube week 1 pack (owner yes through the CEO, 2026-12-10). 7 Shorts (burned TR text, 22.4 s, 1080x1920, EN srt, title under 60 chars) and one short horizontal guide (ilk-tirdan-holdinge-rehber, 16:9, TR burned, EN srt). Nothing is uploaded. Link in the description only with the owner's OK. A 10 minute guide needs real game screen recording.

@@ -1,0 +1,20 @@
+1
+00:00:00,200 --> 00:00:02,100
+Every building needs power.
+
+2
+00:00:15,300 --> 00:00:16,500
+Keep the lights on. Every building needs power
+
+3
+00:00:16,500 --> 00:00:17,700
+Power plants and solar farms. Open them in your city
+
+4
+00:00:17,700 --> 00:00:18,900
+Restaurants and parcel shops. Open those too
+
+5
+00:00:19,100 --> 00:00:22,300
+Dropolis. Delivery City, on Google Play.
+

@@ -1,0 +1,20 @@
+1
+00:00:00,200 --> 00:00:02,100
+Built for big fleets.
+
+2
+00:00:15,300 --> 00:00:16,500
+A smooth fleet list. It keeps its place
+
+3
+00:00:16,500 --> 00:00:17,700
+Show on map button. Tapping a truck card stays in the list
+
+4
+00:00:17,700 --> 00:00:18,900
+Dispatcher suggestions. At the top of the truck list
+
+5
+00:00:19,100 --> 00:00:22,300
+Hauling Empire. Truck Tycoon on the App Store.
+
