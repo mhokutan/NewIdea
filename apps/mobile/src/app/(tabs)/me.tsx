@@ -4,10 +4,11 @@
 import { Image } from 'expo-image';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as Clipboard from 'expo-clipboard';
+import * as Network from 'expo-network';
 import { openExternal } from '@/lib/links';
 import { api, ApiError, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
@@ -19,6 +20,7 @@ import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@
 import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, showRaceNewsSwitch } from '@/lib/chain-intro';
 import { useFlags } from '@/lib/flags';
 import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
+import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
@@ -134,37 +136,73 @@ function ChainEntry() {
   // One line when something changed since the chain screen was last opened (lib/chain-intro, tested).
   const [note, setNote] = useState<string | null>(null);
   const answered = useRef(false); // once the API answered, the saved copy is never put back
+  // The last read did not reach the server (no network, 5xx), with or without a card on screen: the card is read
+  // again when the account or the network comes back, or the app comes to the front (Mac mini test 3, lib/reconnect).
+  const failed = useRef(false);
+  const busy = useRef(false); // a read is on the way: reconnect events do not start another one
   useEffect(() => {
     getBig(CHAIN_CARD).then((x) => {
       let saved: CardState = null;
       try { const o = x ? JSON.parse(x) : null; if (o && typeof o === 'object' && 'live' in o) saved = { live: typeof o.live === 'number' ? o.live : null, name: typeof o.name === 'string' ? o.name : null }; } catch {}
-      if (saved && !answered.current) setState((s) => s || saved);
+      // A read that already failed marks the saved copy offline, so it is read again on reconnect.
+      if (saved && !answered.current) setState((s) => s || (failed.current ? { ...saved, offline: true } : saved));
     }).catch(() => {});
   }, []);
-  useFocusEffect(useCallback(() => {
-    const gen = chainMem.gen;
+  // Each read has a number; only the latest one may change the card (focus, reconnect and foreground can overlap).
+  const reads = useRef(0);
+  const load = useCallback(() => {
+    const gen = chainMem.gen, my = ++reads.current;
+    const stale = () => gen !== chainMem.gen || my !== reads.current; // signed out meanwhile, or a newer read
+    busy.current = true;
     api.myChain().then((r) => {
-      if (gen !== chainMem.gen) return; // signed out meanwhile
-      answered.current = true;
+      if (stale()) return;
+      answered.current = true; failed.current = false;
       const next = nextCard(null, { ok: true, live: r.chain?.live ?? null, name: r.chain?.name ?? null });
       setState(next); setBig(CHAIN_CARD, JSON.stringify(next));
       const input = noteInputFrom(r);
       if (!input) { setNote(null); return; }
       getLocal(NOTE_KEY).then((raw) => {
-        if (gen !== chainMem.gen) return;
+        if (stale()) return;
         const prev = readSnapshot(raw), now = Date.now();
         if (!prev) setLocal(NOTE_KEY, JSON.stringify(seenSnapshot(null, input, now)));
         const n = chainNote(prev, input, now);
         setNote(n ? fillText(t(n.key), { ...n.vars, n: groupNum(n.vars.n, lang), ...('m' in n.vars ? { m: groupNum(n.vars.m, lang), dat: trDative(n.vars.m) } : {}) }, lang) : null);
       });
     }).catch((e) => {
-      if (gen !== chainMem.gen) return;
+      if (stale()) return;
       const status = e instanceof ApiError ? e.status : undefined;
       const gone = status === 404 || status === 403 || status === 401;
       if (gone) { answered.current = true; setBig(CHAIN_CARD, null); setNote(null); }
+      failed.current = !gone;
       setState((prev) => nextCard(prev, { ok: false, status: gone ? status : undefined }));
-    });
-  }, []));
+    }).finally(() => { if (my === reads.current) busy.current = false; });
+  }, []);
+  useFocusEffect(load);
+  // "You are offline" on the card goes away by itself (Mac mini test 3): the card is read again when the account
+  // answers again, when the network comes back and when the app comes back to the front (lib/reconnect, tested).
+  // The first read after a reconnect can still fail (no new network event follows), so it is tried again a few
+  // seconds later while it keeps failing, as the account is (lib/use-me).
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const retry = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    if (!busy.current) load();
+    timers.current = RECONNECT_RETRY_MS.map((ms) => setTimeout(() => { if (failed.current && !busy.current) load(); }, ms));
+  }, [load]);
+  useEffect(() => { const all = timers; return () => all.current.forEach(clearTimeout); }, []);
+  const { offline: meOffline } = useMe();
+  const wasOffline = useRef(meOffline);
+  useEffect(() => {
+    const back = cameBack(wasOffline.current, meOffline);
+    wasOffline.current = meOffline;
+    if (back && rereadChainCard({ event: 'me_online', lastFailed: failed.current })) retry();
+  }, [meOffline, retry]);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let net: { remove: () => void } | null = null;
+    try { net = Network.addNetworkStateListener((n) => { if (rereadChainCard({ event: 'network', lastFailed: failed.current, net: n })) retry(); }); } catch { /* no listener */ }
+    const app = AppState.addEventListener('change', (a) => { if (a === 'active' && rereadChainCard({ event: 'foreground', lastFailed: failed.current })) retry(); });
+    return () => { net?.remove(); app.remove(); };
+  }, [retry]);
   if (!state) return null;
   const entryP = fillText(t('z_entry_p'), {}, lang);
   return (

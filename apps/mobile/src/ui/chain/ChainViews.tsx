@@ -113,7 +113,7 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
           <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
         </View>
         <View style={st.facts}>
-          <Fact n={short(c.members, lang)} label={t('z_joined')} /><Fact n={short(c.counted, lang)} label={t('z_counted')} /><Fact n={fmt(mine)} label={t('z_through')} />
+          <Fact n={short(c.members, lang)} label={tn('z_joined', c.members)} /><Fact n={short(c.counted, lang)} label={tn('z_counted', c.counted)} /><Fact n={fmt(mine)} label={tn('z_through', mine)} />
         </View>
         <ArrowButton label={t('z_invite')} onPress={onInvite} />
       </View>

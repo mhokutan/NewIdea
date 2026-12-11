@@ -10,7 +10,7 @@ import Svg from 'react-native-svg';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introAction, introFocusDelays, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introFocusDelays, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -38,7 +38,7 @@ function IntroChain({ width }: { width: number }) {
 }
 
 // Moves the screen reader to one element (sendAccessibilityEvent where it exists, setAccessibilityFocus otherwise).
-function focusOn(el: Text | null) {
+function focusOn(el: View | null) {
   if (!el) return;
   try {
     if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function') { AccessibilityInfo.sendAccessibilityEvent(el as never, 'focus'); return; }
@@ -50,13 +50,16 @@ function focusOn(el: Text | null) {
 /** shown: the popup window is on screen (Modal onShow); the title takes the screen reader focus only after that. */
 export function ChainIntroCard({ onGo, onLater, invite, shown = true }: { onGo: () => void; onLater: () => void; invite: string | null; shown?: boolean }) {
   const { width } = useWindowDimensions();
-  const title = useRef<Text>(null);
+  const title = useRef<View>(null);
   const [laid, setLaid] = useState(false);
   const action = introAction(invite);
+  const heading = up(t('z_intro_t')), sentence = fillText(t('z_intro_p'), {}, lang);
+  // Read as words, not capitals: the label uses the title as written.
+  const a11y = introA11y(t('z_intro_t'), sentence, Platform.OS);
   // The drawing follows the card's real inner width (measured), with the window as the first guess.
   const [inner, setInner] = useState(Math.min(width - 32, 420) - 40);
-  // Screen readers start on the title (Mac mini test 2, bug 1). The title is the first element that can take focus
-  // (the drawing is hidden from them), the dimmed page behind is out of reach (accessibilityViewIsModal on iOS,
+  // Screen readers start on the title (Mac mini test 2, bug 1). The title block (title plus sentence, one element)
+  // is the first element that can take focus (the drawing is hidden from them), the dimmed page behind is out of reach (accessibilityViewIsModal on iOS,
   // the backdrop not important on Android), and the focus is moved there after the window is shown and the title is
   // laid out, twice on Android because TalkBack sets its own first focus a moment later (lib/chain-intro, tested).
   useEffect(() => {
@@ -73,8 +76,11 @@ export function ChainIntroCard({ onGo, onLater, invite, shown = true }: { onGo: 
       <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && Math.abs(w - inner) > 1) setInner(w); }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <IntroChain width={inner} />
       </View>
-      <Text ref={title} style={s.title} accessible accessibilityRole="header" onLayout={() => setLaid(true)}>{up(t('z_intro_t'))}</Text>
-      <Text style={s.p}>{fillText(t('z_intro_p'), {}, lang)}</Text>
+      {/* Title and sentence are one screen reader element, the title read first (lib/chain-intro introA11y, Mac mini test 3). */}
+      <View ref={title} style={s.top} accessible accessibilityRole={a11y.role} accessibilityLabel={a11y.label} onLayout={() => setLaid(true)}>
+        <Text style={s.title}>{heading}</Text>
+        <Text style={s.p}>{sentence}</Text>
+      </View>
       <ArrowButton label={t(action.label)} onPress={onGo} />
       <Pressable onPress={onLater} accessibilityRole="button" accessibilityLabel={t('z_intro_later')} style={({ pressed }) => [s.later, pressed && { opacity: 0.7 }]} hitSlop={4}>
         <Text style={s.laterText}>{t('z_intro_later')}</Text>
@@ -138,6 +144,7 @@ const s = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(4,10,24,0.72)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 420, backgroundColor: Z.page, borderRadius: 6, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10, gap: 12, borderWidth: 1, borderColor: Z.line },
   // Big Shoulders Display needs a line of 1.2 x the size for İ, Ü (Mac mini test 2026-12-08, bug 3).
+  top: { gap: 12 },
   title: { fontFamily: FONT.d8, fontSize: 36, lineHeight: 44, color: Z.white },
   p: { fontFamily: FONT.b4, fontSize: 16, lineHeight: 22, color: Z.muted },
   later: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 2 },

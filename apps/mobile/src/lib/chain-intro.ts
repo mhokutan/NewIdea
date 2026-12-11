@@ -157,3 +157,14 @@ export function introFocusDelays(os: string): number[] {
   if (os === 'ios') return [300];
   return [];
 }
+
+/** The intro title and its sentence as ONE screen reader element (Mac mini test 3, 2026-12-10: TalkBack still put
+ * its first focus on the sentence in 6 of 8 opens, whatever the timers did). With one element there is no sentence
+ * to land on: wherever the first focus goes in the top block, the title is read first, then the sentence. The
+ * header role stays on iOS (VoiceOver keeps the first focus we give it); on Android no header role, so TalkBack
+ * treats the block like any other first element. */
+export function introA11y(title: string, sentence: string, os: string): { label: string; role: 'header' | undefined } {
+  const a = String(title || '').trim(), b = String(sentence || '').trim();
+  const label = !a ? b : !b ? a : `${a}${/[.!?:]$/.test(a) ? '' : '.'} ${b}`;
+  return { label, role: os === 'ios' ? 'header' : undefined };
+}

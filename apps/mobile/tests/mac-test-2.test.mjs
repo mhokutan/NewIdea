@@ -155,12 +155,13 @@ test("bug 1: focus moves twice on Android, after the window shows", () => {
   assert.deepEqual(introFocusDelays("ios").length, 1);
   assert.deepEqual(introFocusDelays("web"), []);
 });
-test("bug 1: title is a header, first focusable, focus starts after onShow", () => {
+test("bug 1: title block is the first focusable, focus starts after onShow", () => {
   const s = src("ui/chain/ChainIntro.tsx");
-  assert.match(s, /<Text ref=\{title\} style=\{s\.title\} accessible accessibilityRole="header"/);
+  // Round 3: the title and the sentence became one element (tests/mac-test-3.test.mjs).
+  assert.match(s, /<View ref=\{title\} style=\{s\.top\} accessible accessibilityRole=\{a11y\.role\} accessibilityLabel=\{a11y\.label\}/);
   assert.match(s, /onShow=\{\(\) => setShown\(true\)\}/);
   assert.match(s, /accessibilityViewIsModal/);
   assert.match(s, /importantForAccessibility="no" accessible=\{false\}/);
   // The drawing above the title is hidden from screen readers.
-  assert.ok(s.indexOf('importantForAccessibility="no-hide-descendants">') < s.indexOf("<Text ref={title}"));
+  assert.ok(s.indexOf('importantForAccessibility="no-hide-descendants">') < s.indexOf("<View ref={title}"));
 });

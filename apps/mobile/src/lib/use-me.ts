@@ -1,11 +1,12 @@
 // Signed in state: Better Auth session plus the PromoVote account and profile from /v1/me.
 // Without network the last known account stays (marked offline) instead of falling back to a guest (lib/me-cache).
 import * as Network from 'expo-network';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Me } from './api';
 import { authClient } from './auth';
 import { decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
+import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
 import { clearChainCopy, getLocal, setLocal } from './store';
 
@@ -52,12 +53,27 @@ export async function signOut() {
 }
 
 let started = false;
-// Back online: read the account again (once per change to reachable).
+let retries: ReturnType<typeof setTimeout>[] = [];
+let pending: Promise<void> | null = null;
+// One reconnect read at a time: a newer read would throw away a slow good answer (only the latest read counts).
+function readAgain() {
+  if (!pending) pending = refreshMe().catch(() => {}).finally(() => { pending = null; });
+}
+// Read the offline account again now, and a few seconds later while it stays offline (lib/reconnect, tested).
+function reconnect() {
+  retries.forEach(clearTimeout);
+  readAgain();
+  retries = RECONNECT_RETRY_MS.map((ms) => setTimeout(() => { if (state.offline) readAgain(); }, ms));
+}
+// Back online, or back to the front: read the account again while it is the offline copy (Mac mini test 3).
 function watchNetwork() {
   if (Platform.OS === 'web') return;
   try {
-    Network.addNetworkStateListener((s) => { if (state.offline && s.isConnected && s.isInternetReachable !== false) refreshMe(); });
+    Network.addNetworkStateListener((n) => { if (rereadMe('network', state.offline, n)) reconnect(); });
   } catch { /* no listener on this platform */ }
+  try {
+    AppState.addEventListener('change', (a) => { if (a === 'active' && rereadMe('foreground', state.offline)) reconnect(); });
+  } catch { /* no app state on this platform */ }
 }
 export function useMe() {
   const [s, setS] = useState(state);
