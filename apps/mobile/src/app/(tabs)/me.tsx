@@ -12,7 +12,7 @@ import { openExternal } from '@/lib/links';
 import { api, ApiError, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
-import { lang, outcomeText, t } from '@/lib/i18n';
+import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
 import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
@@ -34,7 +34,7 @@ const fmt = (s: string, vars: Record<string, string | number>) => Object.entries
 
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
-  const { loading, me, refresh } = useMe();
+  const { loading, me, offline, refresh } = useMe();
   const [settings, setSettings] = useState(false);
   const next = useRef<(() => void) | null>(null);
   const closeSettings = (then?: () => void) => { next.current = then || null; setSettings(false); };
@@ -56,6 +56,8 @@ export default function MeScreen() {
   const stopNews = () => turnOffRaceNews().then((ok) => { if (ok) setRaceNews(false); else Alert.alert(t('race_news'), t('error')); });
   const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn(me?.user?.id).then(setRaceNews).catch(() => {}); setSettings(true); };
   useEffect(() => { refresh(); }, [refresh]);
+  // Offline at start: try the account again each time the tab comes back into view.
+  useFocusEffect(useCallback(() => { if (offline) refresh(); }, [offline, refresh]));
 
   let body;
   if (loading) body = <ActivityIndicator color={C.accent} style={{ marginTop: 80 }} />;
@@ -64,6 +66,17 @@ export default function MeScreen() {
       <Text style={styles.h1}>{t('guest_t')}</Text>
       <Text style={styles.text}>{t('guest_p')}</Text>
       <Button label={t('sign_in')} onPress={() => router.push('/sign-in')} />
+    </View>
+  );
+  // No network at start: the last known account stays signed in (lib/me-cache, Mac mini test 2 bug 3). The scout and
+  // creator pages need the network, so a short offline card stands in for them until the account answers again.
+  else if (offline) body = (
+    <View style={styles.card} accessibilityLiveRegion="polite">
+      {me.profile ? <Text style={styles.h1} numberOfLines={1}>{me.profile.name || `@${me.profile.handle}`}</Text> : null}
+      {me.profile ? <Text style={styles.text} numberOfLines={1}>@{me.profile.handle}</Text> : null}
+      <Text style={[styles.text, { fontWeight: '700' }]}>{t('z_offline_t')}</Text>
+      <Text style={styles.text}>{t('me_offline_p')}</Text>
+      <Button label={t('retry')} ghost onPress={refresh} />
     </View>
   );
   else if (me.needsOnboarding) body = <Onboarding onDone={refresh} />;
@@ -154,10 +167,10 @@ function ChainEntry() {
   if (!state) return null;
   const entryP = fillText(t('z_entry_p'), {}, lang);
   return (
-    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${state.name || t('z_entry')}. ${state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}${note && !state.offline ? `. ${note}` : ''}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${state.name || t('z_entry')}. ${state.live !== null ? `${groupNum(state.live, lang)} ${tn('z_live_links', state.live).replace(/[, ]+$/, '')}` : entryP}${note && !state.offline ? `. ${note}` : ''}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
         <Text style={chainStyles.title}>{upper(state.name || t('z_entry'), lang)}</Text>
-        <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : entryP}</Text>
+        <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${tn('z_live_links', state.live).replace(/[, ]+$/, '')}` : entryP}</Text>
         {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : note ? <Text style={chainStyles.note}>{note}</Text> : null}
       </View>
       <Icon name="chevrons" size={22} color="#FFD60A" />

@@ -6,15 +6,16 @@ import { AccessibilityInfo, Alert, Animated, Easing, Pressable, RefreshControl, 
 import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode } from '@/lib/chain-draw';
 import { fillText, groupNum, shownCounts, trDative, upper } from '@/lib/chain-text';
-import { lang, t } from '@/lib/i18n';
+import { lang, t, tn } from '@/lib/i18n';
 import { theme } from '@/lib/theme';
 import { Sheet } from '@/ui/Sheet';
 import { router } from 'expo-router';
 import Svg from 'react-native-svg';
 
 import { ChainDrawing, chainEnd, LaneChain, Link, Skeleton, TierMark, Tree, Z } from './ChainArt';
+import { FONT } from './fonts';
 
-export const FONT = { d7: 'BigShoulders-700', d8: 'BigShoulders-800', d9: 'BigShoulders-900', b4: 'InstrumentSans-400', b6: 'InstrumentSans-600', b7: 'InstrumentSans-700' };
+export { FONT };
 const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
 export const fmt = (n: number) => groupNum(n, lang);
 export const up = (s: string) => upper(s, lang);
@@ -101,8 +102,8 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
         ) : null}
         <View style={st.score} pointerEvents="none" onLayout={onText}>
           <Text style={st.name} numberOfLines={2}>{up(c.name)}</Text>
-          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, size.h + 262) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${t('z_live_links')}`}>{fmt(live)}</Animated.Text>
-          <Text style={[st.sub, st.plate]}><Text style={{ color: Z.white, fontFamily: FONT.b7 }}>{t('z_live_links')}</Text>{t2.next ? fill(t('z_to_mark'), { n: fmt(t2.next - live), m: fmt(t2.next), dat: trDative(t2.next) }) : t('z_million')}</Text>
+          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, size.h + 262) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
+          <Text style={[st.sub, st.plate]}><Text style={{ color: Z.white, fontFamily: FONT.b7 }}>{tn('z_live_links', live)}</Text>{t2.next ? fill(t('z_to_mark'), { n: fmt(t2.next - live), m: fmt(t2.next), dat: trDative(t2.next) }) : t('z_million')}</Text>
           {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
@@ -152,7 +153,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
         {S.people.map((p) => {
           no++;
           const counted = p.status === 'counted', review = p.status === 'review';
-          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : fill(t('z_tk_calls'), { n: 3 - (p.calls || 0) });
+          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : fill(tn('z_tk_calls', 3 - (p.calls || 0)), { n: 3 - (p.calls || 0) });
           const ink = counted ? K.bg : K.text;
           return (
             <View key={p.handle} style={[st.tk, counted ? { backgroundColor: K.text, borderColor: K.text } : { borderColor: K.text }]} accessible accessibilityLabel={`${no}. ${p.name}, ${sub}`}>
@@ -205,7 +206,8 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
   const b = data.branch || { members: 0, live: 0 };
   const nodes = tree?.root && size.w ? treeLayout({ root: { ...tree.root, name: t('z_you') }, nodes: tree.nodes, edges: tree.edges }, size.w, size.h) : [];
   const desc = (n: PlacedNode) => n.state === 'live' ? fill(t('z_d_live'), { ago: ago(n.lastCallAt) }) : n.state === 'wait' ? t('z_d_wait') : n.status === 'review' ? t('z_d_review') : t('z_d_fade');
-  const seatsLine = fill(t('z_seats_filled'), { n: (data.seats?.total || 5) - (data.seats?.free || 0) });
+  const taken = (data.seats?.total || 5) - (data.seats?.free || 0);
+  const seatsLine = fill(tn('z_seats_filled', taken), { n: taken });
   return (
     <View style={st.fill}>
       <View style={st.h}><Text style={st.h1}>{up(fill(t('z_branch_t'), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
@@ -253,7 +255,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
           );
         })}
       </View>
-      {early ? <Text style={[st.sub, st.gap]}>{fill(t('z_counting_starts'), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })}</Text> : R ? (
+      {early ? <Text style={[st.sub, st.gap]}>{fill(tn('z_counting_starts', B.chains.reduce((x, c) => x + c.members, 0)), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })}</Text> : R ? (
         <View style={st.gapRow}>
           {R.ahead ? <><Text style={st.gapNum}>{fmt(R.ahead.gap)}</Text><Text style={[st.sub, st.gapText]}>{fill(t('z_behind'), { name: R.ahead.name })}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text></>
             : <Text style={[st.sub, st.gapText]}>{t('z_lead')}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text>}
@@ -290,7 +292,7 @@ export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh 
         <View style={st.rung}><View style={st.rungMark}><View style={st.here} /></View><Text style={[st.rungNum, { fontSize: 20, color: Z.muted }]}>{fmt(live)}</Text><Text style={st.sub}>{fill(t('z_here'), { name: data.chain!.name })}</Text></View>
       </View>
       {tr.next ? (
-        <View style={st.gapRow}><Text style={st.gapNum}>{fmt(tr.next - live)}</Text><Text style={[st.sub, st.gapText]}>{fill(t('z_links_to'), { n: fmt(tr.next) })}</Text></View>
+        <View style={st.gapRow}><Text style={st.gapNum}>{fmt(tr.next - live)}</Text><Text style={[st.sub, st.gapText]}>{fill(tn('z_links_to', tr.next - live), { n: fmt(tr.next) })}</Text></View>
       ) : <Text style={[st.sub, st.gap]}>{t('z_all_marks')}</Text>}
       <Text style={[st.sub, { marginHorizontal: 16, marginBottom: 12, fontSize: 12 }]}>{t('z_sponsor')}</Text>
     </ScrollView>

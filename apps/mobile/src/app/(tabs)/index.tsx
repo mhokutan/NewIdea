@@ -17,7 +17,7 @@ import { STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
-import { lang, t } from '@/lib/i18n';
+import { lang, t, tn } from '@/lib/i18n';
 import { D, theme, F } from '@/lib/theme';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
 import { guestCallCount } from '@/lib/guest-calls';
@@ -320,7 +320,7 @@ function ChainLine() {
   const [txt, setTxt] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    api.myChain().then((r) => { if (alive) setTxt(r.chain ? fillText(t('z_drop_line'), { name: r.chain.name, n: groupNum(r.chain.live, lang) }, lang) : t('z_drop_start')); }).catch(() => {});
+    api.myChain().then((r) => { if (alive) setTxt(r.chain ? fillText(tn('z_drop_line', r.chain.live), { name: r.chain.name, n: groupNum(r.chain.live, lang) }, lang) : t('z_drop_start')); }).catch(() => {});
     return () => { alive = false; };
   }, []);
   if (!txt) return null;

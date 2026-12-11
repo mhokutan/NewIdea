@@ -13,6 +13,21 @@ export function groupNum(n: number, lang: string): string {
   return v < 0 ? `-${s}` : s;
 }
 
+// Plural form for a count, CLDR rules for the six app languages (only "one" and "other" matter for our texts; the
+// "many" of es, fr and pt for whole millions reads like "other"). en, es, de: one for 1; fr and pt (Brazil): one for 0
+// and 1; tr: one for 1, but Turkish nouns after a number stay singular, so tr has no _one texts and keeps its base.
+// Written out instead of Intl.PluralRules, which older Android engines may not ship. Mac mini test 2: "1 live links".
+export function pluralCat(n: number, lang: string): 'one' | 'other' {
+  const v = Math.abs(Number(n));
+  if (!Number.isInteger(v)) return 'other';
+  if (lang === 'fr' || lang === 'pt') return v === 0 || v === 1 ? 'one' : 'other';
+  return v === 1 ? 'one' : 'other';
+}
+// The text key for a count: `<key>_one` when the language says "one" and has that text, else the key itself.
+export function pluralKey(key: string, n: number, lang: string, has: (k: string) => boolean): string {
+  return pluralCat(n, lang) === 'one' && has(`${key}_one`) ? `${key}_one` : key;
+}
+
 // Capitals for display text. Turkish needs i to İ and ı to I; some engines ignore the locale argument, so the two
 // letters are mapped first and toLocaleUpperCase does the rest.
 export function upper(s: string, lang: string): string {

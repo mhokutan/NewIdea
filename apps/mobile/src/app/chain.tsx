@@ -19,16 +19,10 @@ import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal }
 import { theme } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
+import { CHAIN_FONTS } from '@/ui/chain/fonts';
+import { fontGate } from '@/lib/font-gate';
 import { ago, ArrowButton, BranchView, ChainView, ClimbView, FONT, RaceView, SeatsView, shareInvite, StateView, up } from '@/ui/chain/ChainViews';
 
-export const CHAIN_FONTS = {
-  [FONT.d7]: require('@expo-google-fonts/big-shoulders-display/BigShouldersDisplay_700Bold.ttf'),
-  [FONT.d8]: require('@expo-google-fonts/big-shoulders-display/BigShouldersDisplay_800ExtraBold.ttf'),
-  [FONT.d9]: require('@expo-google-fonts/big-shoulders-display/BigShouldersDisplay_900Black.ttf'),
-  [FONT.b4]: require('@expo-google-fonts/instrument-sans/400Regular/InstrumentSans_400Regular.ttf'),
-  [FONT.b6]: require('@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf'),
-  [FONT.b7]: require('@expo-google-fonts/instrument-sans/700Bold/InstrumentSans_700Bold.ttf'),
-};
 // Last good answer for the offline view: in memory for this run and in a file for a start without network
 // (cleared on sign out, lib/use-me).
 const cache = chainMem as { data: MyChain | null; tree: ChainTree | null; board: ChainBoard | null; at: string | null; seen: number | null | undefined; gen: number };
@@ -40,7 +34,8 @@ type Mode = 'loading' | 'ok' | 'none' | 'error' | 'offline' | 'closed' | 'signin
 const TABS = ['z_tab_chain', 'z_tab_seats', 'z_tab_branch', 'z_tab_race', 'z_tab_climb'] as const;
 
 export default function ChainScreen() {
-  useFonts(CHAIN_FONTS);
+  // Already loaded by the root layout before the splash hides; the gate only covers a failed or slow load.
+  const [fontsOk, fontErr] = useFonts(CHAIN_FONTS);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const params = useLocalSearchParams<{ v?: string }>();
@@ -145,6 +140,7 @@ export default function ChainScreen() {
     return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => load() : undefined} />;
   };
 
+  if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.top}>

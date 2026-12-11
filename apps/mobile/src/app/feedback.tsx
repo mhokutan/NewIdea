@@ -58,13 +58,15 @@ export default function FeedbackScreen() {
   const errVars = { n: PER_DAY, max: TEXT_MAX };
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <View style={styles.top}>
-          <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{tx('fb_title')}</Text>
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={tx('fb_close')} hitSlop={6} style={styles.close}>
-            <Text style={styles.closeText} accessible={false}>✕</Text>
-          </Pressable>
-        </View>
+      {/* The title bar stays put above the scrolling form and covers the status bar area, so text never scrolls under
+          the clock and battery (Mac mini test 2, ekran 39). */}
+      <View style={[styles.top, styles.bar, { paddingTop: insets.top + 8 }]}>
+        <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{tx('fb_title')}</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={tx('fb_close')} hitSlop={6} style={styles.close}>
+          <Text style={styles.closeText} accessible={false}>✕</Text>
+        </Pressable>
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
 
         {sent ? (
           <View style={styles.card} accessibilityLiveRegion="polite">
@@ -143,6 +145,7 @@ function Message({ item, isNew }: { item: FbItem; isNew: boolean }) {
 const styles = themed(() => ({
   root: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  bar: { paddingHorizontal: 16, paddingBottom: 10, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.line, zIndex: 1 },
   h1: { color: C.text, fontSize: 24, flexShrink: 1, ...F.display },
   h2: { color: C.text, fontSize: 17, ...F.display },
   close: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },

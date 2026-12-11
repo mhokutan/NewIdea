@@ -12,17 +12,21 @@ import { reportInstallSource } from '@/lib/install-source';
 import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
 import { ChainIntroHost } from '@/ui/chain/ChainIntro';
+import { CHAIN_FONTS } from '@/ui/chain/fonts';
+import { fontGate } from '@/lib/font-gate';
 
 SplashScreen.preventAutoHideAsync();
 
 
 export default function RootLayout() {
-  // Brand font; if it fails to load the app still opens with the system font.
+  // Brand font and the chain race fonts, all before the splash hides (a chain screen opened cold from a link draws
+  // its tabs in the right font; Mac mini test 2, bug 2). If loading fails the app still opens with the system font.
   const [fontsLoaded, fontError] = useFonts({
     'Geist-Bold': require('../../assets/fonts/Geist-Bold.ttf'),
     'Geist-SemiBold': require('../../assets/fonts/Geist-SemiBold.ttf'),
+    ...CHAIN_FONTS,
   });
-  const ready = fontsLoaded || !!fontError;
+  const ready = fontGate(fontsLoaded, fontError);
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
   useEffect(() => { api.event('app_open'); reportInstallSource(); }, []);
   // A race news notification opens the chain screen (also when it started the app).

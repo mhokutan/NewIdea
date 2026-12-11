@@ -10,17 +10,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiError, type ChainInvite } from '@/lib/api';
 import { setPendingInvite } from '@/lib/chain-intro';
 import { fillText, isOwnInvite } from '@/lib/chain-text';
-import { lang, t } from '@/lib/i18n';
+import { lang, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
-import { CHAIN_FONTS, goBack } from '../chain';
+import { CHAIN_FONTS } from '@/ui/chain/fonts';
+import { fontGate } from '@/lib/font-gate';
+import { goBack } from '../chain';
 
 const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
 
 export default function InviteScreen() {
-  useFonts(CHAIN_FONTS);
+  const [fontsOk, fontErr] = useFonts(CHAIN_FONTS);
   const insets = useSafeAreaInsets();
   const { code } = useLocalSearchParams<{ code: string }>();
   const [inv, setInv] = useState<ChainInvite | null | undefined>(undefined);
@@ -43,6 +45,7 @@ export default function InviteScreen() {
       else setMsg(e instanceof ApiError ? e.message : t('error'));
     } finally { setBusy(false); }
   };
+  if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
     <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
       <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
@@ -60,12 +63,12 @@ export default function InviteScreen() {
           </View>
           {own ? (
             <>
-              <Text style={s.p}>{fill(t('z_inv_own_p'), { n: h })}</Text>
+              <Text style={s.p}>{fill(tn('z_inv_own_p', h), { n: h })}</Text>
               <ArrowButton label={t('z_inv_share')} onPress={() => shareInvite(`https://promovote.com/z/${encodeURIComponent(String(code))}`)} light />
             </>
           ) : (
             <>
-              <Text style={s.p}>{fill(t('z_inv_p'), { n: fmt(inv.live) })}</Text>
+              <Text style={s.p}>{fill(tn('z_inv_p', inv.live), { n: fmt(inv.live) })}</Text>
               {busy ? <ActivityIndicator color={Z.page} /> : <ArrowButton label={t('z_inv_take')} onPress={take} light />}
               <Text style={[s.p, { fontSize: 13 }]}>{t('z_names_shown')}</Text>
             </>

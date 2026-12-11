@@ -8,9 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg from 'react-native-svg';
 
-import { CHAIN_FONTS } from '@/app/chain';
+import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introAction, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introAction, introFocusDelays, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -37,24 +37,43 @@ function IntroChain({ width }: { width: number }) {
   );
 }
 
-export function ChainIntroCard({ onGo, onLater, invite }: { onGo: () => void; onLater: () => void; invite: string | null }) {
+// Moves the screen reader to one element (sendAccessibilityEvent where it exists, setAccessibilityFocus otherwise).
+function focusOn(el: Text | null) {
+  if (!el) return;
+  try {
+    if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function') { AccessibilityInfo.sendAccessibilityEvent(el as never, 'focus'); return; }
+  } catch { /* fall through */ }
+  const h = findNodeHandle(el);
+  if (h) AccessibilityInfo.setAccessibilityFocus(h);
+}
+
+/** shown: the popup window is on screen (Modal onShow); the title takes the screen reader focus only after that. */
+export function ChainIntroCard({ onGo, onLater, invite, shown = true }: { onGo: () => void; onLater: () => void; invite: string | null; shown?: boolean }) {
   const { width } = useWindowDimensions();
   const title = useRef<Text>(null);
+  const [laid, setLaid] = useState(false);
   const action = introAction(invite);
   // The drawing follows the card's real inner width (measured), with the window as the first guess.
   const [inner, setInner] = useState(Math.min(width - 32, 420) - 40);
-  // Screen readers start on the title (the modal traps focus on iOS through accessibilityViewIsModal).
+  // Screen readers start on the title (Mac mini test 2, bug 1). The title is the first element that can take focus
+  // (the drawing is hidden from them), the dimmed page behind is out of reach (accessibilityViewIsModal on iOS,
+  // the backdrop not important on Android), and the focus is moved there after the window is shown and the title is
+  // laid out, twice on Android because TalkBack sets its own first focus a moment later (lib/chain-intro, tested).
   useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const id = setTimeout(() => { const h = title.current && findNodeHandle(title.current); if (h) AccessibilityInfo.setAccessibilityFocus(h); }, 350);
-    return () => clearTimeout(id);
-  }, []);
+    if (!shown || !laid) return;
+    let alive = true;
+    const ids = introFocusDelays(Platform.OS).map((ms) => setTimeout(() => {
+      if (!alive) return;
+      AccessibilityInfo.isScreenReaderEnabled().then((on) => { if (on && alive) focusOn(title.current); }).catch(() => {});
+    }, ms));
+    return () => { alive = false; ids.forEach(clearTimeout); };
+  }, [shown, laid]);
   return (
     <View style={s.card} accessibilityViewIsModal>
-      <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && Math.abs(w - inner) > 1) setInner(w); }}>
+      <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && Math.abs(w - inner) > 1) setInner(w); }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <IntroChain width={inner} />
       </View>
-      <Text ref={title} style={s.title} accessibilityRole="header">{up(t('z_intro_t'))}</Text>
+      <Text ref={title} style={s.title} accessible accessibilityRole="header" onLayout={() => setLaid(true)}>{up(t('z_intro_t'))}</Text>
       <Text style={s.p}>{fillText(t('z_intro_p'), {}, lang)}</Text>
       <ArrowButton label={t(action.label)} onPress={onGo} />
       <Pressable onPress={onLater} accessibilityRole="button" accessibilityLabel={t('z_intro_later')} style={({ pressed }) => [s.later, pressed && { opacity: 0.7 }]} hitSlop={4}>
@@ -68,8 +87,9 @@ export function ChainIntroCard({ onGo, onLater, invite }: { onGo: () => void; on
 export function ChainIntroHost() {
   useFonts(CHAIN_FONTS);
   const flags = useFlags();
-  const { me, loading } = useMe();
+  const { me, loading, offline } = useMe();
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
   const [calm, setCalm] = useState(false);
   const decided = useRef(false);
   const [invite, setInvite] = useState(pendingInvite.code);
@@ -78,8 +98,8 @@ export function ChainIntroHost() {
   const who = me?.user?.id || '';
   useEffect(() => { if (!loading) loadFlags(true); }, [who, loading]);
   // Race news: keep the server's copy of this phone in step with the account signed in now (lib/push). Only with a
-  // known account: an offline start (me unknown) changes nothing.
-  const userId = me?.user?.id || null;
+  // known account that the server just confirmed: an offline start (last known account, lib/me-cache) changes nothing.
+  const userId = offline ? null : me?.user?.id || null;
   useEffect(() => { if (userId) syncRaceNews(userId); }, [userId]);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setCalm).catch(() => {}); }, []);
   useEffect(() => {
@@ -96,17 +116,19 @@ export function ChainIntroHost() {
     });
     return () => { alive = false; };
   }, [flags, loading, me?.needsOnboarding]);
-  const close = () => setOpen(false);
+  // onShow is the signal; the timer only covers a platform that never sends it.
+  useEffect(() => { if (!open) return; const id = setTimeout(() => setShown(true), 600); return () => clearTimeout(id); }, [open]);
+  const close = () => { setOpen(false); setShown(false); };
   const go = () => {
     const a = introAction(invite);
-    setOpen(false);
+    setOpen(false); setShown(false);
     api.event('chain_intro_go');
     setTimeout(() => router.navigate(a.href as '/chain'), calm ? 0 : 200);
   };
   return (
-    <Modal visible={open} transparent animationType={calm ? 'none' : 'fade'} onRequestClose={close} statusBarTranslucent>
-      <View style={s.backdrop}>
-        <ChainIntroCard onGo={go} onLater={close} invite={invite} />
+    <Modal visible={open} transparent animationType={calm ? 'none' : 'fade'} onRequestClose={close} onShow={() => setShown(true)} statusBarTranslucent>
+      <View style={s.backdrop} importantForAccessibility="no" accessible={false}>
+        <ChainIntroCard onGo={go} onLater={close} invite={invite} shown={shown} />
       </View>
     </Modal>
   );
