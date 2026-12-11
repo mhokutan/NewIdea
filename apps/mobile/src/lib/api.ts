@@ -1,10 +1,12 @@
 // Small typed client for https://api.promovote.com (services/api).
+import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { API_URL, authClient } from './auth';
 import { lang } from './i18n';
+import { TEST_HEADERS } from './test-device';
 
 export type Creator = {
   handle: string; name: string; avatar: string | null; mono: string | null; kind: string | null;
@@ -73,7 +75,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
   const res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
     credentials: Platform.OS === 'web' ? 'include' : 'omit',
   });
   const body = await res.json().catch(() => ({}));
@@ -143,7 +145,7 @@ export const api = {
   view: async (promoId: string, seconds: number, completed: boolean) =>
     call('/v1/events/view', { method: 'POST', body: JSON.stringify({ promoId, seconds, completed, deviceId: await deviceId() }) }),
   /** Funnel step, fire and forget (one row per step per viewer per day on the server). */
-  event: (name: string) => { deviceId().then((d) => call('/v1/events/app', { method: 'POST', body: JSON.stringify({ name, deviceId: d }) })).catch(() => {}); },
+  event: (name: string) => { deviceId().then((d) => call('/v1/events/app', { method: 'POST', body: JSON.stringify({ name, deviceId: d, appVersion: Application.nativeApplicationVersion || null }) })).catch(() => {}); },
   linkTap: async (handle: string, url: string) => call('/v1/events/link', { method: 'POST', body: JSON.stringify({ handle, url, deviceId: await deviceId() }) }),
   click: async (promoId: string) => call('/v1/events/click', { method: 'POST', body: JSON.stringify({ promoId, deviceId: await deviceId() }) }),
   duel: async (a: string, b: string, pick: string) => call<{ ok: true; counted: boolean }>('/v1/duel', { method: 'POST', body: JSON.stringify({ a, b, pick, deviceId: await deviceId() }) }),
@@ -166,7 +168,7 @@ async function uploadMedia(kind: 'avatar' | 'banner', uri: string) {
   const blob = await (await fetch(uri)).blob();
   const res = await fetch(`${API_URL}/v1/me/media?kind=${kind}`, {
     method: 'POST', body: blob, credentials: Platform.OS === 'web' ? 'include' : 'omit',
-    headers: { 'Content-Type': 'image/jpeg', ...(cookie ? { Cookie: cookie } : {}) },
+    headers: { 'Content-Type': 'image/jpeg', ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) },
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, body?.error?.code || 'error', body?.error?.message || 'Upload failed', body);
@@ -177,7 +179,7 @@ async function uploadMedia(kind: 'avatar' | 'banner', uri: string) {
 // On phones the file is streamed from disk (a 50 MB video never sits in JS memory); the web build uses a Blob.
 async function uploadFile(path: string, uri: string, type: string) {
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const headers: Record<string, string> = { 'Content-Type': type, ...(cookie ? { Cookie: cookie } : {}) };
+  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
   let status: number, text: string;
   if (Platform.OS === 'web') {
     const res = await fetch(API_URL + path, { method: 'PUT', body: await (await fetch(uri)).blob(), credentials: 'include', headers });

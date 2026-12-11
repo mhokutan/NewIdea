@@ -9,6 +9,7 @@ import { mountPush, sendRacePush } from "./push.js";
 import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
+import { markTestUser, isTestRequest, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -38,7 +39,7 @@ app.use("*", cors({
   // Local development (DEV_LOG_OTP=1 in .dev.vars) also allows localhost so the app's web build can be tested.
   origin: (o, c) => (o === "https://promovote.com" || (c.env.DEV_LOG_OTP === "1" && /^http:\/\/localhost:\d+$/.test(o || "")) ? o : null),
   credentials: true,
-  allowHeaders: ["Content-Type", "Authorization", "X-Feedback-Device"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Feedback-Device", "X-PromoVote-Test"],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 }));
 
@@ -115,6 +116,8 @@ async function viewer(c) {
       db.prepare("select * from profiles where owner_user_id = ?").bind(s.user.id),
     ]);
     v = { user: s.user, priv: priv.results[0] || null, profile: profile.results[0] || null };
+    // Test builds and headless browsers mark the account as a test account (never back to 0), docs/gercek-kullanici.md.
+    await markTestUser(db, c.req.raw, s.user.id);
   }
   c.set("viewer", v);
   return v;
@@ -1577,8 +1580,28 @@ app.post("/v1/events/app", async (c) => {
   const v = await viewer(c);
   const key = v?.profile ? `p:${v.profile.id}` : DEVICE_RE.test(b.deviceId || "") ? `d:${b.deviceId}` : null;
   if (!key) return fail(c, 400, "bad_device", "Missing device id.");
-  const r = await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(b.name, key, today()).run();
+  // Migration 0043 adds the test mark and the app version (docs/gercek-kullanici.md). A test row also marks a row a
+  // real build wrote first the same day. Before 0043 the old insert runs.
+  let r;
+  try {
+    r = await c.env.DB.prepare("insert into app_events (name, viewer_key, day, is_test, app_version) values (?, ?, ?, ?, ?) on conflict (name, day, viewer_key) do update set is_test = 1 where excluded.is_test = 1 and app_events.is_test = 0")
+      .bind(b.name, key, today(), isTestRequest(c.req.raw) ? 1 : 0, cleanVersion(b.appVersion)).run();
+  } catch {
+    r = await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(b.name, key, today()).run();
+  }
   return c.json({ ok: true, counted: !!r.meta.changes });
+});
+
+// Gerçek kullanıcı (founder request 2026-12-11): counts only, for promovote.com/admin with ADMIN_API_TOKEN. The admin
+// side sends its list of store versions (?released=1.0.2,1.1.0). 503 until migration 0043 is applied.
+app.get("/v1/admin/real-users", async (c) => {
+  if (!adminOk(c)) return fail(c, 401, "admin_only", "Not allowed.");
+  try {
+    return c.json(await promovoteRealUsers(c.env.DB, { reviewEmail: c.env.REVIEW_EMAIL, released: parseVersions(c.req.query("released")) }));
+  } catch (e) {
+    if (/no such column/i.test(String(e?.message))) return fail(c, 503, "not_ready", "Migration 0043 is not applied yet.");
+    throw e;
+  }
 });
 
 // Duel picks from the app: one per pair per viewer per day. Both promos must be live. Read only by the admin page.
