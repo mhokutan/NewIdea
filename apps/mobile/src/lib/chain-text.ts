@@ -81,3 +81,16 @@ export function backTarget(canGoBack: boolean): 'back' | '/' {
 export function isOwnInvite(myHandle: string | null | undefined, inviterHandle: string | null | undefined): boolean {
   return !!myHandle && !!inviterHandle && myHandle.toLowerCase() === inviterHandle.toLowerCase();
 }
+
+/**
+ * Branch tree selection (Mac mini test 5, Z8: a tap on empty space kept the last person). A tap on a member selects
+ * them; a tap on me (the root, no parent) or on empty space (null) goes back to me, which is null.
+ */
+export function branchSelect(tapped: { id: string; parent?: unknown } | null | undefined): string | null {
+  return tapped && tapped.parent ? tapped.id : null;
+}
+
+/** The selected node in the current tree, or null (me) when it is gone after a refresh. */
+export function selectedNode<T extends { id: string }>(nodes: T[], id: string | null): T | null {
+  return id === null ? null : nodes.find((n) => n.id === id) || null;
+}

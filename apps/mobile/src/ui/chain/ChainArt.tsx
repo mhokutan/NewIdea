@@ -68,10 +68,12 @@ export function Skeleton({ width, height, broken }: { width: number; height: num
 }
 
 // Branch tree: links from each person down to who brought them in. live thick, waiting dotted, faded dim.
-export function Tree({ nodes, width, height, selected, onPick }: { nodes: PlacedNode[]; width: number; height: number; selected: string | null; onPick: (n: PlacedNode) => void }) {
+// onBackground: a tap that hits no person (the transparent back plate is drawn first, so people stay on top of it).
+export function Tree({ nodes, width, height, selected, onPick, onBackground }: { nodes: PlacedNode[]; width: number; height: number; selected: string | null; onPick: (n: PlacedNode) => void; onBackground?: () => void }) {
   if (width < 10 || height < 10) return null;
   return (
     <Svg width={width} height={height}>
+      {onBackground ? <Rect x={0} y={0} width={width} height={height} fill="transparent" onPress={onBackground} /> : null}
       {nodes.filter((n) => n.parent).map((n) => {
         const p = n.parent!;
         return <Path key={`l${n.id}`} d={`M${p.x} ${p.y} C ${p.x} ${(p.y + n.y) / 2}, ${n.x} ${(p.y + n.y) / 2}, ${n.x} ${n.y}`} fill="none" stroke={n.state === 'fade' ? Z.dim : Z.white} strokeWidth={n.state === 'live' ? 4 : 2.5} strokeDasharray={n.state === 'wait' ? '2 7' : undefined} strokeLinecap="round" />;

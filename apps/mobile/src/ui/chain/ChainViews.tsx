@@ -6,7 +6,7 @@ import { AccessibilityInfo, Alert, Animated, Easing, Pressable, RefreshControl, 
 import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode } from '@/lib/chain-draw';
 import { heroHeight } from '@/lib/chain-pager';
-import { fillText, groupNum, shownCounts, trDative, upper } from '@/lib/chain-text';
+import { branchSelect, fillText, groupNum, selectedNode, shownCounts, trDative, upper } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { theme } from '@/lib/theme';
 import { Sheet } from '@/ui/Sheet';
@@ -211,16 +211,21 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
 /* ---- 3 branch ---- */
 export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | null }) {
   const [size, onLayout] = useSize();
-  const [sel, setSel] = useState<PlacedNode | null>(null);
+  const [selId, setSelId] = useState<string | null>(null);
   const b = data.branch || { members: 0, live: 0 };
   const nodes = tree?.root && size.w ? treeLayout({ root: { ...tree.root, name: t('z_you') }, nodes: tree.nodes, edges: tree.edges }, size.w, size.h) : [];
+  const sel = selectedNode(nodes, selId);
+  // A tap on empty space (around or inside the drawing) goes back to me (Mac mini test 5, Z8).
+  const reset = () => setSelId(branchSelect(null));
   const desc = (n: PlacedNode) => n.state === 'live' ? fill(t('z_d_live'), { ago: ago(n.lastCallAt) }) : n.state === 'wait' ? t('z_d_wait') : n.status === 'review' ? t('z_d_review') : t('z_d_fade');
   const taken = (data.seats?.total || 5) - (data.seats?.free || 0);
   const seatsLine = fill(tn('z_seats_filled', taken), { n: taken });
   return (
     <View style={st.fill}>
       <View style={st.h}><Text style={st.h1}>{up(fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
-      <View style={st.fill} onLayout={onLayout}>{nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSel(n.parent ? n : null)} /> : null}</View>
+      <Pressable style={st.fill} onLayout={onLayout} onPress={reset} accessible={false}>
+        {nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSelId(branchSelect(n))} onBackground={reset} /> : null}
+      </Pressable>
       <View style={st.who3} accessibilityLiveRegion="polite">
         <Initials name={sel ? sel.name : t('z_you')} />
         <Text style={st.who3Name} numberOfLines={1}>{up(sel ? sel.name : t('z_you'))}</Text>

@@ -19,6 +19,7 @@ import { t } from '@/lib/i18n';
 import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { theme } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
+import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Z } from '@/ui/chain/ChainArt';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
@@ -136,9 +137,13 @@ export default function ChainScreen() {
     try { const r = await api.chainInvite(); await share(r.invite.url); load(); }
     catch (e) { Alert.alert(e instanceof ApiError ? e.message : t('error')); }
   };
+  const starting = useRef(false); // Return and the button can both start: one request at a time
   const start = async () => {
+    if (starting.current) return;
+    starting.current = true;
     try { await api.startChain(name.trim()); setName(''); load(); }
     catch (e) { Alert.alert(e instanceof ApiError ? e.message : t('error')); }
+    finally { starting.current = false; }
   };
 
   const showTabs = mode === 'ok' || mode === 'loading' || mode === 'error' || mode === 'offline';
@@ -160,12 +165,19 @@ export default function ChainScreen() {
     // Without my own chain id (still loading or failed) no lane can be reported, so nobody reports their own chain.
     if (i === 3) return <RaceView data={mode === 'none' ? data : null} board={board} refresh={refresh} reportable={mode === 'none'} />;
     if (i !== 0) return <StateView kind={mode === 'error' ? 'error' : 'loading'} />;
+    // The name field and the start button scroll above the keyboard (Mac mini test 5: on iPhone SE and small Android
+    // both were under it in all 6 languages).
     if (mode === 'none') return (
-      <StateView kind="none">
-        <TextInput value={name} onChangeText={setName} placeholder={t('z_name')} placeholderTextColor={Z.muted} maxLength={40} style={s.input} accessibilityLabel={t('z_name')} />
-        <ArrowButton label={t('z_start_btn')} onPress={start} />
-        <Text style={s.small}>{t('z_creator_note')}</Text>
-      </StateView>
+      <KeyboardSafeScroll style={s.fill} contentContainerStyle={{ flexGrow: 1 }}>
+        <StateView kind="none">
+          <KeyboardGroup style={{ gap: 12 }}>
+            <TextInput value={name} onChangeText={setName} placeholder={t('z_name')} placeholderTextColor={Z.muted} maxLength={40} style={s.input} accessibilityLabel={t('z_name')}
+              returnKeyType="go" onSubmitEditing={() => { if (name.trim()) start(); }} />
+            <ArrowButton label={t('z_start_btn')} onPress={start} />
+          </KeyboardGroup>
+          <Text style={s.small}>{t('z_creator_note')}</Text>
+        </StateView>
+      </KeyboardSafeScroll>
     );
     if (mode === 'signin') return <StateView kind="none"><ArrowButton label={t('sign_in')} onPress={() => router.push('/sign-in')} /></StateView>;
     if (mode === 'closed') return <StateView kind="none"><Text style={s.small}>{t('soon')}</Text></StateView>;

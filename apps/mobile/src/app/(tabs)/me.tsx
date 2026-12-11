@@ -4,7 +4,7 @@
 import { Image } from 'expo-image';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as Clipboard from 'expo-clipboard';
@@ -25,6 +25,7 @@ import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { FeedbackEntry } from '@/ui/FeedbackEntry';
 import { LegalLinks } from '@/ui/LegalLinks';
 import { Button, Pill } from '@/ui/Pill';
@@ -98,7 +99,8 @@ export default function MeScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+    // Onboarding has the text fields of this tab; the shared container keeps them above the keyboard.
+    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
       {me?.profile && !me.needsOnboarding ? <ChainEntry /> : null}
       {body}
       {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
@@ -123,7 +125,7 @@ export default function MeScreen() {
         tone: theme.pref === k ? 'primary' as const : undefined,
         onPress: () => pickTheme(k),
       }))} />
-    </ScrollView>
+    </KeyboardSafeScroll>
   );
 }
 

@@ -5,13 +5,14 @@
 // All text from people and from the team is shown as plain Text.
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { diagnostics, failCode, failStatus, feedbackApi } from '@/lib/feedback-api';
 import { checkFeedback, counter, diagLine, FB_CATEGORIES, fbText, PER_DAY, sendErrorKey, TEXT_MAX, type FbCategory, type FbItem, type FbKey } from '@/lib/feedback-text';
 import { lang } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
+import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Button } from '@/ui/Pill';
 
 const tx = (k: FbKey, vars?: Record<string, string | number>) => fbText(k, lang, vars);
@@ -57,7 +58,7 @@ export default function FeedbackScreen() {
   const count = counter(text, lang);
   const errVars = { n: PER_DAY, max: TEXT_MAX };
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+    <View style={styles.root}>
       {/* The title bar stays put above the scrolling form and covers the status bar area, so text never scrolls under
           the clock and battery (Mac mini test 2, ekran 39). */}
       <View style={[styles.top, styles.bar, { paddingTop: insets.top + 8 }]}>
@@ -66,7 +67,9 @@ export default function FeedbackScreen() {
           <Text style={styles.closeText} accessible={false}>✕</Text>
         </Pressable>
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+      {/* The message and "Send" scroll above the keyboard together (Mac mini test 5: on iPhone SE and small Android
+          "Send" was under the keyboard). */}
+      <KeyboardSafeScroll sheet style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 16 }}>
 
         {sent ? (
           <View style={styles.card} accessibilityLiveRegion="polite">
@@ -91,6 +94,7 @@ export default function FeedbackScreen() {
                 })}
               </View>
             </View>
+            <KeyboardGroup style={{ gap: 14 }}>
             <View style={{ gap: 8 }}>
               <Text style={styles.label}>{tx('fb_text_label')}</Text>
               <TextInput value={text} onChangeText={(v) => { setText(v); if (err && err !== 'fb_err_category') setErr(null); }} multiline maxLength={TEXT_MAX + 200}
@@ -105,6 +109,7 @@ export default function FeedbackScreen() {
             </View>
             {err ? <Text style={styles.err} accessibilityRole="alert" accessibilityLiveRegion="assertive">{tx(err, errVars)}</Text> : null}
             <Button label={busy ? tx('fb_sending') : tx('fb_send')} onPress={send} disabled={busy} />
+            </KeyboardGroup>
           </View>
         )}
 
@@ -114,8 +119,8 @@ export default function FeedbackScreen() {
             <Text style={styles.small}>{loadFailed ? tx('fb_mine_offline') : tx('fb_mine_empty')}</Text>
           ) : items.map((it) => <Message key={it.id} item={it} isNew={fresh.has(it.id)} />)}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardSafeScroll>
+    </View>
   );
 }
 

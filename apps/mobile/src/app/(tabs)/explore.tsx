@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Pill } from '@/ui/Pill';
 import { Fade } from '@/ui/Fade';
 
@@ -64,7 +65,7 @@ export default function Explore() {
   }, [promos, colW]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 40 }}>
       <View style={styles.pad}>
         <View style={styles.search}>
           <Icon name="search" size={18} color={C.muted} />
@@ -149,7 +150,7 @@ export default function Explore() {
         ))}
       </View>
 
-    </ScrollView>
+    </KeyboardSafeScroll>
   );
 }
 

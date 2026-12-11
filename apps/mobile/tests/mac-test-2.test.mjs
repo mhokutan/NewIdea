@@ -79,8 +79,9 @@ test("bug 4: the chain screens and the profile card read count texts through tn(
 
 test("bug 4: feedback title bar sits outside the scrolling form", () => {
   const s = src("app/feedback.tsx");
-  const bar = s.indexOf("tx('fb_title')"), scroll = s.indexOf("<ScrollView");
-  assert.ok(bar > 0 && scroll > bar, "the title is above (outside) the ScrollView");
+  // The form scrolls in the shared keyboard container since Mac mini test 5 (ui/KeyboardSafe).
+  const bar = s.indexOf("tx('fb_title')"), scroll = s.indexOf("<KeyboardSafeScroll");
+  assert.ok(bar > 0 && scroll > bar, "the title is above (outside) the scrolling form");
   assert.match(s, /styles\.bar, \{ paddingTop: insets\.top \+ 8 \}/);
   assert.match(s, /bar: \{[^}]*backgroundColor: C\.bg/);
 });
