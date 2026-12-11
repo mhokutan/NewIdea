@@ -79,12 +79,16 @@ async function feedRealUsers(env, prod) {
   const f = REAL_FEEDS[prod];
   const url = env[f.url], key = env[f.key];
   if (!url || !key) return { ok: false, reason: "not_connected", missing: [!url && f.url, !key && f.key].filter(Boolean) };
-  if (!/^https:\/\/[^\s/]+\//.test(url)) return { ok: false, reason: "bad_url" };
+  let u;
+  try { u = new URL(url); } catch { return { ok: false, reason: "bad_url" }; }
+  if (u.protocol !== "https:") return { ok: false, reason: "bad_url" };
   const cache = globalThis.caches?.default;
-  const ck = new Request(`https://promovote.com/__cache/real-users-v1-${prod}`);
+  // The cache key follows the address, so a changed address never shows the old endpoint's numbers.
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(u.href)))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const ck = new Request(`https://promovote.com/__cache/real-users-v1-${prod}-${h}`);
   try { const hit = cache && (await cache.match(ck)); if (hit) return { ok: true, data: cleanContract(await hit.json()) }; } catch { /* no cache */ }
   try {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(u.href, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return { ok: false, reason: "http_" + res.status };
     const text = await res.text();
     if (text.length > 100000) return { ok: false, reason: "too_big" };
@@ -102,7 +106,8 @@ export async function realUsersFor(env, prod, { reviewApi } = {}) {
       const released = String(env.RELEASED_VERSIONS || "").split(",").map((x) => x.trim()).filter((x) => /^\d{1,3}(\.\d{1,3}){1,3}$/.test(x));
       const r = await reviewApi(env, "GET", `/v1/admin/real-users?released=${encodeURIComponent(released.join(","))}`);
       if (!r.ok) return { ok: false, reason: r.reason === "no_key" ? "no_admin_token" : r.reason };
-      return { ok: true, data: cleanContract(r.data), released };
+      const data = cleanContract(r.data);
+      return data ? { ok: true, data, released } : { ok: false, reason: "bad_answer" };
     }
     if (prod === "dropolis") {
       if (!env.DROPOLIS_DB) return { ok: false, reason: "no_db" };
@@ -131,7 +136,7 @@ const WHY = {
   not_ready: () => "PromoVote veritabanı güncellemesi (migration 0043) henüz uygulanmadı. Uygulanınca sayılar burada görünür.",
   no_admin_token: () => "API anahtarı (ADMIN_API_TOKEN) bu Worker'da yok.",
   no_db: () => "Dropolis veritabanı bağlı değil.",
-  bad_url: () => "Uç adresi https ile başlamıyor.",
+  bad_url: () => "Uç adresi geçerli bir https adresi değil.",
   fetch_failed: () => "Uca 8 saniyede ulaşılamadı ya da cevap bozuk geldi.",
   too_big: () => "Cevap çok büyük geldi.",
   bad_answer: () => "Cevap sözleşmeye uymuyor.",
@@ -165,7 +170,7 @@ export function realUsersCard(prod, ru, dl, { heading = true } = {}) {
     const exItem = (label, v) => `<span>${esc(label)}: <b>${v === null ? "ölçülmüyor" : esc(v)}</b></span>`;
     const asOf = d.as_of ? nyDate(d.as_of) : null;
     real = `<div class="tiles">${tile("Yeni gerçek hesap, 7 gün", d.new_real_7d)}${tile("Yeni gerçek hesap, 30 gün", d.new_real_30d)}${tile("2 ya da daha çok gün gelen, 7 gün", d.active2_7d)}${tile("2 ya da daha çok gün gelen, 30 gün", d.active2_30d)}</div>
-<div class="ru-ex" role="note" aria-label="Sayılmayanlar"><span>Sayılmayanlar (son 30 gün, toplamlara eklenmedi):</span>${exItem("Test", ex.test)}${exItem("Mağaza inceleme", ex.review)}${exItem("Bizim hesap ve cihazlar", ex.internal)}${exItem("Yayınlanmamış sürüm", ex.unreleased)}</div>
+<div class="ru-ex" role="note" aria-label="Sayılmayanlar"><span>Sayılmayanlar (son 30 gün, her hesap ya da cihaz bir kez, toplamlara eklenmedi):</span>${exItem("Test", ex.test)}${exItem("Mağaza inceleme", ex.review)}${exItem("Bizim hesap ve cihazlar", ex.internal)}${exItem("Yayınlanmamış sürüm", ex.unreleased)}</div>
 <p class="ru-note">${asOf ? `Hesaplandı: ${esc(asOf)} (New York).` : ""} Günler UTC, 7 gün bugün dahil.${extra ? ` Ayrıca: ${extra}.` : ""}${prod === "promovote" ? ` Yayınlanmış sürümler: ${ru.released?.length ? esc(ru.released.join(", ")) : "liste yok, sürüm filtresi kapalı"} (RELEASED_VERSIONS). Misafir cihaz sonra hesap açarsa iki ayrı kişi gibi sayılabilir.` : ""}${prod === "dropolis" ? " Kaynak: Dropolis veritabanı, test oyuncuları (is_test) hariç." : ""}</p>`;
   }
   const store = (label, s, src) => s ? tile(`${label}, 7 gün`, s.d7) + tile(`${label}, 30 gün`, s.d30, s.last ? `son veri günü ${nyDate(s.last, false) || s.last}` : "") : tile(label, null, src);

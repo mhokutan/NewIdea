@@ -14,7 +14,7 @@ Her uygulamada iki ayrı blok vardır, hiçbiri ötekine eklenmez:
 
 * Yeni gerçek hesap: son 7 gün ve son 30 gün.
 * 2 ya da daha çok gün gelen: son 7 gün ve son 30 gün içinde en az 2 farklı günde (UTC) uygulamayı kullanan kişi.
-* Sayılmayanlar (gri satır): test, mağaza inceleme, bizim hesap ve cihazlar, yayınlanmamış sürüm. Son 30 günde görülen kişiler, her kişi bir kez ve ilk uyan nedende (inceleme, sonra bizim, sonra test, sonra sürüm). Bu sayılar hiçbir toplama eklenmez. "ölçülmüyor" o uygulamanın bu nedeni henüz ayıramadığı demektir.
+* Sayılmayanlar (gri satır): test, mağaza inceleme, bizim hesap ve cihazlar, yayınlanmamış sürüm. Son 30 günde görülen hesap ve cihazlar, her hesap ya da cihaz bir kez ve ilk uyan nedende (aynı kişinin misafir cihazı ve hesabı iki kez sayılabilir) (inceleme, sonra bizim, sonra test, sonra sürüm). Bu sayılar hiçbir toplama eklenmez. "ölçülmüyor" o uygulamanın bu nedeni henüz ayıramadığı demektir.
 * "7 gün" bugün dahil son 7 gündür.
 
 **B) Mağaza indirmeleri (altta)**
@@ -37,7 +37,7 @@ Sayfaya sadece sayılar gelir. E-posta, isim, cihaz kimliği gibi kişisel bilgi
 * Mağaza inceleme: `REVIEW_EMAIL` (review@promovote.com) hesabı ve onun profili.
 * Bizim hesaplar: `@promovote.com` ile biten bütün hesaplar (`founder+<handle>@promovote.com` üretici hesapları ve onların profilleri dahil).
 * Yayınlanmamış sürüm: uygulama olaylarla birlikte sürümünü (`appVersion`) gönderir. Admin tarafındaki `RELEASED_VERSIONS` değişkeninde (promovote-landing, `wrangler.jsonc`, şimdilik `1.0.0,1.0.1,1.0.2`) olmayan sürümden gelen günler sayılmaz. Sürüm bilgisi olmayan eski satırlar yayınlanmış sayılır. 1.1.0 mağazaya çıktığı gün listeye `1.1.0` eklenir.
-* 2+ gün: `app_events` içinde farklı UTC günleri. Hesaplı kişi `p:<profil>`, misafir `d:<cihaz>`; misafir sonra hesap açarsa iki ayrı kişi gibi sayılabilir (kartta yazıyor).
+* 2+ gün: `app_events` içinde farklı UTC günleri. Sürümsüz satırlar (0043 öncesi satırlar, eski mağaza derlemeleri, API'nin kendi yazdığı zincir olayları) kişinin sürümlü satırlarına uyar: sadece yayınlanmamış sürümde görülen birinin sürümsüz satırları da sayılmaz. Hesaplı kişi `p:<profil>`, misafir `d:<cihaz>`; misafir sonra hesap açarsa iki ayrı kişi gibi sayılabilir (kartta yazıyor).
 * Migration uygulanmadan önce API eskisi gibi çalışır, sayfa "migration 0043 bekleniyor" der.
 
 ### Dropolis
@@ -48,15 +48,15 @@ Sayfaya sadece sayılar gelir. E-posta, isim, cihaz kimliği gibi kişisel bilgi
 
 ### Hauling Empire, Poleris, Dovelet
 
-Uç kurulana kadar kartta "bağlanmadı" yazar, sayfa bozulmaz. Ekipler aşağıdaki sözleşmeyi kurar, sonra kurucu iki değeri promovote-landing Worker'ına girer:
+Uç kurulana kadar kartta "bağlanmadı" yazar, sayfa bozulmaz. Ekipler aşağıdaki sözleşmeyi kurar, sonra kurucu iki değeri promovote-landing Worker'ına Secret olarak girer:
 
-| Uygulama | Adres (Worker değişkeni) | Anahtar (Worker Secret) |
+| Uygulama | Adres (Worker Secret) | Anahtar (Worker Secret) |
 | --- | --- | --- |
 | Hauling Empire | `HE_REAL_URL` | `HE_REAL_KEY` |
 | Poleris | `POLERIS_REAL_URL` | `POLERIS_REAL_KEY` |
 | Dovelet | `DOVELET_REAL_URL` | `DOVELET_REAL_KEY` |
 
-`keep_vars` açık olduğu için adres panelden değişken olarak girilebilir; anahtar her zaman Secret olmalı.
+Panelden girilen her değer Secret olmalı (CLAUDE.md kuralı: `keep_vars` açık, panel değerleri Secret). İstenirse adres `wrangler.jsonc` içindeki `vars` bölümüne de yazılabilir; anahtar her zaman Secret.
 
 ## 3. Sözleşme (ekipler için)
 

@@ -91,7 +91,7 @@ test("overview page: login, Durum nav, PromoVote from the API with the store ver
   assert.ok(pv.indexOf("Gerçek kullanıcı") < pv.indexOf("Mağaza indirmeleri"), "real users first");
   assert.match(pv, /<b>3<\/b><span>Yeni gerçek hesap, 7 gün/);
   assert.match(pv, /<b>12<\/b><span>2 ya da daha çok gün gelen, 30 gün/);
-  assert.match(pv, /Sayılmayanlar \(son 30 gün, toplamlara eklenmedi\):<\/span><span>Test: <b>6<\/b><\/span><span>Mağaza inceleme: <b>1<\/b><\/span><span>Bizim hesap ve cihazlar: <b>5<\/b><\/span><span>Yayınlanmamış sürüm: <b>2<\/b>/);
+  assert.match(pv, /Sayılmayanlar \(son 30 gün, her hesap ya da cihaz bir kez, toplamlara eklenmedi\):<\/span><span>Test: <b>6<\/b><\/span><span>Mağaza inceleme: <b>1<\/b><\/span><span>Bizim hesap ve cihazlar: <b>5<\/b><\/span><span>Yayınlanmamış sürüm: <b>2<\/b>/);
   assert.match(pv, /<b>5<\/b><span>Apple indirme, 7 gün/, "updates are not downloads");
   assert.match(pv, /<b>12<\/b><span>Apple indirme, 30 gün/);
   assert.match(pv, /<b>4<\/b><span>Google Play edinme, 30 gün/);
@@ -132,11 +132,13 @@ test("one app per product group; another app's endpoint with its key, bad values
     const pv = await (await w.go("/admin/gercek-kullanicilar?p=promovote")).text();
     assert.match(pv, /Veri şu an alınamıyor|Uç hata verdi/);
   } finally { api.restore(); }
+  api = fakeFetch(() => ({ status: 200, body: "null" }));
+  try { const r = await w.go("/admin/app-store?p=promovote"); assert.equal(r.status, 200); assert.match(await r.text(), /Cevap sözleşmeye uymuyor/); } finally { api.restore(); }
   api = fakeFetch(() => ({ status: 503, body: { error: { code: "not_ready" } } }));
   try { assert.match(await (await w.go("/admin/gercek-kullanicilar?p=promovote")).text(), /migration 0043/); } finally { api.restore(); }
   const bad = world({ HE_REAL_URL: "http://plain.example/x", HE_REAL_KEY: "k" });
   api = fakeFetch(() => ({ status: 200, body: {} }));
-  try { assert.match(await (await bad.go("/admin/gercek-kullanicilar?p=haulingempire")).text(), /https ile başlamıyor/); assert.equal(api.seen.length, 0, "no key sent over plain http"); } finally { api.restore(); }
+  try { assert.match(await (await bad.go("/admin/gercek-kullanicilar?p=haulingempire")).text(), /geçerli bir https adresi değil/); assert.equal(api.seen.length, 0, "no key sent over plain http"); } finally { api.restore(); }
 });
 
 test("store pages open with real users, then the store report labeled as installs", async () => {

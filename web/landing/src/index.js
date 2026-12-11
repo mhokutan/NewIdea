@@ -1804,9 +1804,13 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     const range0 = rangeOf(url);
     const products = ""; // the product switch lives in the top navigation now
     // Real users first, then the store report (founder 2026-12-11: "insan mı test mi diye şaşırıyorum").
-    const realTop = await realUsersBlock(env, prod, { reviewApi });
-    if (prod !== "haulingempire") return adminPage(`${path}?p=${prod}`, store, products + withRealUsers(await storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null), realTop));
-    const [data, opsR] = await Promise.all([heStats(env), heOps(env, 30)]);
+    // Started first and awaited with the store data, so a slow API never holds the store numbers back.
+    const realP = realUsersBlock(env, prod, { reviewApi });
+    if (prod !== "haulingempire") {
+      const [page, realTop] = await Promise.all([(async () => storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null))(), realP]);
+      return adminPage(`${path}?p=${prod}`, store, products + withRealUsers(page, realTop));
+    }
+    const [data, opsR, realTop] = await Promise.all([heStats(env), heOps(env, 30), realP]);
     if (!data.ok) {
       const msg = data.reason === "no_key"
         ? "Hauling Empire bağlantı anahtarı (HE_STATS_KEY) henüz bu Worker'a girilmedi. Girilince veriler burada görünür."

@@ -119,16 +119,20 @@ test("real user counts leave test, review, our own accounts and unreleased versi
   w.ev(`d:${DEV(2)}`, day(0)); w.ev(`d:${DEV(2)}`, day(1), { test: 1 });
   w.ev(`d:${DEV(3)}`, day(0), { v: "1.1.0" }); w.ev(`d:${DEV(3)}`, day(1), { v: "1.1.0" });
   w.ev(`d:${DEV(4)}`, day(0), { v: "1.1.0" }); w.ev(`d:${DEV(4)}`, day(1), { v: "1.0.2" });
+  // A TestFlight tester on 1.1.0 with a signed in account: their chain events (written by the API, no version) do not
+  // make them count.
+  w.person("tf"); w.ev("p:p-tf", day(0), { v: "1.1.0" }); w.ev("p:p-tf", day(1), { v: "1.1.0" });
+  w.ev("p:p-tf", day(2), { name: "chain_join" }); w.ev("p:p-tf", day(3), { name: "chain_start" });
   // Web chain invite keys and events older than 30 days are not people in this window.
   w.ev("i:abc123", day(0)); w.ev("i:abc123", day(1)); w.ev(`d:${DEV(5)}`, day(31)); w.ev(`d:${DEV(5)}`, day(35));
 
   const r = await promovoteRealUsers(w.DB, { reviewEmail: "review@promovote.com", released: ["1.0.2"] });
-  assert.equal(r.new_real_7d, 2, "ann and cem");
+  assert.equal(r.new_real_7d, 2, "ann and cem (tf is an unreleased version tester)");
   assert.equal(r.new_real_30d, 3, "plus old");
   assert.equal(r.active2_7d, 3, "ann, gone, guest 1");
   assert.equal(r.active2_30d, 4, "plus old");
   assert.deepEqual(r.extra, { new_scouts_30d: 2, new_creators_30d: 1, active2_accounts_30d: 3, active2_guests_30d: 1 });
-  assert.deepEqual(r.excluded, { test: 2, review: 1, internal: 2, unreleased: 1 });
+  assert.deepEqual(r.excluded, { test: 2, review: 1, internal: 2, unreleased: 2 }, "guest 3 and tf");
   assert.match(r.as_of, /^\d{4}-\d{2}-\d{2}T/);
   const json = JSON.stringify(r);
   for (const s of ["ann", "x.test", "promovote.com", DEV(1), "p-"]) assert.ok(!json.includes(s), `no personal data: ${s}`);
@@ -136,7 +140,7 @@ test("real user counts leave test, review, our own accounts and unreleased versi
   // Without a version list nothing is dropped for its version, and unreleased is unknown (null), not 0.
   const all = await promovoteRealUsers(w.DB, { reviewEmail: "review@promovote.com", released: [] });
   assert.equal(all.excluded.unreleased, null);
-  assert.equal(all.active2_7d, 5, "guests 3 and 4 count now");
+  assert.equal(all.active2_7d, 6, "guests 3 and 4 and tf count now");
 
   // Through the API: admin token only, the list comes from the admin side.
   assert.equal((await w.call(null, "GET", "/v1/admin/real-users")).status, 401);

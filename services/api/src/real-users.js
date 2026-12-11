@@ -7,9 +7,15 @@
 export const isTestRequest = (req) => req.headers.get("X-PromoVote-Test") === "1" || /HeadlessChrome/i.test(req.headers.get("User-Agent") || "");
 
 // Marks the signed in user as a test account. Never back to 0. Before migration 0043 the column is missing: ignored.
+// Once marked, this isolate remembers the id, so a test build's next calls send no more writes.
+const marked = new Set();
 export async function markTestUser(db, req, userId) {
-  if (!userId || !isTestRequest(req)) return;
-  try { await db.prepare('update "user" set is_test = 1 where id = ? and is_test = 0').bind(userId).run(); } catch { /* 0043 not applied */ }
+  if (!userId || marked.has(userId) || !isTestRequest(req)) return;
+  try {
+    await db.prepare('update "user" set is_test = 1 where id = ? and is_test = 0').bind(userId).run();
+    if (marked.size > 5000) marked.clear();
+    marked.add(userId);
+  } catch { /* 0043 not applied */ }
 }
 
 // "1.0.2, 1.1.0" -> ["1.0.2", "1.1.0"]; anything that is not a plain version is dropped.
@@ -36,14 +42,28 @@ export async function promovoteRealUsers(db, { reviewEmail = "", released = [], 
   ]);
   const why = new Map(flagged.results.map((r) => [`p:${r.id}`, r.why]));
   for (const r of testKeys.results) if (!why.has(r.viewer_key)) why.set(r.viewer_key, "test");
-  const okVersion = (v) => !released.length || v === null || v === undefined || released.includes(v);
+  // Rows without a version are old rows (before 0043), old store builds or server side events (chain race). They take
+  // the verdict of the viewer's versioned rows: a viewer seen only on unreleased versions loses those rows too, so a
+  // TestFlight tester's chain events never make them count.
+  const ver = new Map();
+  for (const r of events.results) {
+    if (r.app_version === null || r.app_version === undefined) continue;
+    const v = ver.get(r.viewer_key) || { rel: false, unrel: false };
+    v[released.includes(r.app_version) ? "rel" : "unrel"] = true;
+    ver.set(r.viewer_key, v);
+  }
+  const okRow = (r) => {
+    if (!released.length) return true;
+    if (r.app_version === null || r.app_version === undefined) { const v = ver.get(r.viewer_key); return !v || v.rel || !v.unrel; }
+    return released.includes(r.app_version);
+  };
 
   // Days per viewer, only from rows of a released version that are not test rows.
   const days = new Map(), seen = new Set(), onlyUnreleased = new Set();
   for (const r of events.results) {
     seen.add(r.viewer_key);
     if (r.is_test === 1 && !why.has(r.viewer_key)) why.set(r.viewer_key, "test");
-    if (!okVersion(r.app_version)) continue;
+    if (!okRow(r)) continue;
     let s = days.get(r.viewer_key);
     if (!s) days.set(r.viewer_key, (s = new Set()));
     s.add(r.day);
@@ -51,7 +71,7 @@ export async function promovoteRealUsers(db, { reviewEmail = "", released = [], 
   for (const k of seen) if (!why.has(k) && !days.has(k)) onlyUnreleased.add(k);
 
   const excluded = { test: 0, review: 0, internal: 0, unreleased: released.length ? 0 : null };
-  const out = new Set(); // each person counted once in the grey row
+  const out = new Set(); // each account or device counted once in the grey row
   const exclude = (k) => { const w = why.get(k) || (onlyUnreleased.has(k) ? "unreleased" : null); if (w && !out.has(k)) { out.add(k); excluded[w] += 1; } return !!w; };
 
   let new7 = 0, new30 = 0; const types = { scout: 0, creator: 0 };
