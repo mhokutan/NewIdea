@@ -1,9 +1,11 @@
-## SAHİBİN BUGÜNKÜ SIRASI (Per 10 Ara 2026)
+## SAHİBİN BUGÜNKÜ SIRASI (Cum 11 Ara 2026)
+
+> **MAC MINI 2. TUR GEÇMEDİ (Per 10 Ara 2026), düzeltildi (Cum 11 Ara):** rapor `docs/review/2026-12-mac-test-zincir-2/REPORT.md`. Dört bulgu: TalkBack odağı başlıkta değildi, bağlantıyla açılan zincir ekranında iki sekme yanlış yazı tipindeydi, internetsiz açılışta giriş yapmış kişi misafir görünüyordu, "1 live links" ve geri bildirim yazısının saatin altına girmesi. Düzeltmeler commit `027cc1d` ve `aff4933` (bağımsız inceleme bulguları), testler uygulama 57/57, API 62/62, site 16/16; kanıt `docs/review/2026-12-mac-test-zincir-2/fix/`. **Sıradaki:** Mac mini 3. tur (`docs/prompts/mac-test-zincir-3.md`, yalnız bu dört kontrol ve mağaza ekran görüntüleri), GEÇTİ ise geliştirici oturumuna **"build al"**.
 
 Kod durumu: `test/zincir-renk-b` 43be99d (zincir düzeltmeleri, tanıtım penceresi, yarış haberleri bildirimi, geri bildirim birleşik). Testler: uygulama 43/43, API 62/62, site 12/12; bağımsız inceleme bitti, bulgular düzeltildi.
 
 1. **Anahtar kurulumu** (yaklaşık 1 ile 1,5 saat): `docs/zincir/anahtar-kurulum-rehberi.md`. Apple'da Push yeteneği ve .p8 anahtarı, EAS'te iOS profilini yenileme ve anahtarı yükleme, Firebase ve FCM, GitHub sırrı `GOOGLE_SERVICES_JSON_B64`. Değerler sohbete yazılmaz. Bu olmadan iOS build'i başarısız olur.
-2. **İkinci Mac mini testi** (4 ile 6 saat, Windows oturumu Mac mini'ye bağlanır): `docs/prompts/mac-test-zincir-2.md`. Sonuç GEÇTİ olmalı.
+2. **Üçüncü Mac mini testi** (2 ile 3 saat, Windows oturumu Mac mini'ye bağlanır): `docs/prompts/mac-test-zincir-3.md`. Sonuç GEÇTİ olmalı. (2. tur 10 Ara GEÇMEDİ, bulgular düzeltildi.)
 3. **"build al"**: geliştirici oturumuna kendiniz yazın. Build dalına birleştirilir, iOS ve Android build'i başlar.
 4. **Kurallar sayfası için evet**: `promovote.com/zincir-kurallar` canlıda 404; Apple incelemesinden önce yalnız bu sayfa canlıya alınır (geliştirici oturumuna "kurallar sayfasını canlıya al").
 5. **App Store Connect ve Play Console** (build yüklenince): App Privacy'ye Device ID (bağlı, uygulama işlevi, takip değil), Customer Support ve Other Diagnostic Data ekleyin, Purchase History'yi kaldırın; Play Data safety aynı; yaş 18+; inceleme notu metni aşağıda; sonra "Gönder".
