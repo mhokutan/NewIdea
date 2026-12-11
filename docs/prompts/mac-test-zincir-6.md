@@ -14,6 +14,8 @@ ya da `[play ...]` yok, raporda gizli anahtar yok. **Sahip kendi telefonunda tes
    e-postası, giriş kodu 6 hane olunca, zincir adı).
 2. **Dal ağacı:** boşluğa dokunmak artık seçimi "sen"e döndürür.
 
+**Test edilecek uç: `test/zincir-renk-b` fc5ec7f** (42490e3 üstüne "gerçek kullanıcı" birleşmesi: uygulama test cihazı işareti ve olaylarda sürüm gönderir). 42490e3 ile başladıysan fc5ec7f'ye çek ve uygulamayı yeniden derle. Bu tur başladıktan sonra dal donar; yeni iş birleşmez.
+
 **Bu tur yalnız bunları tarar:** yazı alanı olan her ekran (klavye), dal ağacı, sonra GEÇTİ ise mağaza ekran görüntüleri.
 **Kural: herhangi bir satır GEÇMEDİ ise build alınmaz ve mağaza görüntüsü çekilmez.**
 
@@ -69,6 +71,14 @@ fatma girişli, zincir ekranı, BRANCH sekmesi. **iPhone SE: 6 dil. Android kü�
 | B4 | Hale'ye dokun, sonra "You" düğümüne | "YOU" satırı |
 | B5 | Hale seçiliyken sola ve sağa kaydır (RACE'e git, BRANCH'e dön) | Sekmeler doğru; seçim kalabilir ya da "YOU" olabilir, ikisi de geçer. Düğüm dokunuşları bozulmamış (B1 tekrar) |
 
+## 3b. Test cihazı işareti ve sürüm (10 dakika, yalnız iOS SE ve Android küçük, en)
+Yerel API'de: önce yerel veritabanına yeni göçü uygula: `cd services/api && npx wrangler d1 migrations apply promovote-db --local` (YALNIZ `--local`; `--remote` ASLA).
+| Adım | Ne yap | Beklenen |
+|---|---|---|
+| T1 | Uygulamayı geliştirme derlemesiyle (ya da `EXPO_PUBLIC_TEST_DEVICE=1` ile) aç, akışta bir tanıtım izle | `npx wrangler d1 execute promovote-db --local --command "select name, is_test, app_version from app_events order by rowid desc limit 5"`: satırlarda `is_test = 1` ve `app_version = 1.1.0` |
+| T2 | Yerel test hesabıyla giriş yap, bir sekme aç | `... --command "select is_test from \"user\" where email like '%test%' or email like '%local%' limit 3"`: giriş yapan hesapta `is_test = 1` (e-postayı rapora yazma) |
+| T3 | Uygulamayı `EXPO_PUBLIC_TEST_DEVICE` OLMADAN Release yapılandırmasıyla derleyip aç (yalnız iOS SE) | Yeni olay satırlarında `is_test = 0`, `app_version = 1.1.0` (mağaza derlemesi işaret göndermez) |
+
 ## 4. Mağaza ekran görüntüleri (yalnız bölüm 2 ve 3 GEÇERSE)
 iPhone Pro Max simülatör, 6 dil, bu sırayla: Akış, Düello, Keşfet, bir üretici sayfası, Zincir, Yarış. Yalnız uygulama
 ekranı, çerçeve yok, açık mod: `store/assets/1.1.0/<lang>/` (ad: `01-akis.png` ile `06-yaris.png`). Android için aynı
@@ -85,6 +95,7 @@ kişisel bilgi, e-posta ya da kod görünmemeli.
 | K5 Profili düzenle | | | | | | | | | | | | | | | | |
 | K6 Keşfet arama | | | | | | | | | | | | | | | | |
 | K7 K8 Kurulum, üretici | | | | | | | | | | | | | | | | |
+| T Test işareti ve sürüm (yalnız SE en ve And. küçük en) | | | | | | | | | | | | | | | | |
 | B Dal ağacı | | | | | | | | | | | | | | | | |
 | Mağaza görüntüleri | | | | | | | | | | | | | | | | |
 
