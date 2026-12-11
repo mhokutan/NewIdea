@@ -210,7 +210,7 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
   const seatsLine = fill(tn('z_seats_filled', taken), { n: taken });
   return (
     <View style={st.fill}>
-      <View style={st.h}><Text style={st.h1}>{up(fill(t('z_branch_t'), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
+      <View style={st.h}><Text style={st.h1}>{up(fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
       <View style={st.fill} onLayout={onLayout}>{nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSel(n.parent ? n : null)} /> : null}</View>
       <View style={st.who3} accessibilityLiveRegion="polite">
         <Initials name={sel ? sel.name : t('z_you')} />
@@ -257,7 +257,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
       </View>
       {early ? <Text style={[st.sub, st.gap]}>{fill(tn('z_counting_starts', B.chains.reduce((x, c) => x + c.members, 0)), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })}</Text> : R ? (
         <View style={st.gapRow}>
-          {R.ahead ? <><Text style={st.gapNum}>{fmt(R.ahead.gap)}</Text><Text style={[st.sub, st.gapText]}>{fill(t('z_behind'), { name: R.ahead.name })}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text></>
+          {R.ahead ? <><Text style={st.gapNum}>{fmt(R.ahead.gap)}</Text><Text style={[st.sub, st.gapText]}>{fill(tn('z_behind', R.ahead.gap), { name: R.ahead.name })}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text></>
             : <Text style={[st.sub, st.gapText]}>{t('z_lead')}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text>}
         </View>
       ) : null}

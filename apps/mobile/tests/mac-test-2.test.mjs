@@ -10,7 +10,7 @@ import { fontGate } from "../src/lib/font-gate.ts";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
-const PLURAL_KEYS = ["z_live_links", "z_drop_line", "z_tk_calls", "z_seats_filled", "z_links_to", "z_inv_p", "z_inv_own_p", "z_counting_starts"];
+const PLURAL_KEYS = ["z_live_links", "z_drop_line", "z_tk_calls", "z_seats_filled", "z_links_to", "z_inv_p", "z_inv_own_p", "z_counting_starts", "z_behind", "z_branch_t"];
 
 // The six dictionaries as text blocks ("const en = {" up to the next one).
 function blocks() {
@@ -67,7 +67,7 @@ test("bug 4: every count text has a singular in en, es, pt, de, fr with the same
   assert.equal(val(b.es, "z_live_links_one"), "enlace activo, ");
   assert.equal(val(b.pt, "z_live_links_one"), "link ativo, ");
   // No em or en dashes.
-  for (const l of LANGS) assert.ok(!/[–—]/.test(b[l]), l);
+  for (const l of LANGS) assert.ok(!/[\u2013\u2014]/.test(b[l]), l);
 });
 
 test("bug 4: the chain screens and the profile card read count texts through tn()", () => {
@@ -89,8 +89,8 @@ test("bug 4: feedback title bar sits outside the scrolling form", () => {
 const ME = { user: { id: "u1", email: "a@b.c" }, account: { type: "scout", language: "en" }, profile: { handle: "deniz", name: "Deniz", type: "scout", status: "active" }, needsOnboarding: false };
 
 test("bug 3: a network error never signs out", () => {
-  assert.deepEqual(decideMe({ ok: false }, ME, true), { me: ME, offline: true, store: "keep" });
-  assert.deepEqual(decideMe({ ok: false, status: 503 }, ME, true), { me: ME, offline: true, store: "keep" });
+  assert.deepEqual(decideMe({ ok: false }, ME, true), { me: ME, offline: true, store: "keep", reason: "network" });
+  assert.deepEqual(decideMe({ ok: false, status: 503 }, ME, true), { me: ME, offline: true, store: "keep", reason: "server" });
   assert.deepEqual(decideMe({ ok: false, status: 500 }, ME, true).offline, true);
 });
 test("bug 3: only the server's 401 means signed out, and it forgets the copy", () => {
@@ -118,6 +118,8 @@ test("bug 3: use-me keeps the copy, clears it on sign out, and the profile shows
   assert.match(u, /decideMe\(/);
   assert.match(u, /setLocal\(ME_KEY, ''\)/);
   assert.match(u, /addNetworkStateListener/);
+  // Only the latest read sets the state, and none while a sign out runs (review finding).
+  assert.match(u, /if \(my !== seq \|\| signingOut\) return;/);
   const m = src("app/(tabs)/me.tsx");
   assert.match(m, /else if \(offline\) body =/);
   assert.ok(m.indexOf("else if (offline)") < m.indexOf("else if (me.needsOnboarding)"));

@@ -150,10 +150,10 @@ export function raceNewsSync(p: { stored: RaceNewsStored | null; me: string | nu
 
 /** Screen reader focus on the intro title: when to move it there, in ms after the popup window is shown (Modal onShow)
  * and the title is laid out. Android TalkBack puts its own first focus on the new window a moment after it appears,
- * so one early call loses (Mac mini test 2, 2026-12-10, bug 1: focus landed on the sentence); a second, later call
- * wins. iOS VoiceOver keeps the first one. Web has no such call. */
+ * so one early call loses (Mac mini test 2, 2026-12-10, bug 1: focus landed on the sentence); a second call a
+ * second later wins. Only two calls, so a fast swipe to the buttons is not pulled back for long. iOS VoiceOver keeps the first one. Web has no such call. */
 export function introFocusDelays(os: string): number[] {
-  if (os === 'android') return [150, 700, 1400];
+  if (os === 'android') return [200, 1000];
   if (os === 'ios') return [300];
   return [];
 }

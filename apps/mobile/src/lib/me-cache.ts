@@ -22,7 +22,7 @@ export function readStoredMe<T>(raw: string | null | undefined): T | null {
   } catch { return null; }
 }
 
-export type MeOutcome<T> = { me: T | null; offline: boolean; store: 'save' | 'clear' | 'keep' };
+export type MeOutcome<T> = { me: T | null; offline: boolean; store: 'save' | 'clear' | 'keep'; reason?: 'network' | 'server' };
 
 /**
  * The state after a /v1/me read.
@@ -36,6 +36,6 @@ export function decideMe<T>(r: { ok: true; me: T | null } | { ok: false; status?
   if (r.ok) return r.me ? { me: r.me, offline: false, store: 'save' } : { me: null, offline: false, store: 'clear' };
   if (r.status === 401) return { me: null, offline: false, store: 'clear' };
   const unreachable = r.status === undefined || r.status >= 500;
-  if (unreachable && stored && hasSession) return { me: stored, offline: true, store: 'keep' };
+  if (unreachable && stored && hasSession) return { me: stored, offline: true, store: 'keep', reason: r.status === undefined ? 'network' : 'server' };
   return { me: null, offline: false, store: 'keep' };
 }

@@ -34,7 +34,7 @@ const fmt = (s: string, vars: Record<string, string | number>) => Object.entries
 
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
-  const { loading, me, offline, refresh } = useMe();
+  const { loading, me, offline, why, refresh } = useMe();
   const [settings, setSettings] = useState(false);
   const next = useRef<(() => void) | null>(null);
   const closeSettings = (then?: () => void) => { next.current = then || null; setSettings(false); };
@@ -74,9 +74,10 @@ export default function MeScreen() {
     <View style={styles.card} accessibilityLiveRegion="polite">
       {me.profile ? <Text style={styles.h1} numberOfLines={1}>{me.profile.name || `@${me.profile.handle}`}</Text> : null}
       {me.profile ? <Text style={styles.text} numberOfLines={1}>@{me.profile.handle}</Text> : null}
-      <Text style={[styles.text, { fontWeight: '700' }]}>{t('z_offline_t')}</Text>
+      <Text style={[styles.text, { fontWeight: '700' }]}>{why === 'server' ? t('error') : t('z_offline_t')}</Text>
       <Text style={styles.text}>{t('me_offline_p')}</Text>
       <Button label={t('retry')} ghost onPress={refresh} />
+      <Button label={t('sign_out')} ghost onPress={async () => { await signOut(); refresh(); }} />
     </View>
   );
   else if (me.needsOnboarding) body = <Onboarding onDone={refresh} />;
