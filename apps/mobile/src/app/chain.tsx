@@ -13,6 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
+import { pageIndex, restingPage, startPage } from '@/lib/chain-pager';
 import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
 import { t } from '@/lib/i18n';
 import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
@@ -43,11 +44,32 @@ export default function ChainScreen() {
   const [data, setData] = useState<MyChain | null>(cache.data);
   const [tree, setTree] = useState<ChainTree | null>(cache.tree);
   const [board, setBoard] = useState<ChainBoard | null>(cache.board);
-  const [cur, setCur] = useState(Math.min(4, Math.max(0, Number(params.v) || 0)));
+  const [cur, setCur] = useState(() => startPage(params.v, TABS.length));
   const [sig, setSig] = useState({ delta: 0, key: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [name, setName] = useState('');
   const pager = useRef<ScrollView>(null);
+  // One writer per source (Mac mini test 4, 2026-12-11: on iOS a tap on SEATS opened BRANCH). The pager used to get
+  // its position twice for one tap: scrollTo({ animated: true }) and a contentOffset prop that followed `cur`. On iOS
+  // (Fabric) a changed contentOffset prop is written straight into the UIScrollView while the animated scroll is
+  // still running; the animation most likely carries on from there and overshoots in the direction of travel
+  // (clamped at the first and last page, which matches the report: CHAIN always right, CLIMB to SEATS gave CHAIN),
+  // and the end of that animation came back as onMomentumScrollEnd, which set `cur` to the page it overshot to.
+  // Now: the start offset is fixed at mount and never changes, a tap sets the page and then scrolls, and the end of
+  // that tap scroll changes nothing when it lands on the tapped page. Other scrolls (a drag, VoiceOver moving to the
+  // next page) set the page from the offset, so the bar always shows the page in view (lib/chain-pager, tested).
+  const [startOffset] = useState(() => ({ x: startPage(params.v, TABS.length) * width, y: 0 }));
+  const curRef = useRef(cur);
+  const tapTarget = useRef<number | null>(null); // the page a tab tap is scrolling to
+  const placed = useRef(false); // the pager got its first layout
+  const select = (i: number) => { if (i === curRef.current) return; curRef.current = i; setCur(i); if (i === 2) api.event('chain_tree_view'); };
+  // A new window width (split view, rotation) keeps the same page in view; skipped on the first render.
+  const lastWidth = useRef(width);
+  useEffect(() => {
+    if (lastWidth.current === width) return;
+    lastWidth.current = width;
+    pager.current?.scrollTo({ x: curRef.current * width, animated: false });
+  }, [width]);
   const [pageH, setPageH] = useState(0);
   const modeRef = useRef<Mode>('loading');
   useEffect(() => { modeRef.current = mode; }, [mode]);
@@ -106,7 +128,8 @@ export default function ChainScreen() {
   const onRefresh = useCallback(async () => { setRefreshing(true); await load(true); setRefreshing(false); }, [load]);
   const refresh = { refreshing, onRefresh };
 
-  const go = (i: number) => { setCur(i); pager.current?.scrollTo({ x: i * width, animated: true }); if (i === 2) api.event('chain_tree_view'); };
+  // A tap on the tab in view only makes sure the page sits straight (no target: its end event, if any, just follows the page).
+  const go = (i: number) => { const move = i !== curRef.current; select(i); tapTarget.current = move ? i : null; pager.current?.scrollTo({ x: i * width, animated: true }); };
   const share = async (url: string) => { api.event('chain_invite_share'); await shareInvite(url); };
   const invite = async () => {
     if (!data?.seats?.free) { if (cur !== 1) go(1); else Alert.alert(t('z_no_free')); return; }
@@ -119,6 +142,15 @@ export default function ChainScreen() {
   };
 
   const showTabs = mode === 'ok' || mode === 'loading' || mode === 'error' || mode === 'offline';
+  // Without tabs the pager holds one page: put it in view (a promovote://chain?v=3 link or a swipe while loading left
+  // the offset on page 3, and the single page sat off screen) and start over on CHAIN when the tabs come back.
+  const [hadTabs, setHadTabs] = useState(showTabs);
+  if (hadTabs !== showTabs) { setHadTabs(showTabs); if (!showTabs) setCur(0); }
+  useEffect(() => {
+    if (showTabs) return;
+    tapTarget.current = null; curRef.current = 0;
+    pager.current?.scrollTo({ x: 0, animated: false });
+  }, [showTabs]);
   const shown = mode === 'offline' ? cache.data : data;
   const page = (i: number) => {
     if (mode === 'ok' || (mode === 'offline' && shown?.chain)) {
@@ -151,10 +183,29 @@ export default function ChainScreen() {
       {mode === 'offline' ? <Text style={[s.small, { paddingHorizontal: 16, opacity: 1 }]} accessibilityLiveRegion="polite"><Text style={s.offline}>{t('z_offline_t')}. </Text>{t('z_offline_p').replace('{ago}', ago(cache.at))}</Text> : null}
       <ScrollView
         ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={showTabs}
-        onMomentumScrollEnd={(e) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== cur) { setCur(i); if (i === 2) api.event('chain_tree_view'); } }}
-        contentOffset={{ x: cur * width, y: 0 }}
+        onScrollBeginDrag={() => { tapTarget.current = null; }}
+        // The end of a drag: iOS tells where paging will stop (a release that pages back sends no momentum end);
+        // elsewhere only a drag released right on a page is an answer. A drag that goes on settles in the momentum end.
+        onScrollEndDrag={(e) => {
+          const aim = (e.nativeEvent as { targetContentOffset?: { x: number } }).targetContentOffset;
+          const r = aim ? pageIndex(aim.x, width, TABS.length) : restingPage(e.nativeEvent.contentOffset.x, width, TABS.length);
+          if (r !== null) select(r);
+        }}
+        // A tap scroll that was cut short by the next tap (Android sends a momentum end at the halfway offset) changes
+        // nothing; any other scroll end sets the page in view.
+        onMomentumScrollEnd={(e) => {
+          const p = pageIndex(e.nativeEvent.contentOffset.x, width, TABS.length), aim = tapTarget.current;
+          if (aim !== null && p !== aim) return;
+          tapTarget.current = null;
+          if (aim === null) select(p);
+        }}
+        contentOffset={startOffset}
         style={[s.fill, mode === 'offline' && { opacity: 0.55 }]}
-        onLayout={(e) => setPageH(e.nativeEvent.layout.height)}
+        onLayout={(e) => {
+          setPageH(e.nativeEvent.layout.height);
+          // The pager can mount after the font gate, later than the effects above: put the page in view once here.
+          if (!placed.current) { placed.current = true; pager.current?.scrollTo({ x: (showTabs ? curRef.current : 0) * width, animated: false }); }
+        }}
       >
         {(showTabs ? [0, 1, 2, 3, 4] : [0]).map((i) => <View key={i} style={{ width, height: pageH || undefined }}>{page(i)}</View>)}
       </ScrollView>

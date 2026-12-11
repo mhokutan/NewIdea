@@ -4,7 +4,7 @@
 import { useFonts } from 'expo-font';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, type ChainInvite } from '@/lib/api';
@@ -47,7 +47,9 @@ export default function InviteScreen() {
   };
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
-    <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
+    // Scrolls when the page is taller than the screen (long chain names in de or fr on a 320 to 375 wide phone), so the
+    // take or share button is never cut off at the bottom (Mac mini test 4, bottom buttons check).
+    <ScrollView style={s.page} contentContainerStyle={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
       <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
       {inv === undefined ? <ActivityIndicator color={Z.page} style={{ marginTop: 40 }} /> : !inv ? (
         <><Text style={s.h1}>{up(t('z_inv_missing'))}</Text></>
@@ -76,12 +78,13 @@ export default function InviteScreen() {
         </>
       )}
       {msg ? <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF', paddingHorizontal: 18, gap: 14 },
+  page: { flex: 1, backgroundColor: '#FFFFFF' },
+  root: { flexGrow: 1, backgroundColor: '#FFFFFF', paddingHorizontal: 18, gap: 14 },
   back: { width: 32, height: 32, justifyContent: 'center', marginLeft: -6 },
   // Big Shoulders Display needs a line of 1.2 x the size for İ, Ü (Mac mini test 2026-12-08, bug 3).
   h1: { fontFamily: FONT.d8, fontSize: 44, lineHeight: 53, color: Z.page },

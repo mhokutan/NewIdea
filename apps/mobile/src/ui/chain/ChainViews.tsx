@@ -5,6 +5,7 @@ import { AccessibilityInfo, Alert, Animated, Easing, Pressable, RefreshControl, 
 
 import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode } from '@/lib/chain-draw';
+import { heroHeight } from '@/lib/chain-pager';
 import { fillText, groupNum, shownCounts, trDative, upper } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { theme } from '@/lib/theme';
@@ -56,6 +57,13 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
   const c = data.chain!, d = data.drawing!;
   const [size, onLayout] = useSize();
   const [text, onText] = useSize();
+  // The drawing gives way so the invite button is whole on the first view (lib/chain-pager heroHeight).
+  const [view, onView] = useSize();
+  const [foot, onFoot] = useSize();
+  // Never lower than the score text over it (two line name, big number, two or three lines in de and fr).
+  // The big number is sized as before for a 420 high drawing (682 = 420 + 262), not from the hero height, so the
+  // number and the hero do not size each other over several layout passes.
+  const heroH = heroHeight(view.h, foot.h, 420, Math.max(250, text.h + 8));
   const [doneKey, setDoneKey] = useState(-1);
   const shown = shownCounts(c.live, data.branch?.live || 0, sig.delta, doneKey === sig.key), live = shown.live, mine = shown.mine;
   const [scale] = useState(() => new Animated.Value(1)), [spin] = useState(() => new Animated.Value(0)), [ring] = useState(() => new Animated.Value(0));
@@ -64,7 +72,8 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
   const avoid: Avoid | null = text.w && text.h ? { right: 16 + text.w, bottom: 4 + text.h } : null;
   // Signature moment (1.2 s): a link spins in and hooks on, a yellow ring opens, the counter steps up once.
   useEffect(() => {
-    if (!sig.delta || !size.w || !text.h || doneKey === sig.key) return;
+    // Waits until the drawing has its final height (the hero settles after the first layout), so the link lands on the chain end.
+    if (!sig.delta || !size.w || !text.h || !view.h || !foot.h || doneKey === sig.key || Math.abs(size.h - heroH) > 1) return;
     let alive = true;
     const end = chainEnd(d, size.w, size.h, avoid);
     AccessibilityInfo.isReduceMotionEnabled().then((calm) => {
@@ -81,13 +90,13 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
       });
     }).catch(() => setDoneKey(sig.key));
     return () => { alive = false; };
-  }, [sig.key, sig.delta, size.w, text.h]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sig.key, sig.delta, size.w, size.h, heroH, text.h, view.h, foot.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const t2 = tierOf(live);
   const ev = (e: NonNullable<MyChain['lately']>[number]) => e.kind === 'counted' ? fill(t('z_ev_counted'), { name: e.name }) : e.via === 'you' ? fill(t('z_ev_seat'), { name: e.name }) : fill(t('z_ev_joined'), { name: e.name, via: e.via || '' });
   const W = size.w;
   return (
-    <ScrollView style={st.fill} contentContainerStyle={{ paddingBottom: 26 }} showsVerticalScrollIndicator={false} refreshControl={pull(refresh)}>
-      <View style={st.hero} onLayout={onLayout}>
+    <ScrollView style={st.fill} contentContainerStyle={{ paddingBottom: 26 }} showsVerticalScrollIndicator={false} refreshControl={pull(refresh)} onLayout={onView}>
+      <View style={[st.hero, { height: heroH }]} onLayout={onLayout}>
         <ChainDrawing drawing={d} width={size.w} height={size.h} youLabel={t('z_you').toLocaleLowerCase(lang)} avoid={avoid} />
         {anim ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, transform: [
@@ -102,12 +111,12 @@ export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onI
         ) : null}
         <View style={st.score} pointerEvents="none" onLayout={onText}>
           <Text style={st.name} numberOfLines={2}>{up(c.name)}</Text>
-          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, size.h + 262) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
+          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
           <Text style={[st.sub, st.plate]}><Text style={{ color: Z.white, fontFamily: FONT.b7 }}>{tn('z_live_links', live)}</Text>{t2.next ? fill(t('z_to_mark'), { n: fmt(t2.next - live), m: fmt(t2.next), dat: trDative(t2.next) }) : t('z_million')}</Text>
           {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
-      <View style={st.foot}>
+      <View style={st.foot} onLayout={onFoot}>
         <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
         <View style={st.legend}>
           <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
@@ -322,7 +331,7 @@ export async function shareInvite(url: string) {
 
 const st = StyleSheet.create({
   fill: { flex: 1 },
-  hero: { height: 420, minHeight: 250 },
+  hero: { minHeight: 250 },
   score: { position: 'absolute', left: 16, top: 4, right: '40%' },
   // Big Shoulders Display: the natural line is 1.2 x the size and İ, Ü, Ç reach almost its top and bottom, so a
   // display line is never tighter than 1.2 or the marks get clipped (Mac mini test 2026-12-08, bug 3).
