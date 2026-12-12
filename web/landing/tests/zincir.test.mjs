@@ -101,3 +101,55 @@ test("privacy page describes the race news push token (1.1.0 server push) and no
   assert.match(html, /Firebase Cloud Messaging/);
   assert.doesNotMatch(html, /do not receive a push token/i, "old line from before server push");
 });
+
+// Rules page in 6 languages (2026-12-12): /zincir-kurallar picks ?lang=, then Accept-Language, else English.
+// The stand in serves the real files from public/ so the lang attribute is checked on the page itself.
+import { readFileSync, existsSync } from "node:fs";
+import { rulesLang } from "../src/index.js";
+const pub = new URL("../public/", import.meta.url);
+const fileAssets = { fetch: async (req) => {
+  const p = new URL(req.url).pathname.slice(1);
+  const f = new URL(p.endsWith(".html") ? p : p + ".html", pub);
+  if (!existsSync(f)) return new Response("Not found", { status: 404 });
+  return new Response(readFileSync(f, "utf8"), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+} };
+const rules = (path, headers = {}, vars = {}) => worker.fetch(new Request("https://promovote.com" + path, { headers }), { ASSETS: fileAssets, ...vars }, { waitUntil() {}, passThroughOnException() {} });
+const htmlLang = async (r) => /<html lang="([^"]+)"/.exec(await r.text())?.[1];
+const LANGS = { en: "en", es: "es", tr: "tr", pt: "pt-BR", de: "de", fr: "fr" };
+
+test("rules page: each ?lang= returns 200 with the right lang attribute, switcher and hreflang links", async () => {
+  for (const [q, attr] of Object.entries(LANGS)) {
+    const r = await rules(`/zincir-kurallar?lang=${q}`);
+    assert.equal(r.status, 200, q);
+    assert.equal(r.headers.get("Content-Language"), attr);
+    assert.match(r.headers.get("Vary") || "", /Accept-Language/);
+    const html = await r.text();
+    assert.equal(/<html lang="([^"]+)"/.exec(html)[1], attr, q);
+    assert.match(html, /id="season-dates"/, "same anchor in every language");
+    assert.match(html, new RegExp(`aria-current="page">`), "language switcher");
+    for (const a of Object.values(LANGS)) assert.match(html, new RegExp(`hreflang="${a}"`), `${q} links ${a}`);
+    assert.match(html, /hreflang="x-default"/);
+    assert.ok(!/[–—]/.test(html), `${q}: no en or em dashes`);
+    if (q !== "en") assert.match(html, /href="\/zincir-kurallar\?lang=en" hreflang="en">/, `${q}: says the English version applies`);
+  }
+});
+
+test("rules page: unknown lang falls back to English, Accept-Language picks the language", async () => {
+  assert.equal(await htmlLang(await rules("/zincir-kurallar?lang=xx")), "en");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar")), "en");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar", { "Accept-Language": "ja-JP,ja;q=0.9" })), "en");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar", { "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8" })), "tr");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar", { "Accept-Language": "pt-BR" })), "pt-BR");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar", { "Accept-Language": "ja;q=1, fr;q=0.4, de;q=0.7" })), "de");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar", { "Accept-Language": "es;q=0, fr" })), "fr", "q=0 is refused");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar?lang=en", { "Accept-Language": "de-DE" })), "en", "?lang= wins");
+  assert.equal(await htmlLang(await rules("/zincir-kurallar?lang=es-MX", { "Accept-Language": "de-DE" })), "es");
+  assert.equal(rulesLang(new URL("https://promovote.com/zincir-kurallar"), new Request("https://x", { headers: { "Accept-Language": "*" } })), "en");
+});
+
+test("rules page stays public in every language with CHAINS_ON unset", async () => {
+  for (const q of Object.keys(LANGS)) assert.equal((await rules(`/zincir-kurallar?lang=${q}`, {}, {})).status, 200, q);
+  assert.equal((await rules("/zincir-kurallar", { "Accept-Language": "fr-FR" })).status, 200);
+  for (const q of ["es", "tr", "pt", "de", "fr"]) assert.equal((await rules(`/zincir-kurallar-${q}`)).status, 200, `direct file ${q}`);
+  assert.equal((await rules("/zincir", {}, {})).status, 404, "the race page itself stays hidden");
+});
