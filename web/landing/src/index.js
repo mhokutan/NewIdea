@@ -1,4 +1,6 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
+import { handleFeedbackAdmin } from "./feedback-admin.js";
+import { realUsersPage, realUsersBlock } from "./real-users.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
 // Creator perks are only revealed after a verified waitlist signup (never in page source).
@@ -230,12 +232,12 @@ const ROLE_LABELS = { creator: "Creator / Streamer", developer: "Game developer"
 // Store pages fill in when the Hauling Empire stats endpoint is connected (secret stays on this Worker).
 // Admin navigation: one row of product groups, then the pages of the chosen group (founder: flat tabs were confusing).
 const ADMIN_GROUPS = [
-  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"]]],
-  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"]]],
-  ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]]],
-  ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"]]],
-  ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"]]],
-  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"]]],
+  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"], ["/admin/geri-bildirim", "Geri bildirim"], ["/admin/gercek-kullanicilar", "Gerçek kullanıcılar"]]],
+  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"], ["/admin/geri-bildirim?p=promovote", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=promovote", "Gerçek kullanıcılar"]]],
+  ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"], ["/admin/gercek-kullanicilar?p=haulingempire", "Gerçek kullanıcılar"]]],
+  ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"], ["/admin/gercek-kullanicilar?p=poleris", "Gerçek kullanıcılar"]]],
+  ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"], ["/admin/gercek-kullanicilar?p=lovelet", "Gerçek kullanıcılar"]]],
+  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"], ["/admin/geri-bildirim?p=dropolis", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=dropolis", "Gerçek kullanıcılar"]]],
 ];
 
 // Dropolis (founder request 2026-11-02): read only from its own D1 (binding DROPOLIS_DB); online count from the
@@ -1037,6 +1039,10 @@ function heOpsPage(path, ops, range, name = "Hauling Empire", kind = "oyun") {
   return out.join("\n");
 }
 
+// Store pages open with the real users card (src/real-users.js); the store report below it is labeled as installs.
+const STORE_DETAIL_HEAD = `<h2 style="font-size:20px;margin:28px 0 6px">Mağaza raporu ayrıntısı</h2><p class="countries" style="margin-bottom:14px">Bu bölümdeki sayılar mağaza raporlarından gelir: kişi değil kurulumdur, test kurulumları da girebilir. Gerçek insan sayısı yukarıdaki "Gerçek kullanıcı" bölümündedir.</p>`;
+const withRealUsers = (page, realTop) => (realTop ? page.replace(/(<div class="top"><h1>[^<]*<\/h1><\/div>)/, (m) => m + realTop + STORE_DETAIL_HEAD) : page);
+
 // Store pages for products without their own feed (PromoVote, Poleris): rows written by the API Worker's daily
 // collector into promovote-db metrics_daily (Apple sales reports, Google Play report files).
 async function storeMetricsPage(env, path, prod, name, apple, range, feed = null) {
@@ -1056,8 +1062,8 @@ async function storeMetricsPage(env, path, prod, name, apple, range, feed = null
   const latest = (m) => { for (const d of dates) if (typeof byDate[d][m] === "number") return byDate[d][m]; return null; };
   const main = apple ? "downloads" : "installs";
   const tiles = apple
-    ? [ctile(`${range} günde indirme`, sum("downloads")), ctile("Yeniden indirme", sum("redownloads")), ctile("Güncelleme", sum("updates")), ctile("Uygulama içi satın alma (adet)", sum("iap_units"))]
-    : [ctile(`${range} günde yükleme`, sum("installs")), ctile("Kaldırma", sum("uninstalls")), ctile("Aktif cihaz", latest("active_devices")), ctile("Puan", latest("rating_avg") === null ? null : latest("rating_avg").toFixed(1)), ctile("Çökme", sum("crashes")), ctile("ANR", sum("anrs"))];
+    ? [ctile(`${range} günde mağaza indirmesi`, sum("downloads")), ctile("Yeniden indirme", sum("redownloads")), ctile("Güncelleme", sum("updates")), ctile("Uygulama içi satın alma (adet)", sum("iap_units"))]
+    : [ctile(`${range} günde mağaza yüklemesi`, sum("installs")), ctile("Kaldırma", sum("uninstalls")), ctile("Aktif cihaz", latest("active_devices")), ctile("Puan", latest("rating_avg") === null ? null : latest("rating_avg").toFixed(1)), ctile("Çökme", sum("crashes")), ctile("ANR", sum("anrs"))];
   if (feed && feed.ok) {
     const plat = apple ? "ios" : "android";
     const fr = (Array.isArray(feed.data.rows) ? feed.data.rows : []).filter((r) => r && r.platform === plat).sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, range);
@@ -1595,7 +1601,19 @@ async function handleAdmin(request, env, url) {
     if (r) return r;
   }
 
+  // Geri bildirim (in-app feedback, 2026-12-09): src/feedback-admin.js, docs/geri-bildirim.md.
+  if (path.startsWith("/admin/geri-bildirim")) {
+    const r = await handleFeedbackAdmin(request, env, url, path, { adminPage, ADMIN_HEADERS, reviewApi });
+    if (r) return r;
+  }
+
   if (path === "/admin") return adminPage(path, "Genel durum", await statusPage(env));
+
+  // Gerçek kullanıcı (founder request 2026-12-11): src/real-users.js, docs/gercek-kullanici.md.
+  if (path === "/admin/gercek-kullanicilar") {
+    const r = await realUsersPage(env, url, { reviewApi });
+    return adminPage(r.path, r.title, r.body);
+  }
 
   if (path === "/admin/bekleme" || path === "/admin/export.csv") {
     const { results: rows } = await env.DB.prepare(
@@ -1785,13 +1803,19 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     const prod = PRODUCTS.some(([k]) => k === url.searchParams.get("p")) ? url.searchParams.get("p") : "haulingempire";
     const range0 = rangeOf(url);
     const products = ""; // the product switch lives in the top navigation now
-    if (prod !== "haulingempire") return adminPage(`${path}?p=${prod}`, store, products + (await storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null)));
-    const [data, opsR] = await Promise.all([heStats(env), heOps(env, 30)]);
+    // Real users first, then the store report (founder 2026-12-11: "insan mı test mi diye şaşırıyorum").
+    // Started first and awaited with the store data, so a slow API never holds the store numbers back.
+    const realP = realUsersBlock(env, prod, { reviewApi });
+    if (prod !== "haulingempire") {
+      const [page, realTop] = await Promise.all([(async () => storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null))(), realP]);
+      return adminPage(`${path}?p=${prod}`, store, products + withRealUsers(page, realTop));
+    }
+    const [data, opsR, realTop] = await Promise.all([heStats(env), heOps(env, 30), realP]);
     if (!data.ok) {
       const msg = data.reason === "no_key"
         ? "Hauling Empire bağlantı anahtarı (HE_STATS_KEY) henüz bu Worker'a girilmedi. Girilince veriler burada görünür."
         : feedWhy(data, "Hauling Empire", "HE_STATS_KEY");
-      return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div><p class="empty">${esc(msg)}</p>`);
+      return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div>${realTop}<p class="empty">${esc(msg)}</p>`);
     }
     const SRC = { ok: "güncel", late: "gecikmeli", missing_key: "anahtar yok", error: "hata", unknown: "henüz bağlanmadı" };
     const srcLine = `Kaynaklar: ${apple ? "Apple" : "Google"} ${esc(SRC[data.sources?.[apple ? "apple" : "google"]] || "bilinmiyor")}, oyun sunucusu ${esc(SRC[data.sources?.game_server] || "bilinmiyor")}. Son güncelleme: ${esc(String(data.generated_at || "").slice(0, 16).replace("T", " "))} UTC.`;
@@ -1820,6 +1844,7 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
       ? rows.slice(0, range).map((r) => `<tr><td>${esc(r.date)}</td><td>${show(r.new_players)}</td><td>${show(r.downloads)}</td><td>${show(r.store_page_views)}</td><td>${show(r.d1, 1)}</td><td>${show(r.d7, 1)}</td><td>${show(r.crash_rate, 2)}</td>${apple ? "" : `<td>${show(r.anr_rate, 2)}</td>`}<td>${show(r.rating_avg)}</td></tr>`).join("")
       : `<tr><td colspan="${apple ? 8 : 9}" class="dim center">Henüz veri yok.</td></tr>`;
     return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div>
+${realTop}${STORE_DETAIL_HEAD}
 <p class="countries">${srcLine} Sadece biten günler görünür (UTC). Yeni oyuncu 5'ten azsa geri gelme oranı gizlenir.</p>
 ${rangePills(path, range, "&p=haulingempire")}
 ${heSalesCard(opsR.ok ? { ...opsR.data, _fx: await fxRates() } : null)}
@@ -1859,6 +1884,25 @@ async function serveMedia(request, env) {
 }
 
 // Adds the visit counter script to every HTML page served from static assets.
+// Chain race banner on the home page (1.1.0): a slim link to /zincir, only while CHAINS_ON is "1" (the same switch as
+// the /zincir pages, so it never links to a 404). Injected here instead of build.py so it follows the switch without a
+// new build. English like the site; plain text, no script, styles inline (the CSP allows inline styles only).
+export const CHAIN_BANNER = '<a class="chain-banner" href="/zincir" data-chain-banner style="position:fixed;z-index:31;left:50%;transform:translateX(-50%);top:calc(max(12px, env(safe-area-inset-top)) + 60px);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:12px;background:#0B1B3A;border:1px solid rgba(255,255,255,0.28);color:#fff;font:600 14px/1.35 Geist,system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,0.35)">'
+  + '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="flex:none"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" fill="none" stroke="#FFD60A" stroke-width="3"/></svg>'
+  + '<span>The chain race is on. Invite 5 friends and race to 1,000 live members. <span style="text-decoration:underline;text-underline-offset:3px;white-space:nowrap">See the race</span></span></a>';
+const isHome = (url) => url.pathname === "/" || url.pathname === "/index.html";
+export function withChainBanner(res, env, url) {
+  if (!isHome(url)) return res;
+  // The home page changes with the switch, so a browser must never keep an old copy by revalidation (a 304 would
+  // keep a page without the banner, or one that links to a /zincir that is 404 again). No validators, always ask.
+  res.headers.delete("ETag");
+  res.headers.delete("Last-Modified");
+  res.headers.set("Cache-Control", "no-cache");
+  if (env.CHAINS_ON !== "1") return res;
+  if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
+  return new HTMLRewriter().on("body", { element: (el) => el.prepend(CHAIN_BANNER, { html: true }) }).transform(res);
+}
+
 function withCounter(res) {
   if (!(res.headers.get("Content-Type") || "").includes("text/html")) return res;
   return new HTMLRewriter()
@@ -1975,9 +2019,15 @@ export default {
       }
     }
 
-    const res = await env.ASSETS.fetch(request);
+    // The home page is asked for in full (no 304 from the assets), because the chain race banner depends on CHAINS_ON.
+    let assetReq = request;
+    if (isHome(url) && (request.headers.has("If-None-Match") || request.headers.has("If-Modified-Since"))) {
+      const h = new Headers(request.headers); h.delete("If-None-Match"); h.delete("If-Modified-Since");
+      assetReq = new Request(request, { headers: h });
+    }
+    const res = await env.ASSETS.fetch(assetReq);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    return withCounter(out);
+    return withCounter(withChainBanner(out, env, url));
   },
 };

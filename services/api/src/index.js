@@ -5,8 +5,11 @@ import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
+import { mountPush, sendRacePush } from "./push.js";
+import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth.js";
+import { markTestUser, isTestRequest, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -36,7 +39,7 @@ app.use("*", cors({
   // Local development (DEV_LOG_OTP=1 in .dev.vars) also allows localhost so the app's web build can be tested.
   origin: (o, c) => (o === "https://promovote.com" || (c.env.DEV_LOG_OTP === "1" && /^http:\/\/localhost:\d+$/.test(o || "")) ? o : null),
   credentials: true,
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Feedback-Device", "X-PromoVote-Test"],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 }));
 
@@ -113,6 +116,8 @@ async function viewer(c) {
       db.prepare("select * from profiles where owner_user_id = ?").bind(s.user.id),
     ]);
     v = { user: s.user, priv: priv.results[0] || null, profile: profile.results[0] || null };
+    // Test builds and headless browsers mark the account as a test account (never back to 0), docs/gercek-kullanici.md.
+    await markTestUser(db, c.req.raw, s.user.id);
   }
   c.set("viewer", v);
   return v;
@@ -1386,6 +1391,11 @@ app.delete("/v1/me", async (c) => {
   if (v.profile) stmts.unshift(db.prepare("update profiles set status = 'pending_deletion', deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
   stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) values (?, ?, 'delete_account')").bind(uuid(), v.user.id));
   await db.batch(stmts);
+  // Race news stops at once: the push tokens go now, not after the 30 day grace. Apart from the batch, so the
+  // deletion never fails on a database without migration 0042.
+  if (v.profile) await db.prepare("delete from push_tokens where profile_id = ?").bind(v.profile.id).run().catch(() => {});
+  // Feedback (Geri bildirim) goes right away, not after the 30 days (docs/geri-bildirim.md).
+  await deleteFeedbackOf(db, v.profile?.id);
   return c.json({ ok: true, deleteAfterDays: 30 });
 });
 
@@ -1563,15 +1573,35 @@ async function trackEvent(c, table) {
 // Funnel steps (see docs/review: activation and D1/D7 come from these). Unknown names are ignored.
 // D7 example: select count(distinct a.viewer_key) from app_events a join app_events b on b.viewer_key = a.viewer_key
 //   and b.name = 'app_open' and b.day = date(a.day, '+7 day') where a.name = 'app_open' and a.day = ?;
-const APP_EVENTS = new Set(["app_open", "drop_view", "first_call", "call", "drop_complete", "sign_in_view", "sign_in_done", "onboarding_done", "reminder_on", "reveal_view", "share", "gift_claim", "guest_first_call", "guest_call", "guest_sync", "install_from_he", "install_from_other", "install_organic", "chain_open", "chain_invite_share", "chain_tree_view"]);
+const APP_EVENTS = new Set(["app_open", "drop_view", "first_call", "call", "drop_complete", "sign_in_view", "sign_in_done", "onboarding_done", "reminder_on", "reveal_view", "share", "gift_claim", "guest_first_call", "guest_call", "guest_sync", "install_from_he", "install_from_other", "install_organic", "chain_open", "chain_invite_share", "chain_tree_view", "chain_intro_view", "chain_intro_go", "chain_strip_view", "chain_strip_go", "race_news_on", "race_news_off"]);
 app.post("/v1/events/app", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   if (!APP_EVENTS.has(b.name)) return c.json({ ok: true, counted: false });
   const v = await viewer(c);
   const key = v?.profile ? `p:${v.profile.id}` : DEVICE_RE.test(b.deviceId || "") ? `d:${b.deviceId}` : null;
   if (!key) return fail(c, 400, "bad_device", "Missing device id.");
-  const r = await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(b.name, key, today()).run();
+  // Migration 0043 adds the test mark and the app version (docs/gercek-kullanici.md). A test row also marks a row a
+  // real build wrote first the same day. Before 0043 the old insert runs.
+  let r;
+  try {
+    r = await c.env.DB.prepare("insert into app_events (name, viewer_key, day, is_test, app_version) values (?, ?, ?, ?, ?) on conflict (name, day, viewer_key) do update set is_test = 1 where excluded.is_test = 1 and app_events.is_test = 0")
+      .bind(b.name, key, today(), isTestRequest(c.req.raw) ? 1 : 0, cleanVersion(b.appVersion)).run();
+  } catch {
+    r = await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(b.name, key, today()).run();
+  }
   return c.json({ ok: true, counted: !!r.meta.changes });
+});
+
+// Gerçek kullanıcı (founder request 2026-12-11): counts only, for promovote.com/admin with ADMIN_API_TOKEN. The admin
+// side sends its list of store versions (?released=1.0.2,1.1.0). 503 until migration 0043 is applied.
+app.get("/v1/admin/real-users", async (c) => {
+  if (!adminOk(c)) return fail(c, 401, "admin_only", "Not allowed.");
+  try {
+    return c.json(await promovoteRealUsers(c.env.DB, { reviewEmail: c.env.REVIEW_EMAIL, released: parseVersions(c.req.query("released")) }));
+  } catch (e) {
+    if (/no such column/i.test(String(e?.message))) return fail(c, 503, "not_ready", "Migration 0043 is not applied yet.");
+    throw e;
+  }
 });
 
 // Duel picks from the app: one per pair per viewer per day. Both promos must be live. Read only by the admin page.
@@ -1876,12 +1906,16 @@ async function daily(env) {
     await db.prepare("delete from promos where id = ? and status = 'draft'").bind(r.id).run();
   }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
-  // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls).
+  // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
   const { results } = await db.prepare(
     "select dr.user_id from data_requests dr where dr.kind = 'delete_account' and dr.status = 'pending' and dr.created_at < ?",
   ).bind(cutoff).all();
   for (const r of results) {
     const req = await db.prepare("select min(created_at) as at from data_requests where user_id = ? and kind = 'delete_account'").bind(r.user_id).first();
+    // Push tokens also go by the profile cascade; deleted by name so it never depends on it (and apart from the batch,
+    // so a database without migration 0042 still deletes the account).
+    await db.prepare("delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?)").bind(r.user_id).run().catch(() => {});
+    await deleteFeedbackOfUser(db, r.user_id); // with the guest items from the same phone (the cascade only takes the account's)
     await db.batch([
       db.prepare("insert into deletion_log (user_id, requested_at, completed_at) values (?, ?, ?)").bind(r.user_id, req?.at || null, now()),
       db.prepare('delete from "user" where id = ?').bind(r.user_id),
@@ -1894,6 +1928,7 @@ async function daily(env) {
     db.prepare("delete from view_events where day < ?").bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)),
     db.prepare("insert into job_runs (name, ran_at) values ('daily', ?) on conflict (name) do update set ran_at = excluded.ran_at").bind(now()),
   ]);
+  await cleanOldFeedback(db);
 }
 
 // ------------------------------------------------------------------ social posting (PromoVote's own X account)
@@ -2012,6 +2047,10 @@ async function postDueSocial(env, graceMs = 0) {
 
 // Zincir Yarışı (chain race), behind CHAINS_ON (off by default). See src/chains.js.
 mountChains(app, { viewer, requireProfile, fail, adminOk });
+// Race news push (opt in, at most one a week), behind CHAINS_ON and CHAIN_PUSH_ON. See src/push.js.
+mountPush(app, { viewer, fail });
+// Geri bildirim (in-app feedback). See src/feedback.js and docs/geri-bildirim.md.
+mountFeedback(app, { viewer, fail, adminOk });
 
 export default {
   fetch: app.fetch,
@@ -2027,6 +2066,7 @@ export default {
           .then(() => collectReviews(env)).catch((e) => console.error("store_reviews_failed", e?.message))
         : resolveCalls(env.DB).catch((e) => console.error("resolve_calls_failed", e?.message))
           .then(() => countChains(env)).catch((e) => console.error("chains_failed", e?.message))
+          .then(() => sendRacePush(env)).catch((e) => console.error("race_push_failed", e?.message))
           .then(() => postDueSocial(env, 5 * 60 * 1000)).catch((e) => console.error("social_failed", e?.message))
           .then(() => refreshSocialStats(env)).catch((e) => console.error("social_stats_failed", e?.message))
           .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message)),

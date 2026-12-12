@@ -1,0 +1,78 @@
+K5 chain 1 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+kb_after_close=0 K5 chain 1 reopen kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 2 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 3 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 4 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 5 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 6 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 7 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 8 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 9 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 chain 10 soguk kbtop=609 field_top=441 field_bottom=485 button_bottom=563 GECTI
+K5 bio 1 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+kb_after_close=0 K5 bio 1 reopen kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 2 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 3 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 4 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 5 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 6 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 7 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 8 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 9 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 bio 10 soguk kbtop=609 field_top=460 field_bottom=554 button_bottom=- GECTI
+K5 upload 1 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+kb_after_close=0 K5 upload 1 reopen kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 2 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 3 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 4 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 5 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 6 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 7 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 8 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 9 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 upload 10 soguk kbtop=609 field_top=301 field_bottom=342 button_bottom=- GECTI
+K5 gift 1 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+kb_after_close=0 K5 gift 1 reopen kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 2 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 3 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 4 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 5 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 6 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 7 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 8 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 9 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 gift 10 soguk kbtop=609 field_top=358 field_bottom=400 button_bottom=- GECTI
+K5 search 1 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+kb_after_close=0 K5 search 1 reopen kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 2 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 3 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 4 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 5 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 6 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+Error: The input was refused. No input was sent.
+K5 search 7 soguk kbtop=0 field_top=137 field_bottom=181 button_bottom=- GECMEDI
+K5 search 8 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 9 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 10 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+signin k8s1@local.test: 200 OK
+K5 setup 1 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+kb_after_close=0 K5 setup 1 reopen kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s2@local.test: 200 OK
+K5 setup 2 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s3@local.test: 200 OK
+K5 setup 3 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s4@local.test: 200 OK
+K5 setup 4 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s5@local.test: 200 OK
+K5 setup 5 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s6@local.test: 200 OK
+K5 setup 6 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s7@local.test: 200 OK
+K5 setup 7 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s8@local.test: 200 OK
+K5 setup 8 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s9@local.test: 200 OK
+K5 setup 9 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+signin k8s10@local.test: 200 OK
+K5 setup 10 temiz kbtop=609 field_top=267 field_bottom=309 button_bottom=575 GECTI
+K5 TOTAL 60 denemede 59 gecti

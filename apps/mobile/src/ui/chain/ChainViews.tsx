@@ -1,20 +1,28 @@
 // Chain race screens (direction 1 "Scoreboard"): chain, seats, branch, race, climb, and the state screens.
 // Data from api.myChain / chainTree / chainBoard. Every text is plain React Native Text, never HTML.
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
-import { bigSize, short, tierOf, TIERS, treeLayout, type PlacedNode } from '@/lib/chain-draw';
-import { lang, t } from '@/lib/i18n';
+import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode } from '@/lib/chain-draw';
+import { heroHeight } from '@/lib/chain-pager';
+import { branchSelect, fillText, groupNum, selectedNode, shownCounts, trDative, upper } from '@/lib/chain-text';
+import { lang, t, tn } from '@/lib/i18n';
 import { theme } from '@/lib/theme';
+import { Sheet } from '@/ui/Sheet';
 import { router } from 'expo-router';
 import Svg from 'react-native-svg';
 
 import { ChainDrawing, chainEnd, LaneChain, Link, Skeleton, TierMark, Tree, Z } from './ChainArt';
+import { FONT } from './fonts';
 
-export const FONT = { d7: 'BigShoulders-700', d8: 'BigShoulders-800', d9: 'BigShoulders-900', b4: 'InstrumentSans-400', b6: 'InstrumentSans-600', b7: 'InstrumentSans-700' };
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
-const fmt = (n: number) => Number(n || 0).toLocaleString(lang);
+export { FONT };
+const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
+export const fmt = (n: number) => groupNum(n, lang);
+export const up = (s: string) => upper(s, lang);
+// Pull to refresh on the chain pages (white spinner on navy).
+export type Refresh = { refreshing: boolean; onRefresh: () => void };
+const pull = (r?: Refresh) => (r ? <RefreshControl refreshing={r.refreshing} onRefresh={r.onRefresh} tintColor={Z.white} colors={[Z.page]} /> : undefined);
 export function ago(iso: string | null | undefined) {
   if (!iso) return '';
   const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
@@ -31,48 +39,65 @@ function useSize() {
 function Initials({ name, size = 40, onNavy = true }: { name: string; size?: number; onNavy?: boolean }) {
   let k = 0; for (const c of name) k = (k * 31 + c.charCodeAt(0)) % 997;
   const bg = onNavy ? ['#284777', '#3A527F', '#1D3B7A'][k % 3] : ['#E6ECF7', '#DDE3EE', '#F4F6FA'][k % 3];
-  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: onNavy ? Z.white : Z.page, fontFamily: FONT.b7, fontSize: size * 0.4 }}>{(name.trim()[0] || '?').toLocaleUpperCase(lang)}</Text></View>;
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: onNavy ? Z.white : Z.page, fontFamily: FONT.b7, fontSize: size * 0.4 }}>{up(name.trim()[0] || '?')}</Text></View>;
 }
 export function ArrowButton({ label, onPress, light }: { label: string; onPress: () => void; light?: boolean }) {
   // The primary button ends in an arrow (the logo's chevron); drawn with two views, no clip paths needed.
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.btnWrap, pressed && { transform: [{ translateX: 4 }] }]}>
-      <View style={[st.btn, light && { backgroundColor: '#1D3B7A' }]}><Text style={[st.btnText, light && { color: Z.white }]} numberOfLines={1}>{label}  »</Text></View>
+      <View style={[st.btn, light && { backgroundColor: '#1D3B7A' }]}><Text style={[st.btnText, light && { color: Z.white }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{up(label)}  »</Text></View>
       <View style={[st.btnTip, light && { borderLeftColor: '#1D3B7A' }]} />
     </Pressable>
   );
 }
 
 /* ---- 1 chain ---- */
-export function ChainView({ data, onInvite, play }: { data: MyChain; onInvite: () => void; play: boolean }) {
+// sig: the signature moment, `delta` new live links through me since the last visit (0 = none); a new `key` replays it.
+export function ChainView({ data, onInvite, sig, refresh }: { data: MyChain; onInvite: () => void; sig: { delta: number; key: number }; refresh?: Refresh }) {
   const c = data.chain!, d = data.drawing!;
   const [size, onLayout] = useSize();
-  const [bump, setBump] = useState(0), live = c.live + bump, mine = (data.branch?.live || 0) + bump;
+  const [text, onText] = useSize();
+  // The drawing gives way so the invite button is whole on the first view (lib/chain-pager heroHeight).
+  const [view, onView] = useSize();
+  const [foot, onFoot] = useSize();
+  // Never lower than the score text over it (two line name, big number, two or three lines in de and fr).
+  // The big number is sized as before for a 420 high drawing (682 = 420 + 262), not from the hero height, so the
+  // number and the hero do not size each other over several layout passes.
+  const heroH = heroHeight(view.h, foot.h, 420, Math.max(250, text.h + 8));
+  const [doneKey, setDoneKey] = useState(-1);
+  const shown = shownCounts(c.live, data.branch?.live || 0, sig.delta, doneKey === sig.key), live = shown.live, mine = shown.mine;
   const [scale] = useState(() => new Animated.Value(1)), [spin] = useState(() => new Animated.Value(0)), [ring] = useState(() => new Animated.Value(0));
   const [anim, setAnim] = useState<null | { x: number; y: number; ang: number; i: number }>(null);
-  // Signature moment (1.2 s): a link spins in and hooks on, a yellow ring opens, the counter steps up.
+  // Keep the links out of the score text (left column), when the chain is short enough to move.
+  const avoid: Avoid | null = text.w && text.h ? { right: 16 + text.w, bottom: 4 + text.h } : null;
+  // Signature moment (1.2 s): a link spins in and hooks on, a yellow ring opens, the counter steps up once.
   useEffect(() => {
-    if (!play || !size.w) return;
-    const end = chainEnd(d, size.w, size.h);
+    // Waits until the drawing has its final height (the hero settles after the first layout), so the link lands on the chain end.
+    if (!sig.delta || !size.w || !text.h || !view.h || !foot.h || doneKey === sig.key || Math.abs(size.h - heroH) > 1) return;
+    let alive = true;
+    const end = chainEnd(d, size.w, size.h, avoid);
     AccessibilityInfo.isReduceMotionEnabled().then((calm) => {
-      if (calm) { setBump(1); return; }
+      if (!alive) return;
+      if (calm) { setDoneKey(sig.key); return; }
       setAnim(end); spin.setValue(0); ring.setValue(0);
       Animated.timing(spin, { toValue: 1, duration: 750, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: true }).start(() => {
-        setBump(1);
+        if (!alive) return;
+        setDoneKey(sig.key);
         Animated.parallel([
           Animated.timing(ring, { toValue: 1, duration: 450, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }),
           Animated.sequence([Animated.timing(scale, { toValue: 1.08, duration: 150, useNativeDriver: true }), Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: true })]),
         ]).start();
       });
-    });
-  }, [play, size.w]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => setDoneKey(sig.key));
+    return () => { alive = false; };
+  }, [sig.key, sig.delta, size.w, size.h, heroH, text.h, view.h, foot.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const t2 = tierOf(live);
   const ev = (e: NonNullable<MyChain['lately']>[number]) => e.kind === 'counted' ? fill(t('z_ev_counted'), { name: e.name }) : e.via === 'you' ? fill(t('z_ev_seat'), { name: e.name }) : fill(t('z_ev_joined'), { name: e.name, via: e.via || '' });
   const W = size.w;
   return (
-    <ScrollView style={st.fill} contentContainerStyle={{ paddingBottom: 26 }} showsVerticalScrollIndicator={false}>
-      <View style={st.hero} onLayout={onLayout}>
-        <ChainDrawing drawing={d} width={size.w} height={size.h} youLabel={t('z_you').toLowerCase()} />
+    <ScrollView style={st.fill} contentContainerStyle={{ paddingBottom: 26 }} showsVerticalScrollIndicator={false} refreshControl={pull(refresh)} onLayout={onView}>
+      <View style={[st.hero, { height: heroH }]} onLayout={onLayout}>
+        <ChainDrawing drawing={d} width={size.w} height={size.h} youLabel={t('z_you').toLocaleLowerCase(lang)} avoid={avoid} />
         {anim ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, transform: [
             { translateX: spin.interpolate({ inputRange: [0, 0.62, 0.86, 1], outputRange: [anim.x - 60, anim.x - 18, anim.x + 3, anim.x] }) },
@@ -84,25 +109,25 @@ export function ChainView({ data, onInvite, play }: { data: MyChain; onInvite: (
             <Animated.View style={{ position: 'absolute', left: -46, top: -46, width: 92, height: 92, borderRadius: 46, borderWidth: 4, borderColor: Z.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.17, 1] }) }] }} />
           </Animated.View>
         ) : null}
-        <View style={st.score} pointerEvents="none">
-          <Text style={st.name} numberOfLines={2}>{c.name.toLocaleUpperCase(lang)}</Text>
-          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, size.h + 262) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${t('z_live_links')}`}>{fmt(live)}</Animated.Text>
-          <Text style={st.sub}><Text style={{ color: Z.white, fontFamily: FONT.b7 }}>{t('z_live_links')}</Text>{t2.next ? fill(t('z_to_mark'), { n: fmt(t2.next - live), m: fmt(t2.next) }) : t('z_million')}</Text>
-          {c.members === 1 ? <Text style={[st.sub, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
+        <View style={st.score} pointerEvents="none" onLayout={onText}>
+          <Text style={st.name} numberOfLines={2}>{up(c.name)}</Text>
+          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
+          <Text style={[st.sub, st.plate]}><Text style={{ color: Z.white, fontFamily: FONT.b7 }}>{tn('z_live_links', live)}</Text>{t2.next ? fill(t('z_to_mark'), { n: fmt(t2.next - live), m: fmt(t2.next), dat: trDative(t2.next) }) : t('z_million')}</Text>
+          {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
-      <View style={st.foot}>
+      <View style={st.foot} onLayout={onFoot}>
         <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
         <View style={st.legend}>
           <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
         </View>
         <View style={st.facts}>
-          <Fact n={short(c.members, lang)} label={t('z_joined')} /><Fact n={short(c.counted, lang)} label={t('z_counted')} /><Fact n={fmt(mine)} label={t('z_through')} />
+          <Fact n={short(c.members, lang)} label={tn('z_joined', c.members)} /><Fact n={short(c.counted, lang)} label={tn('z_counted', c.counted)} /><Fact n={fmt(mine)} label={tn('z_through', mine)} />
         </View>
         <ArrowButton label={t('z_invite')} onPress={onInvite} />
       </View>
       <View style={st.more}>
-        <Text style={st.h2}>{t('z_lately').toLocaleUpperCase(lang)}</Text>
+        <Text style={st.h2}>{up(t('z_lately'))}</Text>
         {(data.lately || []).length ? (data.lately || []).map((e, k) => (
           <View key={k} style={st.feedRow}><Initials name={e.name} /><Text style={st.feedText}><Text style={{ fontFamily: FONT.b7, color: Z.white }}>{ev(e)}</Text>{'\n'}<Text style={{ color: Z.muted }}>{ago(e.at)}</Text></Text></View>
         )) : <Text style={st.sub}>{c.members === 1 ? t('z_start') : t('z_lately_none')}</Text>}
@@ -127,17 +152,17 @@ function Fact({ n, label }: { n: string; label: string }) {
 }
 
 /* ---- 2 seats ---- */
-export function SeatsView({ data, onInvite, onShare }: { data: MyChain; onInvite: () => void; onShare: (url: string) => void }) {
+export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain; onInvite: () => void; onShare: (url: string) => void; refresh?: Refresh }) {
   const S = data.seats!, used = S.total - S.free, K = sheet();
   let no = 0;
   return (
-    <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1 }}>
-      <View style={st.h}><Text style={st.h1}>{t('z_seats_t').toLocaleUpperCase(lang)}</Text><Text style={st.sub}>{fill(t('z_seats_p'), { n: used })}</Text></View>
+    <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1 }} refreshControl={pull(refresh)}>
+      <View style={st.h}><Text style={st.h1}>{up(t('z_seats_t'))}</Text><Text style={st.sub}>{fill(t('z_seats_p'), { n: used })}</Text></View>
       <View style={[st.sheet, { backgroundColor: K.bg }]}>
         {S.people.map((p) => {
           no++;
           const counted = p.status === 'counted', review = p.status === 'review';
-          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : fill(t('z_tk_calls'), { n: 3 - (p.calls || 0) });
+          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : fill(tn('z_tk_calls', 3 - (p.calls || 0)), { n: 3 - (p.calls || 0) });
           const ink = counted ? K.bg : K.text;
           return (
             <View key={p.handle} style={[st.tk, counted ? { backgroundColor: K.text, borderColor: K.text } : { borderColor: K.text }]} accessible accessibilityLabel={`${no}. ${p.name}, ${sub}`}>
@@ -150,7 +175,7 @@ export function SeatsView({ data, onInvite, onShare }: { data: MyChain; onInvite
                   {!counted && !review ? <View style={st.punch}>{[0, 1, 2].map((k) => <View key={k} style={[st.hole, { borderColor: K.text }, k < (p.calls || 0) && { backgroundColor: K.text }]} />)}</View> : null}
                 </View>
               </View>
-              <Text style={[st.tkSt, { color: ink }]}>{(review ? t('z_tk_check') : counted ? (p.live ? t('z_tk_counted') : t('z_tk_faded')) : t('z_tk_waiting')).toLocaleUpperCase(lang)}</Text>
+              <Text style={[st.tkSt, { color: ink }]}>{up(review ? t('z_tk_check') : counted ? (p.live ? t('z_tk_counted') : t('z_tk_faded')) : t('z_tk_waiting'))}</Text>
             </View>
           );
         })}
@@ -161,7 +186,7 @@ export function SeatsView({ data, onInvite, onShare }: { data: MyChain; onInvite
               <Text style={[st.tkNo, { color: K.text, borderRightColor: K.text }]}>{no}</Text>
               <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.text }]}>{t('z_tk_out')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={2}>{t('z_tk_out_p')}</Text></View></View>
               <Pressable onPress={() => onShare(o.url)} accessibilityRole="button" accessibilityLabel={`${t('z_tk_share')}, ${fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) })}`} style={st.tkAct}>
-                <Text style={[st.tkHours, { color: K.text }]}>{fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) }).toLocaleUpperCase(lang)}</Text>
+                <Text style={[st.tkHours, { color: K.text }]}>{up(fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) }))}</Text>
                 <Text style={[st.tkSub, { color: K.muted, textDecorationLine: 'underline' }]}>{t('z_tk_share')}</Text>
               </Pressable>
             </View>
@@ -173,7 +198,7 @@ export function SeatsView({ data, onInvite, onShare }: { data: MyChain; onInvite
             <View key={`f${k}`} style={[st.tk, { borderColor: K.line, borderStyle: 'dashed' }]}>
               <Text style={[st.tkNo, { color: K.muted, borderRightColor: K.line }]}>{no}</Text>
               <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.muted }]}>{t('z_tk_free')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={2}>{t('z_tk_free_p')}</Text></View></View>
-              <Pressable onPress={onInvite} accessibilityRole="button" style={st.tkAct}><Text style={[st.tkSt, { color: K.primary, textDecorationLine: 'underline' }]}>{t('z_tk_invite').toLocaleUpperCase(lang)}</Text></Pressable>
+              <Pressable onPress={onInvite} accessibilityRole="button" style={st.tkAct}><Text style={[st.tkSt, { color: K.primary, textDecorationLine: 'underline' }]}>{up(t('z_tk_invite'))}</Text></Pressable>
             </View>
           );
         })}
@@ -186,18 +211,24 @@ export function SeatsView({ data, onInvite, onShare }: { data: MyChain; onInvite
 /* ---- 3 branch ---- */
 export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | null }) {
   const [size, onLayout] = useSize();
-  const [sel, setSel] = useState<PlacedNode | null>(null);
+  const [selId, setSelId] = useState<string | null>(null);
   const b = data.branch || { members: 0, live: 0 };
   const nodes = tree?.root && size.w ? treeLayout({ root: { ...tree.root, name: t('z_you') }, nodes: tree.nodes, edges: tree.edges }, size.w, size.h) : [];
+  const sel = selectedNode(nodes, selId);
+  // A tap on empty space (around or inside the drawing) goes back to me (Mac mini test 5, Z8).
+  const reset = () => setSelId(branchSelect(null));
   const desc = (n: PlacedNode) => n.state === 'live' ? fill(t('z_d_live'), { ago: ago(n.lastCallAt) }) : n.state === 'wait' ? t('z_d_wait') : n.status === 'review' ? t('z_d_review') : t('z_d_fade');
-  const seatsLine = fill(t('z_seats_filled'), { n: (data.seats?.total || 5) - (data.seats?.free || 0) });
+  const taken = (data.seats?.total || 5) - (data.seats?.free || 0);
+  const seatsLine = fill(tn('z_seats_filled', taken), { n: taken });
   return (
     <View style={st.fill}>
-      <View style={st.h}><Text style={st.h1}>{fill(t('z_branch_t'), { n: fmt(b.live), m: fmt(b.members) }).toLocaleUpperCase(lang)}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
-      <View style={st.fill} onLayout={onLayout}>{nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSel(n.parent ? n : null)} /> : null}</View>
+      <View style={st.h}><Text style={st.h1}>{up(fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
+      <Pressable style={st.fill} onLayout={onLayout} onPress={reset} accessible={false}>
+        {nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSelId(branchSelect(n))} onBackground={reset} /> : null}
+      </Pressable>
       <View style={st.who3} accessibilityLiveRegion="polite">
         <Initials name={sel ? sel.name : t('z_you')} />
-        <Text style={st.who3Name} numberOfLines={1}>{(sel ? sel.name : t('z_you')).toLocaleUpperCase(lang)}</Text>
+        <Text style={st.who3Name} numberOfLines={1}>{up(sel ? sel.name : t('z_you'))}</Text>
         <Text style={[st.sub, { flex: 1 }]} numberOfLines={2}>{sel ? desc(sel) : seatsLine}</Text>
       </View>
     </View>
@@ -205,22 +236,30 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
 }
 
 /* ---- 4 race ---- */
-export function RaceView({ data, board }: { data: MyChain | null; board: ChainBoard | null }) {
+export function RaceView({ data, board, refresh, reportable = true }: { data: MyChain | null; board: ChainBoard | null; refresh?: Refresh; reportable?: boolean }) {
   const [size, onLayout] = useSize();
+  const [report, setReport] = useState<null | { id: string; name: string }>(null);
   const B = board || { finish: 1000, chains: [] }, mineId = data?.chain?.id, R = data?.race;
   // First days of the season: nobody counts yet (3 calls on 2 days, 3 day old accounts), so lanes show who joined.
   const early = B.chains.length > 0 && B.chains.every((c) => c.live === 0);
   const val = (c: (typeof B.chains)[number]) => (early ? c.members : c.live);
   const top = Math.max(1, ...B.chains.map(val)), scale = Math.min(B.finish, Math.max(top * 1.25, 20)), W = Math.max(0, size.w - 16 - 38 - 30 - 48);
+  // A chain name is someone's text: any other chain can be reported (Apple 1.2). The moderator renames it.
+  // A sheet, not an alert: Android alerts show at most 3 buttons, so Cancel fell off (Mac mini test, bug 5).
+  const send = (reason: string) => {
+    const r = report; setReport(null);
+    if (!r) return;
+    api.report('chain', r.id, reason).then(() => Alert.alert(t('report_thanks_t'), t('report_thanks_p'))).catch(() => Alert.alert(t('error')));
+  };
   return (
-    <View style={st.fill}>
-      <View style={st.h}><Text style={st.h1}>{t('z_race_t').toLocaleUpperCase(lang)}</Text><Text style={st.sub}>{t('z_race_p')}</Text></View>
+    <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }} refreshControl={pull(refresh)}>
+      <View style={st.h}><Text style={st.h1}>{up(fill(t('z_race_t'), {}))}</Text><Text style={st.sub}>{t('z_race_p')}</Text></View>
       <View style={st.lanes} onLayout={onLayout}>
         <View style={st.finish}><Text style={st.finishText} numberOfLines={1}>{scale < B.finish ? fill(t('z_race_to'), { n: fmt(B.finish) }) : fmt(B.finish)}</Text></View>
         {B.chains.slice(0, 8).map((c, i) => {
-          const me = c.id === mineId, col = i === 0 ? Z.accent : me ? Z.white : Z.fadeText;
+          const me = c.id === mineId, locked = me || !reportable, col = i === 0 ? Z.accent : me ? Z.white : Z.fadeText;
           return (
-            <Pressable key={c.id} style={st.lane} disabled={me} onPress={() => reportChain(c.id, c.name)} accessibilityRole={me ? undefined : 'button'} accessibilityHint={me ? undefined : t('report')} accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
+            <Pressable key={c.id} style={st.lane} disabled={locked} onPress={() => setReport({ id: c.id, name: c.name })} accessibilityRole={locked ? undefined : 'button'} accessibilityHint={locked ? undefined : t('report')} accessibilityLabel={`${c.rank}. ${c.name}, ${fmt(c.live)} ${t('z_live')}`}>
               <Text style={[st.lanePos, { color: i === 0 ? Z.accent : me ? Z.white : Z.muted }]}>{c.rank}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={st.laneNm}><Text style={st.laneName} numberOfLines={1}>{c.name}</Text>{me ? <Text style={st.sub} numberOfLines={1}>{t('z_your_chain')}</Text> : c.flag ? <Text style={[st.sub, { textDecorationLine: 'underline' }]} numberOfLines={1} suppressHighlighting onPress={() => router.push(`/creator/${c.flag}`)} accessibilityRole="link">@{c.flag}</Text> : null}</View>
@@ -230,33 +269,28 @@ export function RaceView({ data, board }: { data: MyChain | null; board: ChainBo
           );
         })}
       </View>
-      {early ? <Text style={[st.sub, st.gap]}>{fill(t('z_counting_starts'), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })}</Text> : R ? (
-        <Text style={[st.sub, st.gap]}>
-          {R.ahead ? <><Text style={st.gapNum}>{fmt(R.ahead.gap)} </Text>{fill(t('z_behind'), { name: R.ahead.name })} </> : <>{t('z_lead')} </>}
-          {R.behind ? <Text style={{ color: Z.white }}>{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}
-        </Text>
+      {early ? <Text style={[st.sub, st.gap]}>{fill(tn('z_counting_starts', B.chains.reduce((x, c) => x + c.members, 0)), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })}</Text> : R ? (
+        <View style={st.gapRow}>
+          {R.ahead ? <><Text style={st.gapNum}>{fmt(R.ahead.gap)}</Text><Text style={[st.sub, st.gapText]}>{fill(tn('z_behind', R.ahead.gap), { name: R.ahead.name })}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text></>
+            : <Text style={[st.sub, st.gapText]}>{t('z_lead')}{R.behind ? <Text style={{ color: Z.white }}>{' '}{fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}</Text> : null}</Text>}
+        </View>
       ) : null}
-    </View>
+      <Sheet visible={!!report} title={t('report_t')} text={report?.name} onClose={() => setReport(null)} actions={[
+        { label: t('r_hate'), onPress: () => send('hate_or_harassment') },
+        { label: t('r_spam'), onPress: () => send('spam_or_scam') },
+        { label: t('r_other'), onPress: () => send('other') },
+        { label: t('cancel'), onPress: () => setReport(null) },
+      ]} />
+    </ScrollView>
   );
 }
 
-// A chain name is someone's text: any other chain can be reported (Apple 1.2). The moderator renames it.
-function reportChain(id: string, name: string) {
-  const send = (reason: string) => api.report('chain', id, reason).then(() => Alert.alert(t('report_thanks_t'), t('report_thanks_p'))).catch(() => Alert.alert(t('error')));
-  Alert.alert(t('report_t'), name, [
-    { text: t('r_hate'), onPress: () => send('hate_or_harassment') },
-    { text: t('r_spam'), onPress: () => send('spam_or_scam') },
-    { text: t('r_other'), onPress: () => send('other') },
-    { text: t('cancel'), style: 'cancel' },
-  ]);
-}
-
 /* ---- 5 climb ---- */
-export function ClimbView({ data }: { data: MyChain }) {
+export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh }) {
   const live = data.chain!.live, tr = tierOf(live), text = [t('z_tier_1'), t('z_tier_2'), t('z_tier_3'), t('z_tier_4'), t('z_tier_5')];
   return (
-    <View style={st.fill}>
-      <View style={st.h}><Text style={st.h1}>{t('z_climb_t').toLocaleUpperCase(lang)}</Text><Text style={st.sub}>{t('z_climb_p')}</Text></View>
+    <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }} refreshControl={pull(refresh)}>
+      <View style={st.h}><Text style={st.h1}>{up(t('z_climb_t'))}</Text><Text style={st.sub}>{t('z_climb_p')}</Text></View>
       <View style={st.ladder}>
         <View style={st.ladderLine} />
         {[...TIERS].reverse().map((n, ri) => {
@@ -271,9 +305,11 @@ export function ClimbView({ data }: { data: MyChain }) {
         })}
         <View style={st.rung}><View style={st.rungMark}><View style={st.here} /></View><Text style={[st.rungNum, { fontSize: 20, color: Z.muted }]}>{fmt(live)}</Text><Text style={st.sub}>{fill(t('z_here'), { name: data.chain!.name })}</Text></View>
       </View>
-      <Text style={[st.sub, st.gap]}>{tr.next ? <><Text style={st.gapNum}>{fmt(tr.next - live)} </Text>{fill(t('z_links_to'), { n: fmt(tr.next) })}</> : t('z_all_marks')}</Text>
+      {tr.next ? (
+        <View style={st.gapRow}><Text style={st.gapNum}>{fmt(tr.next - live)}</Text><Text style={[st.sub, st.gapText]}>{fill(tn('z_links_to', tr.next - live), { n: fmt(tr.next) })}</Text></View>
+      ) : <Text style={[st.sub, st.gap]}>{t('z_all_marks')}</Text>}
       <Text style={[st.sub, { marginHorizontal: 16, marginBottom: 12, fontSize: 12 }]}>{t('z_sponsor')}</Text>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -285,7 +321,7 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
     <View style={st.fill}>
       {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View> : <View style={{ flex: 1 }} />}
       <View style={st.state} accessibilityLiveRegion="polite">
-        <Text style={st.h1}>{T[0].toLocaleUpperCase(lang)}</Text>
+        <Text style={st.h1}>{up(T[0])}</Text>
         <Text style={st.sub}>{T[1]}</Text>
         {children}
         {onRetry ? <ArrowButton label={t('retry')} onPress={onRetry} /> : null}
@@ -300,11 +336,14 @@ export async function shareInvite(url: string) {
 
 const st = StyleSheet.create({
   fill: { flex: 1 },
-  hero: { height: 420, minHeight: 250 },
+  hero: { minHeight: 250 },
   score: { position: 'absolute', left: 16, top: 4, right: '40%' },
-  name: { fontFamily: FONT.d8, fontSize: 30, lineHeight: 28, color: Z.white },
+  // Big Shoulders Display: the natural line is 1.2 x the size and İ, Ü, Ç reach almost its top and bottom, so a
+  // display line is never tighter than 1.2 or the marks get clipped (Mac mini test 2026-12-08, bug 3).
+  name: { fontFamily: FONT.d8, fontSize: 30, lineHeight: 36, color: Z.white },
   big: { fontFamily: FONT.d9, color: Z.white, lineHeight: undefined, marginLeft: -4, includeFontPadding: false },
   sub: { fontFamily: FONT.b6, fontSize: 13, color: Z.muted, lineHeight: 18 },
+  plate: { alignSelf: 'flex-start', backgroundColor: Z.page },
   foot: { paddingHorizontal: 16, paddingBottom: 14 },
   rank: { position: 'absolute', right: 16, top: -34, alignItems: 'flex-end' },
   rankLabel: { fontFamily: FONT.b6, fontSize: 12, color: Z.muted },
@@ -319,14 +358,14 @@ const st = StyleSheet.create({
   factNum: { fontFamily: FONT.d8, fontSize: 22, color: Z.white },
   btnWrap: { flexDirection: 'row', marginTop: 10, height: 54 },
   btn: { flex: 1, backgroundColor: Z.white, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontFamily: FONT.d8, fontSize: 22, letterSpacing: 1.2, color: Z.page, textTransform: 'uppercase' },
+  btnText: { fontFamily: FONT.d8, fontSize: 22, letterSpacing: 1.2, color: Z.page },
   btnTip: { width: 0, height: 0, borderTopWidth: 27, borderBottomWidth: 27, borderLeftWidth: 16, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: Z.white },
   more: { paddingHorizontal: 16, paddingTop: 6 },
   h2: { fontFamily: FONT.d8, fontSize: 24, color: Z.white, marginVertical: 12 },
   feedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   feedText: { flex: 1, fontFamily: FONT.b4, fontSize: 14, lineHeight: 19, color: Z.white },
   h: { paddingHorizontal: 16, paddingTop: 6 },
-  h1: { fontFamily: FONT.d8, fontSize: 40, lineHeight: 38, color: Z.white },
+  h1: { fontFamily: FONT.d8, fontSize: 38, lineHeight: 46, color: Z.white },
   sheet: { flex: 1, marginTop: 14, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 16, gap: 10, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   tk: { flexDirection: 'row', alignItems: 'center', minHeight: 62, borderWidth: 2.5, borderRadius: 6 },
   tkSent: { borderStyle: 'dashed', marginLeft: 26, transform: [{ rotate: '-1.2deg' }] },
@@ -352,12 +391,14 @@ const st = StyleSheet.create({
   finish: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 26, borderLeftWidth: 2, borderStyle: 'dashed', borderLeftColor: Z.dim, alignItems: 'center', justifyContent: 'center' },
   finishText: { fontFamily: FONT.d8, fontSize: 13, letterSpacing: 2, color: Z.muted, width: 120, textAlign: 'center', transform: [{ rotate: '90deg' }] },
   gap: { marginHorizontal: 16, marginBottom: 12, fontSize: 14 },
-  gapNum: { fontFamily: FONT.d9, fontSize: 40, color: Z.white },
-  ladder: { flex: 1, marginHorizontal: 16, marginTop: 8, justifyContent: 'space-between', paddingVertical: 6, minHeight: 320 },
+  gapNum: { fontFamily: FONT.d9, fontSize: 40, lineHeight: 48, color: Z.white },
+  gapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 12 },
+  gapText: { flex: 1, fontSize: 14 },
+  ladder: { flex: 1, marginHorizontal: 16, marginTop: 8, justifyContent: 'space-between', paddingVertical: 6, minHeight: 330, gap: 10 },
   ladderLine: { position: 'absolute', left: 26, top: 0, bottom: 0, width: 2, borderLeftWidth: 2, borderStyle: 'dashed', borderLeftColor: '#3A527F' },
   rung: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rungMark: { width: 54, alignItems: 'center' },
-  rungNum: { fontFamily: FONT.d9, fontSize: 34 },
+  rungNum: { fontFamily: FONT.d9, fontSize: 34, lineHeight: 41 },
   here: { width: 18, height: 18, borderRadius: 9, backgroundColor: Z.white, borderWidth: 5, borderColor: 'rgba(255,255,255,0.2)' },
   state: { padding: 16, gap: 12 },
 });

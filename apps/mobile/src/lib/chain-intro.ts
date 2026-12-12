@@ -1,0 +1,170 @@
+// Chain race announcement (1.1.0): the one time intro popup, the weekly feed strip and the profile status note.
+// Only the decisions live here, pure and without React or native modules, so node --test runs them
+// (apps/mobile/tests/chain-intro.test.mjs). Rules in docs/zincir/duyuru-ve-hatirlatma.md.
+
+/** Seen flag for the intro popup, one per install and season. A new season gets a new key (chain_intro_s2). */
+export const INTRO_KEY = 'chain_intro_s1';
+/** Last time the feed strip was shown (ISO time). */
+export const STRIP_KEY = 'chain_strip_last';
+/** What the viewer last saw of their chain (JSON snapshot), for the profile note. */
+export const NOTE_KEY = 'chain_note_seen';
+export const WEEK_MS = 7 * 864e5;
+
+export type Flags = { chainIntro: boolean; chainRace: boolean; seasonEndsAt: string | null };
+export const FLAGS_OFF: Flags = { chainIntro: false, chainRace: false, seasonEndsAt: null };
+
+/** The server answer, read defensively: anything unexpected means off. */
+export function readFlags(body: unknown): Flags {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const end = typeof b.seasonEndsAt === 'string' && Number.isFinite(Date.parse(b.seasonEndsAt)) ? b.seasonEndsAt : null;
+  return { chainIntro: b.chainIntro === true, chainRace: b.chainRace === true, seasonEndsAt: end };
+}
+
+/** The popup opens by itself once: the server switch is on and this install never saw it. */
+export function shouldShowIntro(flags: Flags, seen: string | null | undefined): boolean {
+  return flags.chainIntro && flags.chainRace && !(seen && seen.trim());
+}
+
+/** Main button: an invite waiting on this phone wins ("take your seat"), else the chain screen, which itself asks a
+ * guest to sign in first. */
+export function introAction(pendingInvite: string | null | undefined): { label: 'z_intro_take' | 'z_intro_start'; href: string } {
+  const code = (pendingInvite || '').trim();
+  if (/^[A-Z2-9]{8,16}$/.test(code)) return { label: 'z_intro_take', href: `/z/${code}` };
+  return { label: 'z_intro_start', href: '/chain' };
+}
+
+/** Feed strip: at most once a week, only while the race is on, only for a signed in scout without a chain.
+ * Creators never see it; guests get the popup and the chain screen asks them to sign in. */
+export function shouldShowStrip(p: { flags: Flags; isScout: boolean; hasChain: boolean | null; lastShown: string | null | undefined; nowMs: number }): boolean {
+  if (!p.flags.chainRace || !p.isScout || p.hasChain !== false) return false;
+  const last = p.lastShown ? Date.parse(p.lastShown) : NaN;
+  if (!Number.isFinite(last)) return true;
+  if (last > p.nowMs) return false; // clock went back: wait
+  return p.nowMs - last >= WEEK_MS;
+}
+
+// ---- profile status note
+export type NoteSnapshot = { at: string; closeFor: number | null; season: string | null };
+export type NoteInput = {
+  live: number;
+  next: number | null;
+  lately: { kind: 'joined' | 'counted'; at: string }[];
+  seasonId: string | null;
+  seasonEndsAt: string | null;
+};
+export type Note =
+  | { key: 'z_note_counted_1' | 'z_note_counted_n'; vars: { n: number } }
+  | { key: 'z_note_close'; vars: { n: number; m: number } }
+  | { key: 'z_note_season' | 'z_note_season_1'; vars: { n: number } };
+
+/** The note's input from a /v1/me/chain answer (null without a chain). */
+export function noteInputFrom(r: { chain: null | { live: number; tier: { next: number | null } }; lately?: { kind: 'joined' | 'counted'; at: string }[]; season?: { id: string; endsAt?: string | null } }): NoteInput | null {
+  if (!r.chain) return null;
+  return { live: r.chain.live, next: r.chain.tier?.next ?? null, lately: r.lately || [], seasonId: r.season?.id || null, seasonEndsAt: r.season?.endsAt || null };
+}
+
+export function readSnapshot(raw: string | null | undefined): NoteSnapshot | null {
+  try {
+    const o = raw ? JSON.parse(raw) : null;
+    if (!o || typeof o !== 'object' || typeof o.at !== 'string' || !Number.isFinite(Date.parse(o.at))) return null;
+    return { at: o.at, closeFor: typeof o.closeFor === 'number' ? o.closeFor : null, season: typeof o.season === 'string' ? o.season : null };
+  } catch { return null; }
+}
+
+const closeGap = (d: NoteInput) => (d.next !== null && d.next > d.live && d.next - d.live <= 2 ? d.next - d.live : 0);
+const daysLeft = (d: NoteInput, nowMs: number) => {
+  if (!d.seasonEndsAt) return 0;
+  const left = Date.parse(d.seasonEndsAt) - nowMs;
+  return left > 0 && left <= WEEK_MS ? Math.max(1, Math.ceil(left / 864e5)) : 0;
+};
+
+/** One line under the chain card when something changed since the chain was last seen. Without a snapshot (first
+ * look) nothing is said; the caller stores a baseline. Priority: a friend counted, the next mark is close (within 2),
+ * the season has 7 days or less left. Each mark and each season is told once. */
+export function chainNote(prev: NoteSnapshot | null, d: NoteInput, nowMs: number): Note | null {
+  if (!prev) return null;
+  const since = Date.parse(prev.at);
+  const counted = d.lately.filter((e) => e.kind === 'counted' && Date.parse(e.at) > since).length;
+  if (counted) return { key: counted === 1 ? 'z_note_counted_1' : 'z_note_counted_n', vars: { n: counted } };
+  const gap = closeGap(d);
+  if (gap && prev.closeFor !== d.next) return { key: 'z_note_close', vars: { n: gap, m: d.next! } };
+  const days = daysLeft(d, nowMs);
+  if (days && d.seasonId && prev.season !== d.seasonId) return { key: days === 1 ? 'z_note_season_1' : 'z_note_season', vars: { n: days } };
+  return null;
+}
+
+/** What to remember once the viewer saw the chain (opened the chain screen, or a first look as the baseline). */
+export function seenSnapshot(prev: NoteSnapshot | null, d: NoteInput, nowMs: number): NoteSnapshot {
+  return {
+    at: new Date(nowMs).toISOString(),
+    closeFor: closeGap(d) ? d.next : prev?.closeFor ?? null,
+    season: daysLeft(d, nowMs) && d.seasonId ? d.seasonId : prev?.season ?? null,
+  };
+}
+
+/** Invite code kept while this app run came in through an invite link (memory only). The popup listens, because the
+ * invite screen may set it a moment after the popup opened. */
+export const pendingInvite: { code: string | null } = { code: null };
+const inviteListeners = new Set<() => void>();
+export function setPendingInvite(code: string | null) {
+  if (pendingInvite.code === code) return;
+  pendingInvite.code = code;
+  inviteListeners.forEach((l) => l());
+}
+export function onPendingInvite(l: () => void): () => void {
+  inviteListeners.add(l);
+  return () => { inviteListeners.delete(l); };
+}
+
+// ---- race news push (opt in from Settings, 1.1.0)
+/** The "Race news" switch: phones only, scouts only (creators never get race news), while the race is on. Someone who
+ * already turned it on keeps the switch to turn it off, even when the race is off. */
+export function showRaceNewsSwitch(p: { platform: string; isScout: boolean; raceOn: boolean; isOn: boolean; pushReady?: boolean }): boolean {
+  if (p.platform === 'web' || !p.isScout) return false;
+  if (p.pushReady === false && !p.isOn) return false; // Android build without the Firebase file: no token possible
+  return p.raceOn || p.isOn;
+}
+/** What this phone remembers while race news is on: the token and the account (user id, never changes) that turned
+ * it on. A plain token string (an early test build) reads as a token without owner. */
+export type RaceNewsStored = { token: string; owner: string };
+const TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/;
+export function readRaceNews(raw: string | null | undefined): RaceNewsStored | null {
+  const v = (raw || '').trim();
+  if (!v) return null;
+  if (TOKEN_RE.test(v)) return { token: v, owner: '' };
+  try {
+    const o = JSON.parse(v);
+    return o && typeof o.token === 'string' && o.token && typeof o.owner === 'string' ? { token: o.token, owner: o.owner } : null;
+  } catch { return null; }
+}
+/** At app start, once the account is known (`me` is the signed in user id; unknown or signed out: nothing happens).
+ * Off stays off. A token another account (or an old build) turned on is removed on the server and on the phone,
+ * never sent for the account signed in now. Permission taken away in the phone settings removes it too. Otherwise
+ * the token (it can change) is sent again with the time zone. */
+export function raceNewsSync(p: { stored: RaceNewsStored | null; me: string | null | undefined; permission: 'granted' | 'denied' | 'undetermined' | string; current: string | null | undefined }): 'none' | 'register' | 'remove' {
+  if (!p.stored || !p.me) return 'none';
+  if (p.me !== p.stored.owner) return 'remove';
+  if (p.permission !== 'granted') return 'remove';
+  return p.current ? 'register' : 'none';
+}
+
+/** Screen reader focus on the intro title: when to move it there, in ms after the popup window is shown (Modal onShow)
+ * and the title is laid out. Android TalkBack puts its own first focus on the new window a moment after it appears,
+ * so one early call loses (Mac mini test 2, 2026-12-10, bug 1: focus landed on the sentence); a second call a
+ * second later wins. Only two calls, so a fast swipe to the buttons is not pulled back for long. iOS VoiceOver keeps the first one. Web has no such call. */
+export function introFocusDelays(os: string): number[] {
+  if (os === 'android') return [200, 1000];
+  if (os === 'ios') return [300];
+  return [];
+}
+
+/** The intro title and its sentence as ONE screen reader element (Mac mini test 3, 2026-12-10: TalkBack still put
+ * its first focus on the sentence in 6 of 8 opens, whatever the timers did). With one element there is no sentence
+ * to land on: wherever the first focus goes in the top block, the title is read first, then the sentence. The
+ * header role stays on iOS (VoiceOver keeps the first focus we give it); on Android no header role, so TalkBack
+ * treats the block like any other first element. */
+export function introA11y(title: string, sentence: string, os: string): { label: string; role: 'header' | undefined } {
+  const a = String(title || '').trim(), b = String(sentence || '').trim();
+  const label = !a ? b : !b ? a : `${a}${/[.!?:]$/.test(a) ? '' : '.'} ${b}`;
+  return { label, role: os === 'ios' ? 'header' : undefined };
+}

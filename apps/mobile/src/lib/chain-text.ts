@@ -1,0 +1,96 @@
+// Small pure helpers for the chain race screens (and the profile card): numbers and capitals in the viewer's
+// language, text placeholders, the signature moment counts and the offline card. No React, no native modules,
+// so node --test runs them (apps/mobile/tests/chain-text.test.mjs). Mac mini test 2026-12-08 fixes.
+
+export type TextLang = 'en' | 'es' | 'tr' | 'pt' | 'de' | 'fr';
+
+// Thousands separator per language. Written out instead of toLocaleString: Spanish leaves 4 digit numbers ungrouped
+// ("1000") and phones differ in which locales they ship, but the race copy wants 1.000 / 1 000 / 1,000 everywhere.
+const SEP: Record<TextLang, string> = { en: ',', es: '.', tr: '.', pt: '.', de: '.', fr: ' ' };
+export function groupNum(n: number, lang: string): string {
+  const v = Math.round(Number(n) || 0);
+  const s = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, SEP[lang as TextLang] ?? ',');
+  return v < 0 ? `-${s}` : s;
+}
+
+// Plural form for a count, CLDR rules for the six app languages (only "one" and "other" matter for our texts; the
+// "many" of es, fr and pt for whole millions reads like "other"). en, es, de: one for 1; fr and pt (Brazil): one for 0
+// and 1; tr: one for 1, but Turkish nouns after a number stay singular, so tr has no _one texts and keeps its base.
+// Written out instead of Intl.PluralRules, which older Android engines may not ship. Mac mini test 2: "1 live links".
+export function pluralCat(n: number, lang: string): 'one' | 'other' {
+  const v = Math.abs(Number(n));
+  if (!Number.isInteger(v)) return 'other';
+  if (lang === 'fr' || lang === 'pt') return v === 0 || v === 1 ? 'one' : 'other';
+  return v === 1 ? 'one' : 'other';
+}
+// The text key for a count: `<key>_one` when the language says "one" and has that text, else the key itself.
+export function pluralKey(key: string, n: number, lang: string, has: (k: string) => boolean): string {
+  return pluralCat(n, lang) === 'one' && has(`${key}_one`) ? `${key}_one` : key;
+}
+
+// Capitals for display text. Turkish needs i to İ and ı to I; some engines ignore the locale argument, so the two
+// letters are mapped first and toLocaleUpperCase does the rest.
+export function upper(s: string, lang: string): string {
+  let x = String(s ?? '');
+  if (lang === 'tr') x = x.replace(/i/g, 'İ').replace(/ı/g, 'I');
+  try { return x.toLocaleUpperCase(lang); } catch { return x.toUpperCase(); }
+}
+
+// Turkish dative ending for the race marks (100'e, 1.000'e, 10.000'e, 100.000'e, 1.000.000'a).
+export function trDative(n: number): string {
+  return n >= 1e6 && n % 1e6 === 0 ? "'a" : "'e";
+}
+
+// {name} style placeholders. {k} is always the race finish (1000) in the language's style, so no string hard codes it.
+export function fillText(s: string, vars: Record<string, string | number> = {}, lang = 'en'): string {
+  const v: Record<string, string | number> = { k: groupNum(1000, lang), ...vars };
+  return String(s).replace(/\{(\w+)\}/g, (_, key) => String(v[key] ?? ''));
+}
+
+// Signature moment. The last seen "live through you" is stored as text; nothing stored means a first visit, which
+// never plays (0 is a real value: the first friend counting, 0 to 1, must play).
+export function readSeen(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+export function signatureDelta(last: number | null, now: number): number {
+  return last !== null && now > last ? now - last : 0;
+}
+// What the counters show. The API numbers already include the new links, so before the link hooks on the screen
+// shows the old value and steps up to the API value once; after that (or with Reduce Motion) the API value.
+export function shownCounts(live: number, mine: number, delta: number, bumped: boolean) {
+  const d = bumped ? 0 : Math.max(0, delta);
+  return { live: Math.max(0, live - d), mine: Math.max(0, mine - d) };
+}
+
+// Profile card: keep the last good card when the network fails, mark it offline; hide it only when the race is off.
+export type CardState = { live: number | null; name: string | null; offline?: boolean } | null;
+export function nextCard(prev: CardState, r: { ok: true; live: number | null; name: string | null } | { ok: false; status?: number }): CardState {
+  if (r.ok) return { live: r.live, name: r.name };
+  if (r.status === 404 || r.status === 403 || r.status === 401) return null;
+  return prev ? { ...prev, offline: true } : null;
+}
+
+// Back arrow: a screen opened from a link has no history, so it goes to the home tab.
+export function backTarget(canGoBack: boolean): 'back' | '/' {
+  return canGoBack ? 'back' : '/';
+}
+
+// The invite page for the person who sent it: share it instead of "take the seat".
+export function isOwnInvite(myHandle: string | null | undefined, inviterHandle: string | null | undefined): boolean {
+  return !!myHandle && !!inviterHandle && myHandle.toLowerCase() === inviterHandle.toLowerCase();
+}
+
+/**
+ * Branch tree selection (Mac mini test 5, Z8: a tap on empty space kept the last person). A tap on a member selects
+ * them; a tap on me (the root, no parent) or on empty space (null) goes back to me, which is null.
+ */
+export function branchSelect(tapped: { id: string; parent?: unknown } | null | undefined): string | null {
+  return tapped && tapped.parent ? tapped.id : null;
+}
+
+/** The selected node in the current tree, or null (me) when it is gone after a refresh. */
+export function selectedNode<T extends { id: string }>(nodes: T[], id: string | null): T | null {
+  return id === null ? null : nodes.find((n) => n.id === id) || null;
+}

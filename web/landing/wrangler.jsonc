@@ -33,7 +33,12 @@
   "triggers": { "crons": ["17 21 * * *"] },
   "keep_vars": true,
   "vars": {
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAFMH6xbA0dPcxH_-"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAFMH6xbA0dPcxH_-",
+    // Gerçek kullanıcı (docs/gercek-kullanici.md): PromoVote app versions that are in the stores. Events from any other
+    // version (TestFlight, closed testing, Mac mini builds) are not counted. Add 1.1.0 here on the day it goes live.
+    // The other apps' real user endpoints are optional: HE_REAL_URL, POLERIS_REAL_URL, DOVELET_REAL_URL with
+    // HE_REAL_KEY, POLERIS_REAL_KEY, DOVELET_REAL_KEY, all entered in the dashboard as Secrets (or the URL here).
+    "RELEASED_VERSIONS": "1.0.0,1.0.1,1.0.2"
   },
   "observability": { "enabled": true }
 }

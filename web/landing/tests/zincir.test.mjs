@@ -2,11 +2,20 @@
 // Chain race pages are hidden (404) until CHAINS_ON is "1"; /z/<code> then serves the invite page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../src/index.js";
+import worker, { CHAIN_BANNER } from "../src/index.js";
 
 // Workers runtime stand in: the visit counter script is added through HTMLRewriter; count that it ran.
-let counted = 0;
-globalThis.HTMLRewriter = class { on() { return this; } transform(r) { counted++; return r; } };
+// The stand in also records what was prepended to <body> (the chain race banner).
+let counted = 0, prepended = [];
+globalThis.HTMLRewriter = class {
+  constructor() { this.h = []; }
+  on(sel, h) { this.h.push([sel, h]); return this; }
+  transform(r) {
+    counted++;
+    for (const [sel, h] of this.h) if (sel === "body") h.element({ prepend: (html) => prepended.push(html) });
+    return r;
+  }
+};
 
 const assets = { fetch: async (req) => new Response("asset:" + new URL(req.url).pathname, { headers: { "Content-Type": "text/html" } }) };
 const go = (path, vars = {}) => worker.fetch(new Request("https://promovote.com" + path), { ASSETS: assets, ...vars }, { waitUntil() {}, passThroughOnException() {} });
@@ -50,4 +59,45 @@ test("admin chain page reads the API with the admin token and shows totals and f
     assert.match(html, /Night &lt;b&gt;Haulers/, "names are escaped");
     assert.match(html, /Yarış kapalı/);
   } finally { globalThis.fetch = realFetch; }
+});
+
+test("home page banner: only with CHAINS_ON, only on the home page, links to /zincir", async () => {
+  prepended = [];
+  await go("/");
+  await go("/explore", { CHAINS_ON: "1" });
+  await go("/zincir-kurallar", { CHAINS_ON: "1" });
+  assert.equal(prepended.length, 0, "switch off, or another page: no banner");
+  await go("/", { CHAINS_ON: "1" });
+  assert.equal(prepended.length, 1);
+  assert.equal(prepended[0], CHAIN_BANNER);
+  assert.match(CHAIN_BANNER, /href="\/zincir"/);
+  assert.match(CHAIN_BANNER, /The chain race is on/);
+  assert.match(CHAIN_BANNER, /min-height:44px/, "44 px tap target");
+  assert.ok(!/<script|on\w+=/i.test(CHAIN_BANNER), "no script, no inline handlers (CSP)");
+  assert.ok(!/[\u2013\u2014]/.test(CHAIN_BANNER), "no en or em dashes");
+  await go("/", { CHAINS_ON: "true" });
+  assert.equal(prepended.length, 1, "only \"1\" turns it on");
+});
+
+test("home page is never revalidated to an old copy (the banner follows the switch)", async () => {
+  let asked = null;
+  const etagAssets = { fetch: async (req) => { asked = req; return new Response("asset", { headers: { "Content-Type": "text/html", ETag: '"abc"', "Last-Modified": "Mon, 07 Dec 2026 10:00:00 GMT" } }); } };
+  const r = await worker.fetch(new Request("https://promovote.com/", { headers: { "If-None-Match": '"abc"' } }), { ASSETS: etagAssets }, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(asked.headers.get("If-None-Match"), null, "the assets never answer 304 for the home page");
+  assert.equal(r.headers.get("ETag"), null);
+  assert.equal(r.headers.get("Last-Modified"), null);
+  assert.equal(r.headers.get("Cache-Control"), "no-cache");
+  const other = await worker.fetch(new Request("https://promovote.com/explore", { headers: { "If-None-Match": '"abc"' } }), { ASSETS: etagAssets }, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(asked.headers.get("If-None-Match"), '"abc"', "other pages keep normal caching");
+  assert.equal(other.headers.get("ETag"), '"abc"');
+});
+
+test("privacy page describes the race news push token (1.1.0 server push) and no longer says there is none", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
+  assert.ok(html.includes('id="race-news"'), "race news section");
+  assert.match(html, /push token/i);
+  assert.match(html, /Apple Push Notification service/);
+  assert.match(html, /Firebase Cloud Messaging/);
+  assert.doesNotMatch(html, /do not receive a push token/i, "old line from before server push");
 });

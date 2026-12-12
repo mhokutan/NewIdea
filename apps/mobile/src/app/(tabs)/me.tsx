@@ -4,21 +4,29 @@
 import { Image } from 'expo-image';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as Clipboard from 'expo-clipboard';
+import * as Network from 'expo-network';
 import { openExternal } from '@/lib/links';
-import { api, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
+import { api, ApiError, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
-import { lang, outcomeText, t } from '@/lib/i18n';
+import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
-import { ACTIVITY_SEEN, getLocal } from '@/lib/store';
+import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
+import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
+import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, showRaceNewsSwitch } from '@/lib/chain-intro';
+import { useFlags } from '@/lib/flags';
+import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
+import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
+import { FeedbackEntry } from '@/ui/FeedbackEntry';
 import { LegalLinks } from '@/ui/LegalLinks';
 import { Button, Pill } from '@/ui/Pill';
 import { Onboarding } from '@/ui/Onboarding';
@@ -29,15 +37,30 @@ const fmt = (s: string, vars: Record<string, string | number>) => Object.entries
 
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
-  const { loading, me, refresh } = useMe();
+  const { loading, me, offline, why, refresh } = useMe();
   const [settings, setSettings] = useState(false);
   const next = useRef<(() => void) | null>(null);
   const closeSettings = (then?: () => void) => { next.current = then || null; setSettings(false); };
   const [reminder, setReminder] = useState(false);
   const [themeSheet, setThemeSheet] = useState(false);
   const pickTheme = (pref: SchemePref) => { setThemeSheet(false); setTimeout(() => { setThemePref(pref); setTimeout(() => router.navigate('/me'), 60); }, 350); };
-  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); setSettings(true); };
+  // Race news (1.1.0): its own switch, off until turned on; the card explains it before the phone asks.
+  const flags = useFlags();
+  const [raceNews, setRaceNews] = useState(false);
+  const [newsCard, setNewsCard] = useState(false);
+  const newsNext = useRef<(() => void) | null>(null);
+  const showNews = showRaceNewsSwitch({ platform: Platform.OS, isScout: me?.profile?.type === 'scout', raceOn: flags.chainRace, isOn: raceNews, pushReady });
+  const closeNewsCard = (then?: () => void) => { newsNext.current = then || null; setNewsCard(false); };
+  const myId = me?.user?.id || '';
+  const startNews = () => turnOnRaceNews(myId).then((r) => {
+    if (r === 'on') setRaceNews(true);
+    else Alert.alert(t('race_news'), r === 'denied' ? t('remind_denied') : t('error'));
+  });
+  const stopNews = () => turnOffRaceNews().then((ok) => { if (ok) setRaceNews(false); else Alert.alert(t('race_news'), t('error')); });
+  const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn(me?.user?.id).then(setRaceNews).catch(() => {}); setSettings(true); };
   useEffect(() => { refresh(); }, [refresh]);
+  // Offline at start: try the account again each time the tab comes back into view.
+  useFocusEffect(useCallback(() => { if (offline) refresh(); }, [offline, refresh]));
 
   let body;
   if (loading) body = <ActivityIndicator color={C.accent} style={{ marginTop: 80 }} />;
@@ -46,6 +69,18 @@ export default function MeScreen() {
       <Text style={styles.h1}>{t('guest_t')}</Text>
       <Text style={styles.text}>{t('guest_p')}</Text>
       <Button label={t('sign_in')} onPress={() => router.push('/sign-in')} />
+    </View>
+  );
+  // No network at start: the last known account stays signed in (lib/me-cache, Mac mini test 2 bug 3). The scout and
+  // creator pages need the network, so a short offline card stands in for them until the account answers again.
+  else if (offline) body = (
+    <View style={styles.card} accessibilityLiveRegion="polite">
+      {me.profile ? <Text style={styles.h1} numberOfLines={1}>{me.profile.name || `@${me.profile.handle}`}</Text> : null}
+      {me.profile ? <Text style={styles.text} numberOfLines={1}>@{me.profile.handle}</Text> : null}
+      <Text style={[styles.text, { fontWeight: '700' }]}>{why === 'server' ? t('error') : t('z_offline_t')}</Text>
+      <Text style={styles.text}>{t('me_offline_p')}</Text>
+      <Button label={t('retry')} ghost onPress={refresh} />
+      <Button label={t('sign_out')} ghost onPress={async () => { await signOut(); refresh(); }} />
     </View>
   );
   else if (me.needsOnboarding) body = <Onboarding onDone={refresh} />;
@@ -64,41 +99,120 @@ export default function MeScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+    // Onboarding has the text fields of this tab; the shared container keeps them above the keyboard.
+    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
       {me?.profile && !me.needsOnboarding ? <ChainEntry /> : null}
       {body}
+      {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
       {me?.needsOnboarding ? null : <LegalLinks />}
       <Sheet visible={settings} title={t('settings')} onClose={() => closeSettings()}
         onDismissed={() => { const n = next.current; next.current = null; n?.(); }} actions={[
         { label: t('edit_profile'), tone: 'primary', onPress: () => closeSettings(() => router.push('/edit-profile')) },
         ...(Platform.OS !== 'web' ? [{ label: reminder ? t('reminder_off') : t('reminder_turn_on'), onPress: () => closeSettings(() => { (reminder ? turnOffReminder() : turnOnReminder()).catch(() => {}); }) }] : []),
+        ...(showNews ? [{ label: raceNews ? t('race_news_label_on') : t('race_news_label_off'), onPress: () => closeSettings(() => (raceNews ? stopNews() : setNewsCard(true))) }] : []),
         { label: `${t('appearance')}: ${t(theme.pref === 'light' ? 'theme_light' : theme.pref === 'dark' ? 'theme_dark' : 'theme_system')}`, onPress: () => closeSettings(() => setThemeSheet(true)) },
         { label: t('sign_out'), onPress: () => closeSettings(async () => { await signOut(); refresh(); }) },
         { label: t('delete_account'), tone: 'danger', onPress: () => closeSettings(confirmDelete) },
         { label: t('cancel'), onPress: () => closeSettings() },
+      ]} />
+      <Sheet visible={newsCard} title={t('race_news')} text={t('race_news_card_p')} onClose={() => closeNewsCard()}
+        onDismissed={() => { const n = newsNext.current; newsNext.current = null; n?.(); }} actions={[
+        { label: t('race_news_turn_on'), tone: 'primary', onPress: () => closeNewsCard(startNews) },
+        { label: t('race_news_not_now'), onPress: () => closeNewsCard() },
       ]} />
       <Sheet visible={themeSheet} title={t('appearance')} onClose={() => setThemeSheet(false)} actions={(['system', 'light', 'dark'] as const).map((k) => ({
         label: `${theme.pref === k ? '✓  ' : ''}${t(k === 'light' ? 'theme_light' : k === 'dark' ? 'theme_dark' : 'theme_system')}`,
         tone: theme.pref === k ? 'primary' as const : undefined,
         onPress: () => pickTheme(k),
       }))} />
-    </ScrollView>
+    </KeyboardSafeScroll>
   );
 }
 
 // ------------------------------------------------------------------ chain race entry
 // Shown only while the race is on: the API answers 404 on /v1/me/chain when it is switched off.
 function ChainEntry() {
-  const [state, setState] = useState<null | { live: number | null; name: string | null }>(null);
-  useFocusEffect(useCallback(() => {
-    api.myChain().then((r) => setState({ live: r.chain?.live ?? null, name: r.chain?.name ?? null })).catch(() => setState(null));
-  }, []));
+  // The last good card stays when the network fails (marked offline, it still opens the offline chain view); it goes
+  // away only when the race is off (404) or the account cannot see it (Mac mini test 2026-12-08).
+  const [state, setState] = useState<CardState>(null);
+  // One line when something changed since the chain screen was last opened (lib/chain-intro, tested).
+  const [note, setNote] = useState<string | null>(null);
+  const answered = useRef(false); // once the API answered, the saved copy is never put back
+  // The last read did not reach the server (no network, 5xx), with or without a card on screen: the card is read
+  // again when the account or the network comes back, or the app comes to the front (Mac mini test 3, lib/reconnect).
+  const failed = useRef(false);
+  const busy = useRef(false); // a read is on the way: reconnect events do not start another one
+  useEffect(() => {
+    getBig(CHAIN_CARD).then((x) => {
+      let saved: CardState = null;
+      try { const o = x ? JSON.parse(x) : null; if (o && typeof o === 'object' && 'live' in o) saved = { live: typeof o.live === 'number' ? o.live : null, name: typeof o.name === 'string' ? o.name : null }; } catch {}
+      // A read that already failed marks the saved copy offline, so it is read again on reconnect.
+      if (saved && !answered.current) setState((s) => s || (failed.current ? { ...saved, offline: true } : saved));
+    }).catch(() => {});
+  }, []);
+  // Each read has a number; only the latest one may change the card (focus, reconnect and foreground can overlap).
+  const reads = useRef(0);
+  const load = useCallback(() => {
+    const gen = chainMem.gen, my = ++reads.current;
+    const stale = () => gen !== chainMem.gen || my !== reads.current; // signed out meanwhile, or a newer read
+    busy.current = true;
+    api.myChain().then((r) => {
+      if (stale()) return;
+      answered.current = true; failed.current = false;
+      const next = nextCard(null, { ok: true, live: r.chain?.live ?? null, name: r.chain?.name ?? null });
+      setState(next); setBig(CHAIN_CARD, JSON.stringify(next));
+      const input = noteInputFrom(r);
+      if (!input) { setNote(null); return; }
+      getLocal(NOTE_KEY).then((raw) => {
+        if (stale()) return;
+        const prev = readSnapshot(raw), now = Date.now();
+        if (!prev) setLocal(NOTE_KEY, JSON.stringify(seenSnapshot(null, input, now)));
+        const n = chainNote(prev, input, now);
+        setNote(n ? fillText(t(n.key), { ...n.vars, n: groupNum(n.vars.n, lang), ...('m' in n.vars ? { m: groupNum(n.vars.m, lang), dat: trDative(n.vars.m) } : {}) }, lang) : null);
+      });
+    }).catch((e) => {
+      if (stale()) return;
+      const status = e instanceof ApiError ? e.status : undefined;
+      const gone = status === 404 || status === 403 || status === 401;
+      if (gone) { answered.current = true; setBig(CHAIN_CARD, null); setNote(null); }
+      failed.current = !gone;
+      setState((prev) => nextCard(prev, { ok: false, status: gone ? status : undefined }));
+    }).finally(() => { if (my === reads.current) busy.current = false; });
+  }, []);
+  useFocusEffect(load);
+  // "You are offline" on the card goes away by itself (Mac mini test 3): the card is read again when the account
+  // answers again, when the network comes back and when the app comes back to the front (lib/reconnect, tested).
+  // The first read after a reconnect can still fail (no new network event follows), so it is tried again a few
+  // seconds later while it keeps failing, as the account is (lib/use-me).
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const retry = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    if (!busy.current) load();
+    timers.current = RECONNECT_RETRY_MS.map((ms) => setTimeout(() => { if (failed.current && !busy.current) load(); }, ms));
+  }, [load]);
+  useEffect(() => { const all = timers; return () => all.current.forEach(clearTimeout); }, []);
+  const { offline: meOffline } = useMe();
+  const wasOffline = useRef(meOffline);
+  useEffect(() => {
+    const back = cameBack(wasOffline.current, meOffline);
+    wasOffline.current = meOffline;
+    if (back && rereadChainCard({ event: 'me_online', lastFailed: failed.current })) retry();
+  }, [meOffline, retry]);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let net: { remove: () => void } | null = null;
+    try { net = Network.addNetworkStateListener((n) => { if (rereadChainCard({ event: 'network', lastFailed: failed.current, net: n })) retry(); }); } catch { /* no listener */ }
+    const app = AppState.addEventListener('change', (a) => { if (a === 'active' && rereadChainCard({ event: 'foreground', lastFailed: failed.current })) retry(); });
+    return () => { net?.remove(); app.remove(); };
+  }, [retry]);
   if (!state) return null;
+  const entryP = fillText(t('z_entry_p'), {}, lang);
   return (
-    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${t('z_entry')}. ${t('z_entry_p')}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${state.name || t('z_entry')}. ${state.live !== null ? `${groupNum(state.live, lang)} ${tn('z_live_links', state.live).replace(/[, ]+$/, '')}` : entryP}${note && !state.offline ? `. ${note}` : ''}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={chainStyles.title}>{(state.name || t('z_entry')).toUpperCase()}</Text>
-        <Text style={chainStyles.sub}>{state.live !== null ? `${state.live.toLocaleString(lang)} ${t('z_live_links').replace(/[, ]+$/, '')}` : t('z_entry_p')}</Text>
+        <Text style={chainStyles.title}>{upper(state.name || t('z_entry'), lang)}</Text>
+        <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${tn('z_live_links', state.live).replace(/[, ]+$/, '')}` : entryP}</Text>
+        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : note ? <Text style={chainStyles.note}>{note}</Text> : null}
       </View>
       <Icon name="chevrons" size={22} color="#FFD60A" />
     </Pressable>
@@ -109,6 +223,7 @@ const chainStyles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0B1B3A', borderRadius: 14, padding: 16, marginBottom: 16, minHeight: 64 },
   title: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
   sub: { color: '#B6C2D9', fontSize: 13, marginTop: 2 },
+  note: { color: '#FFD60A', fontSize: 13, fontWeight: '600', marginTop: 6 },
 });
 
 // ------------------------------------------------------------------ header shared by both profiles
@@ -195,7 +310,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
       <View style={styles.segment} accessibilityRole="tablist">
         {(['open', 'saved', 'following', 'gifts'] as const).map((k) => (
           <Pressable key={k} onPress={() => setTab(k)} style={[styles.segBtn, tab === k && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
-            <Text style={[styles.segText, tab === k && { color: C.bg }]}>{t(k === 'open' ? 'tab_calls' : k === 'saved' ? 'tab_saved' : k === 'gifts' ? 'tab_gifts' : 'tab_following')}</Text>
+            <Text style={[styles.segText, tab === k && { color: C.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(k === 'open' ? 'tab_calls' : k === 'saved' ? 'tab_saved' : k === 'gifts' ? 'tab_gifts' : 'tab_following')}</Text>
           </Pressable>
         ))}
       </View>
@@ -432,7 +547,7 @@ function Stat({ n, label }: { n: number | string; label: string }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statN}>{n}</Text>
-      <Text style={styles.statL} numberOfLines={2}>{label}</Text>
+      <Text style={styles.statL} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
     </View>
   );
 }
@@ -481,7 +596,9 @@ const styles = themed(() => ({
   walletCode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, marginTop: 4 },
   walletCodeText: { color: C.text, fontSize: 15, fontWeight: '800', letterSpacing: 1.5 },
   segment: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 14, padding: 4, gap: 4 },
-  segBtn: { flex: 1, minHeight: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  // Each tab is as wide as its word, then the row shares what is left, so long words (Pronósticos, Gespeichert)
+  // never break or get cut (Mac mini test 2026-12-08, bug 8).
+  segBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   typeIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.text },
   segText: { color: C.text2, fontWeight: '700', fontSize: 13, textAlign: 'center' },

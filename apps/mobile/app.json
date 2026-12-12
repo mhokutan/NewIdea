@@ -26,6 +26,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.miapera.promovote",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
