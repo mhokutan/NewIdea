@@ -92,7 +92,8 @@ test("the shared container: taps outside a field close the keyboard, iOS native 
   assert.match(s, /keyboardDidHide/);
   assert.match(s, /setPad\(bottomPad\(/);
   // Android: the reveal runs again once the new padding is laid out, and when a multi line field grows.
-  assert.match(s, /onContentSizeChange=\{\(w, h\) => \{ if \(top\.current !== null\) later\(16\);/);
+  // (Round 6: the sequencer in lib/keyboard-seq decides; changed() does nothing while the keyboard is down.)
+  assert.match(s, /onContentSizeChange=\{\(w, h\) => \{ getSeq\(\)\.changed\(16\);/);
   // The caller's props come first so the keyboard settings cannot be lost by accident, then the tracking ones win.
   const rest = s.indexOf("{...rest}");
   for (const k of ["onScroll={", "onMomentumScrollEnd={", "onContentSizeChange={", "contentContainerStyle={padded}"]) assert.ok(rest < s.indexOf(k), k);
@@ -164,14 +165,15 @@ test("revealDelta: nothing to do when the button is already above the keyboard",
   assert.equal(revealDelta({ anchorBottom: 300, inputTop: 200, inputBottom: 248, visible: 400 }), 0);
 });
 
-test("revealDelta: a tall group keeps the lower part of a multi line field in view (feedback on SE)", () => {
-  // Feedback: text 40 to 180, then counter, note and Send to 370; 316 free above the keyboard.
+test("revealDelta: the field's top stays in view (round 6), only a field taller than the free space leaves its top", () => {
+  // Round 5 let a tall group push the field's top out (66 here); on Android the ScrollView scrolled it back, so round 6
+  // keeps the top in view and the groups are made to fit (tests/mac-test-6).
   const d = revealDelta({ anchorBottom: 370, inputTop: 40, inputBottom: 180, visible: 316, margin: 12, minVisible: 48 });
-  assert.equal(d, 66, "the whole way: the field bottom stays well in view");
-  // A group taller than the free area: stop when only minVisible of the field is left at the top.
-  const e = revealDelta({ anchorBottom: 640, inputTop: 40, inputBottom: 180, visible: 316, margin: 12, minVisible: 48 });
-  assert.equal(e, 120);
-  assert.equal(180 - e, 12 + 48);
+  assert.equal(d, 28);
+  assert.equal(40 - d, 12);
+  // A field taller than the free area: stop when only minVisible of the field is left at the top.
+  const e = revealDelta({ anchorBottom: 700, inputTop: 40, inputBottom: 400, visible: 316, margin: 12, minVisible: 48 });
+  assert.equal(400 - e, 12 + 48);
 });
 
 test("revealDelta: a one line field never goes above the top, bad input gives 0", () => {

@@ -1,11 +1,12 @@
 // Profile setup in short steps. Everything a public page needs is asked here, so a new account never lands on an
 // empty profile. Scouts: basics, then what they like to discover. Creators: basics, about the business, then links
 // and the main button. One request creates the whole profile (POST /v1/onboarding).
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { api, ApiError } from '@/lib/api';
+import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '@/lib/date-pick';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { lang, t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
@@ -30,6 +31,7 @@ const ctaFor = (url: string) => {
   if (/(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)$/.test(h)) return 'watch';
   return 'website';
 };
+const MIN_BIRTH = new Date(1920, 0, 1);
 const fixUrl = (v: string) => { const s = v.trim(); return s && !/^https?:\/\//i.test(s) ? `https://${s}` : s; };
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
@@ -43,6 +45,18 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [handleState, setHandleState] = useState<'idle' | 'ok' | 'bad'>('idle');
   const [handleEdited, setHandleEdited] = useState(false);
   const [dob, setDob] = useState<Date | null>(null);
+  // Android date dialog: opened only by a tap on the date button, closed by every answer (lib/date-pick).
+  const pick = useRef(DATE_PICK_START);
+  const onPick = (e: DatePickEvent) => {
+    const r = datePickNext(pick.current, e);
+    pick.current = r.state;
+    if (r.state.value !== dob) setDob(r.state.value);
+    return r.openNow;
+  };
+  // Leaving the step (or the screen) closes a dialog that is still up: it belongs to the basics step only.
+  useEffect(() => () => {
+    if (Platform.OS === 'android' && pick.current.open) { DateTimePickerAndroid.dismiss('date'); pick.current = datePickNext(pick.current, { type: 'dismissed' }).state; }
+  }, [step]);
   const [d, setD] = useState({ day: '', month: '', year: '' });
   const [category, setCategory] = useState('');
   const [secondary, setSecondary] = useState<string[]>([]);
@@ -158,10 +172,29 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <TextInput value={d.year} onChangeText={(v) => setD({ ...d, year: v })} placeholder="YYYY" placeholderTextColor={C.muted} keyboardType="number-pad" maxLength={4} style={[styles.input, styles.dateField, { flex: 1.5 }]} accessibilityLabel={t('year')} />
               </View>
             ) : (
-              <View style={styles.dateBox}>
-                <DateTimePicker value={dob || maxDate} maximumDate={maxDate} minimumDate={new Date(1920, 0, 1)} mode="date"
-                  display={Platform.OS === 'ios' ? 'compact' : 'default'} themeVariant="dark" onChange={(_, v) => v && setDob(v)} accessibilityLabel={t('birth')} />
-              </View>
+              Platform.OS === 'android' ? (
+                // Never render the DateTimePicker component on Android: there it is a dialog that opens on every render (lib/date-pick).
+                <Pressable onPress={() => {
+                  if (!onPick({ type: 'tap' })) return;
+                  try {
+                    DateTimePickerAndroid.open({
+                      value: dialogStart(dob, maxDate), mode: 'date', maximumDate: maxDate, minimumDate: MIN_BIRTH,
+                      onValueChange: (_, v) => { onPick({ type: 'set', date: v }); },
+                      onDismiss: () => { onPick({ type: 'dismissed' }); },
+                      onNeutralButtonPress: () => { onPick({ type: 'neutralButtonPressed' }); },
+                      onError: () => { onPick({ type: 'error' }); },
+                    });
+                  } catch { onPick({ type: 'error' }); }
+                }} accessibilityRole="button" accessibilityLabel={`${t('birth')}: ${dob ? dob.toLocaleDateString(lang) : t('birth_pick')}`}
+                  style={({ pressed }) => [styles.input, styles.dateButton, pressed && { opacity: 0.8 }]}>
+                  <Text style={{ color: dob ? C.text : C.muted, fontSize: 15 }}>{dob ? dob.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }) : t('birth_pick')}</Text>
+                </Pressable>
+              ) : (
+                <View style={styles.dateBox}>
+                  <DateTimePicker value={dialogStart(dob, maxDate)} maximumDate={maxDate} minimumDate={MIN_BIRTH} mode="date"
+                    display="compact" themeVariant="dark" onValueChange={(_, v) => { onPick({ type: 'set', date: v }); }} accessibilityLabel={t('birth')} />
+                </View>
+              )
             )}
             <Text style={styles.small}>{t('onb_birth_note')}</Text>
           </Field>
@@ -272,6 +305,7 @@ const styles = themed(() => ({
   input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
   dateField: { flex: 1, minWidth: 0, width: 0, textAlign: 'center' },
   dateBox: { alignSelf: 'flex-start' },
+  dateButton: { justifyContent: 'center', minHeight: 48 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   progress: { flexDirection: 'row', gap: 4 },
   seg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: C.surface2 },

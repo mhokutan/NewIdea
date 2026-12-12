@@ -8,7 +8,8 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
 import { ApiError, call } from './api';
-import type { Diag, FbCategory, FbItem } from './feedback-text';
+import { parseFbMine, parseFbSend, parseOk } from './api-parse';
+import type { Diag, FbCategory } from './feedback-text';
 import { lang } from './i18n';
 import { getLocal, setLocal } from './store';
 
@@ -39,9 +40,9 @@ function feedbackId(): Promise<string> {
 
 export const feedbackApi = {
   send: async (category: FbCategory, text: string) =>
-    call<{ ok: true; item: FbItem }>('/v1/feedback', { method: 'POST', body: JSON.stringify({ category, text, deviceId: await feedbackId(), ...diagnostics() }) }),
-  mine: async () => call<{ items: FbItem[]; unseen: number }>('/v1/feedback/mine', { headers: { 'X-Feedback-Device': await feedbackId() } }),
-  seen: async (id: string) => call<{ ok: true }>(`/v1/feedback/${encodeURIComponent(id)}/seen`, { method: 'POST', body: JSON.stringify({ deviceId: await feedbackId() }) }),
+    call('/v1/feedback', { method: 'POST', body: JSON.stringify({ category, text, deviceId: await feedbackId(), ...diagnostics() }) }, parseFbSend),
+  mine: async () => call('/v1/feedback/mine', { headers: { 'X-Feedback-Device': await feedbackId() } }, parseFbMine),
+  seen: async (id: string) => call(`/v1/feedback/${encodeURIComponent(id)}/seen`, { method: 'POST', body: JSON.stringify({ deviceId: await feedbackId() }) }, parseOk),
 };
 
 /** HTTP status of a failed call, or null when the request never got an answer (offline). */

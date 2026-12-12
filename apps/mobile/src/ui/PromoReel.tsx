@@ -12,6 +12,7 @@ import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Share, Style
 
 import { openExternal } from '@/lib/links';
 import { api, ApiError, type Call, type Promo } from '@/lib/api';
+import { call as readCall } from '@/lib/api-parse';
 import { askToKeepCalls, asMember, asScout, isGuestNow } from '@/lib/gate';
 import { addGuestCall, guestCallCount, GUEST_FREE_CALLS } from '@/lib/guest-calls';
 import { compact } from '@/lib/format';
@@ -142,7 +143,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         AccessibilityInfo.announceForAccessibility(`${t('called')}. ${t('result_on')} ${shortDate(r.call.resolvesAt)}`);
       } catch (e) {
-        if (e instanceof ApiError && e.code === 'already_voted' && e.body?.call) { setCall(promo.id, e.body.call); flash(t('already_called')); }
+        const was = e instanceof ApiError && e.code === 'already_voted' ? readCall((e.body as { call?: unknown } | undefined)?.call) : null;
+        if (was) { setCall(promo.id, was); flash(t('already_called')); }
         else { setCall(promo.id, null); flash(t('error')); }
       } finally { setBusy(false); }
     });

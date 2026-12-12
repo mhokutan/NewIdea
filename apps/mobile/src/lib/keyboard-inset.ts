@@ -42,18 +42,30 @@ export function coveredBy(o: { viewBottom: number; windowHeight: number; keyboar
 
 /**
  * How far to scroll down so the anchor (the field and its action button) ends `margin` above the keyboard, without
- * pushing the focused field out of the top: at least `minVisible` points of the field (all of a one line field) stay
- * in view. All positions are relative to the top of the scroll view (so a sheet offset cancels out); `visible` is the
- * height of the scroll view that the keyboard leaves free. 0 when nothing needs to move.
+ * pushing the top of the focused field out of the scroll view. All positions are relative to the top of the scroll
+ * view (so a sheet offset cancels out); `visible` is the height of the scroll view that the keyboard leaves free.
+ * 0 when nothing needs to move.
+ *
+ * The top of the field stays at least `margin` inside the view (Mac mini test 6, small Android feedback): a scroll that
+ * moves the focused field's top above the view is undone by Android's ScrollView, which scrolls a focused child whose
+ * top is out of view back to its top edge (ReactScrollView keeps the platform's focus scrolling), so "Send" ended under
+ * the keyboard again. A group must therefore fit in the free space from the field down (tests/mac-test-6 guards the
+ * groups). Only a field taller than the free space itself may leave its top: then its lower part (where the caret is)
+ * keeps `minVisible` points in view.
  */
 export function revealDelta(o: { anchorBottom: number; inputTop: number; inputBottom: number; visible: number; margin?: number; minVisible?: number }): number {
   const margin = o.margin ?? 12, minVisible = o.minVisible ?? 48;
   if (![o.anchorBottom, o.inputTop, o.inputBottom, o.visible].every(num)) return 0;
   const need = o.anchorBottom + margin - o.visible;
   if (need <= 0) return 0;
-  // The field's lower part must stay in view: its bottom may rise to margin + minVisible (its top for a short field).
-  const keepTop = Math.max(o.inputTop, o.inputBottom - minVisible);
+  const tall = o.inputBottom - o.inputTop + 2 * margin > o.visible;
+  const keepTop = tall ? Math.max(o.inputTop, o.inputBottom - minVisible) : o.inputTop;
   return Math.max(0, Math.round(Math.min(need, keepTop - margin)));
+}
+
+/** Does a group fit above the keyboard with its field's top in view? (height from the field's top to the group's bottom) */
+export function groupFits(fieldTopToGroupBottom: number, visible: number, margin = 12): boolean {
+  return num(fieldTopToGroupBottom) && num(visible) && fieldTopToGroupBottom + 2 * margin <= visible;
 }
 
 /** The group (field plus its button) that holds the focused field, or null: then the field itself is the anchor. */

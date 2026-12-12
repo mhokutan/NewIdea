@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
+import { obj, parseChainBoard, parseChainTree, parseMyChain, readJson } from '@/lib/api-parse';
 import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
 import { pageIndex, restingPage, startPage } from '@/lib/chain-pager';
 import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
@@ -111,8 +112,13 @@ export default function ChainScreen() {
       if (e instanceof ApiError && (e.status === 401 || e.code === 'onboarding_required')) return setMode('signin');
       if (e instanceof ApiError && e.status === 403) return setMode('closed');
       if (!cache.data) {
-        const saved = await getBig(CHAIN_CACHE).then((x) => (x ? JSON.parse(x) : null)).catch(() => null);
-        if (saved?.data?.chain) { Object.assign(cache, saved); setTree(saved.tree); setBoard((b) => b || saved.board); }
+        // The saved copy goes through the same parsers as an answer (an old or damaged copy never crashes the screen).
+        const raw = await getBig(CHAIN_CACHE).then((x) => obj(readJson(x))).catch(() => ({} as Record<string, unknown>));
+        const data = parseMyChain(raw.data);
+        if (data.chain) {
+          const saved = { data, tree: raw.tree ? parseChainTree(raw.tree) : null, board: raw.board ? parseChainBoard(raw.board) : null, at: typeof raw.at === 'string' ? raw.at : null };
+          Object.assign(cache, saved); setTree(saved.tree); setBoard((b) => b || saved.board);
+        }
       }
       const net = await Network.getNetworkStateAsync().catch(() => null);
       const offline = !(e instanceof ApiError) || (net && net.isInternetReachable === false);

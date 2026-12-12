@@ -48,7 +48,7 @@ export default function FeedbackScreen() {
     setBusy(true); setErr(null);
     try {
       const r = await feedbackApi.send(category!, text.trim());
-      setItems((x) => [r.item, ...(x || [])]);
+      if (r.item) { const item = r.item; setItems((x) => [item, ...(x || [])]); } else load();
       setSent(true); setText(''); setCategory(null);
     } catch (e) {
       setErr(sendErrorKey(failStatus(e), failCode(e)));
@@ -94,22 +94,25 @@ export default function FeedbackScreen() {
                 })}
               </View>
             </View>
-            <KeyboardGroup style={{ gap: 14 }}>
-            <View style={{ gap: 8 }}>
-              <Text style={styles.label}>{tx('fb_text_label')}</Text>
-              <TextInput value={text} onChangeText={(v) => { setText(v); if (err && err !== 'fb_err_category') setErr(null); }} multiline maxLength={TEXT_MAX + 200}
-                placeholder={tx(category ? (`fb_ph_${category}` as FbKey) : 'fb_ph_idea')} placeholderTextColor={C.muted}
-                style={[styles.input, count.over && { borderColor: C.danger }]} accessibilityLabel={tx('fb_text_label')} accessibilityHint={count.label} />
-              <Text style={[styles.small, { alignSelf: 'flex-end' }, count.over && { color: C.danger, fontWeight: '700' }]} accessibilityLiveRegion="polite">{count.label}</Text>
-            </View>
+            {/* The field and "Send" stay together above the keyboard; the group holds nothing tall under the field
+                (Mac mini test 6: with the diagnostics box between them the group was taller than the room left above
+                the keyboard on a 360 x 640 Android, so "Send" could not be shown). The error sits above the field. */}
+            <KeyboardGroup style={{ gap: 10 }}>
+              {err ? <Text style={styles.err} accessibilityRole="alert" accessibilityLiveRegion="assertive">{tx(err, errVars)}</Text> : null}
+              <View style={{ gap: 8 }}>
+                <Text style={styles.label}>{tx('fb_text_label')}</Text>
+                <TextInput value={text} onChangeText={(v) => { setText(v); if (err && err !== 'fb_err_category') setErr(null); }} multiline maxLength={TEXT_MAX + 200}
+                  placeholder={tx(category ? (`fb_ph_${category}` as FbKey) : 'fb_ph_idea')} placeholderTextColor={C.muted}
+                  style={[styles.input, count.over && { borderColor: C.danger }]} accessibilityLabel={tx('fb_text_label')} accessibilityHint={count.label} />
+                <Text style={[styles.small, { alignSelf: 'flex-end' }, count.over && { color: C.danger, fontWeight: '700' }]} accessibilityLiveRegion="polite">{count.label}</Text>
+              </View>
+              <Button label={busy ? tx('fb_sending') : tx('fb_send')} onPress={send} disabled={busy} />
+            </KeyboardGroup>
             <View style={styles.diag} accessible accessibilityLabel={`${tx('fb_diag_label')} ${diagLine(diag)}. ${tx('fb_diag_note')}`}>
               <Text style={styles.small}>{tx('fb_diag_label')}</Text>
               <Text style={styles.diagText}>{diagLine(diag)}</Text>
               <Text style={styles.small}>{tx('fb_diag_note')}</Text>
             </View>
-            {err ? <Text style={styles.err} accessibilityRole="alert" accessibilityLiveRegion="assertive">{tx(err, errVars)}</Text> : null}
-            <Button label={busy ? tx('fb_sending') : tx('fb_send')} onPress={send} disabled={busy} />
-            </KeyboardGroup>
           </View>
         )}
 
@@ -164,7 +167,7 @@ const styles = themed(() => ({
   chipOn: { backgroundColor: C.text, borderColor: C.text },
   chipText: { color: C.text2, fontWeight: '600', fontSize: 14 },
   chipTextOn: { color: C.bg },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, lineHeight: 21, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, minHeight: 140, textAlignVertical: 'top' },
+  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, lineHeight: 21, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, height: 120, textAlignVertical: 'top' },
   diag: { gap: 2, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: C.surface2 },
   diagText: { color: C.text, fontSize: 13, fontWeight: '600' },
   err: { color: C.danger, fontSize: 14, fontWeight: '600', lineHeight: 20 },
