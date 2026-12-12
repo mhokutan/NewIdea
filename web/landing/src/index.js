@@ -1880,6 +1880,41 @@ async function serveMedia(request, env) {
 }
 
 // Adds the visit counter script to every HTML page served from static assets.
+// Chain race rules in the app's 6 languages (2026-12-12). English (/zincir-kurallar.html) is the canonical text; the
+// others are static files /zincir-kurallar-<lang>.html. /zincir-kurallar picks one: ?lang=xx first, then the browser's
+// Accept-Language (the app opens the page in the in-app browser without ?lang=), else English. Always public.
+export const RULES_LANGS = ["en", "es", "tr", "pt", "de", "fr"];
+const RULES_CONTENT_LANG = { en: "en", es: "es", tr: "tr", pt: "pt-BR", de: "de", fr: "fr" };
+const baseLang = (tag) => String(tag || "").trim().toLowerCase().split(/[-_]/)[0];
+export function rulesLang(url, request) {
+  const q = baseLang(url.searchParams.get("lang"));
+  if (RULES_LANGS.includes(q)) return q;
+  const header = (request.headers.get("Accept-Language") || "").slice(0, 512);
+  let best = null;
+  header.split(",").forEach((part, i) => {
+    const [tag, ...params] = part.split(";");
+    const l = baseLang(tag);
+    if (!RULES_LANGS.includes(l)) return;
+    const qp = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+    const w = qp ? Number(qp.slice(2)) : 1;
+    if (!(w > 0)) return;
+    if (!best || w > best.w || (w === best.w && i < best.i)) best = { l, w, i };
+  });
+  return best ? best.l : "en";
+}
+async function serveRules(request, env, url) {
+  const lang = rulesLang(url, request);
+  const file = lang === "en" ? "/zincir-kurallar" : `/zincir-kurallar-${lang}`;
+  let res = await env.ASSETS.fetch(new Request(new URL(file, url), request));
+  let served = lang;
+  if (res.status === 404 && lang !== "en") { res = await env.ASSETS.fetch(new Request(new URL("/zincir-kurallar", url), request)); served = "en"; }
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  out.headers.set("Content-Language", RULES_CONTENT_LANG[served]);
+  out.headers.append("Vary", "Accept-Language");
+  return withCounter(out);
+}
+
 function withCounter(res) {
   if (!(res.headers.get("Content-Type") || "").includes("text/html")) return res;
   return new HTMLRewriter()
@@ -1902,6 +1937,9 @@ export default {
     if (url.hostname === "www.promovote.com") {
       url.hostname = "promovote.com";
       return Response.redirect(url.toString(), 301);
+    }
+    if (url.pathname === "/zincir-kurallar" && (request.method === "GET" || request.method === "HEAD")) {
+      return serveRules(request, env, url);
     }
 
     if (url.pathname === "/.well-known/security.txt") {
