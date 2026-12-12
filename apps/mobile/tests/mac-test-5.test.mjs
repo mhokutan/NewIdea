@@ -84,21 +84,21 @@ test("Return sends on the one line forms (sign in email and code, chain name)", 
   assert.match(src("app/chain.tsx"), /onSubmitEditing=\{\(\) => \{ if \(name\.trim\(\)\) start\(\); \}\}/);
 });
 
-test("the shared container: taps outside a field close the keyboard, iOS native inset, Android padding", () => {
+test("the shared container: taps outside a field close the keyboard, bottom padding on both platforms", () => {
   const s = src(SHARED);
   assert.match(s, /keyboardShouldPersistTaps="handled"/);
-  assert.match(s, /automaticallyAdjustKeyboardInsets=\{IOS\}/);
-  assert.match(s, /keyboardDidShow/);
-  assert.match(s, /keyboardDidHide/);
-  assert.match(s, /setPad\(bottomPad\(/);
-  // Android: the reveal runs again once the new padding is laid out, and when a multi line field grows.
-  // (Round 6: the sequencer in lib/keyboard-seq decides; changed() does nothing while the keyboard is down.)
+  // Round 8 (Mac mini test 7, KOK-NEDEN.md): one owner. UIKit's automatic inset is off, the container pads and scrolls.
+  assert.match(s, /automaticallyAdjustKeyboardInsets=\{false\}/);
+  assert.match(s, /'didShow'/);
+  assert.match(s, /'didHide'/);
+  assert.match(s, /setPad: \(p\) => \{[^\n]*setPad\(p\); \}/, "the sequencer sets the padding from the current frame (revealPlan)");
+  // The reveal runs again once the new padding is laid out, and when a multi line field grows.
   assert.match(s, /onContentSizeChange=\{\(w, h\) => \{ getSeq\(\)\.changed\(16\);/);
   // The caller's props come first so the keyboard settings cannot be lost by accident, then the tracking ones win.
   const rest = s.indexOf("{...rest}");
-  for (const k of ["onScroll={", "onMomentumScrollEnd={", "onContentSizeChange={", "contentContainerStyle={padded}"]) assert.ok(rest < s.indexOf(k), k);
-  // No 60 a second scroll events on Explore and Profile just for the offset.
-  assert.match(s, /scrollEventThrottle=\{scrollEventThrottle \?\? \(up \? 16 : 100\)\}/);
+  for (const k of ["automaticallyAdjustKeyboardInsets={false}", "onLayout={", "onContentSizeChange={", "contentContainerStyle={padded}"]) assert.ok(rest < s.indexOf(k), k);
+  // No offset tracking: no scroll events on Explore and Profile just for the keyboard.
+  assert.doesNotMatch(s, /scrollEventThrottle=/);
 });
 
 test("every screen shown as an iOS page sheet tells the container (the sheet offset must not count)", () => {

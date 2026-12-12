@@ -23,7 +23,7 @@ export function keyboardTop(frame: KbFrame | null | undefined, screenHeight: num
   return top < screenHeight ? top : null;
 }
 
-/** Extra bottom room for the scroll content while the keyboard is up (Android only; iOS adds a native inset). */
+/** Extra bottom room for the scroll content while the keyboard is up, from the screen bottom (Android, edge to edge). */
 export function bottomPad(top: number | null, screenHeight: number): number {
   if (top === null || !(screenHeight > 0)) return 0;
   return Math.max(0, Math.round(screenHeight - top));
@@ -78,4 +78,31 @@ export function groupFor(input: Rect, groups: Rect[]): Rect | null {
     if (inside && (!best || g.height < best.height)) best = g; // the tightest group wins when groups nest
   }
   return best;
+}
+
+/**
+ * The whole decision for the current keyboard frame from ONE measurement snapshot (window coordinates), so the answer
+ * does not depend on which event came first (Mac mini test 7, KOK-NEDEN.md):
+ * * `pad`: the bottom padding that makes room for the keyboard. iOS: the part of the scroll view the keyboard covers
+ *   (a page sheet counts from the screen bottom); Android (edge to edge, the window is not resized): screen minus top.
+ * * `scroll`: an absolute content offset (the scroll view's top minus the content container's top is the offset in this
+ *   same snapshot), or null when the field and its group are already above the keyboard. Scrolling there and measuring
+ *   again gives null: a fixed point.
+ */
+export function revealPlan(o: {
+  view: Rect; content: Rect; input: Rect; group: Rect | null;
+  keyboardTop: number | null; windowHeight: number; screenHeight: number; sheet: boolean; android: boolean;
+  margin?: number;
+}): { pad: number; scroll: number | null } {
+  const { view, content, input, group } = o;
+  if (o.keyboardTop === null) return { pad: 0, scroll: null };
+  const covered = coveredBy({ viewBottom: view.y + view.height, windowHeight: o.windowHeight, keyboardTop: o.keyboardTop, sheet: o.sheet });
+  const pad = o.android ? bottomPad(o.keyboardTop, o.screenHeight) : Math.max(0, Math.round(covered));
+  const offset = view.y - content.y;
+  const d = revealDelta({
+    anchorBottom: (group ? group.y + group.height : input.y + input.height) - view.y,
+    inputTop: input.y - view.y, inputBottom: input.y + input.height - view.y,
+    visible: view.height - covered, margin: o.margin,
+  });
+  return { pad, scroll: d >= 1 && num(offset) ? Math.max(0, Math.round(offset + d)) : null };
 }

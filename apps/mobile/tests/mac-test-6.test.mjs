@@ -91,7 +91,9 @@ test("every KeyboardGroup holds a field and its button, with nothing boxed betwe
 // keyboard whose final top is 609. Our scroll and the native one (UIKit bringing the focused field into view) are
 // 250 ms animations; the last one started wins. measureInWindow answers after 8 ms with the positions at that time;
 // the JS offset (onScroll) lags 16 ms behind the native one.
-function world({ field = [520, 570], anchor = 627, kb = 609, latency = 8, make = (deps) => new RevealSeq(deps) } = {}) {
+// Round 8 (Mac mini test 7): the sequencer takes keyboard events and a plan (padding and an absolute scroll target);
+// this world has no padding, so the plan is the offset plus the delta. The round 6 class below still gets a delta.
+function world({ field = [520, 570], anchor = 627, kb = 609, latency = 8, old = false, make = (deps) => new RevealSeq(deps) } = {}) {
   let now = 0;
   const q = [];
   let anim = { from: 0, to: 0, start: 0, dur: 0 };
@@ -101,15 +103,18 @@ function world({ field = [520, 570], anchor = 627, kb = 609, latency = 8, make =
   const at = (t, fn) => q.push({ t, fn, n: q.length });
   const seq = make({
     schedule: (fn, ms) => { const h = { fn, dead: false }; at(now + ms, () => { if (!h.dead) fn(); }); return h; },
-    cancel: (h) => { h.dead = true; },
+    cancel: (h) => { if (h) h.dead = true; },
     measure: (top) => new Promise((res) => {
       at(now + latency, () => {
         const y = yAt(now - latency); // positions sampled when asked
         seenY = yAt(Math.max(0, now - 16)); // the JS offset, a frame behind
-        res(revealDelta({ anchorBottom: anchor - y, inputTop: field[0] - y, inputBottom: field[1] - y, visible: top }));
+        const d = revealDelta({ anchorBottom: anchor - y, inputTop: field[0] - y, inputBottom: field[1] - y, visible: top });
+        res(old ? d : { pad: 0, scroll: d >= 1 ? y + d : null });
       });
     }),
     scrollBy: (d) => scrollTo(seenY + d),
+    scrollTo: (v) => scrollTo(v),
+    setPad: () => {},
   });
   // UIKit: scroll just enough that the field's bottom meets the keyboard top (what the failing run showed: 608 / 609).
   const native = () => { const y = yAt(now); if (field[1] - y > kb) scrollTo(field[1] - kb + 1); };
@@ -137,9 +142,8 @@ test("every order of willShow, didShow, layout and content size, with UIKit's sc
     for (const nativeAt of [-1, 0, 1, 2, 3, 4, 200, 360, 700]) {
       for (const gap of [0, 10, 40, 120]) {
         const w = world();
-        let ticket = 0;
         const fire = (name) => {
-          if (name === "willShow" || name === "didShow") { ticket = w.seq.begin(); const tk = ticket; w.at(w.now + 3, () => w.seq.show(tk, w.kb)); } // the async "is it ours" check
+          if (name === "willShow" || name === "didShow") w.at(w.now + 3, () => w.seq.event(name, w.kb));
           else w.seq.changed(name === "layout" ? 60 : 16);
         };
         order.forEach((name, i) => {
@@ -163,25 +167,23 @@ test("every order of willShow, didShow, layout and content size, with UIKit's sc
 
 test("a frame change while up (QuickType bar) moves the button again; stale measurements are dropped", async () => {
   const w = world();
-  const t1 = w.seq.begin();
-  w.at(0, () => w.seq.show(t1, 640));
-  w.at(20, () => { const t2 = w.seq.begin(); w.seq.show(t2, w.kb); }); // the final frame comes while the first run measures
+  w.at(0, () => w.seq.event("willShow", 640));
+  w.at(20, () => w.seq.event("willChangeFrame", w.kb)); // the final frame comes while the first run measures
   const y = await w.run();
   assert.ok(w.anchor - y + 12 <= w.kb + 0.5);
 });
 
-test("a hide that comes while a show is still checking wins: the stale show is ignored", async () => {
+test("a hide that comes while a run is measuring wins: its answer is dropped", async () => {
   const w = world();
-  const t1 = w.seq.begin();
-  w.seq.hide();
-  assert.equal(w.seq.current(t1), false);
-  assert.equal(w.seq.show(t1, w.kb), false);
-  assert.equal(w.seq.top, null);
+  w.at(0, () => w.seq.event("willShow", w.kb));
+  w.at(DEBOUNCE_MS + 2, () => w.seq.event("willHide", null)); // the run measures from DEBOUNCE_MS for 8 ms
   const y = await w.run();
+  assert.equal(w.seq.top, null);
   assert.equal(y, 0, "nothing scrolled");
 });
 
 // The round 6 code: one reveal 30 ms after the show (again on content size), nothing after. Same world, same events.
+const OLD = (d) => new OldSeq(d);
 class OldSeq {
   constructor(deps) { this.deps = deps; this.top = null; this.t = 0; this.h = null; }
   begin() { return ++this.t; }
@@ -194,14 +196,19 @@ class OldSeq {
 
 test("the old single reveal fails when UIKit's scroll lands after it (the race of round 6), the new one does not", async () => {
   const play = async (make) => {
-    const w = world({ make });
-    w.at(0, () => { const tk = w.seq.begin(); w.at(3, () => w.seq.show(tk, w.kb)); });
-    w.at(250, () => { const tk = w.seq.begin(); w.at(253, () => w.seq.show(tk, w.kb)); });
+    const old = make === OLD;
+    const w = world({ make, old });
+    const show = (t, name) => {
+      if (old) w.at(t, () => { const tk = w.seq.begin(); w.at(t + 3, () => w.seq.show(tk, w.kb)); });
+      else w.at(t + 3, () => w.seq.event(name, w.kb));
+    };
+    show(0, "willShow");
+    show(250, "didShow");
     w.at(400, w.native); // UIKit's scroll after both reveals
     const y = await w.run();
     return w.anchor - y + 12 <= w.kb + 0.5;
   };
-  assert.equal(await play((d) => new OldSeq(d)), false, "old code: button under the keyboard");
+  assert.equal(await play(OLD), false, "old code: button under the keyboard");
   assert.equal(await play((d) => new RevealSeq(d)), true, "new code: corrected by the settle check");
 });
 
@@ -210,9 +217,9 @@ test("verify checks are bounded", async () => {
   const q = [];
   const seq = new RevealSeq({
     schedule: (fn, ms) => { q.push(fn); return fn; }, cancel: () => {},
-    measure: async () => { runs++; return 0; }, scrollBy: () => {},
+    measure: async () => { runs++; return { pad: 0, scroll: null }; }, scrollTo: () => {}, setPad: () => {},
   });
-  seq.show(seq.begin(), 500);
+  seq.event("willShow", 500);
   for (let i = 0; i < 50 && q.length; i++) { await q.shift()(); await Promise.resolve(); }
   assert.ok(runs <= VERIFY_MAX + 1, `runs ${runs}`);
   assert.ok(DEBOUNCE_MS < SETTLE_MS);
@@ -223,8 +230,8 @@ test("a measurement that never answers does not block later runs", async () => {
   let calls = 0, scrolled = 0;
   const seq = new RevealSeq({
     schedule: (fn, ms) => { const h = { fn, ms, dead: false }; q.push(h); return h; }, cancel: (h) => { if (h) h.dead = true; },
-    measure: () => { calls++; return calls === 1 ? new Promise(() => {}) : Promise.resolve(40); },
-    scrollBy: (d) => { scrolled += d; },
+    measure: () => { calls++; return calls === 1 ? new Promise(() => {}) : Promise.resolve({ pad: 0, scroll: 40 }); },
+    scrollTo: (y) => { scrolled += y; }, setPad: () => {},
   });
   const drain = async () => {
     for (let i = 0; i < 30 && q.length; i++) {
@@ -234,7 +241,7 @@ test("a measurement that never answers does not block later runs", async () => {
       for (let k = 0; k < 5; k++) await Promise.resolve();
     }
   };
-  seq.show(seq.begin(), 500);
+  seq.event("willShow", 500);
   await drain(); // the first measurement hangs and times out
   seq.changed(16); // the next event (layout, content size) still runs
   await drain();
