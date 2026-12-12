@@ -11,7 +11,7 @@
 <header class="nav scrolled"><div class="wrap nav-inner"><a href="/" class="logo"><img src="/favicon.svg" width="30" height="30" alt=""><span>PromoVote</span></a><a href="/#join" class="btn btn-small">Get early access</a></div></header>
 <main class="wrap narrow legal">
 <h1>Privacy Policy</h1>
-<p class="upd">Last updated: October 7, 2026. Effective: October 7, 2026.</p>
+<p class="upd">Last updated: December 9, 2026 (in-app feedback and optional race news notifications, effective when the features ship; chain race section of December 8, effective when the race opens). First effective: October 7, 2026.</p>
 <p class="upd">Draft: this policy is being reviewed by a lawyer before the public launch. If anything here is unclear, email <a href="mailto:support@promovote.com">support@promovote.com</a>.</p>
 <p>PromoVote is a place to watch short promos from games, apps, shops and creators, make a call on which ones will blow up, save them and follow creators. This policy explains, in plain language, what personal information we collect in the PromoVote apps for iPhone and Android, the PromoVote web app, and the promovote.com website (including the waitlist), why we collect it, who helps us process it, how long we keep it, and the choices and rights you have.</p>
 <p>The short version: we collect what the app needs to work and to stay safe. We do not show ads from ad networks, we do not use third party analytics or tracking tools, we do not track you across other companies' apps or websites, and we do not sell your personal information.</p>
@@ -54,7 +54,7 @@
 <h2 id="collect">2. What we collect</h2>
 <p><b>When you watch as a guest (no account):</b></p>
 <ul>
-<li>You can watch every promo without signing in. To count views fairly, the app creates a random device id on your phone or browser. It is not linked to your name, email, advertising id or any other app. With it we record which promos were watched for at least 3 seconds (one count per promo per day), whether a promo was watched to the end, which buttons were tapped, and the country of the request.</li>
+<li>You can watch every promo without signing in. To count views fairly, the app creates a random device id on your phone or browser. While you are a guest it is not linked to your name or email; it is never linked to an advertising id or any other app. Once you sign in, requests from the app carry both this id and your account, so we treat it as linked to your account. With it we record which promos were watched for at least 3 seconds (one count per promo per day), whether a promo was watched to the end, which buttons were tapped, and the country of the request.</li>
 </ul>
 <p><b>When you create an account:</b></p>
 <ul>
@@ -75,9 +75,13 @@
 <li><b>Creators:</b> the gifts you set up (title, code, description, link, end date, stock) and the promos, videos and statistics on your page.</li>
 <li><b>Messages you send us:</b> if you email support, we get your email address and what you write.</li>
 </ul>
+<p id="feedback"><b>When you send feedback in the app (guests and accounts):</b></p>
+<ul>
+<li><b>In-app feedback</b> (Profile, Feedback): the category you pick (idea, bug, question or complaint), what you write (up to 2,000 characters), the time, and a short technical line shown to you before you send it: app version, platform and system version (for example iOS 18.2), phone model and app language. If you are signed in, the message is linked to your profile; as a guest it is linked to a scrambled (salted hash) form of a random id the app makes only for feedback, so only that phone can see the message and our answer. We do not attach your name, email, contacts, location or IP address. To stop spam, we count guest feedback per network for one day under a scrambled form of the IP address that changes every day; the count is deleted after two days and the IP address itself is never stored. Please do not write personal details you do not want us to have. Our answer is stored with your message and shown to you in the app. We use feedback to answer you and to fix and improve PromoVote; a short notice that new feedback arrived (category, app version and platform, never your text) may go to our internal team dashboard.</li>
+</ul>
 <p><b>Stored only on your device, not sent to us:</b></p>
 <ul>
-<li>The optional daily "Today's Drop is ready" reminder is a local notification scheduled on your phone. We do not run a push server and do not receive a push token.</li>
+<li>The optional daily "Today's Drop is ready" reminder is a local notification scheduled on your phone. It does not use a push server or a push token. (The separate, optional race news notifications described under Chain race do use a push token.)</li>
 <li>Small app settings, such as which results you have already seen in the "You called it" reveal, your sign in token (kept in the phone's secure storage) and the random guest device id.</li>
 </ul>
 <p><b>On the promovote.com website and waitlist:</b></p>
@@ -89,6 +93,14 @@
 </ul>
 <p>We do not collect your contacts, photos library, microphone, precise location, advertising id, payment card details or postal address. If you add a profile photo, the app only uploads the single image you pick.</p>
 
+<p><b>Chain race (when you join or start a chain):</b></p>
+<ul>
+<li>We store which chain you are in, who invited you, when you joined, when you started to count, your seat links and join requests.</li>
+<li>Members of your chain (the people above you in the chain and the chain owner) see your display name and handle, whether you are waiting, counted or faded, and when you last made a call ("today", "2 days ago"). The race list shows only chain names and totals.</li>
+<li>To stop one phone from filling a chain with many accounts, we keep a one way code made from the app's random device id together with your chain membership. We never keep the device id itself for this. It is deleted with your membership or your account.</li>
+<li id="race-news"><b>Race news notifications (optional, off by default):</b> only if you turn on "Race news" in the app settings and then allow notifications on your phone, we store your phone's push token (a random address for notifications that Expo gives the app) linked to your profile, with your app language, your phone's time zone (so we never send at night) and when we last sent you one. We send at most one a week, only about your chain (a friend you invited started to count, your chain is close to its next mark, or the season is about to end). These notifications never contain ads or offers. Turning the switch off, signing out or deleting your account deletes the push token from our server; you can also turn notifications off in your phone's settings.</li>
+<li>To leave a chain, write to <a href="mailto:support@promovote.com">support@promovote.com</a>. Rules: <a href="/zincir-kurallar">promovote.com/zincir-kurallar</a>.</li>
+</ul>
 <h2 id="use">3. How and why we use it</h2>
 <p>We use your information only for the purposes below. If you are in the European Economic Area (EEA) or the United Kingdom, we also list the legal basis we rely on under the GDPR or UK GDPR.</p>
 <ul>
@@ -115,7 +127,7 @@
 <li><b>Email.</b> Emails you send to hello@promovote.com or support@promovote.com are forwarded by Cloudflare Email Routing to a mailbox used by our team at a third-party email provider, which stores those messages under its own terms.</li>
 </ul>
 </li>
-<li><b>Apple and Google.</b> If you use Sign in with Apple or Google, Apple or Google confirm your identity to us under their own privacy policies. Apple (App Store) and Google (Google Play) also distribute the app and receive information about your download under their own policies. We build the app with Expo (650 Industries) build tools; Expo does not receive personal information about you from the app.</li>
+<li><b>Apple and Google.</b> If you use Sign in with Apple or Google, Apple or Google confirm your identity to us under their own privacy policies. Apple (App Store) and Google (Google Play) also distribute the app and receive information about your download under their own policies. We build the app with Expo (650 Industries) build tools. If you turn on race news notifications, the notification text and your push token pass through the Expo push service to Apple Push Notification service (iPhone) or Firebase Cloud Messaging by Google (Android), which deliver it to your phone under their own terms; otherwise Expo does not receive personal information about you from the app.</li>
 <li><b>Links you open.</b> When you tap a creator's link or a gift link, you leave PromoVote and the other site's privacy policy applies. For links to websites (not app stores), we may add simple campaign tags (utm_source=promovote and similar) so the creator knows the visit came from PromoVote. These tags do not contain any information about you.</li>
 <li><b>Legal reasons.</b> If required by law, court order or a valid government request, or if needed to protect the rights, property or safety of PromoVote, our users or others.</li>
 <li><b>Business transfers.</b> If PromoVote is involved in a merger, acquisition, financing or sale of assets, your information may be transferred as part of that deal. We will tell you before your information becomes subject to a different privacy policy.</li>
@@ -137,6 +149,8 @@
 <li><b>Records we must keep by law,</b> for example about a legal request, for as long as the law requires.</li>
 <li><b>Waitlist data</b> (email, role, link, country, sign up time): until PromoVote launches plus 24 months, or until you ask us to delete it, whichever comes first. After that we delete it or make it anonymous.</li>
 <li><b>Emails you send us:</b> as long as needed to answer you and keep a record of the conversation.</li>
+<li><b>Push token for race news:</b> until you turn race news off, sign out, delete your account, or your phone tells the notification service that the token no longer works, whichever comes first.</li>
+<li><b>In-app feedback and our answers:</b> deleted right away when you ask to delete your account (messages sent while signed in, and guest messages sent from the same phone), and in any case after 24 months. Feedback sent as a guest stays linked only to the scrambled feedback id and is deleted after 24 months; to have it deleted sooner, email <a href="mailto:support@promovote.com">support@promovote.com</a> with what you wrote and roughly when.</li>
 <li><b>Technical and security data</b> processed by Cloudflare is kept for short periods under Cloudflare's own retention rules.</li>
 </ul>
 <p>Deleting the app from your phone does not delete your account. Data stored only on your device (the reminder, local settings, the guest device id) is removed when you delete the app. You can turn the daily reminder off at any time in the app settings or in your phone's notification settings.</p>
@@ -163,13 +177,13 @@
 <p>If you are a California resident, the California Consumer Privacy Act, as amended by the California Privacy Rights Act, gives you the rights below.</p>
 <p><b>Categories of personal information we collected in the past 12 months:</b></p>
 <ul>
-<li><b>Identifiers:</b> email address, name, account ids from Apple or Google, your PromoVote handle, IP address recorded with sign in sessions, and a random guest device id. Source: you, Apple or Google, and your device. Purpose: accounts, sign in, security and view counting.</li>
+<li><b>Identifiers:</b> email address, name, account ids from Apple or Google, your PromoVote handle, IP address recorded with sign in sessions, a random guest device id, and (only if you turn on race news) your phone's push token. Source: you, Apple or Google, and your device. Purpose: accounts, sign in, security, view counting and the optional race news notifications.</li>
 <li><b>Characteristics:</b> birth year, used only to confirm you are 18 or older. Source: you. Purpose: age check.</li>
 <li><b>Professional or commercial information:</b> for waitlist members, your role and an optional link; for creators, your public profile, links, promos and gifts; for everyone, gifts you claimed. Source: you. Purpose: providing the service and early access.</li>
 <li><b>Internet or other electronic network activity:</b> calls, saves, follows, blocks, reports, promo views and taps, link taps, device type, and cookieless website visit counts. Source: you and your device. Purpose: providing the app, creator statistics, Scout Score, safety and site operation.</li>
 <li><b>General location:</b> country only (not precise geolocation). Source: you or Cloudflare request metadata. Purpose: language, regional content and statistics.</li>
 <li><b>Inferences:</b> your Scout Score, level, accuracy and streak, calculated from your calls. Source: our calculation. Purpose: the Scout Score game.</li>
-<li><b>User content:</b> your profile text and images, reports and messages to support. Source: you. Purpose: providing the service and safety.</li>
+<li><b>User content:</b> your profile text and images, reports, in-app feedback and messages to support. Source: you. Purpose: providing the service and safety.</li>
 </ul>
 <p>We disclose these categories only to our service providers for the business purposes described above, and display your public profile to other users as described in section 4. We do not collect sensitive personal information as defined by California law.</p>
 <p><b>Your rights:</b></p>

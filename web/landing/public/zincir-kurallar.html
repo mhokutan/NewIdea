@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chain race rules | PromoVote</title>
+<meta name="description" content="The rules of the PromoVote chain race, season one.">
+<link rel="icon" href="/favicon.svg">
+<!-- Short race rules (founder decisions 2026-12-08: open in all countries, the page is a draft for lawyer review before it goes live (not shown on the page), badges and the wall only, 90 days, first to 1,000 live members,
+     creators start chains but never count, race in the app, web only invite page and ranking). Draft for lawyer
+     review; longer draft in docs/zincir/resmi-kurallar-taslak.md. Keep in line with services/api/src/chains.js. -->
+<style>
+@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-900-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(/fonts/zincir/big-shoulders-display-latin-ext-900-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-weight:400;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Instrument Sans";font-weight:600;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Instrument Sans";font-weight:700;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Instrument Sans";font-weight:400;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-weight:600;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-weight:700;font-display:swap;src:url(/fonts/zincir/instrument-sans-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--page:#0B1B3A;--surface:#FFFFFF;--text:#0B1B3A;--muted:#51607A;--line:#DDE3EE;--accent:#FFD60A;
+  --disp:"Big Shoulders Display","Arial Narrow",sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--surface:#132A55;--text:#FFFFFF;--muted:#B6C2D9;--line:#284777;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--surface);color:var(--text);font:16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+main{max-width:640px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px 48px}
+.logo{display:flex;align-items:center;gap:8px;margin-bottom:18px;color:inherit;text-decoration:none}
+.logo svg{width:22px;height:22px}
+.logo b{font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+h1,h2{font-family:var(--disp);font-weight:800;text-transform:uppercase;line-height:.95}
+h1{font-size:46px;margin-bottom:10px}
+h2{font-size:24px;margin:28px 0 8px}
+p,li{color:var(--muted)}
+p+p{margin-top:8px}
+ul,ol{padding-left:20px}
+li{margin:4px 0}
+strong{color:var(--text)}
+.box{border:2px solid var(--text);padding:12px 14px;margin:14px 0;font-weight:600;color:var(--text)}
+.foot{font-size:13px;margin-top:32px}
+a{color:var(--text)}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><circle cx="512" cy="512" r="440" fill="#0B1B3A"/><path d="M282 525 512 295l230 230" fill="none" stroke="#FFD60A" stroke-width="104"/><path d="M282 715 512 485l230 230" fill="none" stroke="#fff" stroke-width="104"/></svg><b>PromoVote</b></a>
+  <h1>Chain race rules</h1>
+  <p>Season one. Short version first, then the details.</p>
+  <div class="box">Free to join. No purchase or payment of any kind. No money prizes and no prizes with money value. Apple and Google are not sponsors of the race and are not involved in it in any way. Void where prohibited.</div>
+
+  <h2>Who can take part</h2>
+  <p>The race is open in every country where the PromoVote app is available, except where the law does not allow it. You must be 18 or older, or the age of majority where you live if that is higher, and have a PromoVote account. Scouts count as members. Creators can start a chain and invite people, but are never counted themselves. One person, one account.</p>
+
+  <h2>The season</h2>
+  <p id="season-dates">Season one starts on the day the PromoVote app update with the race is live in the App Store and Google Play, and lasts 90 days. The exact start and end date and time (New York time) are posted here on that day, before the race opens. The first chain to reach <strong>1,000 live members</strong> wins the season. If no chain gets there, the chain with the most live members at the end wins. One million stays the long goal.</p>
+
+  <h2>How a chain grows</h2>
+  <ol>
+    <li>Start a chain in the app, take a friend's invite link, or ask a chain owner to let you in.</li>
+    <li>Every member has 5 seats. An invite link holds a seat for 48 hours; if nobody uses it, the seat comes back.</li>
+    <li>You are <strong>counted</strong> after 3 calls on at least 2 different days (UTC) after joining, with an account at least 3 days old.</li>
+    <li>A counted member is <strong>live</strong> while they made a call in the last 7 days. Only live members count for the race. Someone who stops calling fades and comes back with their next call.</li>
+    <li>A call counts the same whether it turns out right or wrong. Nothing in the race depends on being right.</li>
+  </ol>
+
+  <h2>What you get</h2>
+  <p>Badges only, with no money value: a badge for every member of a chain that reaches 100, 1,000, 10,000, 100,000 and 1,000,000 live members, a numbered founder badge in the order members were counted, and the First Million wall where members of a chain that reaches one million can choose to show their name. Nothing is given per person invited.</p>
+
+  <h2>Who sees what</h2>
+  <p>Members of your chain see your display name and handle and whether you are waiting, counted or faded. The race list shows only chain names and totals. To leave a chain, write to support@promovote.com. More in our <a href="/privacy">Privacy Policy</a>.</p>
+  <p>Chains started by PromoVote's own creator accounts (for example @haulingempire, @poleris, @nicheable, @dropolis and @dovelet) can take part but cannot win the season; the next chain wins.</p>
+
+  <h2>Fair play</h2>
+  <p>We check chains for cheating. While a member is being checked they do not count. Nobody is deleted for a check. Things we look at:</p>
+  <ul>
+    <li>the same phone used for more than one account in a chain (we keep only a one way code made from the app's device id, never the id itself);</li>
+    <li>all 5 seats of one person filled within a few minutes;</li>
+    <li>many members of one chain making the same call on the same promo in the same hour (those calls do not count toward being counted);</li>
+    <li>bought, automated or fake accounts, and paying people to join.</li>
+  </ul>
+  <p>If we find cheating we can take members, counts or whole chains out of the race. Our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a> also apply.</p>
+
+  <h2>Changes</h2>
+  <p>We may change, pause or end the race if it cannot run fairly (for example cheating, a technical problem or a legal reason). Changes are posted on this page with a date.</p>
+
+  <p class="foot">Run by MIA PERA TRANSPORTATION LLC, doing business as PromoVote. Questions: support@promovote.com. Last updated December 8, 2026.</p>
+</main>
+</body>
+</html>
