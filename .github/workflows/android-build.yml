@@ -58,7 +58,21 @@ jobs:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > "$RUNNER_TEMP/google-services.json"
+            # Tolerate how the secret was made: Windows certutil adds BEGIN/END lines, CRLF line ends and wrapping;
+            # some tools add spaces. Keep only base64 characters, then check the result is the Firebase JSON.
+            # If the raw JSON was pasted instead of base64, use it as it is.
+            if printf '%s' "$GOOGLE_SERVICES_JSON_B64" | tr -d ' \r\n\t' | grep -q '^{'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_B64" > "$RUNNER_TEMP/google-services.json"
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON_B64" | grep -v -- '-----' | tr -cd 'A-Za-z0-9+/=' > "$RUNNER_TEMP/gs.b64"
+            fi
+            if [ -s "$RUNNER_TEMP/google-services.json" ]; then :; elif ! base64 -d "$RUNNER_TEMP/gs.b64" > "$RUNNER_TEMP/google-services.json" 2>/dev/null; then
+              echo "::error::GOOGLE_SERVICES_JSON_B64 is not valid base64 even after cleaning. Make it again (docs/zincir/anahtar-kurulum-rehberi.md)."; exit 1
+            fi
+            if ! node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!(j.client||[]).some(c=>c.client_info?.android_client_info?.package_name==="com.miapera.promovote")) process.exit(2)' "$RUNNER_TEMP/google-services.json"; then
+              echo "::error::The decoded file is not a google-services.json for com.miapera.promovote."; exit 1
+            fi
+            rm -f "$RUNNER_TEMP/gs.b64"
             echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
           else
             echo "::warning::GOOGLE_SERVICES_JSON_B64 is not set: this Android build has no push (race news switch hidden)."
