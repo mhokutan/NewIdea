@@ -23,6 +23,6 @@ test("store builds (production profile) never set the test flag; test profiles d
 
 test("every API call carries the test headers and app events send the app version", () => {
   const src = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
-  assert.equal((src.match(/\.\.\.TEST_HEADERS/g) || []).length, 3, "call, uploadMedia, uploadFile");
+  assert.equal((src.match(/\.\.\.TEST_HEADERS/g) || []).length, 2, "call and sendFile (uploadMedia and uploadFile both go through sendFile)");
   assert.match(src, /'\/v1\/events\/app', \{ method: 'POST', body: JSON\.stringify\(\{ name, deviceId: d, appVersion: Application\.nativeApplicationVersion \|\| null \}\)/);
 });

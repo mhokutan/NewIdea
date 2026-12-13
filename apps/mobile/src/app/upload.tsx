@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api, ApiError, fileSize, type Link, type UploadQuota } from '@/lib/api';
+import { api, ApiError, fileSize, type Link, type UploadQuota, uploadErrorKey } from '@/lib/api';
 import { openExternal } from '@/lib/links';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { lang as appLang, t } from '@/lib/i18n';
@@ -108,7 +108,9 @@ export default function UploadScreen() {
       await api.submitPromo(id);
       setDone(true);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('up_failed'));
+      const key = uploadErrorKey(e, 'video');
+      // Known upload problems get a translated text; other server answers (quota, review rules) keep their own message.
+      setErr(key !== 'up_failed' || !(e instanceof ApiError) || e.status === 0 ? t(key) : e.message);
     } finally { setBusy(false); }
   };
 

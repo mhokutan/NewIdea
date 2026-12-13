@@ -320,6 +320,30 @@ test("switch off: the review account still sees the race, nobody else does", asy
   assert.equal((await w.call("rev", "GET", "/v1/chains/leaderboard")).status, 200);
 });
 
+test("switch off: owner preview by user id opens the race for that account only, chain kept out of public lists", async () => {
+  const w = world(false);
+  w.env.CHAINS_PREVIEW_USER_IDS = " owner , other-id ";
+  w.person("owner"); w.person("ann");
+  const flags = async (who) => (await w.call(who, "GET", "/v1/app/flags")).body;
+  assert.equal((await flags("owner")).chainRace, true);
+  assert.equal((await flags("ann")).chainRace, false);
+  assert.equal((await flags(null)).chainRace, false);
+  assert.equal((await w.call("ann", "GET", "/v1/me/chain")).status, 404);
+  assert.equal((await w.call("owner", "POST", "/v1/chains", { name: "Owner chain" })).status, 201);
+  assert.equal(w.rows("select is_test from chains")[0].is_test, 1);
+  // An email in the list does nothing: the secret holds ids only.
+  w.env.CHAINS_PREVIEW_USER_IDS = "ann@x.test";
+  assert.equal((await flags("ann")).chainRace, false);
+});
+
+test("switch on: preview users start normal chains (not marked test)", async () => {
+  const w = world(true);
+  w.env.CHAINS_PREVIEW_USER_IDS = "owner";
+  w.person("owner");
+  assert.equal((await w.call("owner", "POST", "/v1/chains", { name: "Owner chain" })).status, 201);
+  assert.equal(w.rows("select is_test from chains")[0].is_test, 0);
+});
+
 test("join request: the requester's device hash is kept and checked when the owner accepts", async () => {
   const w = world();
   const dev = "abcdefabcdef0123456789";

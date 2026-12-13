@@ -172,36 +172,58 @@ export const api = {
   deletePromo: (id: string) => call(`/v1/me/promos/${id}`, { method: 'DELETE' }, P.parseOk),
 };
 
-// Uploads a resized JPEG from the photo picker.
+// Uploads a resized JPEG from the photo picker (avatar or banner). Same path as videos: on phones the file goes
+// straight from disk with FileSystem.uploadAsync (the Blob path through fetch sent bytes the server could not read).
 async function uploadMedia(kind: 'avatar' | 'banner', uri: string) {
-  const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const blob = await (await fetch(uri)).blob();
-  const res = await fetch(`${API_URL}/v1/me/media?kind=${kind}`, {
-    method: 'POST', body: blob, credentials: Platform.OS === 'web' ? 'include' : 'omit',
-    headers: { 'Content-Type': 'image/jpeg', ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) },
-  });
-  const body = readJson(await res.text().catch(() => ''));
-  if (!res.ok) { const e = errorOf(body); throw new ApiError(res.status, e.code, e.message, body); }
+  const { status, text } = await sendFile('POST', `/v1/me/media?kind=${kind}`, uri, 'image/jpeg');
+  const body = readJson(text);
+  if (status < 200 || status >= 300) { const e = errorOf(body); throw new ApiError(status, e.code, e.message, body); }
   try { return P.parseUploaded(body); } catch { throw new ApiError(502, 'bad_response', 'Upload failed', body); }
 }
 
 // Uploads a local file (video or poster) with PUT. The body is the raw file, not a form.
-// On phones the file is streamed from disk (a 50 MB video never sits in JS memory); the web build uses a Blob.
 async function uploadFile(path: string, uri: string, type: string) {
-  const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
-  let status: number, text: string;
-  if (Platform.OS === 'web') {
-    const res = await fetch(API_URL + path, { method: 'PUT', body: await (await fetch(uri)).blob(), credentials: 'include', headers });
-    status = res.status; text = await res.text();
-  } else {
-    const res = await FileSystem.uploadAsync(API_URL + path, uri, { httpMethod: 'PUT', uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers });
-    status = res.status; text = res.body;
-  }
+  const { status, text } = await sendFile('PUT', path, uri, type);
   const body = readJson(text);
   if (status < 200 || status >= 300) { const e = errorOf(body); throw new ApiError(status, e.code, e.message, body); }
   // The file is stored once the status is 2xx; a broken body must not make the upload look failed.
   return { ok: true as const, url: P.str(P.obj(body).url) };
+}
+
+/** Thrown before any request when the picked or converted file cannot be read on the device. */
+export const FILE_UNREADABLE = 'file_unreadable';
+
+// Sends one local file as the raw request body. On phones the file is streamed from disk (a 50 MB video never sits
+// in JS memory); the web build reads it into a Blob, and a failed read stops here instead of sending the wrong bytes.
+async function sendFile(method: 'POST' | 'PUT', path: string, uri: string, type: string): Promise<{ status: number; text: string }> {
+  const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
+  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
+  if (Platform.OS === 'web') {
+    const src = await fetch(uri).catch(() => null);
+    const blob = src && src.ok ? await src.blob().catch(() => null) : null;
+    if (!blob || !blob.size) throw new ApiError(0, FILE_UNREADABLE, 'File could not be read');
+    const res = await fetch(API_URL + path, { method, body: blob, credentials: 'include', headers });
+    return { status: res.status, text: await res.text().catch(() => '') };
+  }
+  const info = await FileSystem.getInfoAsync(uri).catch(() => null);
+  if (!info || !info.exists || (typeof info.size === 'number' && info.size <= 0)) throw new ApiError(0, FILE_UNREADABLE, 'File could not be read');
+  const res = await FileSystem.uploadAsync(API_URL + path, uri, { httpMethod: method, uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers });
+  return { status: res.status, text: res.body };
+}
+
+/** Text for a failed photo or video upload in the app language (server messages are English only). */
+export function uploadErrorKey(e: unknown, what: 'photo' | 'video'): 'photo_failed' | 'photo_bad_type' | 'photo_too_large' | 'photo_unreadable' | 'up_failed' | 'up_big' | 'up_bad_video' | 'up_unreadable' {
+  const code = e instanceof ApiError ? e.code : '';
+  if (what === 'photo') {
+    if (code === 'bad_type') return 'photo_bad_type';
+    if (code === 'too_large') return 'photo_too_large';
+    if (code === FILE_UNREADABLE || code === 'empty') return 'photo_unreadable';
+    return 'photo_failed';
+  }
+  if (code === 'bad_type') return 'up_bad_video';
+  if (code === 'too_large') return 'up_big';
+  if (code === FILE_UNREADABLE) return 'up_unreadable';
+  return 'up_failed';
 }
 
 /** Size of a local file in bytes (null when unknown, for example on the web). */

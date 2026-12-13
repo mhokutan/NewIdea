@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, uploadErrorKey } from '@/lib/api';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
@@ -61,7 +61,7 @@ export default function EditProfile() {
       const up = await api.uploadMedia(kind, out.uri);
       if (kind === 'avatar') setAvatar(up.url); else setBanner(up.url);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('photo_failed'));
+      setErr(t(uploadErrorKey(e, 'photo')));
     } finally { setBusy(''); }
   };
 
