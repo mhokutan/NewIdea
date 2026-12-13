@@ -70,3 +70,14 @@ test("photo errors show at the top of Edit profile, next to the photos", () => {
   const top = ep.indexOf("{photoErr ?"), banner = ep.indexOf("pick('banner')}"), save = ep.indexOf("t('save_changes')");
   assert.ok(top > 0 && top < banner && top < save, "error line sits above the photo pickers");
 });
+
+// 1.1.1 (2026-12-13): Android App Links for chain invites and the rules page in the app language.
+test("Android opens promovote.com/z/<code> invites in the app (autoVerify) and the rules link carries ?lang=", () => {
+  const app = JSON.parse(readFileSync(new URL("../app.json", import.meta.url), "utf8")).expo;
+  const f = app.android.intentFilters?.[0];
+  assert.equal(f?.autoVerify, true);
+  assert.deepEqual(f.data, [{ scheme: "https", host: "promovote.com", pathPrefix: "/z/" }]);
+  assert.deepEqual(f.category, ["BROWSABLE", "DEFAULT"]);
+  assert.match(src("app/chain.tsx"), /const RULES_URL = `https:\/\/promovote\.com\/zincir-kurallar\?lang=\$\{lang\}`/);
+  assert.doesNotMatch(src("app/chain.tsx"), /openBrowserAsync\('https:\/\/promovote\.com\/zincir-kurallar'\)/);
+});

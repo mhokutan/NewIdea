@@ -16,7 +16,10 @@ import { obj, parseChainBoard, parseChainTree, parseMyChain, readJson } from '@/
 import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
 import { pageIndex, restingPage, startPage } from '@/lib/chain-pager';
 import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
-import { t } from '@/lib/i18n';
+import { lang, t } from '@/lib/i18n';
+
+// Race rules in the app language (the page picks ?lang= first; in app browsers may not send the phone language).
+const RULES_URL = `https://promovote.com/zincir-kurallar?lang=${lang}`;
 import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { theme } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
@@ -196,7 +199,7 @@ export default function ChainScreen() {
       <View style={s.top}>
         <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.white} /></Pressable>
         <Text style={s.brand}>PROMOVOTE</Text>
-        <Pressable onPress={() => WebBrowser.openBrowserAsync('https://promovote.com/zincir-kurallar').catch(() => Linking.openURL('https://promovote.com/zincir-kurallar'))} accessibilityRole="link" style={{ marginLeft: 'auto', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 0 }}><Text style={s.rules} numberOfLines={1}>{t('z_rules')}</Text></Pressable>
+        <Pressable onPress={() => WebBrowser.openBrowserAsync(RULES_URL).catch(() => Linking.openURL(RULES_URL))} accessibilityRole="link" style={{ marginLeft: 'auto', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 0 }}><Text style={s.rules} numberOfLines={1}>{t('z_rules')}</Text></Pressable>
       </View>
       {mode === 'offline' ? <Text style={[s.small, { paddingHorizontal: 16, opacity: 1 }]} accessibilityLiveRegion="polite"><Text style={s.offline}>{t('z_offline_t')}. </Text>{t('z_offline_p').replace('{ago}', ago(cache.at))}</Text> : null}
       <ScrollView

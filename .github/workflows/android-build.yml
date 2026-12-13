@@ -72,5 +72,5 @@ jobs:
       - name: Upload to Google Play (closed testing, alpha)
         env:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}
-          RELEASE_NOTES: "1.1.0: the chain race, optional race news notifications (off until you turn them on), in-app feedback, and fixes."
+          RELEASE_NOTES: "1.1.1: profile photo and banner uploads work again, video covers on iPhone, clear messages when you are offline, and chain invite links open the app."
         run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" alpha

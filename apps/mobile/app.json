@@ -34,6 +34,23 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.USE_FINGERPRINT",
         "android.permission.DUMP"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "promovote.com",
+              "pathPrefix": "/z/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
