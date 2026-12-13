@@ -13,7 +13,7 @@ test("photo and video uploads share sendFile; no Blob body from fetch(file) on p
   assert.match(fn("uploadMedia"), /sendFile\('POST', `\/v1\/me\/media\?kind=\$\{kind\}`, uri, 'image\/jpeg'\)/);
   assert.match(fn("uploadFile"), /sendFile\('PUT', path, uri, type\)/);
   const send = fn("sendFile");
-  assert.match(send, /FileSystem\.uploadAsync\(API_URL \+ path, uri, \{ httpMethod: method, uploadType: FileSystem\.FileSystemUploadType\.BINARY_CONTENT/);
+  assert.match(send, /FileSystem\.createUploadTask\(API_URL \+ path, uri, \{\s*httpMethod: method, uploadType: FileSystem\.FileSystemUploadType\.BINARY_CONTENT/);
   // fetch(uri) only on the web, and only after checking the read worked.
   const web = send.slice(send.indexOf("if (Platform.OS === 'web')"), send.indexOf("const info"));
   assert.match(web, /src && src\.ok/);
@@ -23,10 +23,10 @@ test("photo and video uploads share sendFile; no Blob body from fetch(file) on p
 });
 
 test("upload errors are shown in the app language", () => {
-  assert.match(src("app/edit-profile.tsx"), /setErr\(t\(uploadErrorKey\(e, 'photo'\)\)\)/);
+  assert.match(src("app/edit-profile.tsx"), /setPhotoErr\(t\(uploadErrorKey\(e, 'photo'\)\)\)/);
   assert.match(src("app/upload.tsx"), /uploadErrorKey\(e, 'video'\)/);
   const i18n = src("lib/i18n.ts");
-  for (const key of ["photo_bad_type", "photo_too_large", "photo_unreadable", "up_bad_video", "up_unreadable"]) {
+  for (const key of ["photo_bad_type", "photo_too_large", "photo_unreadable", "up_bad_video", "up_unreadable", "upload_offline", "up_poster_missing"]) {
     assert.equal((i18n.match(new RegExp(`\\b${key}:`, "g")) || []).length, 6, `${key} in all 6 languages`);
   }
 });
@@ -38,4 +38,35 @@ test("uploadErrorKey maps server codes", async () => {
     assert.match(body, new RegExp(`code === '${code}'\\) return '${key}'`));
   }
   assert.match(body, /code === FILE_UNREADABLE \|\| code === 'empty'\) return 'photo_unreadable'/);
+});
+
+// Mac test 2026-12-13 round 2: Y9 (iOS spinner forever with the server down) and Y5 (iOS promo without a poster).
+test("phone uploads use a FOREGROUND session and a stall timer that cancels the task", () => {
+  const send = fn("sendFile");
+  assert.match(send, /sessionType: FileSystem\.FileSystemSessionType\.FOREGROUND/);
+  assert.match(send, /task\.cancelAsync\(\)/);
+  assert.match(send, /\(\) => arm\(\)\)/, "progress restarts the timer");
+  assert.match(send, /UPLOAD_TIMEOUT/);
+  assert.match(send, /NETWORK_FAILED/);
+  assert.doesNotMatch(send, /FileSystem\.uploadAsync\(/, "the plain call defaults to the BACKGROUND session on iOS");
+  assert.match(api, /export function uploadStallMs\(bytes: number\): number \{ return bytes > 5 \* 1024 \* 1024 \? 45000 : 20000; \}/);
+  assert.match(api, /code === UPLOAD_TIMEOUT \|\| code === NETWORK_FAILED\) return 'upload_offline'/);
+});
+
+test("the poster waits for the player before taking the first frame, and a missing poster is never silent", () => {
+  const up = src("app/upload.tsx");
+  const make = up.slice(up.indexOf("const makePoster"), up.indexOf("const noQuota"));
+  assert.ok(make.indexOf("await waitReady(p, 10000)") > 0 && make.indexOf("await waitReady(p, 10000)") < make.indexOf("generateThumbnailsAsync"));
+  assert.match(up, /function waitReady[\s\S]*'statusChange'[\s\S]*readyToPlay[\s\S]*if \(p\.status === 'readyToPlay'\) done\(true\);/);
+  assert.doesNotMatch(up, /uploadPromoPoster\([^)]*\)\.catch\(\(\) => \{\}\)/);
+  assert.match(up, /api\.event\(poster\.uri \? 'poster_upload_failed' : 'poster_make_failed'\)/);
+  assert.match(up, /posterMissing \? <Text[^>]*>\{t\('up_poster_missing'\)\}/);
+  const server = readFileSync(new URL("../../../services/api/src/index.js", import.meta.url), "utf8");
+  assert.match(server, /"poster_make_failed", "poster_upload_failed"\]/);
+});
+
+test("photo errors show at the top of Edit profile, next to the photos", () => {
+  const ep = src("app/edit-profile.tsx");
+  const top = ep.indexOf("{photoErr ?"), banner = ep.indexOf("pick('banner')}"), save = ep.indexOf("t('save_changes')");
+  assert.ok(top > 0 && top < banner && top < save, "error line sits above the photo pickers");
 });

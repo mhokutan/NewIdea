@@ -202,18 +202,43 @@ async function sendFile(method: 'POST' | 'PUT', path: string, uri: string, type:
     const src = await fetch(uri).catch(() => null);
     const blob = src && src.ok ? await src.blob().catch(() => null) : null;
     if (!blob || !blob.size) throw new ApiError(0, FILE_UNREADABLE, 'File could not be read');
-    const res = await fetch(API_URL + path, { method, body: blob, credentials: 'include', headers });
+    const res = await fetch(API_URL + path, { method, body: blob, credentials: 'include', headers }).catch(() => null);
+    if (!res) throw new ApiError(0, NETWORK_FAILED, 'Upload failed');
     return { status: res.status, text: await res.text().catch(() => '') };
   }
   const info = await FileSystem.getInfoAsync(uri).catch(() => null);
   if (!info || !info.exists || (typeof info.size === 'number' && info.size <= 0)) throw new ApiError(0, FILE_UNREADABLE, 'File could not be read');
-  const res = await FileSystem.uploadAsync(API_URL + path, uri, { httpMethod: method, uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers });
-  return { status: res.status, text: res.body };
+  // FOREGROUND session: the default BACKGROUND session on iOS never fails while the server or the network is down, it
+  // keeps retrying (Expo docs), so the spinner never stopped (Mac test 2026-12-13, Y9). A stall timer cancels the task.
+  const task = FileSystem.createUploadTask(API_URL + path, uri, {
+    httpMethod: method, uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers,
+    sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+  }, () => arm());
+  const limit = uploadStallMs(info && typeof info.size === 'number' ? info.size : 0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stalled = false;
+  // Restarted on every progress event, so a slow but moving upload is never cut; only a stall ends it.
+  const arm = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { stalled = true; task.cancelAsync().catch(() => {}); }, limit); };
+  arm();
+  try {
+    const res = await task.uploadAsync();
+    if (stalled || !res) throw new ApiError(0, UPLOAD_TIMEOUT, 'Upload timed out');
+    return { status: res.status, text: res.body };
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(0, stalled ? UPLOAD_TIMEOUT : NETWORK_FAILED, 'Upload failed');
+  } finally { if (timer) clearTimeout(timer); }
 }
 
+/** No progress for this long ends a phone upload: 20 s for photos and posters, 45 s for files over 5 MB. */
+export function uploadStallMs(bytes: number): number { return bytes > 5 * 1024 * 1024 ? 45000 : 20000; }
+export const UPLOAD_TIMEOUT = 'upload_timeout';
+export const NETWORK_FAILED = 'network_failed';
+
 /** Text for a failed photo or video upload in the app language (server messages are English only). */
-export function uploadErrorKey(e: unknown, what: 'photo' | 'video'): 'photo_failed' | 'photo_bad_type' | 'photo_too_large' | 'photo_unreadable' | 'up_failed' | 'up_big' | 'up_bad_video' | 'up_unreadable' {
+export function uploadErrorKey(e: unknown, what: 'photo' | 'video'): 'photo_failed' | 'photo_bad_type' | 'photo_too_large' | 'photo_unreadable' | 'up_failed' | 'up_big' | 'up_bad_video' | 'up_unreadable' | 'upload_offline' {
   const code = e instanceof ApiError ? e.code : '';
+  if (code === UPLOAD_TIMEOUT || code === NETWORK_FAILED) return 'upload_offline';
   if (what === 'photo') {
     if (code === 'bad_type') return 'photo_bad_type';
     if (code === 'too_large') return 'photo_too_large';
