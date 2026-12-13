@@ -1,7 +1,7 @@
 // Chain race screens (Zincir Yarışı), direction 1 "Scoreboard" (founder pick 2026-12-08). Drawings follow the design
 // studio's preview (nakliye-patronu wip/tasarim-studyo, docs/tasarim/promovote/kaynak-yon-1.html) and run on the API
 // data: GET /v1/me/chain (links, seats, lately, race), GET /v1/me/chain/tree (nodes and edges) and
-// GET /v1/chains/leaderboard (lanes). With ?demo=1, or when the race is off, it shows clearly marked sample data.
+// GET /v1/chains/leaderboard (lanes). No sample data: signed out, the race explains itself and shows the real ranking.
 // Every text from data goes in through textContent, never HTML. ?play=1 plays the signature moment once.
 (() => {
   const API = "https://api.promovote.com";
@@ -27,52 +27,10 @@
   const arrows = () => { const v = s("svg", { width: 26, height: 18, viewBox: "0 0 26 18", fill: "none", stroke: "currentColor", "stroke-width": 3.2, "aria-hidden": "true" }); s("path", { d: "M3 3l7 6-7 6M13 3l7 6-7 6" }, v); return v; };
   function toast(t) { const n = h("div", { class: "toast", role: "status" }, t); document.body.append(n); setTimeout(() => n.remove(), 2000); }
 
-  // Sample data in the API's shape (not real people).
-  const L = (state, n) => Array.from({ length: n }, () => ({ state }));
-  // ?members=N previews a chain of N members (the body summary above 40).
-  const demoDrawing = (n) => {
-    if (n <= 40) { const near = [...L("live", 7), ...L("fade", 1), ...L("live", 7), ...L("fade", 1), ...L("live", 2), { state: "live", me: true }, ...L("live", 3), ...L("wait", 1), ...L("live", 4), ...L("wait", 1), ...L("live", 2)].slice(-Math.max(1, n)); while (near.length < n) near.unshift({ state: near.length % 9 === 4 ? "fade" : "live" }); if (n === 1) near[0] = { state: "wait", me: true }; return { members: n, near, you: { index: near.findIndex((x) => x.me) }, body: { count: 0, live: 0, wait: 0, fade: 0 } }; }
-    const near = [{ state: "live", me: true }, ...L("live", 4), ...L("wait", 1), ...L("live", 3), ...L("fade", 1), ...L("live", 2)];
-    const b = n - near.length; return { members: n, near, you: { index: 0 }, body: { count: b, live: Math.round(b * .58), wait: Math.round(b * .3), fade: b - Math.round(b * .58) - Math.round(b * .3) } };
-  };
-  const qm = Math.max(1, Math.min(1e7, Number(q.get("members")) || 40));
-  const DEMO = {
-    chain: { name: "Night Haulers", owner: true, members: qm, counted: qm === 40 ? 39 : Math.round(qm * .64), live: qm === 40 ? 37 : Math.round(qm * .58), rank: 2 },
-    me: { status: "counted", live: true, memberNo: 1 },
-    drawing: demoDrawing(qm),
-    seats: { total: 5, free: 1,
-      people: [
-        { handle: "mira", name: "Mira", status: "counted", live: true, calls: 3, lastCallAt: new Date().toISOString() },
-        { handle: "devon", name: "Devon", status: "counted", live: true, calls: 3, lastCallAt: new Date(Date.now() - 864e5).toISOString() },
-        { handle: "kai", name: "Kai", status: "pending", live: false, calls: 1 },
-      ],
-      open: [{ code: "K7QX4M2PZA", url: "https://promovote.com/z/K7QX4M2PZA", expiresAt: new Date(Date.now() + 31 * 3600e3).toISOString() }] },
-    branch: qm === 1 ? { members: 0, live: 0 } : { members: 11, live: 7 },
-    lately: [
-      { name: "Kai", kind: "joined", at: new Date(Date.now() - 3 * 3600e3).toISOString(), via: "you" },
-      { name: "Max", kind: "joined", at: new Date(Date.now() - 864e5).toISOString(), via: "lee" },
-      { name: "Ana", kind: "counted", at: new Date(Date.now() - 2 * 864e5).toISOString(), via: "mira" },
-    ],
-    race: { ahead: { name: "Pixel Scouts", gap: 15 }, behind: { name: "Cozy Callers", gap: 8 }, chains: 5 },
-    tree: (() => {
-      const N = (id, name, depth, status, live, d) => ({ id, name, depth, status, live, lastCallAt: new Date(Date.now() - (d ?? 0) * 864e5).toISOString() });
-      return { root: { id: "you", name: "You", depth: 0, status: "counted", live: true },
-        nodes: [N("mira", "Mira", 1, "counted", true), N("devon", "Devon", 1, "counted", true, 1), N("kai", "Kai", 1, "pending", false),
-          N("sol", "Sol", 2, "counted", true, 1), N("ana", "Ana", 2, "counted", true), N("rui", "Rui", 2, "pending", false),
-          N("lee", "Lee", 2, "counted", true, 3), N("joss", "Joss", 2, "counted", false, 9),
-          N("ines", "Ines", 3, "counted", true, 2), N("theo", "Theo", 3, "counted", false, 9), N("max", "Max", 3, "counted", true)],
-        edges: [["you", "mira"], ["you", "devon"], ["you", "kai"], ["mira", "sol"], ["mira", "ana"], ["mira", "rui"], ["devon", "lee"], ["devon", "joss"], ["sol", "ines"], ["sol", "theo"], ["lee", "max"]].map(([from, to]) => ({ from, to })),
-        truncated: false };
-    })(),
-    board: { finish: 1000, chains: [
-      { rank: 1, name: "Pixel Scouts", flag: "haulingempire", live: 52, lane: 0.052 },
-      { rank: 2, name: "Night Haulers", flag: null, live: 37, lane: 0.037, mine: true },
-      { rank: 3, name: "Cozy Callers", flag: "poleris", live: 29, lane: 0.029 },
-      { rank: 4, name: "Etsy Hunters", flag: "nicheable", live: 18, lane: 0.018 },
-      { rank: 5, name: "Mars Crew", flag: "dropolis", live: 11, lane: 0.011 },
-    ] },
-  };
-  let data = DEMO, demo = true, mode = "ok";
+  // No sample data on the live page (2026-12-13): every number and name comes from the API. Before it answers, and
+  // when it cannot, the page shows an honest state, never a made up chain or ranking.
+  const EMPTY = { chain: null, me: null, drawing: null, seats: null, branch: { members: 0, live: 0 }, lately: [], race: null, tree: null, board: { finish: 1000, chains: [] } };
+  let data = EMPTY, demo = false, mode = "loading";
 
   // A drawn face from the name (no photo): hair and tone change with a small hash. Markup holds no data text.
   function avatar(name, size, onNavy) {
@@ -255,7 +213,6 @@
         h("p", { class: "note" }, "An unused invite comes back after 48 hours. Nobody is deleted; a friend who fades can come back with one call.")));
   }
   async function makeInvite() {
-    if (demo) return toast("Preview: an invite link would be made here");
     try {
       const r = await fetch(API + "/v1/chains/invites", { method: "POST", credentials: "include" });
       const b = await r.json();
@@ -324,8 +281,12 @@
     const v = $("#v-4"), B = data.board, me = B.chains.find((x) => x.mine), R = data.race || {};
     const gap = R.ahead ? h("p", { class: "gap" }, h("b", { class: "num" }, fmt(R.ahead.gap)), `links behind ${R.ahead.name}. `, R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null)
       : me ? h("p", { class: "gap" }, h("b", { class: "num" }, "1"), "You lead the race. ", R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null) : null;
-    v.replaceChildren(
-      h("div", { class: "h" }, h("h1", { class: "d" }, "First to", h("br"), B.finish === 1000 ? "one thousand" : fmt(B.finish)), h("p", {}, "Season one, 90 days, ranked by live links")),
+    const head = h("div", { class: "h" }, h("h1", { class: "d" }, "First to", h("br"), B.finish === 1000 ? "one thousand" : fmt(B.finish)), h("p", {}, "Season one, 90 days, ranked by live links"));
+    if (!B.chains.length) {
+      v.replaceChildren(head, h("div", { class: "state" }, h("p", {}, mode === "loading" ? "Loading the race." : mode === "error" ? "The race did not load. Try again in a moment." : "No chains yet. Start the first one in the PromoVote app."), mode === "loading" || mode === "error" ? null : storeButtons()));
+      return;
+    }
+    v.replaceChildren(head,
       h("div", { class: "lanes", id: "lanes" }, h("div", { class: "finish", "aria-hidden": "true" }, h("span", {}, fmt(B.finish)))),
       gap);
   }
@@ -363,11 +324,18 @@
   }
 
   // Empty, signed out, loading and error states fill the chain screen; the race still shows.
+  function storeButtons() {
+    const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+    const ap = h("a", { class: "btn", href: "https://apps.apple.com/app/id6819894584" }, "Get it on the App Store");
+    const gp = h("a", { class: "btn", href: "https://play.google.com/store/apps/details?id=com.miapera.promovote" }, "Get it on Google Play");
+    return h("div", { class: "stores" }, ...(ios ? [ap] : android ? [gp] : [ap, gp]));
+  }
   function stateView(kind) {
     const v = $("#v-1");
-    const T = { loading: ["Counting links", "Your chain is on its way."], signin: ["Sign in first", "Open PromoVote and sign in as a scout to see your chain."], none: ["No chain yet", "Start a chain in the app, or ask a friend for an invite link."], error: ["The chain did not load", "Nothing is lost. Your links are safe on the server."] }[kind];
+    const T = { loading: ["Counting links", "Your chain is on its way."], signin: ["The chain race is on", "Start a chain in the PromoVote app or join one with a friend\u2019s invite link. Invite up to 5 friends; the first chain to 1,000 live links wins season one."], none: ["No chain yet", "Start a chain in the app, or ask a friend for an invite link."], error: ["The chain did not load", "Nothing is lost. Your links are safe on the server."] }[kind];
     const kids = [h("h1", { class: "d" }, T[0]), h("p", {}, T[1])];
     if (kind === "error") { const b = h("button", { class: "btn", type: "button" }, "Try again ", arrows()); b.addEventListener("click", load); kids.push(b); }
+    if (kind === "signin" || kind === "none") kids.push(storeButtons(), h("p", {}, h("a", { href: "/zincir-kurallar" }, "Race rules")));
     const art = kind === "loading" || kind === "error";
     const svg = art ? s("svg", { class: "chain", "aria-hidden": "true" }) : null;
     const text = h("div", { class: "state", "aria-live": "polite" }, ...kids);
@@ -395,26 +363,28 @@
   function maybePlay() {
     if (mode !== "ok") return;
     let last = null; try { last = Number(localStorage.getItem("pv_chain_seen")); } catch {}
-    const now = data.branch.live;
+    const now = data.branch ? data.branch.live : 0;
     if (q.get("play") === "1" || (!demo && last !== null && !Number.isNaN(last) && now > last)) setTimeout(signature, 500);
     try { if (!demo) localStorage.setItem("pv_chain_seen", String(now)); } catch {}
   }
 
   async function load() {
-    if (q.get("demo") === "1") { data = DEMO; demo = true; mode = "ok"; return render(); }
-    mode = "loading"; demo = false; render();
+    mode = "loading"; render();
+    // The public ranking first: it needs no sign in, so a guest always sees the real race.
+    const lb = await fetch(API + "/v1/chains/leaderboard").catch(() => null);
+    const board = lb && lb.ok ? await lb.json().catch(() => null) : null;
+    if (board) data = { ...EMPTY, board: { finish: board.finish || 1000, chains: board.chains || [] } };
     try {
-      const [me, lb] = await Promise.all([fetch(API + "/v1/me/chain", { credentials: "include" }), fetch(API + "/v1/chains/leaderboard")]);
-      if (me.status === 404 || lb.status === 404) { data = DEMO; demo = true; mode = "ok"; return render(); }
-      const board = lb.ok ? await lb.json() : { finish: 100, chains: [] };
-      if (me.status === 401 || me.status === 403) { data = { ...DEMO, board: { finish: board.finish, chains: board.chains } }; mode = "signin"; return render(); }
+      const me = await fetch(API + "/v1/me/chain", { credentials: "include" });
+      // Not signed in (or the race is closed for this person): the guest page, not an error.
+      if (me.status === 401 || me.status === 403 || me.status === 404) { mode = "signin"; return render(); }
       if (!me.ok) throw new Error("me");
       const m = await me.json();
-      if (!m.chain) { data = { ...DEMO, board: { finish: board.finish, chains: board.chains } }; mode = "none"; return render(); }
+      if (!m.chain) { mode = "none"; return render(); }
       const tr = await fetch(API + "/v1/me/chain/tree", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      data = { ...m, tree: tr, board: { finish: board.finish, chains: board.chains.map((c) => ({ ...c, mine: c.id === m.chain.id })) } };
+      data = { ...m, tree: tr, board: { finish: data.board.finish, chains: data.board.chains.map((c) => ({ ...c, mine: c.id === m.chain.id })) } };
       mode = "ok"; render();
-    } catch { mode = "error"; render(); }
+    } catch { mode = board ? "signin" : "error"; render(); }
   }
   load();
 })();

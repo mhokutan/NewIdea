@@ -107,3 +107,38 @@ test("the main module exports only the handler and functions or arrays (a string
   const mod = await import("../src/index.js");
   for (const [k, v] of Object.entries(mod)) if (k !== "default") assert.notEqual(typeof v, "string", `${k} must not be a string export`);
 });
+
+// Live bug 2026-12-13 (d1382c45): the page's CSP blocked api.promovote.com, every fetch failed, and the built in
+// sample ranking (made up chains with real creator handles) showed as if it were real. No sample data may ship.
+import { readFileSync, readdirSync } from "node:fs";
+const pub = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
+
+test("race pages carry no sample data", () => {
+  for (const f of ["zincir.js", "z.js", "zincir.html", "z.html"]) {
+    const t = pub(f);
+    for (const w of ["Pixel Scouts", "Night Haulers", "Cozy Callers", "Etsy Hunters", "Mars Crew", "K7QX4M2PZA", "DEMO", "demoDrawing", "Sample data"]) assert.ok(!t.includes(w), `${f} has "${w}"`);
+  }
+});
+
+test("CSP lets the race pages read the API", async () => {
+  const r = await go("/zincir", { CHAINS_ON: "1" });
+  assert.match(r.headers.get("Content-Security-Policy") || "", /connect-src [^;]*https:\/\/api\.promovote\.com/);
+});
+
+test("home banner speaks the visitor's language (6 languages, en default)", async () => {
+  const want = { tr: "Zincir yarışı başladı", es: "La carrera de cadenas", de: "Das Kettenrennen", fr: "La course des chaînes", pt: "A corrida de correntes", en: "The chain race is on" };
+  for (const [l, text] of Object.entries(want)) {
+    prepended = [];
+    await worker.fetch(new Request("https://promovote.com/", { headers: { "Accept-Language": `${l},en;q=0.5` } }), { ASSETS: assets, CHAINS_ON: "1" }, { waitUntil() {}, passThroughOnException() {} });
+    assert.ok(prepended[0] && prepended[0].includes(text), `${l}: ${prepended[0]?.slice(-120)}`);
+    assert.ok(!/[–—]/.test(prepended[0]), "no dashes");
+  }
+});
+
+test("published pages carry no internal notes for lawyers or TODOs in HTML comments (race rules)", () => {
+  for (const f of readdirSync(new URL("../public/", import.meta.url)).filter((x) => x.startsWith("zincir-kurallar"))) {
+    assert.ok(!/<!--/.test(pub(f)), `${f} has an HTML comment`);
+  }
+});
+
+test("favicon.ico exists", () => { assert.ok(readFileSync(new URL("../public/favicon.ico", import.meta.url)).length > 100); });

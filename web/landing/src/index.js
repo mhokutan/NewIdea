@@ -1,6 +1,6 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
-import { CHAIN_BANNER } from "./chain-banner.js";
+import { chainBanner } from "./chain-banner.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
@@ -20,7 +20,7 @@ const SECURITY_HEADERS = {
     "default-src 'self'",
     "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
     "frame-src https://challenges.cloudflare.com",
-    "connect-src 'self' https://cloudflareinsights.com",
+    "connect-src 'self' https://cloudflareinsights.com https://api.promovote.com", // the race pages (/zincir, /z/<code>) read the API
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://api.promovote.com",
     "media-src 'self' https://api.promovote.com",
@@ -1979,7 +1979,7 @@ async function serveRules(request, env, url) {
 // The text lives in its own module: a string exported from this main module stops the Workers runtime from starting
 // ("Incorrect type for map entry 'CHAIN_BANNER'"), because every named export here is read as an entrypoint.
 const isHome = (url) => url.pathname === "/" || url.pathname === "/index.html";
-export function withChainBanner(res, env, url) {
+export function withChainBanner(res, env, url, request) {
   if (!isHome(url)) return res;
   // The home page changes with the switch, so a browser must never keep an old copy by revalidation (a 304 would
   // keep a page without the banner, or one that links to a /zincir that is 404 again). No validators, always ask.
@@ -1988,7 +1988,9 @@ export function withChainBanner(res, env, url) {
   res.headers.set("Cache-Control", "no-cache");
   if (env.CHAINS_ON !== "1") return res;
   if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
-  return new HTMLRewriter().on("body", { element: (el) => el.prepend(CHAIN_BANNER, { html: true }) }).transform(res);
+  res.headers.append("Vary", "Accept-Language");
+  const lang = request ? rulesLang(url, request) : "en";
+  return new HTMLRewriter().on("body", { element: (el) => el.prepend(chainBanner(lang), { html: true }) }).transform(res);
 }
 
 function withCounter(res) {
@@ -2119,6 +2121,6 @@ export default {
     const res = await env.ASSETS.fetch(assetReq);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    return withCounter(withChainBanner(out, env, url));
+    return withCounter(withChainBanner(out, env, url, request));
   },
 };
