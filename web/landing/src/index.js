@@ -2000,6 +2000,11 @@ function withCounter(res) {
     .transform(res);
 }
 
+const ASSET_LINKS = [{
+  relation: ["delegate_permission/common.handle_all_urls"],
+  target: { namespace: "android_app", package_name: "com.miapera.promovote", sha256_cert_fingerprints: ["89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F"] },
+}];
+
 export default {
   // Daily TikTok drafts (founder 2026-11-17), see src/tiktok.js tiktokCron.
   async scheduled(event, env, ctx) {
@@ -2024,6 +2029,12 @@ export default {
       // Wrangler does not upload dot folders, so serve the RFC 9116 path from /security.txt.
       const res = await env.ASSETS.fetch(new Request(new URL("/security.txt", url), request));
       return new Response(res.body, { status: res.status, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+    }
+
+    // Android App Links (2026-12-13): lets the app open promovote.com links it declares with autoVerify. Fingerprint is
+    // the Play app signing key certificate (public, from Play Console). Served from code: wrangler skips dot folders.
+    if (url.pathname === "/.well-known/assetlinks.json") {
+      return new Response(JSON.stringify(ASSET_LINKS), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     }
 
     // iOS universal links: shared promo links (promovote.com/?v=slug) open the app when it is installed.

@@ -142,3 +142,34 @@ test("published pages carry no internal notes for lawyers or TODOs in HTML comme
 });
 
 test("favicon.ico exists", () => { assert.ok(readFileSync(new URL("../public/favicon.ico", import.meta.url)).length > 100); });
+
+test("Android App Links file: package and Play signing fingerprint", async () => {
+  const r = await go("/.well-known/assetlinks.json");
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("Content-Type"), /application\/json/);
+  const j = await r.json();
+  assert.equal(j[0].target.package_name, "com.miapera.promovote");
+  assert.deepEqual(j[0].relation, ["delegate_permission/common.handle_all_urls"]);
+  assert.match(j[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+});
+
+test("race page texts exist in all 6 languages, and the pages use them", async () => {
+  const src = pub("race-i18n.js");
+  const ctx = { location: { search: "" }, navigator: { languages: ["en"] }, document: { documentElement: {} } };
+  new Function("window", "location", "navigator", "document", src)(ctx, ctx.location, ctx.navigator, ctx.document);
+  const en = [...src.matchAll(/^\s{6}(\w+):/gm)].map((m) => m[1]);
+  const blocks = src.split(/\n    (?=(en|es|tr|pt|de|fr): \{)/);
+  for (const l of ["es", "tr", "pt", "de", "fr"]) {
+    const b = src.slice(src.indexOf(`    ${l}: {`), src.indexOf("    },", src.indexOf(`    ${l}: {`)));
+    for (const k of new Set(en)) assert.ok(new RegExp(`\\b${k}:`).test(b), `${l} misses ${k}`);
+    assert.ok(!/[–—]/.test(b), `${l} has a dash`);
+  }
+  assert.ok(blocks.length > 1);
+  for (const f of ["zincir.html", "z.html"]) assert.match(pub(f), /<script src="\/race-i18n\.js"><\/script>\s*<script src="\/z(incir)?\.js">/);
+  const z = pub("z.js");
+  assert.doesNotMatch(z, /closed\("[A-Z]/, "invite page messages go through t()");
+});
+
+test("terms and copyright carry no internal HTML comments", () => {
+  for (const f of ["terms.html", "copyright.html"]) assert.ok(!/<!--/.test(pub(f)), f);
+});

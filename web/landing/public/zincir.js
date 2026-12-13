@@ -7,6 +7,8 @@
   const API = "https://api.promovote.com";
   const TIERS = [100, 1000, 10000, 100000, 1000000];
   const NS = "http://www.w3.org/2000/svg";
+  const R = window.PV_RACE || { t: (k) => k, num: (n) => String(n), rulesHref: "/zincir-kurallar", lang: "en" };
+  const tr = R.t;
   const q = new URLSearchParams(location.search);
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const h = (tag, attrs = {}, ...kids) => {
@@ -281,9 +283,9 @@
     const v = $("#v-4"), B = data.board, me = B.chains.find((x) => x.mine), R = data.race || {};
     const gap = R.ahead ? h("p", { class: "gap" }, h("b", { class: "num" }, fmt(R.ahead.gap)), `links behind ${R.ahead.name}. `, R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null)
       : me ? h("p", { class: "gap" }, h("b", { class: "num" }, "1"), "You lead the race. ", R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null) : null;
-    const head = h("div", { class: "h" }, h("h1", { class: "d" }, "First to", h("br"), B.finish === 1000 ? "one thousand" : fmt(B.finish)), h("p", {}, "Season one, 90 days, ranked by live links"));
+    const head = h("div", { class: "h" }, h("h1", { class: "d" }, tr("first_to"), h("br"), B.finish === 1000 ? tr("one_thousand") : R.num(B.finish)), h("p", {}, tr("season_line")));
     if (!B.chains.length) {
-      v.replaceChildren(head, h("div", { class: "state" }, h("p", {}, mode === "loading" ? "Loading the race." : mode === "error" ? "The race did not load. Try again in a moment." : "No chains yet. Start the first one in the PromoVote app."), mode === "loading" || mode === "error" ? null : storeButtons()));
+      v.replaceChildren(head, h("div", { class: "state" }, h("p", {}, mode === "loading" ? tr("race_loading") : mode === "error" ? tr("race_error") : tr("race_empty")), mode === "loading" || mode === "error" ? null : storeButtons()));
       return;
     }
     v.replaceChildren(head,
@@ -296,15 +298,15 @@
     const W = host.getBoundingClientRect().width - 16 - 38 - 30 - 48;
     // Early in the season the lanes zoom to the leader; the finish column then says how far the target is.
     const B = data.board, top = B.chains[0]?.live || 1, scale = Math.min(B.finish, Math.max(top * 1.25, 20));
-    $(".finish span", host).textContent = scale < B.finish ? `to ${fmt(B.finish)}` : fmt(B.finish);
+    $(".finish span", host).textContent = scale < B.finish ? tr("to_finish", { n: R.num(B.finish) }) : R.num(B.finish);
     data.board.chains.slice(0, 8).forEach((c, i) => {
       const d = h("div", { class: "lane" + (i === 0 ? " first" : "") + (c.mine ? " me" : "") });
       const w = Math.max(24, W * Math.min(1, c.live / scale)), links = Math.max(2, Math.round(w / 13)), col = i === 0 ? "var(--accent)" : c.mine ? "#fff" : "#8FA0C2";
       const svg = s("svg", { width: links * 13 + 6, viewBox: `0 0 ${links * 13 + 6} 22`, "aria-hidden": "true" });
       for (let k = 0; k < links; k++) k % 2 === 0 ? s("rect", { x: k * 13 + 1, y: 5, width: 20, height: 12, rx: 6, fill: "none", stroke: col, "stroke-width": 3.5 }, svg) : s("rect", { x: k * 13 + 4, y: 9, width: 12, height: 4, rx: 2, fill: col }, svg);
       d.append(h("span", { class: "pos num" }, String(c.rank)),
-        h("div", { "aria-label": `${c.rank}. ${c.name}, ${fmt(c.live)} live links` }, h("div", { class: "nm" }, h("b", {}, c.name), h("span", {}, c.mine ? "your chain" : c.flag ? `@${c.flag}` : "")),
-          h("div", { class: "run" }, svg, h("span", { class: "sc num" }, fmt(c.live)))));
+        h("div", { "aria-label": tr("lane_label", { rank: c.rank, name: c.name, n: R.num(c.live) }) }, h("div", { class: "nm" }, h("b", {}, c.name), h("span", {}, c.mine ? tr("your_chain") : c.flag ? `@${c.flag}` : "")),
+          h("div", { class: "run" }, svg, h("span", { class: "sc num" }, R.num(c.live)))));
       host.append(d);
       if (!calm()) svg.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 500 + Math.min(60, c.live) * 8, delay: i * 60, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
     });
@@ -326,16 +328,16 @@
   // Empty, signed out, loading and error states fill the chain screen; the race still shows.
   function storeButtons() {
     const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
-    const ap = h("a", { class: "btn", href: "https://apps.apple.com/app/id6819894584" }, "Get it on the App Store");
-    const gp = h("a", { class: "btn", href: "https://play.google.com/store/apps/details?id=com.miapera.promovote" }, "Get it on Google Play");
+    const ap = h("a", { class: "btn", href: "https://apps.apple.com/app/id6819894584" }, tr("app_store"));
+    const gp = h("a", { class: "btn", href: "https://play.google.com/store/apps/details?id=com.miapera.promovote" }, tr("google_play"));
     return h("div", { class: "stores" }, ...(ios ? [ap] : android ? [gp] : [ap, gp]));
   }
   function stateView(kind) {
     const v = $("#v-1");
-    const T = { loading: ["Counting links", "Your chain is on its way."], signin: ["The chain race is on", "Start a chain in the PromoVote app or join one with a friend\u2019s invite link. Invite up to 5 friends; the first chain to 1,000 live links wins season one."], none: ["No chain yet", "Start a chain in the app, or ask a friend for an invite link."], error: ["The chain did not load", "Nothing is lost. Your links are safe on the server."] }[kind];
+    const T = { loading: [tr("loading_t"), tr("loading_p")], signin: [tr("guest_t"), tr("guest_p")], none: [tr("none_t"), tr("none_p")], error: [tr("error_t"), tr("error_p")] }[kind];
     const kids = [h("h1", { class: "d" }, T[0]), h("p", {}, T[1])];
-    if (kind === "error") { const b = h("button", { class: "btn", type: "button" }, "Try again ", arrows()); b.addEventListener("click", load); kids.push(b); }
-    if (kind === "signin" || kind === "none") kids.push(storeButtons(), h("p", {}, h("a", { href: "/zincir-kurallar" }, "Race rules")));
+    if (kind === "error") { const b = h("button", { class: "btn", type: "button" }, tr("try_again") + " ", arrows()); b.addEventListener("click", load); kids.push(b); }
+    if (kind === "signin" || kind === "none") kids.push(storeButtons(), h("p", {}, h("a", { href: R.rulesHref }, tr("rules"))));
     const art = kind === "loading" || kind === "error";
     const svg = art ? s("svg", { class: "chain", "aria-hidden": "true" }) : null;
     const text = h("div", { class: "state", "aria-live": "polite" }, ...kids);
@@ -343,6 +345,8 @@
     if (svg) requestAnimationFrame(() => drawSkeleton(svg, kind === "error"));
   }
 
+  // Tab labels in the visitor's language.
+  $$("#tabs button").forEach((b) => { b.textContent = tr(["", "tab_chain", "tab_seats", "tab_branch", "tab_race", "tab_climb"][+b.dataset.v]); });
   const pager = $("#pager"); let cur = 1;
   function mark(v) { cur = v; $$("#tabs button").forEach((b) => (+b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"))); }
   function show(v) { v = +v; pager.scrollTo({ left: (v - 1) * pager.clientWidth, behavior: calm() || Math.abs(v - cur) > 1 ? "auto" : "smooth" }); if (v !== cur && v === 4) drawRace(); mark(v); }
@@ -352,8 +356,9 @@
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAll, 120); });
 
   function render() {
+    document.body.dataset.mode = mode; // for tests and styles: loading, signin, none, ok, error
     $("#demo-chip").hidden = !demo || q.get("shot") === "1"; // shot=1: store and doc screenshots without the chip
-    if (mode === "ok") { chainView(); seatsView(); treeView(); climbView(); } else { stateView(mode); for (const id of ["#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(...(mode === "loading" || mode === "error" ? [h("div", { class: "state" }, h("p", {}, mode === "loading" ? "Counting links." : "Nothing is lost. Try again on the chain tab."))] : [])); }
+    if (mode === "ok") { chainView(); seatsView(); treeView(); climbView(); } else { stateView(mode); for (const id of ["#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(...(mode === "loading" || mode === "error" ? [h("div", { class: "state" }, h("p", {}, mode === "loading" ? tr("loading_t") + "." : tr("error_p")))] : [])); }
     raceView();
     // Signed out or no chain: Chain and Race only. Loading and error keep all five tabs in place.
     $$("#tabs button").forEach((b) => (b.hidden = (mode === "signin" || mode === "none") && b.dataset.v !== "1" && b.dataset.v !== "4"));

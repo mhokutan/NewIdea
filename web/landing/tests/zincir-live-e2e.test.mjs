@@ -40,7 +40,7 @@ async function open(path, lang = "en-US") {
   // Third party scripts (analytics, Turnstile) are not part of this check and may be unreachable here.
   await page.route(/^https:\/\/(static\.cloudflareinsights\.com|challenges\.cloudflare\.com|cloudflareinsights\.com)\//, (r) => r.abort());
   await page.goto("https://promovote.com" + path, { waitUntil: "domcontentloaded" });
-  if (path.startsWith("/zincir")) await page.waitForFunction(() => !/Counting links|Loading the race/.test(document.body.innerText), null, { timeout: 30000 });
+  if (path.startsWith("/zincir")) await page.waitForFunction(() => document.body.dataset.mode && document.body.dataset.mode !== "loading", null, { timeout: 30000 });
   return { page, ctx, problems };
 }
 
@@ -63,5 +63,16 @@ test("home page banner in Turkish for a Turkish browser", async (t) => {
   if (!apiUp) return t.skip("api.promovote.com not reachable");
   const { page, ctx } = await open("/", "tr-TR");
   assert.match(await page.locator("[data-chain-banner]").innerText(), /Zincir yarışı başladı/i);
+  await ctx.close();
+});
+
+test("/zincir and an invite page speak Turkish for ?lang=tr", async (t) => {
+  if (!apiUp) return t.skip("api.promovote.com not reachable");
+  let { page, ctx } = await open("/zincir?lang=tr", "en-US");
+  assert.match(await page.locator("body").innerText(), /ZİNCİR YARIŞI BAŞLADI|Zincir yarışı başladı/);
+  await ctx.close();
+  ({ page, ctx } = await open("/z/ABCDEFGH2?lang=tr", "en-US"));
+  await page.waitForFunction(() => !/aranıyor/i.test(document.getElementById("title").textContent), null, { timeout: 20000 });
+  assert.match(await page.locator("#title").textContent(), /Davet bulunamadı|Davet yüklenemedi/);
   await ctx.close();
 });

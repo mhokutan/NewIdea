@@ -1,0 +1,138 @@
+// Texts of the public race pages (/zincir for guests and the race tab, /z/<code> invite page) in the app's 6
+// languages (2026-12-13). Language: ?lang=xx, then the browser languages, else English (same rule as the rules page).
+// {name} style fields are filled with textContent only. Signed in chain views on the web stay English for now.
+(() => {
+  const L = ["en", "es", "tr", "pt", "de", "fr"];
+  const T = {
+    en: {
+      tab_chain: "Chain", tab_seats: "Seats", tab_branch: "Branch", tab_race: "Race", tab_climb: "Climb",
+      guest_t: "The chain race is on", guest_p: "Start a chain in the PromoVote app or join one with a friend’s invite link. Invite up to 5 friends; the first chain to 1,000 live links wins season one.",
+      none_t: "No chain yet", none_p: "Start a chain in the app, or ask a friend for an invite link.",
+      loading_t: "Counting links", loading_p: "Your chain is on its way.",
+      error_t: "The chain did not load", error_p: "Nothing is lost. Your links are safe on the server.", try_again: "Try again",
+      rules: "Race rules", app_store: "Get it on the App Store", google_play: "Get it on Google Play",
+      first_to: "First to", one_thousand: "one thousand", season_line: "Season one, 90 days, ranked by live links",
+      race_empty: "No chains yet. Start the first one in the PromoVote app.", race_loading: "Loading the race.", race_error: "The race did not load. Try again in a moment.",
+      your_chain: "your chain", to_finish: "to {n}", lane_label: "{rank}. {name}, {n} live links",
+      inv_looking: "Looking up your invite", inv_season: "Chain race, season one", inv_open: "Open in the app", inv_get: "Get PromoVote",
+      inv_install: "Install the app, then open this link again on your phone to take the seat.",
+      inv_legal: "18 and over. Free, no purchase needed. Official rules:",
+      inv_incomplete_t: "This invite link is not complete", inv_incomplete_p: "Ask your friend to send the link again.",
+      inv_notfound_t: "Invite not found", inv_notfound_p: "It may be mistyped, or the race has not started yet.",
+      inv_gone_t: "This seat in {chain} is gone", inv_gone_p: "The invite was used, taken back or ran out after 48 hours. Ask your friend for a new one.",
+      inv_saved: "{name} saved you a seat", inv_text: "{n} live links so far. Which chain reaches one million first? The seat is yours for {h} more hours.",
+      inv_error_t: "Could not load the invite", inv_error_p: "Check your connection and try again.",
+    },
+    es: {
+      tab_chain: "Cadena", tab_seats: "Lugares", tab_branch: "Rama", tab_race: "Carrera", tab_climb: "Subida",
+      guest_t: "La carrera de cadenas empezó", guest_p: "Crea una cadena en la app PromoVote o únete a una con el enlace de invitación de un amigo. Invita hasta 5 amigos; la primera cadena que llegue a 1.000 eslabones activos gana la temporada uno.",
+      none_t: "Aún no tienes cadena", none_p: "Crea una cadena en la app o pídele a un amigo un enlace de invitación.",
+      loading_t: "Contando eslabones", loading_p: "Tu cadena está en camino.",
+      error_t: "La cadena no se cargó", error_p: "No se perdió nada. Tus eslabones están seguros en el servidor.", try_again: "Intentar de nuevo",
+      rules: "Reglas de la carrera", app_store: "Descárgala en la App Store", google_play: "Disponible en Google Play",
+      first_to: "La primera a", one_thousand: "mil", season_line: "Temporada uno, 90 días, por eslabones activos",
+      race_empty: "Aún no hay cadenas. Crea la primera en la app PromoVote.", race_loading: "Cargando la carrera.", race_error: "La carrera no se cargó. Inténtalo en un momento.",
+      your_chain: "tu cadena", to_finish: "hasta {n}", lane_label: "{rank}. {name}, {n} eslabones activos",
+      inv_looking: "Buscando tu invitación", inv_season: "Carrera de cadenas, temporada uno", inv_open: "Abrir en la app", inv_get: "Descargar PromoVote",
+      inv_install: "Instala la app y vuelve a abrir este enlace en tu teléfono para ocupar el lugar.",
+      inv_legal: "Mayores de 18. Gratis, sin compra. Reglas oficiales:",
+      inv_incomplete_t: "Este enlace de invitación está incompleto", inv_incomplete_p: "Pídele a tu amigo que te envíe el enlace otra vez.",
+      inv_notfound_t: "No encontramos la invitación", inv_notfound_p: "Puede estar mal escrita, o la carrera aún no empezó.",
+      inv_gone_t: "Este lugar en {chain} ya no está", inv_gone_p: "La invitación se usó, se retiró o venció a las 48 horas. Pídele una nueva a tu amigo.",
+      inv_saved: "{name} te guardó un lugar", inv_text: "{n} eslabones activos hasta ahora. ¿Qué cadena llega primero al millón? El lugar es tuyo por {h} horas más.",
+      inv_error_t: "No se pudo cargar la invitación", inv_error_p: "Revisa tu conexión e inténtalo de nuevo.",
+    },
+    tr: {
+      tab_chain: "Zincir", tab_seats: "Koltuklar", tab_branch: "Dal", tab_race: "Yarış", tab_climb: "Tırmanış",
+      guest_t: "Zincir yarışı başladı", guest_p: "PromoVote uygulamasında bir zincir başlat ya da bir arkadaşının davet bağlantısıyla katıl. En çok 5 arkadaşını davet et; 1.000 canlı halkaya ilk ulaşan zincir birinci sezonu kazanır.",
+      none_t: "Henüz zincirin yok", none_p: "Uygulamada bir zincir başlat ya da bir arkadaşından davet bağlantısı iste.",
+      loading_t: "Halkalar sayılıyor", loading_p: "Zincirin geliyor.",
+      error_t: "Zincir yüklenemedi", error_p: "Hiçbir şey kaybolmadı. Halkaların sunucuda güvende.", try_again: "Tekrar dene",
+      rules: "Yarış kuralları", app_store: "App Store'dan indir", google_play: "Google Play'den indir",
+      first_to: "Bine", one_thousand: "ilk ulaşan", season_line: "Birinci sezon, 90 gün, canlı halkaya göre sıralı",
+      race_empty: "Henüz zincir yok. İlkini PromoVote uygulamasında sen başlat.", race_loading: "Yarış yükleniyor.", race_error: "Yarış yüklenemedi. Biraz sonra tekrar dene.",
+      your_chain: "senin zincirin", to_finish: "{n} hedef", lane_label: "{rank}. {name}, {n} canlı halka",
+      inv_looking: "Davetin aranıyor", inv_season: "Zincir yarışı, birinci sezon", inv_open: "Uygulamada aç", inv_get: "PromoVote'u indir",
+      inv_install: "Uygulamayı kur, sonra koltuğu almak için bu bağlantıyı telefonunda yeniden aç.",
+      inv_legal: "18 yaş ve üstü. Ücretsiz, satın alma gerekmez. Resmi kurallar:",
+      inv_incomplete_t: "Bu davet bağlantısı eksik", inv_incomplete_p: "Arkadaşından bağlantıyı yeniden göndermesini iste.",
+      inv_notfound_t: "Davet bulunamadı", inv_notfound_p: "Yanlış yazılmış olabilir ya da yarış henüz başlamadı.",
+      inv_gone_t: "{chain} zincirindeki bu koltuk artık yok", inv_gone_p: "Davet kullanıldı, geri alındı ya da 48 saat dolup bitti. Arkadaşından yenisini iste.",
+      inv_saved: "{name} sana bir koltuk ayırdı", inv_text: "Şimdiye kadar {n} canlı halka. Bir milyona ilk hangi zincir ulaşacak? Koltuk {h} saat daha senin.",
+      inv_error_t: "Davet yüklenemedi", inv_error_p: "Bağlantını kontrol et ve tekrar dene.",
+    },
+    pt: {
+      tab_chain: "Corrente", tab_seats: "Vagas", tab_branch: "Ramo", tab_race: "Corrida", tab_climb: "Subida",
+      guest_t: "A corrida de correntes começou", guest_p: "Comece uma corrente no app PromoVote ou entre em uma com o link de convite de um amigo. Convide até 5 amigos; a primeira corrente a chegar a 1.000 elos ativos vence a primeira temporada.",
+      none_t: "Você ainda não tem corrente", none_p: "Comece uma corrente no app ou peça a um amigo um link de convite.",
+      loading_t: "Contando elos", loading_p: "Sua corrente está a caminho.",
+      error_t: "A corrente não carregou", error_p: "Nada foi perdido. Seus elos estão seguros no servidor.", try_again: "Tentar de novo",
+      rules: "Regras da corrida", app_store: "Baixar na App Store", google_play: "Disponível no Google Play",
+      first_to: "A primeira a", one_thousand: "mil", season_line: "Primeira temporada, 90 dias, por elos ativos",
+      race_empty: "Ainda não há correntes. Comece a primeira no app PromoVote.", race_loading: "Carregando a corrida.", race_error: "A corrida não carregou. Tente de novo em instantes.",
+      your_chain: "sua corrente", to_finish: "até {n}", lane_label: "{rank}. {name}, {n} elos ativos",
+      inv_looking: "Procurando seu convite", inv_season: "Corrida de correntes, primeira temporada", inv_open: "Abrir no app", inv_get: "Baixar o PromoVote",
+      inv_install: "Instale o app e abra este link de novo no celular para pegar a vaga.",
+      inv_legal: "Maiores de 18. Grátis, sem compra. Regras oficiais:",
+      inv_incomplete_t: "Este link de convite está incompleto", inv_incomplete_p: "Peça ao seu amigo para enviar o link de novo.",
+      inv_notfound_t: "Convite não encontrado", inv_notfound_p: "Pode ter sido digitado errado, ou a corrida ainda não começou.",
+      inv_gone_t: "Esta vaga em {chain} acabou", inv_gone_p: "O convite foi usado, cancelado ou venceu após 48 horas. Peça um novo ao seu amigo.",
+      inv_saved: "{name} guardou uma vaga para você", inv_text: "{n} elos ativos até agora. Qual corrente chega primeiro a um milhão? A vaga é sua por mais {h} horas.",
+      inv_error_t: "Não foi possível carregar o convite", inv_error_p: "Verifique sua conexão e tente de novo.",
+    },
+    de: {
+      tab_chain: "Kette", tab_seats: "Plätze", tab_branch: "Zweig", tab_race: "Rennen", tab_climb: "Aufstieg",
+      guest_t: "Das Kettenrennen läuft", guest_p: "Starte eine Kette in der PromoVote-App oder tritt einer bei, mit dem Einladungslink eines Freundes. Lade bis zu 5 Freunde ein; die erste Kette mit 1.000 aktiven Gliedern gewinnt Saison eins.",
+      none_t: "Noch keine Kette", none_p: "Starte eine Kette in der App oder frag einen Freund nach einem Einladungslink.",
+      loading_t: "Glieder werden gezählt", loading_p: "Deine Kette ist unterwegs.",
+      error_t: "Die Kette wurde nicht geladen", error_p: "Nichts ist verloren. Deine Glieder sind sicher auf dem Server.", try_again: "Nochmal versuchen",
+      rules: "Regeln des Rennens", app_store: "Im App Store laden", google_play: "Bei Google Play laden",
+      first_to: "Als Erste bei", one_thousand: "tausend", season_line: "Saison eins, 90 Tage, nach aktiven Gliedern",
+      race_empty: "Noch keine Ketten. Starte die erste in der PromoVote-App.", race_loading: "Das Rennen wird geladen.", race_error: "Das Rennen wurde nicht geladen. Versuch es gleich nochmal.",
+      your_chain: "deine Kette", to_finish: "bis {n}", lane_label: "{rank}. {name}, {n} aktive Glieder",
+      inv_looking: "Deine Einladung wird gesucht", inv_season: "Kettenrennen, Saison eins", inv_open: "In der App öffnen", inv_get: "PromoVote laden",
+      inv_install: "Installier die App und öffne diesen Link dann nochmal auf deinem Handy, um den Platz zu nehmen.",
+      inv_legal: "Ab 18. Kostenlos, kein Kauf nötig. Offizielle Regeln:",
+      inv_incomplete_t: "Dieser Einladungslink ist unvollständig", inv_incomplete_p: "Bitte deinen Freund, den Link nochmal zu schicken.",
+      inv_notfound_t: "Einladung nicht gefunden", inv_notfound_p: "Vielleicht ist sie falsch geschrieben, oder das Rennen hat noch nicht begonnen.",
+      inv_gone_t: "Dieser Platz in {chain} ist weg", inv_gone_p: "Die Einladung wurde genutzt, zurückgenommen oder ist nach 48 Stunden abgelaufen. Frag deinen Freund nach einer neuen.",
+      inv_saved: "{name} hat dir einen Platz freigehalten", inv_text: "Bisher {n} aktive Glieder. Welche Kette erreicht zuerst eine Million? Der Platz gehört noch {h} Stunden dir.",
+      inv_error_t: "Die Einladung wurde nicht geladen", inv_error_p: "Prüf deine Verbindung und versuch es nochmal.",
+    },
+    fr: {
+      tab_chain: "Chaîne", tab_seats: "Places", tab_branch: "Branche", tab_race: "Course", tab_climb: "Montée",
+      guest_t: "La course des chaînes est lancée", guest_p: "Lance une chaîne dans l'app PromoVote ou rejoins-en une avec le lien d'invitation d'un ami. Invite jusqu'à 5 amis ; la première chaîne à 1 000 maillons actifs gagne la saison un.",
+      none_t: "Pas encore de chaîne", none_p: "Lance une chaîne dans l'app ou demande un lien d'invitation à un ami.",
+      loading_t: "On compte les maillons", loading_p: "Ta chaîne arrive.",
+      error_t: "La chaîne n'a pas chargé", error_p: "Rien n'est perdu. Tes maillons sont en sécurité sur le serveur.", try_again: "Réessayer",
+      rules: "Règles de la course", app_store: "Télécharger sur l'App Store", google_play: "Disponible sur Google Play",
+      first_to: "La première à", one_thousand: "mille", season_line: "Saison un, 90 jours, classée par maillons actifs",
+      race_empty: "Pas encore de chaînes. Lance la première dans l'app PromoVote.", race_loading: "Chargement de la course.", race_error: "La course n'a pas chargé. Réessaie dans un instant.",
+      your_chain: "ta chaîne", to_finish: "jusqu'à {n}", lane_label: "{rank}. {name}, {n} maillons actifs",
+      inv_looking: "On cherche ton invitation", inv_season: "Course des chaînes, saison un", inv_open: "Ouvrir dans l'app", inv_get: "Télécharger PromoVote",
+      inv_install: "Installe l'app, puis rouvre ce lien sur ton téléphone pour prendre la place.",
+      inv_legal: "18 ans et plus. Gratuit, sans achat. Règlement officiel :",
+      inv_incomplete_t: "Ce lien d'invitation est incomplet", inv_incomplete_p: "Demande à ton ami de renvoyer le lien.",
+      inv_notfound_t: "Invitation introuvable", inv_notfound_p: "Elle est peut-être mal saisie, ou la course n'a pas encore commencé.",
+      inv_gone_t: "Cette place dans {chain} n'est plus libre", inv_gone_p: "L'invitation a été utilisée, reprise ou a expiré après 48 heures. Demande-en une nouvelle à ton ami.",
+      inv_saved: "{name} t'a gardé une place", inv_text: "{n} maillons actifs pour l'instant. Quelle chaîne atteindra le million en premier ? La place est à toi encore {h} heures.",
+      inv_error_t: "Impossible de charger l'invitation", inv_error_p: "Vérifie ta connexion et réessaie.",
+    },
+  };
+  const base = (x) => String(x || "").toLowerCase().split(/[-_]/)[0];
+  const pick = () => {
+    const q = base(new URLSearchParams(location.search).get("lang"));
+    if (L.includes(q)) return q;
+    for (const l of navigator.languages || [navigator.language]) { const b = base(l); if (L.includes(b)) return b; }
+    return "en";
+  };
+  const lang = pick();
+  const NUM = { en: "en-US", es: "es-ES", tr: "tr-TR", pt: "pt-BR", de: "de-DE", fr: "fr-FR" }[lang];
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  window.PV_RACE = {
+    lang,
+    num: (n) => Number(n || 0).toLocaleString(NUM),
+    t: (key, vars) => String((T[lang] && T[lang][key]) || T.en[key] || key).replace(/\{(\w+)\}/g, (_, k) => (vars && k in vars ? String(vars[k]) : "")),
+    rulesHref: "/zincir-kurallar?lang=" + lang,
+  };
+})();
