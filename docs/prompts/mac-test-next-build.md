@@ -42,6 +42,12 @@ Report each step as OK or what happened.
 Videos play and swipe smoothly, sound on/off, Duel tab picks work, a promo watched to the end does not restart oddly,
 creator page opens from a reel. On Android a store button shows on reels; on iPhone it does not (only on the creator page).
 
+**Permanent item on every Mac test from 2026-12-13 (CEO and founder): profil fotoğrafı yükle, plus the other uploads.**
+On iOS and Android with local accounts: profile photo (JPEG, iPhone HEIC, a 10 MB+ photo), banner, promo video and its
+poster. Each must show on the own profile, from a second account and after closing and opening the app. Then
+`grep upload_rejected` in the local API log must give no line (copy any line into the report).
+Full steps: `docs/prompts/mac-test-foto.md`.
+
 ## 4. Report
 Write `docs/review/2026-11-17-mac-test/REPORT.md` (short, Turkish): setup result, then sections 1 to 3 with OK or the
 problem, the i18n key or screen for each text problem and a shorter text suggestion. Put screenshots in the same folder

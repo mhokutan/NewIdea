@@ -8,6 +8,7 @@ import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
 import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
+import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
 import { createAuth } from "./auth.js";
 import { markTestUser, isTestRequest, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
 
@@ -676,28 +677,24 @@ app.put("/v1/me/links", async (c) => {
 // ------------------------------------------------------------------ media (avatar, banner) on R2
 // The app resizes before upload (avatar 512 px, banner 1500 x 500). Served from api.promovote.com/media/...
 // Moderation: shown right away; reports and the admin queue can remove it (image classifier comes with uploads).
-const MEDIA_LIMITS = { avatar: 2 * 1024 * 1024, banner: 4 * 1024 * 1024 };
-const MEDIA_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 app.post("/v1/me/media", async (c) => {
   const [v, err] = await requireProfile(c);
   if (err) return err;
   if (!c.env.MEDIA) return fail(c, 503, "media_unavailable", "Photo upload is not available yet.");
   const kind = c.req.query("kind");
-  if (!MEDIA_LIMITS[kind]) return fail(c, 400, "bad_kind", "Choose avatar or banner.");
-  const type = (c.req.header("Content-Type") || "").split(";")[0].trim();
-  if (!MEDIA_TYPES[type]) return fail(c, 400, "bad_type", "Use a JPEG, PNG or WebP image.");
-  const declared = +(c.req.header("Content-Length") || 0);
-  if (!declared || declared > MEDIA_LIMITS[kind]) return fail(c, 413, "too_large", "That image is too large.");
-  const body = await c.req.arrayBuffer();
-  if (!body.byteLength || body.byteLength > MEDIA_LIMITS[kind]) return fail(c, 413, "too_large", "That image is too large.");
-  // Trust the file bytes, not the header: JPEG FF D8 FF, PNG 89 50 4E 47, WebP "RIFF....WEBP".
-  const h = new Uint8Array(body.slice(0, 12));
-  const isJpeg = h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff;
-  const isPng = h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47;
-  const isWebp = String.fromCharCode(...h.slice(0, 4)) === "RIFF" && String.fromCharCode(...h.slice(8, 12)) === "WEBP";
-  if (!((type === "image/jpeg" && isJpeg) || (type === "image/png" && isPng) || (type === "image/webp" && isWebp))) return fail(c, 400, "bad_type", "Use a JPEG, PNG or WebP image.");
+  const header = c.req.header("Content-Type") || "";
+  const declared = +(c.req.header("Content-Length") || 0) || 0;
+  // A declared size over the limit is refused before reading; otherwise the real size counts (chunked bodies have no length).
+  const pre = checkBeforeRead({ kind, declared });
+  const body = pre.ok ? await c.req.arrayBuffer() : null;
+  const res = pre.ok ? checkImageUpload({ kind, declared, body }) : pre;
+  if (!res.ok) {
+    logRejectedUpload("me/media", { kind, header, declared, body, reason: res.reason });
+    return fail(c, res.status, res.code, res.message);
+  }
+  const type = res.type;
   const id = uuid();
-  const key = `profiles/${v.profile.id}/${kind}-${id}.${MEDIA_TYPES[type]}`;
+  const key = `profiles/${v.profile.id}/${kind}-${id}.${MEDIA_EXT[type]}`;
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" } });
   const url = `${c.env.API_URL || "https://api.promovote.com"}/media/${key}`;
   const db = c.env.DB;
@@ -1573,7 +1570,7 @@ async function trackEvent(c, table) {
 // Funnel steps (see docs/review: activation and D1/D7 come from these). Unknown names are ignored.
 // D7 example: select count(distinct a.viewer_key) from app_events a join app_events b on b.viewer_key = a.viewer_key
 //   and b.name = 'app_open' and b.day = date(a.day, '+7 day') where a.name = 'app_open' and a.day = ?;
-const APP_EVENTS = new Set(["app_open", "drop_view", "first_call", "call", "drop_complete", "sign_in_view", "sign_in_done", "onboarding_done", "reminder_on", "reveal_view", "share", "gift_claim", "guest_first_call", "guest_call", "guest_sync", "install_from_he", "install_from_other", "install_organic", "chain_open", "chain_invite_share", "chain_tree_view", "chain_intro_view", "chain_intro_go", "chain_strip_view", "chain_strip_go", "race_news_on", "race_news_off"]);
+const APP_EVENTS = new Set(["app_open", "drop_view", "first_call", "call", "drop_complete", "sign_in_view", "sign_in_done", "onboarding_done", "reminder_on", "reveal_view", "share", "gift_claim", "guest_first_call", "guest_call", "guest_sync", "install_from_he", "install_from_other", "install_organic", "chain_open", "chain_invite_share", "chain_tree_view", "chain_intro_view", "chain_intro_go", "chain_strip_view", "chain_strip_go", "race_news_on", "race_news_off", "poster_make_failed", "poster_upload_failed"]);
 app.post("/v1/events/app", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   if (!APP_EVENTS.has(b.name)) return c.json({ ok: true, counted: false });

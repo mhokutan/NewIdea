@@ -79,11 +79,22 @@ function iso(ms) { return new Date(ms).toISOString(); }
 const on = (c) => c.env.CHAINS_ON === "1";
 // The race as this viewer sees it: on for everyone with CHAINS_ON, and for the review account (REVIEW_EMAIL) even
 // while it is off (Apple 2.3.1, the reviewer sees what the notes describe).
+// Owner preview (CEO and founder 2026-12-13): Worker secret CHAINS_PREVIEW_USER_IDS, comma separated user ids (never
+// emails), opens the race for those accounts only while CHAINS_ON is off. Their chains are is_test like the reviewer's,
+// so nothing of the preview reaches the public leaderboard.
+export function previewIds(env) {
+  return String(env.CHAINS_PREVIEW_USER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+}
+export function isPreviewViewer(env, v) {
+  if (!v?.user) return false;
+  if (env.REVIEW_EMAIL && v.user.email === env.REVIEW_EMAIL) return true;
+  return !!v.user.id && previewIds(env).includes(v.user.id);
+}
 async function raceOpenFor(c, viewer) {
   if (on(c)) return true;
-  if (!c.env.REVIEW_EMAIL) return false;
+  if (!c.env.REVIEW_EMAIL && !previewIds(c.env).length) return false;
   const v = await viewer(c).catch(() => null);
-  return v?.user?.email === c.env.REVIEW_EMAIL;
+  return isPreviewViewer(c.env, v);
 }
 // Invite codes: 10 characters from an alphabet without look alike letters.
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -178,7 +189,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     }
     try {
       await db.batch([
-        db.prepare("insert into chains (id, name, owner_profile_id, flag_profile_id, is_test) values (?, ?, ?, ?, ?)").bind(id, b.name.trim(), v.profile.id, flag?.id || null, c.env.REVIEW_EMAIL && v.user?.email === c.env.REVIEW_EMAIL ? 1 : 0),
+        db.prepare("insert into chains (id, name, owner_profile_id, flag_profile_id, is_test) values (?, ?, ?, ?, ?)").bind(id, b.name.trim(), v.profile.id, flag?.id || null, (c.env.REVIEW_EMAIL && v.user?.email === c.env.REVIEW_EMAIL) || (!on(c) && isPreviewViewer(c.env, v)) ? 1 : 0),
         db.prepare("insert into chain_members (profile_id, chain_id, depth, status, member_no, device_hash) values (?, ?, 0, 'pending', null, ?)").bind(v.profile.id, id, await deviceHash(c.env, b.deviceId)),
       ]);
     } catch {

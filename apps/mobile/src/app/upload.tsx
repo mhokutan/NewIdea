@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api, ApiError, fileSize, type Link, type UploadQuota } from '@/lib/api';
+import { api, ApiError, fileSize, type Link, type UploadQuota, uploadErrorKey } from '@/lib/api';
 import { openExternal } from '@/lib/links';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { lang as appLang, t } from '@/lib/i18n';
@@ -29,6 +29,18 @@ const fmt = (s: string, vars: Record<string, string | number>) => Object.entries
 
 type Picked = { uri: string; durationMs: number; width?: number; height?: number };
 
+/** Resolves when the player can play, rejects with player_not_ready after ms (or on a load error). */
+function waitReady(p: ReturnType<typeof createVideoPlayer>, ms: number): Promise<void> {
+  if (p.status === 'readyToPlay') return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const done = (ok: boolean) => { clearTimeout(timer); sub.remove(); if (ok) resolve(); else reject(new Error('player_not_ready')); };
+    const sub = p.addListener('statusChange', ({ status }) => { if (status === 'readyToPlay') done(true); else if (status === 'error') done(false); });
+    const timer = setTimeout(() => done(false), ms);
+    // The status may have changed between the first check and the listener.
+    if (p.status === 'readyToPlay') done(true);
+  });
+}
+
 export default function UploadScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ fix?: string }>();
@@ -43,6 +55,7 @@ export default function UploadScreen() {
   const [links, setLinks] = useState<Link[]>([]);
   const [quota, setQuota] = useState<UploadQuota | null>(null);
   const [busy, setBusy] = useState(false);
+  const [posterMissing, setPosterMissing] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
   // Draft made by an earlier try that failed during the video upload; reused so retries do not pile up drafts.
@@ -80,16 +93,22 @@ export default function UploadScreen() {
     setVideo({ uri: a.uri, durationMs: ms, width: a.width, height: a.height });
   };
 
-  // A poster from the first second keeps the feed from showing a black frame while the video loads. Optional.
-  const makePoster = async (uri: string) => {
+  // A poster from the first second keeps the feed from showing a black frame while the video loads.
+  // iOS loads a new player's source in the background: generateThumbnailsAsync returns [] until the player has an item
+  // (expo-video VideoModule.swift, "guard let asset = player.ref.currentItem?.asset else { return [] }"), which left
+  // iOS promos without a poster (Mac test 2026-12-13, Y5). So wait for readyToPlay first, at most 10 s.
+  const makePoster = async (uri: string): Promise<{ uri: string | null; why: string }> => {
     const p = createVideoPlayer(uri);
     try {
+      await waitReady(p, 10000);
       const [thumb] = await p.generateThumbnailsAsync([1]);
-      if (!thumb) return null;
+      if (!thumb) return { uri: null, why: 'no_frame' };
       const img = await ImageManipulator.manipulate(thumb).resize({ width: 720 }).renderAsync();
       const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.75 });
-      return out.uri;
-    } catch { return null; } finally { p.release(); }
+      return { uri: out.uri, why: '' };
+    } catch (e) {
+      return { uri: null, why: e instanceof Error && e.message === 'player_not_ready' ? 'not_ready' : 'error' };
+    } finally { p.release(); }
   };
 
   const noQuota = !fixId && quota !== null && quota.left <= 0;
@@ -103,12 +122,18 @@ export default function UploadScreen() {
       if (id) await api.updatePromo(id, { title: title.trim(), description: desc.trim() || null, aiGenerated: ai });
       if (!id) { id = (await api.createPromo({ title: title.trim(), description: desc.trim() || undefined, lang: vlang, ctaKind: ctaPick, aiGenerated: ai, rightsConfirmed: true })).id; setDraftId(id); }
       await api.uploadPromoVideo(id, video.uri, video.durationMs, video.width, video.height);
+      // The poster is optional: a failure never blocks the promo, but it is counted (no content, only the step name)
+      // and the creator is told after sending, so a gray box is never silent.
       const poster = await makePoster(video.uri);
-      if (poster) await api.uploadPromoPoster(id, poster).catch(() => {});
+      let posterOk = false;
+      if (poster.uri) posterOk = await api.uploadPromoPoster(id, poster.uri).then(() => true, () => false);
+      if (!posterOk) { api.event(poster.uri ? 'poster_upload_failed' : 'poster_make_failed'); setPosterMissing(true); }
       await api.submitPromo(id);
       setDone(true);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('up_failed'));
+      const key = uploadErrorKey(e, 'video');
+      // Known upload problems get a translated text; other server answers (quota, review rules) keep their own message.
+      setErr(key !== 'up_failed' || !(e instanceof ApiError) || e.status === 0 ? t(key) : e.message);
     } finally { setBusy(false); }
   };
 
@@ -118,6 +143,7 @@ export default function UploadScreen() {
       <View style={[styles.root, { padding: 24, paddingTop: top + 40, gap: 16, alignItems: 'center' }]}>
         <Text style={[styles.title, { fontSize: 24, textAlign: 'center' }]} accessibilityRole="header">{t('up_done_t')}</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>{t('up_done_p')}</Text>
+        {posterMissing ? <Text style={[styles.text, { textAlign: 'center' }]}>{t('up_poster_missing')}</Text> : null}
         <View style={{ alignSelf: 'stretch' }}><Button label={t('up_back')} onPress={() => router.back()} /></View>
       </View>
     );

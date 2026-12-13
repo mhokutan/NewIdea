@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, uploadErrorKey } from '@/lib/api';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
@@ -36,6 +36,8 @@ export default function EditProfile() {
   const [interests, setInterests] = useState<string[]>([]);
   const [busy, setBusy] = useState<'' | 'avatar' | 'banner' | 'save'>('');
   const [err, setErr] = useState('');
+  // Photo errors show at the top, next to the photos, not under the form (Mac test 2026-12-13: Android text was out of view).
+  const [photoErr, setPhotoErr] = useState('');
   const [ok, setOk] = useState(false);
 
   useEffect(() => {
@@ -54,14 +56,14 @@ export default function EditProfile() {
   const pick = async (kind: 'avatar' | 'banner') => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
     if (r.canceled || !r.assets[0]) return;
-    setBusy(kind); setErr('');
+    setBusy(kind); setPhotoErr('');
     try {
       const size = kind === 'avatar' ? { width: 512, height: 512 } : { width: 1500, height: 500 };
       const out = await manipulateAsync(r.assets[0].uri, [{ resize: size }], { compress: 0.82, format: SaveFormat.JPEG });
       const up = await api.uploadMedia(kind, out.uri);
       if (kind === 'avatar') setAvatar(up.url); else setBanner(up.url);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('photo_failed'));
+      setPhotoErr(t(uploadErrorKey(e, 'photo')));
     } finally { setBusy(''); }
   };
 
@@ -91,6 +93,7 @@ export default function EditProfile() {
           <Text style={styles.title}>{t('edit_profile')}</Text>
           <View style={{ width: 60 }} />
         </View>
+        {photoErr ? <Text style={{ color: C.danger, fontSize: 15 }} accessibilityRole="alert" accessibilityLiveRegion="assertive">{photoErr}</Text> : null}
 
         {isCreator ? (
           <Pressable onPress={() => pick('banner')} style={styles.bannerBox} accessibilityRole="button" accessibilityLabel={`${t('photo_banner')}: ${t('change_photo')}`}>
