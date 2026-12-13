@@ -6,6 +6,7 @@
 import * as SecureStore from 'expo-secure-store';
 
 import { api, ApiError, type Call } from './api';
+import { call as readCall } from './api-parse';
 import { retryLater, sendAll, singleFlight } from './guest-sync';
 import { setCall } from './viewer-state';
 
@@ -67,7 +68,8 @@ export const syncGuestCalls = singleFlight(async () => {
       setCall(g.promoId, r.call);
       return 'saved';
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'already_voted' && e.body?.call) setCall(g.promoId, e.body.call);
+      const was = e instanceof ApiError && e.code === 'already_voted' ? readCall((e.body as { call?: unknown } | undefined)?.call) : null;
+      if (was) setCall(g.promoId, was);
       return retryLater(e instanceof ApiError ? e.status : null) ? 'retry' : 'settled';
     }
   });

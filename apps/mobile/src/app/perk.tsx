@@ -2,13 +2,14 @@
 // One active gift per creator; starting a new one ends the old one. Gifts can never ask for votes or follows.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 
 const KINDS = [['code', 'k_code'], ['discount', 'k_discount'], ['beta_invite', 'k_beta']] as const;
 const DAYS = [7, 14, 30, 60];
@@ -36,8 +37,7 @@ export default function PerkScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: Platform.OS === 'ios' ? 20 : insets.top + 16, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <KeyboardSafeScroll sheet style={styles.root} contentContainerStyle={{ padding: 16, paddingTop: Platform.OS === 'ios' ? 20 : insets.top + 16, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={styles.top}>
           <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.cancel}>{t('cancel')}</Text></Pressable>
           <Text style={styles.title} accessibilityRole="header">{t('perk_t')}</Text>
@@ -53,8 +53,7 @@ export default function PerkScreen() {
         {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
         <Button label={t('perk_create')} onPress={submit} disabled={!ready || busy} />
         <Text style={styles.small}>{t('gift_rule')}</Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafeScroll>
   );
 }
 

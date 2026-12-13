@@ -1,4 +1,7 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
+import { handleFeedbackAdmin } from "./feedback-admin.js";
+import { CHAIN_BANNER } from "./chain-banner.js";
+import { realUsersPage, realUsersBlock } from "./real-users.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
 // Creator perks are only revealed after a verified waitlist signup (never in page source).
@@ -230,12 +233,12 @@ const ROLE_LABELS = { creator: "Creator / Streamer", developer: "Game developer"
 // Store pages fill in when the Hauling Empire stats endpoint is connected (secret stays on this Worker).
 // Admin navigation: one row of product groups, then the pages of the chosen group (founder: flat tabs were confusing).
 const ADMIN_GROUPS = [
-  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"]]],
-  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"]]],
-  ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]]],
-  ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"]]],
-  ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"]]],
-  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"]]],
+  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"], ["/admin/geri-bildirim", "Geri bildirim"], ["/admin/gercek-kullanicilar", "Gerçek kullanıcılar"]]],
+  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"], ["/admin/geri-bildirim?p=promovote", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=promovote", "Gerçek kullanıcılar"]]],
+  ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"], ["/admin/gercek-kullanicilar?p=haulingempire", "Gerçek kullanıcılar"]]],
+  ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"], ["/admin/gercek-kullanicilar?p=poleris", "Gerçek kullanıcılar"]]],
+  ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"], ["/admin/gercek-kullanicilar?p=lovelet", "Gerçek kullanıcılar"]]],
+  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"], ["/admin/geri-bildirim?p=dropolis", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=dropolis", "Gerçek kullanıcılar"]]],
 ];
 
 // Dropolis (founder request 2026-11-02): read only from its own D1 (binding DROPOLIS_DB); online count from the
@@ -1037,6 +1040,10 @@ function heOpsPage(path, ops, range, name = "Hauling Empire", kind = "oyun") {
   return out.join("\n");
 }
 
+// Store pages open with the real users card (src/real-users.js); the store report below it is labeled as installs.
+const STORE_DETAIL_HEAD = `<h2 style="font-size:20px;margin:28px 0 6px">Mağaza raporu ayrıntısı</h2><p class="countries" style="margin-bottom:14px">Bu bölümdeki sayılar mağaza raporlarından gelir: kişi değil kurulumdur, test kurulumları da girebilir. Gerçek insan sayısı yukarıdaki "Gerçek kullanıcı" bölümündedir.</p>`;
+const withRealUsers = (page, realTop) => (realTop ? page.replace(/(<div class="top"><h1>[^<]*<\/h1><\/div>)/, (m) => m + realTop + STORE_DETAIL_HEAD) : page);
+
 // Store pages for products without their own feed (PromoVote, Poleris): rows written by the API Worker's daily
 // collector into promovote-db metrics_daily (Apple sales reports, Google Play report files).
 async function storeMetricsPage(env, path, prod, name, apple, range, feed = null) {
@@ -1056,8 +1063,8 @@ async function storeMetricsPage(env, path, prod, name, apple, range, feed = null
   const latest = (m) => { for (const d of dates) if (typeof byDate[d][m] === "number") return byDate[d][m]; return null; };
   const main = apple ? "downloads" : "installs";
   const tiles = apple
-    ? [ctile(`${range} günde indirme`, sum("downloads")), ctile("Yeniden indirme", sum("redownloads")), ctile("Güncelleme", sum("updates")), ctile("Uygulama içi satın alma (adet)", sum("iap_units"))]
-    : [ctile(`${range} günde yükleme`, sum("installs")), ctile("Kaldırma", sum("uninstalls")), ctile("Aktif cihaz", latest("active_devices")), ctile("Puan", latest("rating_avg") === null ? null : latest("rating_avg").toFixed(1)), ctile("Çökme", sum("crashes")), ctile("ANR", sum("anrs"))];
+    ? [ctile(`${range} günde mağaza indirmesi`, sum("downloads")), ctile("Yeniden indirme", sum("redownloads")), ctile("Güncelleme", sum("updates")), ctile("Uygulama içi satın alma (adet)", sum("iap_units"))]
+    : [ctile(`${range} günde mağaza yüklemesi`, sum("installs")), ctile("Kaldırma", sum("uninstalls")), ctile("Aktif cihaz", latest("active_devices")), ctile("Puan", latest("rating_avg") === null ? null : latest("rating_avg").toFixed(1)), ctile("Çökme", sum("crashes")), ctile("ANR", sum("anrs"))];
   if (feed && feed.ok) {
     const plat = apple ? "ios" : "android";
     const fr = (Array.isArray(feed.data.rows) ? feed.data.rows : []).filter((r) => r && r.platform === plat).sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, range);
@@ -1525,6 +1532,29 @@ async function statusPage(env) {
 <div class="st-grid">${cards.join("")}</div>`;
 }
 
+// Chain race (founder decisions 2026-12-08): totals, top chains, open cheat flags and the 14 day funnel from
+// GET /v1/admin/chains on the API (read only). Works before the race opens; before the migration it says so.
+const FUNNEL = [["chain_start", "Zincir kuruldu"], ["chain_invite", "Davet linki yapıldı"], ["chain_invite_share", "Davet paylaşıldı"], ["chain_invite_open", "Davet linki açıldı"], ["chain_join", "Davetle katıldı"], ["chain_request", "Katılma isteği"], ["chain_open", "Zincir ekranı açıldı"], ["chain_tree_view", "Dal ekranı açıldı"]];
+const FLAG_TR = { fast_branch: "5 koltuk 10 dakikada doldu", same_device: "Aynı telefon zincirde ikinci kez", herd_calls: "Toplu tahmin (aynı saat, aynı tanıtım)" };
+async function chainsPage(env, url) {
+  const r = await reviewApi(env, "GET", "/v1/admin/chains");
+  const flash = url?.searchParams.get("ok") === "rename" ? '<div class="st-note" style="margin-bottom:16px">Zincirin adı sıfırlandı.</div>' : url?.searchParams.get("err") ? `<div class="warnbar">İşlem yapılamadı (${esc(url.searchParams.get("err"))}).</div>` : "";
+  const head = '<div class="top"><h1>Zincir yarışı</h1></div><p class="countries" style="margin-top:-12px">Yarış kapalıyken de görünür. Bayraklı kişi sayımdan düşer, kimse silinmez. Bildirilen kötü bir zincir adını "Adı sıfırla" ile değiştir; bildirimler moderasyon kuyruğunda [chain] etiketiyle durur.</p>' + flash;
+  if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (ADMIN_API_TOKEN) yok." : "Veri şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
+  const d = r.data;
+  if (!d.ready) return head + `<p class="empty">Veritabanı tabloları henüz yok (göç dosyası canlıya uygulanmadı). Yarış anahtarı: ${d.on ? "açık" : "kapalı"}.</p>`;
+  const T = d.totals || {}, n = (x) => Number(x || 0).toLocaleString("tr-TR");
+  const totals = `<section class="st-card"><div class="st-head"><h2>Toplam</h2><span class="chip ${d.on ? "chip-g" : "chip-y"}">${d.on ? "Yarış açık" : "Yarış kapalı"}</span></div>
+    <div class="st-row"><span>Zincir</span><b class="st-v">${n(T.chains)}</b></div><div class="st-row"><span>Katılan</span><b class="st-v">${n(T.members)}</b></div>
+    <div class="st-row"><span>Sayılan</span><b class="st-v">${n(T.counted)}</b></div><div class="st-row"><span>Canlı</span><b class="st-v">${n(T.live)}</b></div>
+    <div class="st-row"><span>İncelemede</span><b class="st-v">${n(T.review)}</b></div></section>`;
+  const top = `<section class="st-card"><div class="st-head"><h2>İlk 20 zincir</h2></div>${(d.top || []).length ? (d.top || []).map((c, i) => `<div class="st-row"><span>${i + 1}. ${esc(c.name)}</span><b class="st-v">${n(c.live)} canlı <span class="dim">/ ${n(c.members)}${c.review ? `, ${n(c.review)} incelemede` : ""}</span> <form method="post" action="/admin/zincir/${esc(c.id)}/rename" style="display:inline" onsubmit="return confirm('Bu zincirin adı sıfırlansın mı?')"><button class="chip chip-n" type="submit">Adı sıfırla</button></form></b></div>`).join("") : '<p class="empty">Henüz zincir yok.</p>'}</section>`;
+  const flags = `<section class="st-card"><div class="st-head"><h2>Açık bayraklar</h2></div>${(d.flags || []).length ? (d.flags || []).map((f) => { const k = String(f.reason || "").split(":")[0]; return `<div class="st-row"><span>${esc(f.chain)}${f.handle ? ` <span class="dim">@${esc(f.handle)}</span>` : ""}</span><b class="st-v">${esc(FLAG_TR[k] || k)} <span class="dim">${esc(String(f.created_at || "").slice(0, 16).replace("T", " "))}</span></b></div>`; }).join("") : '<p class="empty">Bayrak yok.</p>'}</section>`;
+  const sum = {}; for (const f of d.funnel || []) sum[f.name] = (sum[f.name] || 0) + Number(f.n || 0);
+  const funnel = `<section class="st-card"><div class="st-head"><h2>Son 14 gün</h2></div>${FUNNEL.map(([k, label]) => `<div class="st-row"><span>${label}</span><b class="st-v">${n(sum[k])}</b></div>`).join("")}<p class="dim" style="margin-top:8px">Kişi başına günde bir sayılır.</p></section>`;
+  return head + totals + top + flags + funnel;
+}
+
 // Review queue (founder decision 2026-10-16): creator uploads wait here until the founder approves or rejects them.
 // Reads and writes go to the API Worker with the shared secret ADMIN_API_TOKEN; this Worker never writes promovote-db.
 const API_BASE = "https://api.promovote.com"; // API_BASE_URL (var) overrides it only in local tests
@@ -1594,6 +1624,15 @@ async function handleAdmin(request, env, url) {
   const path = url.pathname.replace(/\/+$/, "") || "/admin";
 
   if (path === "/admin/onay") return adminPage(path, "Onay kuyruğu", await reviewPage(env, url));
+  if (path === "/admin/zincir") return adminPage(path, "Zincir yarışı", await chainsPage(env, url));
+  if (path.startsWith("/admin/zincir/") && path.endsWith("/rename") && request.method === "POST") {
+    // A chain name broke the rules (after a report): reset it to "Chain XXXXXX". Same origin forms only.
+    if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });
+    const id = path.slice("/admin/zincir/".length, -"/rename".length);
+    if (!/^[a-f0-9-]{36}$/.test(id)) return new Response("Not found", { status: 404 });
+    const r = await reviewApi(env, "POST", `/v1/admin/chains/${id}/rename`);
+    return Response.redirect(`https://promovote.com/admin/zincir?${r.ok ? "ok=rename" : `err=${encodeURIComponent(r.reason)}`}`, 303);
+  }
   if (path.startsWith("/admin/onay/") && request.method === "POST") {
     // Same origin forms only (the panel sits behind Cloudflare Access and Basic auth as well).
     if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });
@@ -1611,7 +1650,19 @@ async function handleAdmin(request, env, url) {
     if (r) return r;
   }
 
+  // Geri bildirim (in-app feedback, 2026-12-09): src/feedback-admin.js, docs/geri-bildirim.md.
+  if (path.startsWith("/admin/geri-bildirim")) {
+    const r = await handleFeedbackAdmin(request, env, url, path, { adminPage, ADMIN_HEADERS, reviewApi });
+    if (r) return r;
+  }
+
   if (path === "/admin") return adminPage(path, "Genel durum", await statusPage(env));
+
+  // Gerçek kullanıcı (founder request 2026-12-11): src/real-users.js, docs/gercek-kullanici.md.
+  if (path === "/admin/gercek-kullanicilar") {
+    const r = await realUsersPage(env, url, { reviewApi });
+    return adminPage(r.path, r.title, r.body);
+  }
 
   if (path === "/admin/bekleme" || path === "/admin/export.csv") {
     const { results: rows } = await env.DB.prepare(
@@ -1806,13 +1857,19 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     const prod = PRODUCTS.some(([k]) => k === url.searchParams.get("p")) ? url.searchParams.get("p") : "haulingempire";
     const range0 = rangeOf(url);
     const products = ""; // the product switch lives in the top navigation now
-    if (prod !== "haulingempire") return adminPage(`${path}?p=${prod}`, store, products + (await storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null)));
-    const [data, opsR] = await Promise.all([heStats(env), heOps(env, 30)]);
+    // Real users first, then the store report (founder 2026-12-11: "insan mı test mi diye şaşırıyorum").
+    // Started first and awaited with the store data, so a slow API never holds the store numbers back.
+    const realP = realUsersBlock(env, prod, { reviewApi });
+    if (prod !== "haulingempire") {
+      const [page, realTop] = await Promise.all([(async () => storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null))(), realP]);
+      return adminPage(`${path}?p=${prod}`, store, products + withRealUsers(page, realTop));
+    }
+    const [data, opsR, realTop] = await Promise.all([heStats(env), heOps(env, 30), realP]);
     if (!data.ok) {
       const msg = data.reason === "no_key"
         ? "Hauling Empire bağlantı anahtarı (HE_STATS_KEY) henüz bu Worker'a girilmedi. Girilince veriler burada görünür."
         : feedWhy(data, "Hauling Empire", "HE_STATS_KEY");
-      return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div><p class="empty">${esc(msg)}</p>`);
+      return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div>${realTop}<p class="empty">${esc(msg)}</p>`);
     }
     const SRC = { ok: "güncel", late: "gecikmeli", missing_key: "anahtar yok", error: "hata", unknown: "henüz bağlanmadı" };
     const srcLine = `Kaynaklar: ${apple ? "Apple" : "Google"} ${esc(SRC[data.sources?.[apple ? "apple" : "google"]] || "bilinmiyor")}, oyun sunucusu ${esc(SRC[data.sources?.game_server] || "bilinmiyor")}. Son güncelleme: ${esc(String(data.generated_at || "").slice(0, 16).replace("T", " "))} UTC.`;
@@ -1841,6 +1898,7 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
       ? rows.slice(0, range).map((r) => `<tr><td>${esc(r.date)}</td><td>${show(r.new_players)}</td><td>${show(r.downloads)}</td><td>${show(r.store_page_views)}</td><td>${show(r.d1, 1)}</td><td>${show(r.d7, 1)}</td><td>${show(r.crash_rate, 2)}</td>${apple ? "" : `<td>${show(r.anr_rate, 2)}</td>`}<td>${show(r.rating_avg)}</td></tr>`).join("")
       : `<tr><td colspan="${apple ? 8 : 9}" class="dim center">Henüz veri yok.</td></tr>`;
     return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div>
+${realTop}${STORE_DETAIL_HEAD}
 <p class="countries">${srcLine} Sadece biten günler görünür (UTC). Yeni oyuncu 5'ten azsa geri gelme oranı gizlenir.</p>
 ${rangePills(path, range, "&p=haulingempire")}
 ${heSalesCard(opsR.ok ? { ...opsR.data, _fx: await fxRates() } : null)}
@@ -1915,6 +1973,24 @@ async function serveRules(request, env, url) {
   return withCounter(out);
 }
 
+// Chain race banner on the home page (1.1.0): a slim link to /zincir, only while CHAINS_ON is "1" (the same switch as
+// the /zincir pages, so it never links to a 404). Injected here instead of build.py so it follows the switch without a
+// new build. English like the site; plain text, no script, styles inline (the CSP allows inline styles only).
+// The text lives in its own module: a string exported from this main module stops the Workers runtime from starting
+// ("Incorrect type for map entry 'CHAIN_BANNER'"), because every named export here is read as an entrypoint.
+const isHome = (url) => url.pathname === "/" || url.pathname === "/index.html";
+export function withChainBanner(res, env, url) {
+  if (!isHome(url)) return res;
+  // The home page changes with the switch, so a browser must never keep an old copy by revalidation (a 304 would
+  // keep a page without the banner, or one that links to a /zincir that is 404 again). No validators, always ask.
+  res.headers.delete("ETag");
+  res.headers.delete("Last-Modified");
+  res.headers.set("Cache-Control", "no-cache");
+  if (env.CHAINS_ON !== "1") return res;
+  if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
+  return new HTMLRewriter().on("body", { element: (el) => el.prepend(CHAIN_BANNER, { html: true }) }).transform(res);
+}
+
 function withCounter(res) {
   if (!(res.headers.get("Content-Type") || "").includes("text/html")) return res;
   return new HTMLRewriter()
@@ -1951,8 +2027,29 @@ export default {
     // iOS universal links: shared promo links (promovote.com/?v=slug) open the app when it is installed.
     // Only links with ?v= go to the app; the plain site and every other page stay on the web.
     if (url.pathname === "/.well-known/apple-app-site-association" || url.pathname === "/apple-app-site-association") {
-      const aasa = { applinks: { details: [{ appIDs: ["6WRT42YG28.com.miapera.promovote"], components: [{ "/": "/", "?": { v: "?*" }, comment: "Shared promo" }] }] } };
+      // Chain race invites (/z/<code>) open the app only once the race is on; the app screen for them ships in the
+      // build after 1.0.3 (z/[code].tsx), so the switch goes on with that build.
+      const comps = [{ "/": "/", "?": { v: "?*" }, comment: "Shared promo" }];
+      if (env.CHAINS_ON === "1") comps.push({ "/": "/z/*", comment: "Chain race invite" });
+      const aasa = { applinks: { details: [{ appIDs: ["6WRT42YG28.com.miapera.promovote"], components: comps }] } };
       return new Response(JSON.stringify(aasa), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+    }
+
+    // Chain race pages stay hidden until the race opens: with the Worker var CHAINS_ON not "1", the race preview
+    // and the invite pages answer 404. The rules page (/zincir-kurallar) is always public: App Review opens it from
+    // the app (founder decisions 2026-12-08; the race starts the first Monday after app 1.1.0 is out).
+    if (env.CHAINS_ON !== "1" && /^\/(zincir(\.html|\.js)?|z(\.html|\.js)?|z\/[^/]*\/?)$/.test(url.pathname)) {
+      return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+    }
+
+    // Chain race invite links: /z/<code> is served from /z.html, which reads the code from the path and asks the API.
+    // Without the race switched on in the API the page says the invite was not found.
+    if (/^\/z\/[A-Z2-9]{8,16}\/?$/.test(url.pathname)) {
+      const res = await env.ASSETS.fetch(new Request(new URL("/z", url), request));
+      const out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+      out.headers.set("Cache-Control", "no-store");
+      return withCounter(out);
     }
 
     // Creator profiles: /@handle is served from /creators/<handle>.html
@@ -2013,9 +2110,15 @@ export default {
       }
     }
 
-    const res = await env.ASSETS.fetch(request);
+    // The home page is asked for in full (no 304 from the assets), because the chain race banner depends on CHAINS_ON.
+    let assetReq = request;
+    if (isHome(url) && (request.headers.has("If-None-Match") || request.headers.has("If-Modified-Since"))) {
+      const h = new Headers(request.headers); h.delete("If-None-Match"); h.delete("If-Modified-Since");
+      assetReq = new Request(request, { headers: h });
+    }
+    const res = await env.ASSETS.fetch(assetReq);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    return withCounter(out);
+    return withCounter(withChainBanner(out, env, url));
   },
 };

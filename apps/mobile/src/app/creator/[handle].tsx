@@ -64,7 +64,7 @@ export default function CreatorScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 48 }}>
       <View style={{ height: 180 + insets.top }}>
-        {p.banner ? <Image source={{ uri: p.banner }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Fade colors={['#1c1c1e', '#0a0a0f']} horizontal style={StyleSheet.absoluteFill} />}
+        {p.banner ? <Image source={{ uri: p.banner }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Fade colors={[C.surface, C.bg]} horizontal style={StyleSheet.absoluteFill} />}
         <Fade colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0)', 'rgba(10,10,10,0.6)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
         <Pressable onPress={() => router.back()} style={[styles.back, { top: insets.top + 8 }]} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Icon name="back" size={20} />

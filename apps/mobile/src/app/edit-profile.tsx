@@ -5,7 +5,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/lib/api';
@@ -15,6 +15,7 @@ import { C, F, themed } from '@/lib/theme';
 import { refreshMe, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
 import { Button, Pill } from '@/ui/Pill';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 
 type LinkRow = { url: string; label: string };
 
@@ -84,8 +85,7 @@ export default function EditProfile() {
 
   if (!loaded) return <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={C.accent} /></View>;
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: Platform.OS === 'ios' ? 20 : insets.top + 16, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <KeyboardSafeScroll sheet style={styles.root} contentContainerStyle={{ padding: 16, paddingTop: Platform.OS === 'ios' ? 20 : insets.top + 16, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={styles.top}>
           <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button"><Text style={styles.cancel}>{t('cancel')}</Text></Pressable>
           <Text style={styles.title}>{t('edit_profile')}</Text>
@@ -155,8 +155,7 @@ export default function EditProfile() {
         {err ? <Text style={{ color: C.danger }} accessibilityLiveRegion="polite">{err}</Text> : null}
         {ok ? <Text style={{ color: C.accent }} accessibilityLiveRegion="polite">{t('saved_ok')}</Text> : null}
         <Button label={busy === 'save' ? '...' : t('save_changes')} onPress={save} disabled={!!busy || !name.trim() || (isCreator && !category)} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafeScroll>
   );
 }
 

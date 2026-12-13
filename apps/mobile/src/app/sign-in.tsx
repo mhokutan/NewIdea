@@ -4,8 +4,8 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth';
@@ -14,6 +14,7 @@ import { appleAvailable, EMAIL_LOGIN, googleAvailable, type Result, signInWithAp
 import { C, F, themed, theme } from '@/lib/theme';
 import { refreshMe } from '@/lib/use-me';
 import { Icon } from '@/ui/Icon';
+import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Button } from '@/ui/Pill';
 
 export default function SignIn() {
@@ -40,10 +41,12 @@ export default function SignIn() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+    // The form scrolls above the keyboard (Mac mini test 5: on iPhone SE and small Android "Send code" was under it).
+    <View style={styles.root}>
       <Pressable onPress={() => (router.canDismiss() ? router.dismiss() : router.navigate('/'))} style={styles.close} accessibilityRole="button" accessibilityLabel={t('not_now')} hitSlop={8}>
         <Text style={styles.closeText}>{t('not_now')}</Text>
       </Pressable>
+      <KeyboardSafeScroll sheet style={styles.fill} contentContainerStyle={styles.scroll}>
       <View style={styles.box}>
         <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessibilityLabel="PromoVote" />
         <Text style={styles.title} accessibilityRole="header">{t('sign_in_t')}</Text>
@@ -84,7 +87,8 @@ export default function SignIn() {
           <Text style={styles.fineLink} accessibilityRole="link" onPress={() => Linking.openURL('https://promovote.com/privacy')}>{t('help_privacy')}</Text>
         </Text>
       </View>
-    </KeyboardAvoidingView>
+      </KeyboardSafeScroll>
+    </View>
   );
 }
 
@@ -94,33 +98,40 @@ function EmailCode({ onDone }: { onDone: (r: Result) => void }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [err, setErr] = useState('');
   const clean = email.trim().toLowerCase();
-  const send = async () => {
+  // One request at a time: Return and the button can both send now, and a second code would void the first.
+  const busy = useRef(false);
+  const once = (fn: () => Promise<void>) => async () => { if (busy.current) return; busy.current = true; try { await fn(); } finally { busy.current = false; } };
+  const send = once(async () => {
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setErr(t('email'));
     const r = await authClient.emailOtp.sendVerificationOtp({ email: clean, type: 'sign-in' });
     if (r.error) return setErr(r.error.code === 'EMAIL_LOGIN_SOON' ? t('email_soon') : r.error.message || t('error'));
     setErr(''); setStep('code');
-  };
-  const verify = async () => {
+  });
+  const verify = once(async () => {
     const r = await authClient.signIn.emailOtp({ email: clean, otp: code.trim() });
     onDone(r.error ? { ok: false, message: r.error.message } : { ok: true });
-  };
+  });
   return (
-    <View style={{ gap: 12, marginTop: 8 }}>
+    <KeyboardGroup style={{ gap: 12, marginTop: 8 }}>
       {step === 'email' ? (
         <TextInput value={email} onChangeText={setEmail} placeholder={t('email')} placeholderTextColor={C.muted} style={styles.input}
-          autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" accessibilityLabel={t('email')} />
+          autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" accessibilityLabel={t('email')}
+          returnKeyType="send" onSubmitEditing={send} enablesReturnKeyAutomatically />
       ) : (
         <TextInput value={code} onChangeText={setCode} placeholder={t('code')} placeholderTextColor={C.muted} style={[styles.input, styles.code]}
-          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} accessibilityLabel={t('code')} />
+          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} accessibilityLabel={t('code')}
+          returnKeyType="done" onSubmitEditing={() => { if (code.trim().length === 6) verify(); }} />
       )}
       {err ? <Text style={styles.err}>{err}</Text> : null}
       <Button label={step === 'email' ? t('send_code') : t('verify')} onPress={step === 'email' ? send : verify} ghost />
-    </View>
+    </KeyboardGroup>
   );
 }
 
 const styles = themed(() => ({
-  root: { flex: 1, backgroundColor: C.bg, justifyContent: 'center' },
+  root: { flex: 1, backgroundColor: C.bg },
+  fill: { flex: 1 },
+  scroll: { flexGrow: 1, justifyContent: 'center' },
   box: { padding: 24, gap: 14 },
   close: { position: 'absolute', top: Platform.OS === 'ios' ? 16 : 40, right: 16, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, zIndex: 2 },
   closeText: { color: C.text2, fontSize: 15, fontWeight: '600' },

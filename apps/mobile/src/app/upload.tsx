@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { createVideoPlayer, useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, fileSize, type Link, type UploadQuota } from '@/lib/api';
@@ -16,6 +16,7 @@ import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { lang as appLang, t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 
 const MIN_MS = 10000, MAX_MS = 30500, MAX_BYTES = 50 * 1024 * 1024;
 const LANGS = [['en', 'English'], ['es', 'Español'], ['tr', 'Türkçe'], ['pt', 'Português'], ['de', 'Deutsch'], ['fr', 'Français']] as const;
@@ -123,8 +124,7 @@ export default function UploadScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: top, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <KeyboardSafeScroll sheet style={styles.root} contentContainerStyle={{ padding: 16, paddingTop: top, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={styles.top}>
           <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.cancel}>{t('cancel')}</Text></Pressable>
           <Text style={styles.title} accessibilityRole="header">{t('up_t')}</Text>
@@ -174,8 +174,7 @@ export default function UploadScreen() {
         {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
         {busy ? <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><ActivityIndicator color={C.accent} /><Text style={styles.text}>{t('up_sending')}</Text></View> : null}
         <Button label={t('up_send')} onPress={send} disabled={!ready} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafeScroll>
   );
 }
 

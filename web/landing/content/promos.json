@@ -3,12 +3,15 @@
     "haulingempire": {
       "name": "Hauling Empire", "category": "games",
       "avatar": {"img": "/media/hauling-empire-icon.jpg"},
-      "kind": {"en": "Indie game", "es": "Juego indie", "tr": "Bağımsız oyun"},
+      "kind": {"en": "Indie game", "es": "Juego indie", "tr": "Bağımsız oyun", "de": "Indie-Spiel", "fr": "Jeu indé", "pt": "Jogo indie"},
       "banner": "hauling-empire-poster.jpg",
       "bio": {
         "en": "A truck tycoon game for iOS and Android. Pick loads, plan routes, hire drivers and grow one van into a logistics empire. Fair play: no gems, no energy timers.",
         "es": "Un juego de magnate de camiones para iOS y Android. Elige cargas, planifica rutas, contrata conductores y convierte una furgoneta en un imperio logístico. Juego limpio: sin gemas ni temporizadores de energía.",
-        "tr": "iOS ve Android için bir tır şirketi oyunu. Yük seç, rota planla, şoför işe al ve tek bir kamyoneti lojistik imparatorluğuna dönüştür. Adil oyun: elmas yok, enerji bekleme süresi yok."
+        "tr": "iOS ve Android için bir tır şirketi oyunu. Yük seç, rota planla, şoför işe al ve tek bir kamyoneti lojistik imparatorluğuna dönüştür. Adil oyun: elmas yok, enerji bekleme süresi yok.",
+        "de": "Ein LKW-Tycoon-Spiel für iOS und Android. Aufträge wählen, Routen planen, Fahrer einstellen und aus einem Van ein Logistik-Imperium machen. Fair gebaut: keine Gems, keine Energieleisten.",
+        "fr": "Un jeu de camion et de gestion de transport pour iOS et Android. Choisissez vos chargements, planifiez vos trajets, recrutez des chauffeurs et faites d'une camionnette un empire logistique. Équitable par principe : pas de gemmes, pas de barre d'énergie.",
+        "pt": "Um jogo de caminhão e transportadora para iOS e Android. Escolha cargas, planeje rotas, contrate motoristas e transforme uma van em um império logístico. Jogo justo: sem gemas, sem barra de energia."
       },
       "link": {"url": "https://apps.apple.com/us/app/hauling-empire-truck-tycoon/id6815224121", "label": "App Store"},
       "cta": {"type": "store", "android": "https://play.google.com/store/apps/details?id=com.mhokutan.haulingempire"},

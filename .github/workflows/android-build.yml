@@ -6,6 +6,8 @@
 # Repository secrets (never in the repo):
 #   EXPO_TOKEN           Expo access token (build number and the upload keystore stored on EAS)
 #   GOOGLE_PLAY_SA_JSON  contents of the Google Play service account JSON file (Bölüm C3 / D3)
+#   GOOGLE_SERVICES_JSON_B64  base64 of the Firebase google-services.json (race news push, 1.1.0;
+#                        docs/zincir/anahtar-kurulum-rehberi.md). Without it the build works but has no Android push.
 name: Android build
 
 on:
@@ -51,6 +53,17 @@ jobs:
       - name: Check
         run: npx tsc --noEmit && npx expo lint
 
+      - name: Firebase file for push (from the repository secret, never in the repo)
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > "$RUNNER_TEMP/google-services.json"
+            echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_B64 is not set: this Android build has no push (race news switch hidden)."
+          fi
+
       - name: Build (local, signed with the EAS upload key)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -59,5 +72,5 @@ jobs:
       - name: Upload to Google Play (closed testing, alpha)
         env:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}
-          RELEASE_NOTES: "1.0.3: make up to 3 calls before signing in, the app in Spanish, Turkish, Portuguese, German and French, and fixes."
+          RELEASE_NOTES: "1.1.0: the chain race, optional race news notifications (off until you turn them on), in-app feedback, and fixes."
         run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" alpha

@@ -1,0 +1,13 @@
+K5 search 1 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+kb_after_close=0 K5 search 1 reopen kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 2 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 3 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 4 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 5 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 6 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 7 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+Error: The input was refused. No input was sent.
+K5 search 8 soguk kbtop=0 field_top=137 field_bottom=181 button_bottom=- GECMEDI
+K5 search 9 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 search 10 soguk kbtop=609 field_top=137 field_bottom=181 button_bottom=- GECTI
+K5 TOTAL 10 denemede 9 gecti

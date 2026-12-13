@@ -45,7 +45,7 @@ export function asMember(action: () => void) {
 }
 
 export function GateHost() {
-  const { loading, me, isScout } = useMe();
+  const { loading, me, isScout, offline } = useMe();
   const pathname = usePathname();
   const [reason, setReason] = useState<Reason | null>(null);
   // The sheet keeps its last content while it slides away, and the next screen opens only after it is gone.
@@ -74,9 +74,10 @@ export function GateHost() {
   useEffect(() => {
     if (loading) return;
     // Guests see the calls they made without signing in; a new scout gets them saved to the account.
-    if (handle) loadViewerState().then(() => { if (current.isScout) syncGuestCalls().catch(() => {}); });
+    // Offline with the last known account: read again once the account answers (offline goes false).
+    if (handle) loadViewerState().then(() => { if (current.isScout && !offline) syncGuestCalls().catch(() => {}); });
     else { clearViewerState(); showGuestCalls().catch(() => {}); }
-  }, [handle, loading]);
+  }, [handle, loading, offline]);
   // Signed in and onboarded: go back to where the tap happened and run the call, save or follow.
   useEffect(() => {
     const a = queue.action;

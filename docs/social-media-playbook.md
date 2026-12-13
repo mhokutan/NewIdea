@@ -112,6 +112,8 @@ The same 1080p files can also go to X (video posts) and, later, TikTok.
    to 2026-11-30, video posts Nov 25, 27, 29 at 15 UTC.
    Week 49: `nicheable-grades-trips` (migration 0027, promovote-landing 667527dd from a worktree at eb900e5, because the
    Terms guest calls line in 2599b5d waits for app 1.0.3), X queue to 2026-12-07, video posts Dec 2, 4, 6 at 15 UTC.
+   Week 50: `nicheable-new-plan` (migration 0028, promovote-landing ba8b997f, same worktree way), X queue to 2026-12-14,
+   video posts Dec 9, 11, 13 at 15 UTC. Since 2026-12-06 the video session skips apps with nothing new, so some days have fewer daily videos.
 
 ## 8. TikTok (account "promovote", connected 2026-11-17, sandbox until TikTok approves the app)
 * promovote-landing runs `tiktokCron` every day at 15:17 UTC (`src/tiktok.js`): it sends up to 2 founder promos that were
@@ -130,3 +132,8 @@ The same 1080p files can also go to X (video posts) and, later, TikTok.
 * Media URLs: `https://api.promovote.com/media/daily/<date>/<app>.mp4` (1080), `<app>-720.mp4` (app feed), `<app>-poster.jpg`.
 
 **TikTok stopped (founder 2026-11-18: "tiktok'tan paylaşım falan yapmayın").** The connection is paused (tiktok_auth row renamed to `paused-2026-11-18`, queue emptied), `daily_ingest.py` has `TIKTOK_ON = False`, the landing cron finds no connection and sends nothing. Do not restart TikTok unless the founder asks.
+
+9b. From 2026-12-08 (CEO and founder 2026-12-07): 2 videos a day, files `videos/daily/out/<date>/<video_id>.<lang>.mp4` and `.json`
+    (EN TR ES, sometimes FR PT; text burned in). `daily_ingest.py` reads both formats: each language is its own promo with
+    that `lang` (slug `<video_id>-<lang>-daily-<date>`, R2 `daily/<date>/<video_id>-<lang>.mp4`), the 22:00 X post uses the
+    English file only. The video session skips apps with nothing new.
