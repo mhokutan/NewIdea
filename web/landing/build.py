@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the feed (public/index.html), creator profiles (public/creators/*.html)
+"""Builds the home page (public/index.html), creator profiles (public/creators/*.html)
 and translations (public/i18n.js) from content/promos.json and content/ui.json.
 
 Run: python3 web/landing/build.py   (then deploy with npx wrangler deploy)
@@ -99,75 +99,6 @@ def avatar(c, cls="who-avatar", size=40):
     return f'<span class="{cls} {mono}" aria-hidden="true">{e(a["mono"])}</span>'
 
 
-def hashtags(p, cls="reel-hashtags"):
-    if not p.get("tags"):
-        return ""
-    links = " ".join(f'<a href="/explore?tag={e(tag)}">#{e(tag)}</a>' for tag in p["tags"])
-    return f'<p class="{cls}">{links}</p>'
-
-
-def reel(p, first):
-    cid = p["creator"]
-    c = creators[cid]
-    v = p["video"]
-    tags = []
-    if c.get("status") == "soon":
-        tags.append(f'<span class="tag-soon" data-i18n="tag_soon">{t("tag_soon")}</span>')
-    elif c.get("status") == "ios_soon":
-        tags.append(f'<span class="tag-soon" data-i18n="tag_ios_soon">{t("tag_ios_soon")}</span>')
-    if c.get("perk"):
-        tags.append(f'<button type="button" class="tag-perk" data-sheet="perk"><svg><use href="/icons.svg#i-gift"/></svg><span data-i18n="perk_tag">{t("perk_tag")}</span></button>')
-    tags.append(f'<span class="tag-lang" data-lang-chip hidden>{e(ui[p["lang"]]["lang_name"])}</span>')
-    if c.get("cta", {}).get("android") == "soon":
-        tags.append(f'<span class="tag-soon" data-i18n="tag_android_soon">{t("tag_android_soon")}</span>')
-    if p.get("link"):
-        key = {"shop": "cta_shop", "appstore": "cta_appstore"}.get(p.get("linkKind"), "cta_etsy")
-        cta = f'<a class="btn btn-small btn-ghost" href="{e(p["link"])}" target="_blank" rel="sponsored noopener"><span data-i18n="{key}">{t(key)}</span> <svg class="ext"><use href="/icons.svg#i-arrow-up-right"/></svg></a>'
-        android = c.get("cta", {}).get("android")
-        if p.get("linkKind") == "appstore" and android and android.startswith("https://"):
-            cta += f'<a class="btn btn-small btn-ghost" href="{e(android)}" target="_blank" rel="sponsored noopener"><span data-i18n="cta_googleplay">{t("cta_googleplay")}</span> <svg class="ext"><use href="/icons.svg#i-arrow-up-right"/></svg></a>'
-    elif c.get("cta", {}).get("type") == "notify":
-        cta = f'<button type="button" class="btn btn-small" data-sheet="notify" data-i18n="cta_notify">{t("cta_notify")}</button>'
-        android = c.get("cta", {}).get("android")
-        if android and android.startswith("https://"):
-            cta = f'<a class="btn btn-small" href="{e(android)}" target="_blank" rel="sponsored noopener"><span data-i18n="cta_googleplay">{t("cta_googleplay")}</span> <svg class="ext"><use href="/icons.svg#i-arrow-up-right"/></svg></a>' + cta.replace('class="btn btn-small"', 'class="btn btn-small btn-ghost"')
-    else:
-        cta = ""
-    disc = "disc_" + c["disclosure"]
-    return f"""    <article class="reel" data-reel data-id="{p['id']}" data-creator="{cid}" data-lang="{p['lang']}" aria-label="{e(p['title']['en'])}">
-      <div class="reel-bg" style="background-image:url(/media/{v}-poster.jpg)" aria-hidden="true"></div>
-      <div class="stage">
-        <video class="reel-video" poster="/media/{v}-poster.jpg" muted loop playsinline preload="{'metadata' if first else 'none'}" aria-label="{e(p['title']['en'])}">
-          <source src="/media/{v}.mp4" type="video/mp4">
-          <source src="/media/{v}.webm" type="video/webm">
-        </video>
-        <div class="paused-badge" aria-hidden="true"><svg><use href="/icons.svg#i-play"/></svg></div>
-        <div class="reel-info">
-          <a class="who" href="/@{cid}" aria-label="{e(c['name'])}">
-            {avatar(c)}
-            <span>
-              <span class="who-name">{e(c['name'])}</span>
-              <span class="who-kind" data-ct="kind">{e(c['kind']['en'])}</span>
-            </span>
-          </a>
-          <h2 class="reel-title" data-t="title">{e(p['title']['en'])}</h2>
-          <p class="reel-desc" data-t="desc">{e(p['desc']['en'])}</p>
-          {hashtags(p)}
-          <div class="reel-tags">{''.join(tags)}</div>
-          <div class="reel-cta">{cta}</div>
-          <p class="reel-disclosure" data-i18n="{disc}">{t(disc)}</p>
-        </div>
-        <div class="progress" aria-hidden="true"><i></i></div>
-      </div>
-      <div class="rail">
-        <button type="button" class="rail-btn rail-up" data-sheet="vote"><svg><use href="/icons.svg#i-fire"/></svg><span data-i18n="rail_up">{t('rail_up')}</span></button>
-        <button type="button" class="rail-btn" data-sheet="vote"><svg><use href="/icons.svg#i-thumbs-down"/></svg><span data-i18n="rail_down">{t('rail_down')}</span></button>
-        <button type="button" class="rail-btn" data-sheet="save"><svg><use href="/icons.svg#i-bookmark-simple"/></svg><span data-i18n="rail_save">{t('rail_save')}</span></button>
-        <button type="button" class="rail-btn" data-share><svg><use href="/icons.svg#i-share-fat"/></svg><span data-i18n="rail_share">{t('rail_share')}</span></button>
-      </div>
-    </article>"""
-
-
 NAV = {
     "feed": '<a href="/" class="topnav-link" data-i18n="nav_feed">{}</a>',
     "explore": '<a href="/explore" class="topnav-link" data-i18n="nav_explore">{}</a>',
@@ -194,20 +125,84 @@ def topbar(gid, nav_feed=False, links=None):
   </header>"""
 
 
-def build_feed():
-    reels = "\n\n".join(reel(p, i == 0) for i, p in enumerate(promos))
-    page = f"""{head(EN['meta_title'], EN['meta_desc'], 'https://promovote.com/', 'https://promovote.com/og.png')}
-<body class="feed-page">
-  <a class="skip-link" href="#feed" data-i18n="skip_feed">{t('skip_feed')}</a>
+ARROW_UR = '<svg class="hm-ext" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l6-6M4 3h5v5"/></svg>'
+HOME_LANGS = ["tr", "en", "de", "fr", "es", "pt"]
 
-{topbar('lgf')}
 
-  <main id="feed" class="feed" tabindex="-1" aria-label="Promo feed">
-
-{reels}
+def build_home():
+    """Home page (design hand-off 2026-12-14, TASARIM.md "ana"; owner approved 2026-12-14): headline, the 7 day
+    promise, the first promo of today's real drop (GET /v1/drop on the API) with the two call buttons, then the three
+    steps. The site does not save calls: a call button explains that and opens the store for the device. Shared links
+    (/?v=<slug>) open that promo first. The chain race links stay hidden until the Worker shows them (CHAINS_ON)."""
+    items = [{"id": p["id"], "v": p["video"], "c": p["creator"], "n": creators[p["creator"]]["name"], "lang": p["lang"]} for p in promos]
+    data = json.dumps({"promos": items, "creators": sorted(creators)}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    page_head = head(EN["meta_title"], EN["meta_desc"], "https://promovote.com/", "https://promovote.com/og.png")
+    page_head = page_head.replace('  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>\n', "")
+    page_head = page_head.replace('<link rel="stylesheet" href="/feed.css">', '<link rel="stylesheet" href="/home.css">')
+    page_head = page_head.replace('  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>\n', "")
+    page_head = page_head.replace('  <script src="/feed.js" defer></script>', '  <script src="/feed.js" defer></script>\n  <script src="/home.js" defer></script>')
+    langs = "".join(f'<a href="/?lang={l}" lang="{"pt-BR" if l == "pt" else l}" hreflang="{l}" data-lang-link="{l}">{l.upper()}</a>' for l in HOME_LANGS)
+    foot_links = [("/explore", "h_explore"), ("/duel", "h_duel"), ("/about", "h_about"), ("/developers", "h_developers")]
+    legal = [("/privacy", "h_privacy"), ("/terms", "h_terms"), ("/cookies", "h_cookies"), ("/guidelines", "h_guidelines"), ("/copyright", "h_copyright"), ("/accessibility", "h_accessibility"), ("/support", "h_support")]
+    link = lambda href, key: f'<a href="{href}" data-i18n="{key}">{t(key)}</a>'
+    page = f"""{page_head}
+<body class="hm" data-home>
+  <a class="skip-link" href="#drop" data-i18n="skip">{t('skip')}</a>
+  <header class="hm-top">
+    <a href="/" class="hm-logo" aria-label="PromoVote home">{LOGO}<span>PromoVote</span></a>
+    <nav class="hm-nav" aria-label="Main">
+      <a href="/" aria-current="page" data-i18n="h_drop">{t('h_drop')}</a>
+      {link('/explore', 'h_explore')}
+      {link('/duel', 'h_duel')}
+      <a href="/zincir" data-chain-link hidden data-i18n="h_chain">{t('h_chain')}</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hm-hero" id="drop" tabindex="-1">
+      <div class="hm-copy">
+        <p class="hm-eye" data-i18n="h_drop">{t('h_drop')}</p>
+        <h1 class="hm-h1" id="hm-h1"><span data-i18n="h_t1">{t('h_t1')}</span><span class="y" data-i18n="h_t2">{t('h_t2')}</span></h1>
+        <p class="hm-p" data-i18n="h_p">{t('h_p')}</p>
+        <button type="button" class="hm-btn" id="hm-cta"><span data-i18n="h_cta">{t('h_cta')}</span> <svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M1 7h15M10 1l6 6-6 6"/></svg></button>
+      </div>
+      <div class="hm-card" id="hm-card" aria-live="polite">
+        <div class="hm-stage" id="hm-stage">
+          <p class="hm-state" id="hm-state" data-i18n="h_loading">{t('h_loading')}</p>
+        </div>
+        <div class="hm-info" id="hm-info"></div>
+        <div class="hm-calls" role="group" aria-labelledby="hm-title">
+          <button type="button" class="hm-call" data-call="not_for_me" disabled><span data-i18n="h_down">{t('h_down')}</span></button>
+          <button type="button" class="hm-call hm-call-up" data-call="will_blow_up" disabled><span data-i18n="h_up">{t('h_up')}</span> <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+        </div>
+        <div class="hm-app" id="hm-app" hidden>
+          <p class="hm-app-t" data-i18n="h_app_t">{t('h_app_t')}</p>
+          <p class="hm-app-p" data-i18n="h_app_p">{t('h_app_p')}</p>
+          <div class="hm-stores">
+            <a class="hm-store" id="hm-ios" href="https://apps.apple.com/app/id6819894584" data-i18n="h_ios">{t('h_ios')}</a>
+            <a class="hm-store" id="hm-android" href="https://play.google.com/store/apps/details?id=com.miapera.promovote" data-i18n="h_android">{t('h_android')}</a>
+          </div>
+          <button type="button" class="hm-app-x" id="hm-app-x" data-i18n="h_close">{t('h_close')}</button>
+        </div>
+      </div>
+    </section>
+    <section class="hm-how" aria-labelledby="hm-how-t">
+      <h2 id="hm-how-t" data-i18n="h_how">{t('h_how')}</h2>
+      <ol class="hm-steps">
+        <li><b><i>01</i><span data-i18n="h_s1">{t('h_s1')}</span></b><p data-i18n="h_s1p">{t('h_s1p')}</p></li>
+        <li><b><i>02</i><span data-i18n="h_s2">{t('h_s2')}</span></b><p data-i18n="h_s2p">{t('h_s2p')}</p></li>
+        <li><b><i>03</i><span data-i18n="h_s3">{t('h_s3')}</span></b><p data-i18n="h_s3p">{t('h_s3p')}</p></li>
+      </ol>
+    </section>
   </main>
-
-{SHEET}
+  <footer class="hm-foot">
+    <nav class="hm-foot-main" aria-label="More from PromoVote" data-i18n-aria="h_more">
+      <a href="/zincir" data-chain-link hidden><span data-i18n="h_chain">{t('h_chain')}</span> {ARROW_UR}</a>
+      {' '.join(link(h_, k) for h_, k in foot_links)}
+    </nav>
+    <nav class="hm-langs" aria-label="Language" data-i18n-aria="h_lang">{langs}</nav>
+    <nav class="hm-legal" aria-label="Legal">{' '.join(link(h_, k) for h_, k in legal)}</nav>
+  </footer>
+  <script type="application/json" id="hm-data">{data}</script>
 </body>
 </html>
 """
@@ -469,7 +464,7 @@ def build_i18n():
 
 
 if __name__ == "__main__":
-    build_feed()
+    build_home()
     for cid, c in creators.items():
         build_profile(cid, c)
     build_explore()
@@ -477,4 +472,4 @@ if __name__ == "__main__":
     build_i18n()
     text = "".join(p.read_text() for p in [PUB / "index.html", PUB / "explore.html", PUB / "duel.html", PUB / "i18n.js", *(PUB / "creators").glob("*.html")])
     assert "—" not in text and "–" not in text, "em or en dash found"
-    print(f"built feed ({len(promos)} promos), {len(creators)} profiles, i18n for {', '.join(ui)}")
+    print(f"built home ({len(promos)} promos for shared links), {len(creators)} profiles, i18n for {', '.join(ui)}")
