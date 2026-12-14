@@ -1,0 +1,185 @@
+// Run: node --test apps/mobile/tests/ui-12.test.mjs
+// UI 1.2 safe items from the 2026-12-14 design hand-off: feed overlays (PV-1/5), the post-call card (PV-3), the drop end
+// card (PV-9/16) and Explore contrast (PV-18/23). Pure helpers are tested directly, the screens by their source text.
+// New York time for the day math (the founder's zone; the rules are the same anywhere).
+process.env.TZ = "America/New_York";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { topLine } from "../src/lib/feed-overlay.ts";
+import { barMode, sameCallPct, SPLIT_MIN } from "../src/lib/call-card.ts";
+import { dropEndCard, nextDropAt } from "../src/lib/drop-end.ts";
+
+const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
+
+// ---- PV-1/5 feed overlays
+const drop = { tab: "drop", active: 1, dropSize: 7, onPromo: true, chainStrip: false, fresh: -1, scoreKnown: false };
+
+test("PV-1/5: a guest sees no extra line on the drop (the old hint repeated the call bar)", () => {
+  assert.equal(topLine(drop), null);
+  assert.equal(topLine({ ...drop, active: 0 }), null, "first visit, nothing new to say");
+});
+
+test("PV-1/5: at most one line, by priority", () => {
+  assert.equal(topLine({ ...drop, active: 0, fresh: 5, scoreKnown: true, chainStrip: true }), "chain");
+  assert.equal(topLine({ ...drop, active: 0, fresh: 5, scoreKnown: true }), "fresh");
+  assert.equal(topLine({ ...drop, active: 0, fresh: 0, scoreKnown: true }), "nothing_new");
+  assert.equal(topLine({ ...drop, active: 3, fresh: 5, scoreKnown: true }), "score");
+  assert.equal(topLine({ ...drop, active: 3, chainStrip: true }), null, "chain only near the start");
+  assert.equal(topLine({ ...drop, active: 3, chainStrip: true, scoreKnown: true }), "score");
+  assert.equal(topLine({ ...drop, tab: "picks", active: 0, dropSize: 0 }), "picks_note");
+  assert.equal(topLine({ ...drop, tab: "picks", active: 1, dropSize: 0, scoreKnown: true }), null);
+  assert.equal(topLine({ ...drop, tab: "new", dropSize: 0, scoreKnown: true }), null);
+});
+
+test("PV-1/5: nothing over the end card or a loading screen", () => {
+  assert.equal(topLine({ ...drop, onPromo: false, chainStrip: true, scoreKnown: true }), null);
+  assert.equal(topLine({ ...drop, active: 7, scoreKnown: true }), null, "end card index");
+});
+
+test("PV-1/5: the feed renders only the chosen line and no longer shows the guest hint", () => {
+  const feed = src("app/(tabs)/index.tsx");
+  assert.doesNotMatch(feed, /strip_guest/);
+  for (const k of ["score", "picks_note", "fresh", "nothing_new", "chain"]) assert.match(feed, new RegExp(`line === '${k}'`), k);
+  assert.doesNotMatch(feed, /fresh > 0 && active === 0 \?/, "old stacked notes are gone");
+});
+
+test("PV-1/5: the two call buttons keep their order, Not for me then Will blow up", () => {
+  const reel = src("ui/PromoReel.tsx");
+  const no = reel.indexOf("vote('not_for_me')}");
+  const yes = reel.indexOf("vote('will_blow_up')}");
+  assert.ok(no > 0 && yes > no);
+  assert.match(reel, /styles\.title/, "title stays on the reel");
+  assert.match(reel, /whoName/, "creator stays on the reel");
+});
+
+// ---- PV-3 post-call card
+test("PV-3: the crowd split only from 5 calls, as the same call share", () => {
+  assert.equal(SPLIT_MIN, 5);
+  assert.equal(sameCallPct({ choice: "will_blow_up" }), null, "no split from the API");
+  assert.equal(sameCallPct({ choice: "will_blow_up", split: { total: 4, blowUpPct: 75 } }), null);
+  assert.equal(sameCallPct({ choice: "will_blow_up", split: { total: 5, blowUpPct: 64 } }), 64);
+  assert.equal(sameCallPct({ choice: "not_for_me", split: { total: 9, blowUpPct: 64 } }), 36);
+  assert.equal(sameCallPct({ choice: "will_blow_up", split: { total: 9, blowUpPct: NaN } }), null);
+  assert.equal(sameCallPct({ choice: "will_blow_up", split: { total: 9, blowUpPct: 140 } }), null);
+  assert.equal(sameCallPct(null), null);
+});
+
+test("PV-3: a failed save shows a retry, never a confirmation", () => {
+  const base = { hasCall: false, saving: false, failed: false, justCalled: false, resolved: false };
+  assert.equal(barMode(base), "choose");
+  assert.equal(barMode({ ...base, saving: true }), "saving");
+  assert.equal(barMode({ ...base, failed: true }), "failed");
+  assert.equal(barMode({ ...base, hasCall: true, justCalled: true }), "card");
+  assert.equal(barMode({ ...base, hasCall: true }), "ticket", "a call made earlier");
+  assert.equal(barMode({ ...base, hasCall: true, justCalled: true, resolved: true }), "ticket");
+});
+
+test("PV-3: the reel waits for the server before it confirms, and uses the API result date", () => {
+  const reel = src("ui/PromoReel.tsx");
+  const vote = reel.slice(reel.indexOf("const vote = "), reel.indexOf("const toggleSave"));
+  assert.doesNotMatch(vote, /setCall\(promo\.id, \{ choice/, "no optimistic ticket before the API answers");
+  assert.ok(vote.indexOf("await api.vote(") < vote.indexOf("setJust('saved')"));
+  assert.match(vote, /setFailed\(choice\)/);
+  assert.doesNotMatch(vote, /setCall\(promo\.id, null\)/);
+  assert.match(reel, /longDate\(call\.resolvesAt\)/);
+  assert.match(reel, /same !== null \?/, "split line only with a number");
+  assert.match(reel, /onNext \?/, "Next only when the list gives one");
+});
+
+test("PV-3: Next is wired in the feed and the creator player", () => {
+  assert.match(src("app/(tabs)/index.tsx"), /onNext=\{\(\) => next\(index\)\}/);
+  assert.match(src("app/play/[handle].tsx"), /onNext=\{index \+ 1 < promos\.length/);
+});
+
+// ---- PV-9/16 drop end card
+const NOW = Date.parse("2026-12-14T15:00:00Z"); // 10:00 in New York
+const ids = ["a", "b", "c", "d", "e", "f", "g"];
+const call = { resolvesAt: "2026-12-21T15:00:00Z" };
+const end = (o) => dropEndCard({ guest: false, guestCalls: 0, dropIds: ids, calls: {}, totalCalls: 0, firstResultMs: null, nextDropMs: null, nowMs: NOW, ...o });
+
+test("PV-9: the counter is the real number of drop promos called", () => {
+  const all = end({ calls: Object.fromEntries(ids.map((i) => [i, call])), totalCalls: 7 });
+  assert.deepEqual([all.done, all.size, all.title, all.line.key], [7, 7, "drop_end_all_t", "drop_end_all_p"]);
+  const some = end({ calls: { a: call, c: call, x: call }, totalCalls: 3 });
+  assert.deepEqual([some.done, some.size, some.title, some.line.key, some.line.n, some.line.size], [2, 7, "drop_done_t", "drop_done_calls", 2, 7], "a call outside the drop does not count");
+  assert.equal(end({}).line.key, "drop_done_zero");
+  assert.equal(end({ dropIds: ["a", "a", "", "b"] }).size, 2, "no double or empty ids");
+});
+
+test("PV-9: rows only with real values; the new drop is the next UTC midnight in local time", () => {
+  const next = nextDropAt("2026-12-14", NOW);
+  assert.equal(next, Date.parse("2026-12-15T00:00:00Z"));
+  const c = end({ nextDropMs: next, firstResultMs: Date.parse(call.resolvesAt) });
+  assert.deepEqual(c.next, { at: next, day: "today" }, "19:00 today in New York");
+  assert.equal(c.first, Date.parse(call.resolvesAt));
+  const late = Date.parse("2026-12-15T04:30:00Z"); // 23:30 in New York, still Dec 14 there and Dec 15 in UTC
+  assert.equal(dropEndCard({ guest: false, guestCalls: 0, dropIds: ids, calls: {}, totalCalls: 0, firstResultMs: null, nextDropMs: nextDropAt("2026-12-15", late), nowMs: late }).next.day, "tomorrow");
+  const none = end({ nextDropMs: nextDropAt("", NOW), firstResultMs: NOW - 1 });
+  assert.equal(none.next, null, "unknown day: no time");
+  assert.equal(none.first, null, "a past date is not a result to wait for");
+});
+
+test("PV-9: a guest gets the guest rule, no result date, no chain line", () => {
+  const g = end({ guest: true, guestCalls: 2, firstResultMs: Date.parse(call.resolvesAt), totalCalls: 9 });
+  assert.equal(g.line.key, "drop_done_guest_kept");
+  assert.equal(g.first, null);
+  assert.equal(g.chain, false);
+});
+
+test("PV-9: the chain line only after the 3rd call", () => {
+  assert.equal(end({ totalCalls: 2 }).chain, false);
+  assert.equal(end({ totalCalls: 3 }).chain, true);
+});
+
+test("PV-16: an empty or failed drop never opens the end card", () => {
+  const feed = src("app/(tabs)/index.tsx");
+  assert.match(feed, /if \(list\.length\) mapped\.push\(\{ key: 'drop-end', end: true \}\)/);
+  assert.match(feed, /if \(error\) \{[\s\S]{0,400}<ErrorView/);
+  assert.match(feed, /t\('drop_end_discover'\)[^\n]*onExplore/, "primary action goes to Explore");
+});
+
+// ---- PV-18/23 Explore
+test("PV-18/23: tile text sits on an opaque surface under the image, two columns", () => {
+  const ex = src("app/(tabs)/explore.tsx");
+  assert.doesNotMatch(ex, /<Fade/, "no gradient text over the picture");
+  assert.match(ex, /styles\.tileImg/);
+  assert.match(ex, /styles\.tileText/);
+  assert.match(ex, /tile: \{[^}]*backgroundColor: C\.surface/);
+  assert.match(ex, /tileTitle: \{ color: C\.text,/, "theme text color, not white on a light surface");
+  assert.match(ex, /const cols: \{ p: Promo; h: number \}\[\]\[\] = \[\[\], \[\]\]/);
+});
+
+// ---- texts
+const I18N = src("lib/i18n.ts");
+const blocks = I18N.split(/^const (?:en|es|tr|pt|de|fr)\b/m).slice(1);
+const val = (b, k) => (b.match(new RegExp(`\\b${k}: "([^"]+)"`)) || [])[1];
+const NEW = ["drop_end_all_t", "drop_end_all_p", "drop_end_next", "drop_end_first", "drop_end_today_at", "drop_end_tomorrow_at", "drop_end_discover",
+  "call_saved_t", "call_saved_p", "call_kept_t", "call_kept_p", "call_same", "call_next", "call_failed"];
+
+test("every new text exists in all 6 languages with its placeholders", () => {
+  assert.equal(blocks.length, 6);
+  for (const k of NEW) {
+    const en = val(blocks[0], k);
+    assert.ok(en, `en ${k}`);
+    const ph = (en.match(/\{\w+\}/g) || []).sort().join();
+    for (const b of blocks) {
+      const v = val(b, k);
+      assert.ok(v, `${k} missing in a language`);
+      assert.equal((v.match(/\{\w+\}/g) || []).sort().join(), ph, `${k} placeholders`);
+    }
+  }
+});
+
+test("Turkish says tanıtım for a promo, never video, in the new texts", () => {
+  const tr = blocks[2];
+  for (const k of NEW) assert.doesNotMatch(val(tr, k), /video/i, k);
+  assert.match(val(tr, "drop_end_discover"), /tanıtım/);
+  assert.match(val(tr, "call_next"), /tanıtım/);
+});
+
+test("no em or en dash in the changed files", () => {
+  for (const f of ["lib/i18n.ts", "lib/feed-overlay.ts", "lib/call-card.ts", "lib/drop-end.ts", "ui/PromoReel.tsx", "app/(tabs)/index.tsx", "app/(tabs)/explore.tsx", "app/play/[handle].tsx"]) {
+    assert.doesNotMatch(src(f), /[–—]/, f);
+  }
+});
