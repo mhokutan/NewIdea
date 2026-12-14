@@ -12,6 +12,7 @@ import { authClient } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { appleAvailable, EMAIL_LOGIN, googleAvailable, type Result, signInWithApple, signInWithGoogle } from '@/lib/social-sign-in';
 import { C, F, themed, theme } from '@/lib/theme';
+import { signInFailKey } from '@/lib/sign-in-text';
 import { refreshMe } from '@/lib/use-me';
 import { Icon } from '@/ui/Icon';
 import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
@@ -25,7 +26,7 @@ export default function SignIn() {
   useEffect(() => { appleAvailable().then(setApple); api.event('sign_in_view'); }, []);
   const google = googleAvailable();
 
-  const done = async (r: Result) => {
+  const done = async (r: Result, provider?: 'apple' | 'google') => {
     setBusy(false);
     // Close the modal instead of replacing it: replace stacked a second copy of the tabs (and its video
     // players) under the first one, which also broke the iOS share sheet.
@@ -37,7 +38,14 @@ export default function SignIn() {
       setTimeout(() => { refreshMe(); }, 600);
       return;
     }
-    if (!r.cancelled) setErr(r.message || t('error'));
+    if (r.cancelled) return;
+    // Apple and Google: a plain sentence in the app language, the technical detail only in the log (PV-15).
+    if (provider) {
+      console.warn(`[sign-in] ${provider} failed:`, r.message || 'no message');
+      setErr(t(signInFailKey(provider, { google, email: EMAIL_LOGIN })));
+      return;
+    }
+    setErr(r.message || t('error'));
   };
 
   return (
@@ -64,11 +72,11 @@ export default function SignIn() {
             buttonStyle={theme.scheme === 'light' ? AppleAuthentication.AppleAuthenticationButtonStyle.BLACK : AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
             cornerRadius={14}
             style={{ height: 52 }}
-            onPress={async () => { setBusy(true); setErr(''); done(await signInWithApple()); }}
+            onPress={async () => { setBusy(true); setErr(''); done(await signInWithApple(), 'apple'); }}
           />
         ) : null}
         {google ? (
-          <Pressable onPress={async () => { setBusy(true); setErr(''); done(await signInWithGoogle()); }} disabled={busy}
+          <Pressable onPress={async () => { setBusy(true); setErr(''); done(await signInWithGoogle(), 'google'); }} disabled={busy}
             style={({ pressed }) => [styles.google, (pressed || busy) && { opacity: 0.7 }]} accessibilityRole="button">
             <Image source={require('../../assets/images/google-g.png')} style={{ width: 20, height: 20 }} accessibilityIgnoresInvertColors />
             <Text style={styles.googleText}>{t('with_google')}</Text>

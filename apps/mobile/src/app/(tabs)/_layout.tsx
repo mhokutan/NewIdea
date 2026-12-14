@@ -5,7 +5,9 @@ import { C } from '@/lib/theme';
 
 export default function TabsLayout() {
   return (
-    <NativeTabs backgroundColor={C.bg} indicatorColor={C.surface2} tintColor={C.text} labelStyle={{ color: C.muted, selected: { color: C.text } }}>
+    // labelVisibilityMode "labeled": Android shows all 4 labels, not only the selected one, like iOS (UI review 1.1.2,
+    // PV-20: the Duel icon alone was not clear). iOS ignores it.
+    <NativeTabs backgroundColor={C.bg} indicatorColor={C.surface2} tintColor={C.text} labelStyle={{ color: C.muted, selected: { color: C.text } }} labelVisibilityMode="labeled">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{t('tab_feed')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'play.rectangle', selected: 'play.rectangle.fill' }} md="smart_display" />
