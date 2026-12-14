@@ -3,17 +3,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
-import { CHAIN_BANNER } from "../src/chain-banner.js";
+import { CHAIN_BANNER, chainBanner } from "../src/chain-banner.js";
 
 // Workers runtime stand in: the visit counter script is added through HTMLRewriter; count that it ran.
-// The stand in also records what was prepended to <body> (the chain race banner).
-let counted = 0, prepended = [];
+// The stand in also records what was prepended to <body> and which chain race links were shown.
+let counted = 0, prepended = [], shown = [];
 globalThis.HTMLRewriter = class {
   constructor() { this.h = []; }
   on(sel, h) { this.h.push([sel, h]); return this; }
   transform(r) {
     counted++;
-    for (const [sel, h] of this.h) if (sel === "body") h.element({ prepend: (html) => prepended.push(html) });
+    for (const [sel, h] of this.h) {
+      if (sel === "body") h.element({ prepend: (html) => prepended.push(html) });
+      if (sel === "[data-chain-link]") h.element({ removeAttribute: (a) => shown.push(a) });
+    }
     return r;
   }
 };
@@ -62,22 +65,31 @@ test("admin chain page reads the API with the admin token and shows totals and f
   } finally { globalThis.fetch = realFetch; }
 });
 
-test("home page banner: only with CHAINS_ON, only on the home page, links to /zincir", async () => {
-  prepended = [];
+// The home page of 2026-12-14 carries its own chain race links (header and footer), hidden in the HTML; the Worker
+// shows them only with CHAINS_ON. The old floating banner is no longer put on top of the new headline.
+test("home page chain race links: shown only with CHAINS_ON, only on the home page; no floating banner", async () => {
+  prepended = []; shown = [];
   await go("/");
   await go("/explore", { CHAINS_ON: "1" });
   await go("/zincir-kurallar", { CHAINS_ON: "1" });
-  assert.equal(prepended.length, 0, "switch off, or another page: no banner");
+  assert.equal(shown.length, 0, "switch off, or another page: links stay hidden");
   await go("/", { CHAINS_ON: "1" });
-  assert.equal(prepended.length, 1);
-  assert.equal(prepended[0], CHAIN_BANNER);
+  assert.deepEqual(shown, ["hidden"]);
+  assert.equal(prepended.length, 0, "no banner on the new home");
+  await go("/", { CHAINS_ON: "true" });
+  assert.equal(shown.length, 1, "only \"1\" turns them on");
+  const home = pub("index.html");
+  const links = [...home.matchAll(/<a [^>]*data-chain-link[^>]*>/g)].map((m) => m[0]);
+  assert.equal(links.length, 2, "header and footer");
+  for (const a of links) { assert.match(a, /href="\/zincir"/); assert.match(a, /\shidden/); }
+});
+
+test("the chain banner module still builds a safe banner (kept for later use)", () => {
   assert.match(CHAIN_BANNER, /href="\/zincir"/);
   assert.match(CHAIN_BANNER, /The chain race is on/);
   assert.match(CHAIN_BANNER, /min-height:44px/, "44 px tap target");
   assert.ok(!/<script|on\w+=/i.test(CHAIN_BANNER), "no script, no inline handlers (CSP)");
   assert.ok(!/[\u2013\u2014]/.test(CHAIN_BANNER), "no en or em dashes");
-  await go("/", { CHAINS_ON: "true" });
-  assert.equal(prepended.length, 1, "only \"1\" turns it on");
 });
 
 test("home page is never revalidated to an old copy (the banner follows the switch)", async () => {
@@ -125,13 +137,12 @@ test("CSP lets the race pages read the API", async () => {
   assert.match(r.headers.get("Content-Security-Policy") || "", /connect-src [^;]*https:\/\/api\.promovote\.com/);
 });
 
-test("home banner speaks the visitor's language (6 languages, en default)", async () => {
+test("chain banner texts in 6 languages (en default)", () => {
   const want = { tr: "Zincir yarışı başladı", es: "La carrera de cadenas", de: "Das Kettenrennen", fr: "La course des chaînes", pt: "A corrida de correntes", en: "The chain race is on" };
   for (const [l, text] of Object.entries(want)) {
-    prepended = [];
-    await worker.fetch(new Request("https://promovote.com/", { headers: { "Accept-Language": `${l},en;q=0.5` } }), { ASSETS: assets, CHAINS_ON: "1" }, { waitUntil() {}, passThroughOnException() {} });
-    assert.ok(prepended[0] && prepended[0].includes(text), `${l}: ${prepended[0]?.slice(-120)}`);
-    assert.ok(!/[–—]/.test(prepended[0]), "no dashes");
+    const b = chainBanner(l);
+    assert.ok(b.includes(text), `${l}: ${b.slice(-120)}`);
+    assert.ok(!/[\u2013\u2014]/.test(b), "no dashes");
   }
 });
 

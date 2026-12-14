@@ -27,8 +27,8 @@ before(async () => {
 });
 after(async () => { await browser?.close(); if (proc) try { process.kill(-proc.pid); } catch {} });
 
-async function open(path, lang = "en-US", viewport) {
-  const ctx = await browser.newContext({ locale: lang, extraHTTPHeaders: { "Accept-Language": lang }, ...(viewport ? { viewport } : {}) });
+async function open(path, lang = "en-US", viewport, userAgent) {
+  const ctx = await browser.newContext({ locale: lang, extraHTTPHeaders: { "Accept-Language": lang }, ...(viewport ? { viewport } : {}), ...(userAgent ? { userAgent, isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage();
   const problems = [];
   page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
@@ -41,6 +41,7 @@ async function open(path, lang = "en-US", viewport) {
   await page.route(/^https:\/\/(static\.cloudflareinsights\.com|challenges\.cloudflare\.com|cloudflareinsights\.com)\//, (r) => r.abort());
   await page.goto("https://promovote.com" + path, { waitUntil: "domcontentloaded" });
   if (path.startsWith("/zincir")) await page.waitForFunction(() => document.body.dataset.mode && document.body.dataset.mode !== "loading", null, { timeout: 30000 });
+  if (path === "/" || path.startsWith("/?")) await page.waitForFunction(() => document.querySelector("#hm-stage video") || /did not|no se|yüklenemedi|não carregou|nicht geladen|pas chargé|Nothing|Aún|henüz|Ainda|noch keine|Pas encore/.test(document.getElementById("hm-stage").textContent), null, { timeout: 30000 });
   return { page, ctx, problems };
 }
 
@@ -61,10 +62,65 @@ test("/zincir signed out: guest race page with the real ranking, no error, no sa
   await ctx.close();
 });
 
-test("home page banner in Turkish for a Turkish browser", async (t) => {
+test("home page in Turkish for a Turkish browser, with the chain race link (CHAINS_ON)", async (t) => {
   if (!apiUp) return t.skip("api.promovote.com not reachable");
   const { page, ctx } = await open("/", "tr-TR");
-  assert.match(await page.locator("[data-chain-banner]").innerText(), /Zincir yarışı başladı/i);
+  assert.match(await page.locator("#hm-h1").innerText(), /Sence hangisi\s*patlayacak\?/);
+  assert.equal(await page.locator(".hm-foot [data-chain-link]").innerText(), "Zincir yarışı");
+  assert.ok(await page.isVisible(".hm-foot [data-chain-link]"));
+  assert.equal(await page.locator("[data-chain-banner]").count(), 0, "no floating banner over the new headline");
+  await ctx.close();
+});
+
+// The new home (2026-12-14): the card plays today's real drop, a call never pretends to be saved, ?v= still works.
+test("home at 1440: today's real drop, call buttons lead to the app, nothing sent, CSP clean", async (t) => {
+  if (!apiUp) return t.skip("api.promovote.com not reachable");
+  const { page, ctx, problems } = await open("/?lang=en", "en-US", { width: 1440, height: 900 });
+  const sent = [];
+  page.on("request", (r) => { if (r.method() !== "GET" && /api\.promovote\.com/.test(r.url())) sent.push(r.method() + " " + r.url()); });
+  const drop = await (await fetch("https://api.promovote.com/v1/drop?lang=en")).json();
+  assert.equal(await page.locator("#hm-title").innerText(), drop.promos[0].title);
+  assert.equal(await page.locator(".hm-count").innerText(), `01 / ${String(Math.min(drop.size, drop.promos.length)).padStart(2, "0")}`);
+  const src = await page.locator("#hm-stage video source").first().getAttribute("src");
+  assert.equal(src, drop.promos[0].video.mp4);
+  const copy = await page.locator(".hm-copy").boundingBox(), card = await page.locator("#hm-card").boundingBox();
+  assert.ok(card.x >= copy.x + copy.width, "two columns: the card sits right of the text");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
+  assert.ok(await page.isHidden("#hm-app"));
+  await page.click('[data-call="will_blow_up"]');
+  assert.ok(await page.isVisible("#hm-app"));
+  assert.match(await page.locator("#hm-app").innerText(), /does not save calls/);
+  assert.ok(await page.isVisible("#hm-ios")); assert.ok(await page.isVisible("#hm-android"), "a computer sees both stores");
+  assert.equal(await page.locator('[data-call="will_blow_up"]').getAttribute("aria-pressed"), null, "no pressed or saved look");
+  // Next promo of the drop, and the address stays shareable.
+  await page.click('.hm-tool[aria-label="Next promo"]');
+  assert.equal(await page.locator("#hm-title").innerText(), drop.promos[1].title);
+  assert.match(page.url(), new RegExp(`[?&]v=${drop.promos[1].slug}`));
+  assert.deepEqual(sent, [], "the home page never writes to the API");
+  assert.ok(!problems.some((p) => /Content Security Policy|CSP|blocked|Refused/i.test(p)), problems.join("\n"));
+  await ctx.close();
+});
+
+test("home on an iPhone: the call panel offers only the App Store", async (t) => {
+  if (!apiUp) return t.skip("api.promovote.com not reachable");
+  const { page, ctx } = await open("/?lang=de", "de-DE", { width: 390, height: 844 }, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
+  await page.click('[data-call="not_for_me"]');
+  assert.ok(await page.isVisible("#hm-ios")); assert.ok(await page.isHidden("#hm-android"));
+  assert.match(await page.locator("#hm-app").innerText(), /speichert keine Tipps/);
+  await ctx.close();
+});
+
+test("shared promo links still open that promo first: /?v=<site promo> and /?v=<API promo>", async (t) => {
+  if (!apiUp) return t.skip("api.promovote.com not reachable");
+  let { page, ctx } = await open("/?v=poleris-calm", "en-US");
+  assert.equal(await page.locator("#hm-title").innerText(), "Breathe, visualize, rest");
+  assert.match(await page.locator("#hm-stage video source").first().getAttribute("src"), /\/media\/.+\.mp4$/);
+  await ctx.close();
+  const drop = await (await fetch("https://api.promovote.com/v1/drop?lang=en")).json();
+  const other = drop.promos.at(-1);
+  ({ page, ctx } = await open(`/?v=${other.slug}`, "en-US"));
+  assert.equal(await page.locator("#hm-title").innerText(), other.title);
+  assert.equal(await page.locator(".hm-count").innerText().then((x) => x.slice(0, 2)), "01");
   await ctx.close();
 });
 
