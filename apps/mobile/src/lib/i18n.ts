@@ -57,7 +57,7 @@ const en = {
   handle: 'Username', name: 'Display name', birth: 'Date of birth', birth_pick: 'Choose a date', terms: 'I am 18 or older and accept the Terms and Community Guidelines.',
   create: 'Create profile', category: 'Category', sign_out: 'Sign out', delete_account: 'Delete account',
   delete_q: 'Delete your account? You have 30 days to change your mind by signing in again.', cancel: 'Cancel', ok: 'OK',
-  guest_t: 'You are watching as a guest', guest_p: "Guests can watch everything and make 3 calls. Sign in to keep your calls, save and follow.", me_offline_p: "You are still signed in. Your profile comes back when you are online again.",
+  guest_t: 'You are watching as a guest', guest_p: "Guests can watch everything and make 3 calls, kept on this phone. Sign in as a Scout and they count, and you can save and follow.", me_offline_p: "You are still signed in. Your profile comes back when you are online again.",
   error: 'Something went wrong. Try again.', retry: 'Try again', report: 'Report', block: 'Block',
   more: 'more', less: 'less',
   gift: 'Gift inside', gift_t: 'A gift from {name}', get_code: 'Get the code', your_code: 'Your code', copy: 'Copy', copied: 'Copied', open_link: 'Open', gift_ends: 'Ends {date}', gift_left: '{n} left',
@@ -80,7 +80,7 @@ const en = {
   save_changes: 'Save changes', saved_ok: 'Saved', photo_failed: 'Could not upload the photo. Try again.', photo_bad_type: "This photo format did not work. Pick another photo or take a screenshot of it.", photo_too_large: "This photo is too large. Pick a smaller one.", photo_unreadable: "The photo could not be read on your phone. Pick it again.", upload_offline: "Could not reach PromoVote. Check your connection and try again.", up_poster_missing: "Your video was sent, but its cover picture could not be made. It will show the first frame once it plays.", up_bad_video: "This video format did not work. Use an MP4 or MOV video.", up_unreadable: "The video could not be read on your phone. Pick it again.", remove: "Remove", release_soon: 'Not released yet (coming soon)',
   help_title: 'Help and legal', help_contact: 'Contact support', help_terms: 'Terms of Use', help_privacy: 'Privacy Policy', help_guidelines: 'Community Guidelines',
   delete_failed: 'Could not delete the account. Try again or email support@promovote.com.', delete_done: 'Your account will be deleted in 30 days. Sign in again before then to keep it.',
-  gate_guest_t: 'Sign in to make your call', gate_guest_p: 'Your call locks in and the result comes in 7 days. Watching stays free, no sign in needed.', gate_keep_t: "Keep your calls", gate_keep_p: "You made 3 calls. Sign in to keep them and earn Scout Score when the results come in. Calls you don't keep are gone after 24 hours.",
+  gate_guest_t: "Sign in as a Scout", gate_guest_p: "Guests can make 3 calls, kept on this phone. Sign in as a Scout and they count, and you can keep calling, save and follow. Watching stays free.", gate_keep_t: "See your results", gate_keep_p: "You made 3 calls, kept on this phone. Sign in as a Scout and they count: see your results in 7 days and earn Scout Score.",
   gate_onb_t: 'Finish your profile', gate_onb_p: 'One more step and your call counts.', finish_profile: 'Finish profile', not_now: 'Not now',
   gate_creator_t: "Creators can't vote", gate_creator_p: 'Only scouts call promos, so the results stay fair. You can still watch and share.',
   called: 'Called', result_on: 'Result', scout_n: 'Scout #', say_blow_up: 'say blow up', already_called: 'You already called this one.',
@@ -93,7 +93,7 @@ const en = {
   day: "Day", month: "Month", year: "Year",
   cta_itch: "Open on itch.io", no_promos: "No promos live yet. Follow to see the first one.", no_promos_owner: "Your promos show up here. Email your first trailer to hello@promovote.com and we post it for you.", share_page: "Share page",
   mail_copied_t: "Email address copied", mail_copied_p: "No mail app is set up on this phone. Write to {email} from any email app.",
-  drop_done_guest: "Sign in to make your calls. Results come in 7 days, and a new drop lands tomorrow.", drop_done_guest_kept: "Sign in to keep your {n} calls. Results come in 7 days, and a new drop lands tomorrow.", drop_done_zero: "You watched the whole drop. Make a call next time: results come in 7 days and build your Scout Score.", drop_fresh: "{n} new for you today",
+  drop_done_guest: "As a guest you can make 3 calls, kept on this phone. Sign in as a Scout and they count.", drop_done_guest_kept: "You have {n} calls kept on this phone. Sign in as a Scout and they count.", drop_done_zero: "You watched the whole drop. Make a call next time: results come in 7 days and build your Scout Score.", drop_fresh: "{n} new for you today",
   outcome_right: "Right call. +{n} points", outcome_wrong: "The crowd saw it differently. No points lost.", outcome_void: "Not enough calls to score this one.", tab_results: "Results", no_results: "Your call results show up here, 7 days after each call.", accuracy: "Accuracy", points_n: "+{n} points",
   tab_calls: "Calls",
   st_follows: "New followers", stats_zero: "Your free stats start when your first promo goes live: valid views, completion, button taps, saves and new followers. Delivery numbers stay free forever.",
@@ -113,6 +113,8 @@ const en = {
   activity: "Activity", act_new: "new", act_empty: "Nothing new yet. Results of your calls and new promos from creators you follow show up here.", act_result: "Your call on {title} is in.", act_new_promo: "{name} posted a new promo: {title}", act_week_followers: "{n} new followers this week", act_week_saves: "Your promos were saved {n} times this week", act_week_calls: "Scouts made {n} calls on your promos this week", this_week_plus: "+{n} this week", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago",
   made_with_ai: "Made with AI", ai_character: "AI character", r_ai: "Made with AI but not labeled",
   loading: "Loading",
+  // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
+  net_err_t: "We could not connect", net_err_p: "Check your connection and try again.", drop_today_calls: "Today you made {n} calls.", drop_today_calls_one: "Today you made {n} call.", drop_first_result: "First result {date}.", drop_next_today: "New drop today at {time}.", drop_next_tomorrow: "New drop tomorrow at {time}.", drop_done_guest_kept_one: "You have {n} call kept on this phone. Sign in as a Scout and it counts.", z_guest_t: "Build a chain with friends", z_guest_p: "Sign in as a Scout and invite 5 friends. Your chain grows with every friend who keeps calling.", apple_failed: "Sign in with Apple did not work. Try again.", apple_failed_google: "Sign in with Apple did not work. Try again or continue with Google.", apple_failed_email: "Sign in with Apple did not work. Try again or continue with email.", google_failed: "Sign in with Google did not work. Try again.",
 };
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
@@ -169,7 +171,7 @@ const es: Partial<Record<Key, string>> = {
   handle: 'Usuario', name: 'Nombre visible', birth: 'Fecha de nacimiento', birth_pick: 'Elige una fecha', terms: 'Tengo 18 años o más y acepto los Términos y las Normas de la comunidad.',
   create: 'Crear perfil', category: 'Categoría', sign_out: 'Salir', delete_account: 'Eliminar cuenta',
   delete_q: '¿Eliminar tu cuenta? Tienes 30 días para cambiar de opinión entrando de nuevo.', cancel: 'Cancelar', ok: 'OK',
-  guest_t: 'Estás mirando como invitado', guest_p: "Los invitados pueden ver todo y hacer 3 predicciones. Entra para conservarlas, guardar y seguir.", me_offline_p: "Sigues con tu sesión iniciada. Tu perfil vuelve cuando estés en línea de nuevo.",
+  guest_t: 'Estás mirando como invitado', guest_p: "Los invitados pueden verlo todo y hacer 3 predicciones, guardadas en este teléfono. Entra como Explorador y cuentan, y podrás guardar y seguir.", me_offline_p: "Sigues con tu sesión iniciada. Tu perfil vuelve cuando estés en línea de nuevo.",
   error: 'Algo salió mal. Inténtalo de nuevo.', retry: 'Reintentar', report: 'Reportar', block: 'Bloquear',
   more: 'más', less: 'menos',
   gift: 'Regalo', gift_t: 'Un regalo de {name}', get_code: 'Obtener el código', your_code: 'Tu código', copy: 'Copiar', copied: 'Copiado', open_link: 'Abrir', gift_ends: 'Termina el {date}', gift_left: 'Quedan {n}',
@@ -192,7 +194,7 @@ const es: Partial<Record<Key, string>> = {
   save_changes: 'Guardar cambios', saved_ok: 'Guardado', photo_failed: 'No se pudo subir la foto. Inténtalo de nuevo.', photo_bad_type: "Este formato de foto no funcionó. Elige otra foto o haz una captura de pantalla.", photo_too_large: "Esta foto es demasiado grande. Elige una más pequeña.", photo_unreadable: "No se pudo leer la foto en tu teléfono. Elígela de nuevo.", upload_offline: "No se pudo conectar con PromoVote. Revisa tu conexión e inténtalo de nuevo.", up_poster_missing: "Tu video se envió, pero no se pudo crear su imagen de portada. Mostrará el primer fotograma al reproducirse.", up_bad_video: "Este formato de video no funcionó. Usa un video MP4 o MOV.", up_unreadable: "No se pudo leer el video en tu teléfono. Elígelo de nuevo.", remove: "Quitar", release_soon: 'Aún no publicado (próximamente)',
   help_title: 'Ayuda y legal', help_contact: 'Contactar soporte', help_terms: 'Términos de uso', help_privacy: 'Política de privacidad', help_guidelines: 'Normas de la comunidad',
   delete_failed: 'No se pudo eliminar la cuenta. Inténtalo de nuevo o escribe a support@promovote.com.', delete_done: 'Tu cuenta se eliminará en 30 días. Entra antes de esa fecha para conservarla.',
-  gate_guest_t: 'Entra para hacer tu predicción', gate_guest_p: 'Tu predicción queda fijada y el resultado llega en 7 días. Mirar sigue siendo gratis, sin registro.', gate_keep_t: "Conserva tus predicciones", gate_keep_p: "Hiciste 3 predicciones. Entra para conservarlas y sumar Puntos de explorador cuando lleguen los resultados. Las que no conserves se borran en 24 horas.",
+  gate_guest_t: "Entra como Explorador", gate_guest_p: "Los invitados pueden hacer 3 predicciones, guardadas en este teléfono. Entra como Explorador y cuentan, y podrás seguir prediciendo, guardar y seguir. Mirar sigue siendo gratis.", gate_keep_t: "Mira tus resultados", gate_keep_p: "Hiciste 3 predicciones, guardadas en este teléfono. Entra como Explorador y cuentan: verás tus resultados en 7 días y sumarás Puntos de explorador.",
   gate_onb_t: 'Completa tu perfil', gate_onb_p: 'Un paso más y tu predicción cuenta.', finish_profile: 'Completar perfil', not_now: 'Ahora no',
   gate_creator_t: "Los creadores no pueden predecir", gate_creator_p: "Solo los exploradores predicen, así los resultados son justos. Puedes seguir mirando y compartiendo.",
   called: "Predijiste", result_on: 'Resultado', scout_n: 'Explorador #', say_blow_up: 'dicen que va a explotar', already_called: 'Ya hiciste tu predicción aquí.',
@@ -205,7 +207,7 @@ const es: Partial<Record<Key, string>> = {
   day: "Día", month: "Mes", year: "Año",
   cta_itch: "Abrir en itch.io", no_promos: "Todavía no hay promos. Sigue para ver la primera.", no_promos_owner: "Tus promos aparecen aquí. Envía tu primer tráiler a hello@promovote.com y lo publicamos por ti.", share_page: "Compartir página",
   mail_copied_t: "Email copiado", mail_copied_p: "Este teléfono no tiene app de correo. Escribe a {email} desde cualquier app de correo.",
-  drop_done_guest: "Inicia sesión para hacer tus predicciones. Los resultados llegan en 7 días y mañana hay un drop nuevo.", drop_done_guest_kept: "Entra para conservar tus {n} predicciones. Los resultados llegan en 7 días y mañana hay un drop nuevo.", drop_done_zero: "Viste todo el drop. La próxima vez haz una predicción: los resultados llegan en 7 días y suman a tu Scout Score.", drop_fresh: "{n} nuevos para ti hoy",
+  drop_done_guest: "Como invitado puedes hacer 3 predicciones, guardadas en este teléfono. Entra como Explorador y cuentan.", drop_done_guest_kept: "Tienes {n} predicciones guardadas en este teléfono. Entra como Explorador y cuentan.", drop_done_zero: "Viste todo el drop. La próxima vez haz una predicción: los resultados llegan en 7 días y suman a tu Scout Score.", drop_fresh: "{n} nuevos para ti hoy",
   outcome_right: "Acertaste. +{n} puntos", outcome_wrong: "La gente lo vio distinto. No pierdes puntos.", outcome_void: "No hubo suficientes predicciones para puntuar.", tab_results: "Resultados", no_results: "Los resultados de tus predicciones aparecen aquí, 7 días después.", accuracy: "Acierto", points_n: "+{n} puntos",
   tab_calls: "Pronósticos",
   st_follows: "Nuevos seguidores", stats_zero: "Tus estadísticas gratis empiezan cuando tu primera promo esté publicada: vistas válidas, finalización, toques en el botón, guardados y nuevos seguidores. Siempre gratis.",
@@ -225,6 +227,8 @@ const es: Partial<Record<Key, string>> = {
   activity: "Actividad", act_new: "nuevo", act_empty: "Aún no hay nada nuevo. Aquí verás los resultados de tus predicciones y las nuevas promos de los creadores que sigues.", act_result: "Ya está el resultado de tu predicción sobre {title}.", act_new_promo: "{name} publicó una nueva promo: {title}", act_week_followers: "{n} seguidores nuevos esta semana", act_week_saves: "Tus promos se guardaron {n} veces esta semana", act_week_calls: "Los exploradores hicieron {n} predicciones sobre tus promos esta semana", this_week_plus: "+{n} esta semana", ago_m: "hace {n} min", ago_h: "hace {n} h", ago_d: "hace {n} d",
   made_with_ai: "Hecho con IA", ai_character: "Personaje de IA", r_ai: "Hecho con IA sin etiqueta",
   loading: "Cargando",
+  // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
+  net_err_t: "No pudimos conectar", net_err_p: "Revisa tu conexión e inténtalo de nuevo.", drop_today_calls: "Hoy hiciste {n} predicciones.", drop_today_calls_one: "Hoy hiciste {n} predicción.", drop_first_result: "Primer resultado: {date}.", drop_next_today: "Nuevo drop: hoy, {time}.", drop_next_tomorrow: "Nuevo drop: mañana, {time}.", drop_done_guest_kept_one: "Tienes {n} predicción guardada en este teléfono. Entra como Explorador y cuenta.", z_guest_t: "Arma una cadena con amigos", z_guest_p: "Entra como Explorador e invita a 5 amigos. Tu cadena crece con cada amigo que sigue prediciendo.", apple_failed: "No se pudo entrar con Apple. Inténtalo de nuevo.", apple_failed_google: "No se pudo entrar con Apple. Inténtalo de nuevo o continúa con Google.", apple_failed_email: "No se pudo entrar con Apple. Inténtalo de nuevo o continúa con email.", google_failed: "No se pudo entrar con Google. Inténtalo de nuevo.",
 };
 const tr: Partial<Record<Key, string>> = {
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
@@ -280,7 +284,7 @@ const tr: Partial<Record<Key, string>> = {
   handle: 'Kullanıcı adı', name: 'Görünen ad', birth: 'Doğum tarihi', birth_pick: 'Tarih seç', terms: "18 yaşından büyüğüm, Kullanım Şartları'nı ve Topluluk Kuralları'nı kabul ediyorum.",
   create: 'Profili oluştur', category: 'Kategori', sign_out: 'Çıkış yap', delete_account: 'Hesabı sil',
   delete_q: 'Hesabın silinsin mi? 30 gün içinde tekrar giriş yaparsan geri alabilirsin.', cancel: 'Vazgeç', ok: 'Tamam',
-  guest_t: 'Misafir olarak izliyorsun', guest_p: "Misafirler her şeyi izleyebilir ve 3 tahmin yapabilir. Tahminlerini korumak, kaydetmek ve takip etmek için giriş yap.", me_offline_p: "Hesabında hâlâ girişlisin. Profilin yeniden çevrimiçi olunca geri gelir.",
+  guest_t: 'Misafir olarak izliyorsun', guest_p: "Misafirler her şeyi izleyebilir ve 3 tahmin yapabilir, tahminler bu telefonda saklanır. Kaşif olarak giriş yapınca sayılır; kaydedip takip de edebilirsin.", me_offline_p: "Hesabında hâlâ girişlisin. Profilin yeniden çevrimiçi olunca geri gelir.",
   error: 'Bir şeyler ters gitti. Tekrar dene.', retry: 'Tekrar dene', report: 'Şikayet et', block: 'Engelle',
   more: 'daha fazla', less: 'daha az',
   gift: 'Hediye var', gift_t: "{name} sana hediye gönderdi", get_code: 'Kodu al', your_code: 'Kodun', copy: 'Kopyala', copied: 'Kopyalandı', open_link: 'Aç', gift_ends: '{date} tarihinde bitiyor', gift_left: '{n} tane kaldı',
@@ -303,7 +307,7 @@ const tr: Partial<Record<Key, string>> = {
   save_changes: 'Değişiklikleri kaydet', saved_ok: 'Kaydedildi', photo_failed: 'Fotoğraf yüklenemedi. Tekrar dene.', photo_bad_type: "Bu fotoğraf biçimi olmadı. Başka bir fotoğraf seç ya da ekran görüntüsünü al.", photo_too_large: "Bu fotoğraf çok büyük. Daha küçük bir tane seç.", photo_unreadable: "Fotoğraf telefonunda okunamadı. Tekrar seç.", upload_offline: "PromoVote'a ulaşılamadı. Bağlantını kontrol et ve tekrar dene.", up_poster_missing: "Videon gönderildi ama kapak resmi oluşturulamadı. Oynatılınca ilk kare görünür.", up_bad_video: "Bu video biçimi olmadı. MP4 ya da MOV video kullan.", up_unreadable: "Video telefonunda okunamadı. Tekrar seç.", remove: "Kaldır", release_soon: 'Henüz çıkmadı (yakında)',
   help_title: 'Yardım ve yasal', help_contact: "Destekle iletişime geç", help_terms: 'Kullanım Şartları', help_privacy: 'Gizlilik Politikası', help_guidelines: 'Topluluk Kuralları',
   delete_failed: 'Hesap silinemedi. Tekrar dene veya support@promovote.com adresine yaz.', delete_done: 'Hesabın 30 gün sonra silinecek. Bu süre içinde tekrar giriş yaparsan hesabın kalır.',
-  gate_guest_t: 'Tahminini yapmak için giriş yap', gate_guest_p: 'Tahminin kilitlenir, sonucu 7 gün sonra gelir. İzlemek ücretsiz, giriş gerekmez.', gate_keep_t: "Tahminlerini sakla", gate_keep_p: "3 tahmin yaptın. Saklamak ve sonuçlar gelince Kaşif Puanı kazanmak için giriş yap. Saklamadığın tahminler 24 saat sonra silinir.",
+  gate_guest_t: "Kaşif olarak giriş yap", gate_guest_p: "Misafirler 3 tahmin yapabilir, bu telefonda saklanır. Kaşif olarak giriş yapınca sayılır; tahmin yapmaya, kaydetmeye ve takip etmeye devam edersin. İzlemek ücretsiz.", gate_keep_t: "Sonuçlarını gör", gate_keep_p: "3 tahmin yaptın, bu telefonda saklanıyor. Kaşif olarak giriş yap, tahminlerin sayılsın: sonuçlarını 7 gün sonra gör ve Kaşif Puanı kazan.",
   gate_onb_t: 'Profilini tamamla', gate_onb_p: 'Bir adım kaldı, sonra tahminin sayılır.', finish_profile: 'Profili tamamla', not_now: 'Şimdi değil',
   gate_creator_t: "Üreticiler tahmin yapamaz", gate_creator_p: 'Sonuçlar adil kalsın diye sadece kaşifler tahmin yapar. İzlemeye ve paylaşmaya devam edebilirsin.',
   called: 'Tahmin edildi', result_on: 'Sonuç', scout_n: 'Kaşif #', say_blow_up: 'patlayacak diyor', already_called: "Bu tanıtım için zaten tahmin yaptın.",
@@ -316,7 +320,7 @@ const tr: Partial<Record<Key, string>> = {
   day: "Gün", month: "Ay", year: "Yıl",
   cta_itch: "itch.io'da aç", no_promos: "Henüz yayında tanıtım yok. İlkini görmek için takip et.", no_promos_owner: "Tanıtımların burada görünür. İlk fragmanını hello@promovote.com adresine gönder, senin için yayınlayalım.", share_page: "Sayfayı paylaş",
   mail_copied_t: "E-posta adresi kopyalandı", mail_copied_p: "Bu telefonda e-posta uygulaması kurulu değil. Herhangi bir e-posta uygulamasından {email} adresine yaz.",
-  drop_done_guest: "Tahmin yapmak için giriş yap. Sonuçlar 7 gün sonra gelir, yarın yeni seçki var.", drop_done_guest_kept: "{n} tahminini kaybetmemek için giriş yap. Sonuçlar 7 gün sonra gelir, yarın yeni seçki var.", drop_done_zero: "Seçkinin hepsini izledin. Bir dahakine tahmin yap: sonuçlar 7 gün sonra gelir ve Kaşif Puanını büyütür.", drop_fresh: "Bugün sana {n} yeni tanıtım",
+  drop_done_guest: "Misafir olarak 3 tahmin yapabilirsin, bu telefonda saklanır. Kaşif olarak giriş yapınca sayılır.", drop_done_guest_kept: "Bu telefonda saklanan {n} tahminin var. Kaşif olarak giriş yapınca sayılır.", drop_done_zero: "Seçkinin hepsini izledin. Bir dahakine tahmin yap: sonuçlar 7 gün sonra gelir ve Kaşif Puanını büyütür.", drop_fresh: "Bugün sana {n} yeni tanıtım",
   outcome_right: "Doğru tahmin. +{n} puan", outcome_wrong: "Çoğunluk farklı düşündü. Puan kaybetmedin.", outcome_void: "Puanlamak için yeterli tahmin yok.", tab_results: "Sonuçlar", no_results: "Tahmin sonuçların her tahminden 7 gün sonra burada görünür.", accuracy: "İsabet", points_n: "+{n} puan",
   tab_calls: "Tahminler",
   st_follows: "Yeni takipçi", stats_zero: "Ücretsiz istatistiklerin ilk tanıtımın yayına girince başlar: geçerli izlenme, tamamlama, buton tıklaması, kaydetme ve yeni takipçi. Bu sayılar hep ücretsiz.",
@@ -336,6 +340,8 @@ const tr: Partial<Record<Key, string>> = {
   activity: "Bildirimler", act_new: "yeni", act_empty: "Henüz yeni bir şey yok. Tahmin sonuçların ve takip ettiğin üreticilerin yeni tanıtımları burada görünür.", act_result: "{title} tahmininin sonucu geldi.", act_new_promo: "{name} yeni bir tanıtım paylaştı: {title}", act_week_followers: "Bu hafta {n} yeni takipçi", act_week_saves: "Tanıtımların bu hafta {n} kez kaydedildi", act_week_calls: "Kaşifler bu hafta tanıtımların için {n} tahmin yaptı", this_week_plus: "bu hafta +{n}", ago_m: "{n} dk önce", ago_h: "{n} sa önce", ago_d: "{n} gün önce",
   made_with_ai: "Yapay zeka ile üretildi", ai_character: "Yapay zeka karakteri", r_ai: "Yapay zeka ile yapılmış ama etiketsiz",
   loading: "Yükleniyor",
+  // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
+  net_err_t: "Bağlanamadık", net_err_p: "Bağlantını kontrol et ve tekrar dene.", drop_today_calls: "Bugün {n} tahmin yaptın.", drop_first_result: "İlk sonuç {date}.", drop_next_today: "Yeni seçki bugün saat {time}.", drop_next_tomorrow: "Yeni seçki yarın saat {time}.", z_guest_t: "Arkadaşlarınla zincir kur", z_guest_p: "Kaşif olarak giriş yap ve 5 arkadaşını davet et. Tahmin yapmaya devam eden her arkadaşınla zincirin büyür.", apple_failed: "Apple ile giriş olmadı. Tekrar dene.", apple_failed_google: "Apple ile giriş olmadı. Tekrar dene ya da Google ile devam et.", apple_failed_email: "Apple ile giriş olmadı. Tekrar dene ya da e-postayla devam et.", google_failed: "Google ile giriş olmadı. Tekrar dene.",
 };
 
 // Brazilian Portuguese (2026-11-17, translated from en with the es choices for game terms).
@@ -395,7 +401,7 @@ const pt: Partial<Record<Key, string>> = {
   creator_p: "Mostre seu jogo, app, loja ou canal para quem adora descobrir coisas novas.", handle: "Nome de usuário", name: "Nome de exibição",
   birth: "Data de nascimento", birth_pick: "Escolha uma data", terms: "Tenho 18 anos ou mais e aceito os Termos e as Diretrizes da Comunidade.", create: "Criar perfil", category: "Categoria",
   sign_out: "Sair", delete_account: "Excluir conta", delete_q: "Excluir sua conta? Você tem 30 dias para mudar de ideia entrando de novo.", cancel: "Cancelar",
-  ok: "OK", guest_t: "Você está assistindo como visitante", guest_p: "Visitantes podem ver tudo e dar 3 palpites. Entre para manter seus palpites, salvar e seguir.", me_offline_p: "Você continua conectado à sua conta. Seu perfil volta quando você estiver online de novo.",
+  ok: "OK", guest_t: "Você está assistindo como visitante", guest_p: "Visitantes podem ver tudo e dar 3 palpites, guardados neste celular. Entre como Scout e eles contam, e você pode salvar e seguir.", me_offline_p: "Você continua conectado à sua conta. Seu perfil volta quando você estiver online de novo.",
   error: "Algo deu errado. Tente de novo.", retry: "Tentar de novo", report: "Denunciar", block: "Bloquear", more: "mais", less: "menos",
   gift: "Presente dentro", gift_t: "Um presente de {name}", get_code: "Pegar o código", your_code: "Seu código", copy: "Copiar", copied: "Copiado",
   open_link: "Abrir", gift_ends: "Termina em {date}", gift_left: "Restam {n}", gift_rule: "Os presentes nunca dependem dos seus palpites nem de quem você segue.",
@@ -436,8 +442,8 @@ const pt: Partial<Record<Key, string>> = {
   remove: "Remover", release_soon: "Ainda não lançado (em breve)", help_title: "Ajuda e jurídico", help_contact: "Falar com o suporte",
   help_terms: "Termos de Uso", help_privacy: "Política de Privacidade", help_guidelines: "Diretrizes da Comunidade",
   delete_failed: "Não foi possível excluir a conta. Tente de novo ou escreva para support@promovote.com.",
-  delete_done: "Sua conta será excluída em 30 dias. Entre de novo antes disso para mantê-la.", gate_guest_t: "Entre para fazer seu palpite",
-  gate_guest_p: "Seu palpite fica registrado e o resultado chega em 7 dias. Assistir continua grátis, sem precisar entrar.", gate_keep_t: "Guarde seus palpites", gate_keep_p: "Você fez 3 palpites. Entre para guardá-los e ganhar Scout Score quando os resultados chegarem. Palpites não guardados somem em 24 horas.", gate_onb_t: "Complete seu perfil",
+  delete_done: "Sua conta será excluída em 30 dias. Entre de novo antes disso para mantê-la.", gate_guest_t: "Entre como Scout",
+  gate_guest_p: "Visitantes podem dar 3 palpites, guardados neste celular. Entre como Scout e eles contam, e você pode continuar palpitando, salvar e seguir. Assistir continua grátis.", gate_keep_t: "Veja seus resultados", gate_keep_p: "Você deu 3 palpites, guardados neste celular. Entre como Scout e eles contam: veja seus resultados em 7 dias e ganhe Scout Score.", gate_onb_t: "Complete seu perfil",
   gate_onb_p: "Mais um passo e seu palpite conta.", finish_profile: "Concluir perfil", not_now: "Agora não", gate_creator_t: "Criadores não podem votar",
   gate_creator_p: "Só os scouts dão palpites nas promos, para os resultados serem justos. Você ainda pode assistir e compartilhar.", called: "Palpite feito",
   result_on: "Resultado", scout_n: "Scout #", say_blow_up: "dizem que vai explodir", already_called: "Você já deu palpite nesta.", saved: "Salvo",
@@ -454,7 +460,7 @@ const pt: Partial<Record<Key, string>> = {
   no_promos_owner: "Suas promos aparecem aqui. Mande seu primeiro trailer para hello@promovote.com e a gente publica para você.",
   share_page: "Compartilhar página", mail_copied_t: "Endereço de e-mail copiado",
   mail_copied_p: "Não há app de e-mail configurado neste celular. Escreva para {email} por qualquer app de e-mail.",
-  drop_done_guest: "Entre para fazer seus palpites. Os resultados chegam em 7 dias e um novo drop sai amanhã.", drop_done_guest_kept: "Entre para manter seus {n} palpites. Os resultados chegam em 7 dias e um novo drop sai amanhã.",
+  drop_done_guest: "Como visitante, você pode dar 3 palpites, guardados neste celular. Entre como Scout e eles contam.", drop_done_guest_kept: "Você tem {n} palpites guardados neste celular. Entre como Scout e eles contam.",
   drop_done_zero: "Você viu o drop inteiro. Da próxima vez, faça um palpite: os resultados chegam em 7 dias e formam seu Scout Score.",
   drop_fresh: "{n} novas para você hoje", outcome_right: "Palpite certo. +{n} pontos", outcome_wrong: "A galera viu diferente. Nenhum ponto perdido.",
   outcome_void: "Não houve palpites suficientes para pontuar esta.", tab_results: "Resultados",
@@ -497,7 +503,9 @@ const pt: Partial<Record<Key, string>> = {
   act_result: "O resultado do seu palpite em {title} saiu.", act_new_promo: "{name} publicou uma nova promo: {title}", act_week_followers: "{n} novos seguidores esta semana",
   act_week_saves: "Suas promos foram salvas {n} vezes esta semana", act_week_calls: "Os scouts deram {n} palpites nas suas promos esta semana",
   this_week_plus: "+{n} esta semana", ago_m: "há {n} min", ago_h: "há {n} h", ago_d: "há {n} d", made_with_ai: "Feito com IA",
-  ai_character: "Personagem de IA", r_ai: "Feito com IA sem aviso", loading: "Carregando"
+  ai_character: "Personagem de IA", r_ai: "Feito com IA sem aviso", loading: "Carregando",
+  // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
+  net_err_t: "Não conseguimos conectar", net_err_p: "Verifique sua conexão e tente de novo.", drop_today_calls: "Hoje você deu {n} palpites.", drop_today_calls_one: "Hoje você deu {n} palpite.", drop_first_result: "Primeiro resultado: {date}.", drop_next_today: "Novo drop hoje às {time}.", drop_next_tomorrow: "Novo drop amanhã às {time}.", drop_done_guest_kept_one: "Você tem {n} palpite guardado neste celular. Entre como Scout e ele conta.", z_guest_t: "Monte uma corrente com amigos", z_guest_p: "Entre como Scout e convide 5 amigos. Sua corrente cresce com cada amigo que continua palpitando.", apple_failed: "Não deu para entrar com a Apple. Tente de novo.", apple_failed_google: "Não deu para entrar com a Apple. Tente de novo ou continue com o Google.", apple_failed_email: "Não deu para entrar com a Apple. Tente de novo ou continue com e-mail.", google_failed: "Não deu para entrar com o Google. Tente de novo.",
 };
 
 // German (2026-11-17, translated from en with the es choices for game terms).
@@ -558,7 +566,7 @@ const de: Partial<Record<Key, string>> = {
   birth: "Geburtsdatum", birth_pick: "Datum wählen", terms: "Ich bin 18 oder älter und akzeptiere die Nutzungsbedingungen und die Community-Richtlinien.", create: "Profil erstellen",
   category: "Kategorie", sign_out: "Abmelden", delete_account: "Konto löschen",
   delete_q: "Konto löschen? Du hast 30 Tage Zeit, es dir anders zu überlegen, indem du dich wieder anmeldest.", cancel: "Abbrechen", ok: "OK",
-  guest_t: "Du schaust als Gast zu", guest_p: "Gäste können alles ansehen und 3 Tipps abgeben. Melde dich an, um deine Tipps zu behalten, zu speichern und zu folgen.", me_offline_p: "Du bist weiterhin angemeldet. Dein Profil kommt zurück, sobald du wieder online bist.",
+  guest_t: "Du schaust als Gast zu", guest_p: "Gäste können alles ansehen und 3 Tipps abgeben, gespeichert auf diesem Handy. Melde dich als Scout an, dann zählen sie, und du kannst speichern und folgen.", me_offline_p: "Du bist weiterhin angemeldet. Dein Profil kommt zurück, sobald du wieder online bist.",
   error: "Etwas ist schiefgelaufen. Versuch es nochmal.", retry: "Erneut versuchen", report: "Melden", block: "Blockieren", more: "mehr", less: "weniger",
   gift: "Geschenk drin", gift_t: "Ein Geschenk von {name}", get_code: "Code holen", your_code: "Dein Code", copy: "Kopieren", copied: "Kopiert",
   open_link: "Öffnen", gift_ends: "Endet am {date}", gift_left: "{n} übrig", gift_rule: "Geschenke hängen nie von deinen Tipps oder Follows ab.",
@@ -599,8 +607,8 @@ const de: Partial<Record<Key, string>> = {
   help_title: "Hilfe und Rechtliches", help_contact: "Support kontaktieren", help_terms: "Nutzungsbedingungen", help_privacy: "Datenschutzerklärung",
   help_guidelines: "Community-Richtlinien", delete_failed: "Konto konnte nicht gelöscht werden. Versuch es nochmal oder schreib an support@promovote.com.",
   delete_done: "Dein Konto wird in 30 Tagen gelöscht. Melde dich vorher wieder an, um es zu behalten.",
-  gate_guest_t: "Melde dich an, um deinen Tipp abzugeben",
-  gate_guest_p: "Dein Tipp wird dann festgehalten und das Ergebnis kommt in 7 Tagen. Zuschauen bleibt kostenlos, ohne Anmeldung.", gate_keep_t: "Behalte deine Tipps", gate_keep_p: "Du hast 3 Tipps abgegeben. Melde dich an, um sie zu behalten und Scout Score zu sammeln, wenn die Ergebnisse kommen. Nicht gesicherte Tipps sind nach 24 Stunden weg.",
+  gate_guest_t: "Als Scout anmelden",
+  gate_guest_p: "Gäste können 3 Tipps abgeben, gespeichert auf diesem Handy. Melde dich als Scout an, dann zählen sie, und du kannst weiter tippen, speichern und folgen. Zuschauen bleibt kostenlos.", gate_keep_t: "Sieh deine Ergebnisse", gate_keep_p: "Du hast 3 Tipps abgegeben, gespeichert auf diesem Handy. Melde dich als Scout an, dann zählen sie: In 7 Tagen siehst du deine Ergebnisse und sammelst Scout Score.",
   gate_onb_t: "Vervollständige dein Profil", gate_onb_p: "Noch ein Schritt, dann zählt dein Tipp.", finish_profile: "Profil vervollständigen",
   not_now: "Nicht jetzt", gate_creator_t: "Creator können nicht abstimmen",
   gate_creator_p: "Nur Scouts geben Tipps ab, damit die Ergebnisse fair bleiben. Du kannst weiter zuschauen und teilen.", called: "Getippt",
@@ -618,7 +626,7 @@ const de: Partial<Record<Key, string>> = {
   no_promos_owner: "Deine Promos erscheinen hier. Schick deinen ersten Trailer an hello@promovote.com, dann veröffentlichen wir ihn für dich.",
   share_page: "Seite teilen", mail_copied_t: "E-Mail-Adresse kopiert",
   mail_copied_p: "Auf diesem Telefon ist keine Mail-App eingerichtet. Schreib von einer beliebigen E-Mail-App an {email}.",
-  drop_done_guest: "Melde dich an, um Tipps abzugeben. Ergebnisse kommen in 7 Tagen, und morgen gibt es einen neuen Drop.", drop_done_guest_kept: "Melde dich an, um deine {n} Tipps zu behalten. Ergebnisse kommen in 7 Tagen, und morgen gibt es einen neuen Drop.",
+  drop_done_guest: "Als Gast kannst du 3 Tipps abgeben, gespeichert auf diesem Handy. Melde dich als Scout an, dann zählen sie.", drop_done_guest_kept: "Du hast {n} Tipps auf diesem Handy gespeichert. Melde dich als Scout an, dann zählen sie.",
   drop_done_zero: "Du hast den ganzen Drop gesehen. Gib beim nächsten Mal einen Tipp ab: Ergebnisse kommen in 7 Tagen und bauen deinen Scout Score auf.",
   drop_fresh: "Heute {n} neue für dich", outcome_right: "Richtiger Tipp. +{n} Punkte",
   outcome_wrong: "Die Menge hat es anders gesehen. Keine Punkte verloren.", outcome_void: "Nicht genug Tipps, um das zu werten.", tab_results: "Ergebnisse",
@@ -665,7 +673,9 @@ const de: Partial<Record<Key, string>> = {
   act_week_followers: "{n} neue Follower diese Woche", act_week_saves: "Deine Promos wurden diese Woche {n} Mal gespeichert",
   act_week_calls: "Scouts haben diese Woche {n} Tipps zu deinen Promos abgegeben", this_week_plus: "+{n} diese Woche", ago_m: "vor {n} Min.",
   ago_h: "vor {n} Std.", ago_d: "vor {n} T.", made_with_ai: "Mit KI gemacht", ai_character: "KI-Figur", r_ai: "Mit KI gemacht, aber nicht gekennzeichnet",
-  loading: "Lädt"
+  loading: "Lädt",
+  // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
+  net_err_t: "Keine Verbindung", net_err_p: "Prüfe deine Verbindung und versuch es nochmal.", drop_today_calls: "Heute hast du {n} Tipps abgegeben.", drop_today_calls_one: "Heute hast du {n} Tipp abgegeben.", drop_first_result: "Erstes Ergebnis: {date}.", drop_next_today: "Neuer Drop heute um {time}.", drop_next_tomorrow: "Neuer Drop morgen um {time}.", drop_done_guest_kept_one: "Du hast {n} Tipp auf diesem Handy gespeichert. Melde dich als Scout an, dann zählt er.", z_guest_t: "Bau eine Kette mit Freunden", z_guest_p: "Melde dich als Scout an und lade 5 Freunde ein. Deine Kette wächst mit jedem Freund, der weiter tippt.", apple_failed: "Die Anmeldung mit Apple hat nicht geklappt. Versuch es nochmal.", apple_failed_google: "Die Anmeldung mit Apple hat nicht geklappt. Versuch es nochmal oder mach mit Google weiter.", apple_failed_email: "Die Anmeldung mit Apple hat nicht geklappt. Versuch es nochmal oder mach mit E-Mail weiter.", google_failed: "Die Anmeldung mit Google hat nicht geklappt. Versuch es nochmal.",
 };
 
 // French (2026-11-17, translated from en with the es choices for game terms).
@@ -728,7 +738,7 @@ const fr: Partial<Record<Key, string>> = {
   birth: "Date de naissance", birth_pick: "Choisir une date", terms: "J'ai 18 ans ou plus et j'accepte les Conditions et les Règles de la communauté.", create: "Créer le profil",
   category: "Catégorie", sign_out: "Se déconnecter", delete_account: "Supprimer le compte",
   delete_q: "Supprimer ton compte ? Tu as 30 jours pour changer d'avis en te reconnectant.", cancel: "Annuler", ok: "OK",
-  guest_t: "Tu regardes en tant qu'invité", guest_p: "Les invités peuvent tout regarder et faire 3 prédictions. Connecte-toi pour les garder, enregistrer et suivre.", me_offline_p: "Tu es toujours connecté. Ton profil revient dès que tu es de nouveau en ligne.",
+  guest_t: "Tu regardes en tant qu'invité", guest_p: "Les invités peuvent tout regarder et faire 3 prédictions, gardées sur ce téléphone. Connecte-toi comme Scout et elles comptent, et tu peux enregistrer et suivre.", me_offline_p: "Tu es toujours connecté. Ton profil revient dès que tu es de nouveau en ligne.",
   error: "Un problème est survenu. Réessaie.", retry: "Réessayer", report: "Signaler", block: "Bloquer", more: "plus", less: "moins",
   gift: "Cadeau à l'intérieur", gift_t: "Un cadeau de {name}", get_code: "Obtenir le code", your_code: "Ton code", copy: "Copier", copied: "Copié",
   open_link: "Ouvrir", gift_ends: "Se termine le {date}", gift_left: "{n} restant(s)",
@@ -771,8 +781,8 @@ const fr: Partial<Record<Key, string>> = {
   release_soon: "Pas encore publié (bientôt)", help_title: "Aide et mentions légales", help_contact: "Contacter le support",
   help_terms: "Conditions d'utilisation", help_privacy: "Politique de confidentialité", help_guidelines: "Règles de la communauté",
   delete_failed: "Impossible de supprimer le compte. Réessaie ou écris à support@promovote.com.",
-  delete_done: "Ton compte sera supprimé dans 30 jours. Reconnecte-toi avant pour le garder.", gate_guest_t: "Connecte-toi pour faire ta prédiction",
-  gate_guest_p: "Ta prédiction est verrouillée et le résultat arrive dans 7 jours. Regarder reste gratuit, sans connexion.", gate_keep_t: "Garde tes prédictions", gate_keep_p: "Tu as fait 3 prédictions. Connecte-toi pour les garder et gagner du Scout Score quand les résultats arrivent. Celles que tu ne gardes pas disparaissent après 24 heures.", gate_onb_t: "Termine ton profil",
+  delete_done: "Ton compte sera supprimé dans 30 jours. Reconnecte-toi avant pour le garder.", gate_guest_t: "Connecte-toi comme Scout",
+  gate_guest_p: "Les invités peuvent faire 3 prédictions, gardées sur ce téléphone. Connecte-toi comme Scout et elles comptent, et tu peux continuer à prédire, enregistrer et suivre. Regarder reste gratuit.", gate_keep_t: "Vois tes résultats", gate_keep_p: "Tu as fait 3 prédictions, gardées sur ce téléphone. Connecte-toi comme Scout et elles comptent : tu verras tes résultats dans 7 jours et gagneras du Scout Score.", gate_onb_t: "Termine ton profil",
   gate_onb_p: "Une étape de plus et ta prédiction compte.", finish_profile: "Terminer le profil", not_now: "Pas maintenant",
   gate_creator_t: "Les créateurs ne peuvent pas voter",
   gate_creator_p: "Seuls les scouts font des prédictions, pour que les résultats restent justes. Tu peux toujours regarder et partager.", called: "Prédit",
@@ -790,7 +800,7 @@ const fr: Partial<Record<Key, string>> = {
   no_promos_owner: "Tes promos apparaissent ici. Envoie ta première bande-annonce à hello@promovote.com et on la publie pour toi.",
   share_page: "Partager la page", mail_copied_t: "Adresse e-mail copiée",
   mail_copied_p: "Aucune app de messagerie n'est configurée sur ce téléphone. Écris à {email} depuis n'importe quelle app e-mail.",
-  drop_done_guest: "Connecte-toi pour faire tes prédictions. Les résultats arrivent dans 7 jours, et un nouveau drop arrive demain.", drop_done_guest_kept: "Connecte-toi pour garder tes {n} prédictions. Les résultats arrivent dans 7 jours, et un nouveau drop arrive demain.",
+  drop_done_guest: "En tant qu'invité, tu peux faire 3 prédictions, gardées sur ce téléphone. Connecte-toi comme Scout et elles comptent.", drop_done_guest_kept: "Tu as {n} prédictions gardées sur ce téléphone. Connecte-toi comme Scout et elles comptent.",
   drop_done_zero: "Tu as regardé tout le drop. La prochaine fois, fais une prédiction : les résultats arrivent dans 7 jours et font monter ton Scout Score.",
   drop_fresh: "{n} nouvelles pour toi aujourd'hui", outcome_right: "Bien vu ! +{n} points",
   outcome_wrong: "La foule a vu les choses autrement. Aucun point perdu.", outcome_void: "Pas assez de prédictions pour noter celle-ci.",
@@ -838,7 +848,9 @@ const fr: Partial<Record<Key, string>> = {
   act_week_followers: "{n} nouveaux abonnés cette semaine", act_week_saves: "Tes promos ont été enregistrées {n} fois cette semaine",
   act_week_calls: "Les scouts ont fait {n} prédictions sur tes promos cette semaine", this_week_plus: "+{n} cette semaine", ago_m: "il y a {n} min",
   ago_h: "il y a {n} h", ago_d: "il y a {n} j", made_with_ai: "Fait avec l'IA", ai_character: "Personnage IA", r_ai: "Fait avec l'IA sans étiquette",
-  loading: "Chargement"
+  loading: "Chargement",
+  // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
+  net_err_t: "Connexion impossible", net_err_p: "Vérifie ta connexion et réessaie.", drop_today_calls: "Aujourd'hui, tu as fait {n} prédictions.", drop_today_calls_one: "Aujourd'hui, tu as fait {n} prédiction.", drop_first_result: "Premier résultat : {date}.", drop_next_today: "Nouveau drop aujourd'hui à {time}.", drop_next_tomorrow: "Nouveau drop demain à {time}.", drop_done_guest_kept_one: "Tu as {n} prédiction gardée sur ce téléphone. Connecte-toi comme Scout et elle compte.", z_guest_t: "Construis une chaîne entre amis", z_guest_p: "Connecte-toi comme Scout et invite 5 amis. Ta chaîne grandit avec chaque ami qui continue à prédire.", apple_failed: "La connexion avec Apple n'a pas marché. Réessaie.", apple_failed_google: "La connexion avec Apple n'a pas marché. Réessaie ou continue avec Google.", apple_failed_email: "La connexion avec Apple n'a pas marché. Réessaie ou continue avec l'e-mail.", google_failed: "La connexion avec Google n'a pas marché. Réessaie.",
 };
 
 const DICTS = { en, es, tr, pt, de, fr } as const;
