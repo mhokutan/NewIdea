@@ -7,7 +7,7 @@
   const API = "https://api.promovote.com";
   const TIERS = [100, 1000, 10000, 100000, 1000000];
   const NS = "http://www.w3.org/2000/svg";
-  const R = window.PV_RACE || { t: (k) => k, num: (n) => String(n), rulesHref: "/zincir-kurallar", lang: "en" };
+  const R = window.PV_RACE || { t: (k) => k, num: (n) => String(n), rulesHref: "/zincir-kurallar", lang: "en" }, RACE = R;
   const tr = R.t;
   const q = new URLSearchParams(location.search);
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -124,16 +124,6 @@
     if (meAt) { const edge = meAt.x > W - 50, t = s("text", { x: edge ? meAt.x - 20 : meAt.x - 24, y: edge ? meAt.y + 4 : meAt.y + 30, "text-anchor": edge ? "end" : "start", fill: "var(--accent)", style: "font:700 12px var(--body)" }, svg); t.textContent = "you"; }
     const u = $("#unit");
     if (u) { u.hidden = !nb || full || unit === 1; $("b", u).textContent = `= ${fmt(unit)} ${unit === 1 ? "member" : "members"}`; }
-  }
-  // Loading: dim skeleton links that glow one after another. Error: a dim chain broken in the middle.
-  function drawSkeleton(svg, broken) {
-    const r = svg.getBoundingClientRect(), W = r.width, H = r.height; svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const path = chainPath(svg, W, H), len = path.getTotalLength(), g = s("g", {}, svg);
-    for (let i = 0, l = 8; l < len - 20; i++, l += 21) {
-      if (broken && l > len * .42 && l < len * .52) continue;
-      const { p, ang } = at(path, l), k = link(g, p.x, p.y, ang, i, "fade", false);
-      if (!broken && !calm()) k.animate([{ opacity: .25 }, { opacity: .7 }, { opacity: .25 }], { duration: 1400, delay: i * 40, iterations: Infinity });
-    }
   }
   // Signature moment: a friend counts, a link spins in and hooks onto the end of the chain (1.2 s).
   function signature() {
@@ -280,17 +270,24 @@
   }
 
   function raceView() {
-    const v = $("#v-4"), B = data.board, me = B.chains.find((x) => x.mine), R = data.race || {};
+    const guest = mode !== "ok", v = guest ? $("#g-race") : $("#v-4"), B = data.board, me = B.chains.find((x) => x.mine), R = data.race || {};
+    (guest ? $("#v-4") : $("#g-race")).replaceChildren();
+    if (mode === "closed") return v.replaceChildren();
     const gap = R.ahead ? h("p", { class: "gap" }, h("b", { class: "num" }, fmt(R.ahead.gap)), `links behind ${R.ahead.name}. `, R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null)
       : me ? h("p", { class: "gap" }, h("b", { class: "num" }, "1"), "You lead the race. ", R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null) : null;
-    const head = h("div", { class: "h" }, h("h1", { class: "d" }, tr("first_to"), h("br"), B.finish === 1000 ? tr("one_thousand") : R.num(B.finish)), h("p", {}, tr("season_line")));
+    const goal = B.finish === 1000 ? tr("one_thousand") : RACE.num(B.finish);
+    const head = guest ? h("div", { class: "h" }, h("h2", {}, `${tr("first_to")} ${goal}`), h("p", {}, tr("season_line")))
+      : h("div", { class: "h" }, h("h1", { class: "d" }, tr("first_to"), h("br"), goal), h("p", {}, tr("season_line")));
     if (!B.chains.length) {
-      v.replaceChildren(head, h("div", { class: "state" }, h("p", {}, mode === "loading" ? tr("race_loading") : mode === "error" ? tr("race_error") : tr("race_empty")), mode === "loading" || mode === "error" ? null : storeButtons()));
+      let more = null;
+      if (mode === "error") { more = h("button", { class: guest ? "g-btn" : "btn", type: "button" }, tr("try_again")); more.addEventListener("click", load); }
+      else if (!guest) more = storeButtons();
+      v.replaceChildren(head, h("div", { class: "state" }, h("p", {}, mode === "loading" ? tr("race_loading") : mode === "error" ? tr("race_error") : tr("race_empty")), more));
       return;
     }
     v.replaceChildren(head,
       h("div", { class: "lanes", id: "lanes" }, h("div", { class: "finish", "aria-hidden": "true" }, h("span", {}, fmt(B.finish)))),
-      gap);
+      ...(gap ? [gap] : []));
   }
   function drawRace() {
     const host = $("#lanes"); if (!host) return;
@@ -325,24 +322,59 @@
       ladder, h("p", { class: "gap", style: "margin-top:8px" }, t.next ? h("b", { class: "num" }, fmt(t.next - live)) : null, t.next ? `links to ${fmt(t.next)}.` : "Every mark reached."));
   }
 
-  // Empty, signed out, loading and error states fill the chain screen; the race still shows.
+  // Store buttons for the signed in race tab when it has no chains (the guest page has its own in the hero).
   function storeButtons() {
     const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
     const ap = h("a", { class: "btn", href: "https://apps.apple.com/app/id6819894584" }, tr("app_store"));
     const gp = h("a", { class: "btn", href: "https://play.google.com/store/apps/details?id=com.miapera.promovote" }, tr("google_play"));
     return h("div", { class: "stores" }, ...(ios ? [ap] : android ? [gp] : [ap, gp]));
   }
-  function stateView(kind) {
-    const v = $("#v-1");
-    const T = { loading: [tr("loading_t"), tr("loading_p")], signin: [tr("guest_t"), tr("guest_p")], none: [tr("none_t"), tr("none_p")], error: [tr("error_t"), tr("error_p")] }[kind];
-    const kids = [h("h1", { class: "d" }, T[0]), h("p", {}, T[1])];
-    if (kind === "error") { const b = h("button", { class: "btn", type: "button" }, tr("try_again") + " ", arrows()); b.addEventListener("click", load); kids.push(b); }
-    if (kind === "signin" || kind === "none") kids.push(storeButtons(), h("p", {}, h("a", { href: R.rulesHref }, tr("rules"))));
-    const art = kind === "loading" || kind === "error";
-    const svg = art ? s("svg", { class: "chain", "aria-hidden": "true" }) : null;
-    const text = h("div", { class: "state", "aria-live": "polite" }, ...kids);
-    if (art) v.replaceChildren(h("div", { class: "hero state-art" }, svg), text); else v.replaceChildren(text);
-    if (svg) requestAnimationFrame(() => drawSkeleton(svg, kind === "error"));
+  /* ---- guest page (signed out, loading, no chain, error, race closed) ---- */
+  // Static texts in the visitor's language; numbers from the API go in later (the season goal).
+  $$("#guest [data-t]").forEach((el) => { el.textContent = tr(el.dataset.t); });
+  $("#g-rules").href = R.rulesHref;
+  $("#g-stores").setAttribute("aria-label", tr("g_pick"));
+  $("#g-langs").setAttribute("aria-label", tr("g_lang"));
+  for (const l of ["tr", "en", "de", "fr", "es", "pt"]) {
+    const a = h("a", { href: `/zincir?lang=${l}`, lang: l === "pt" ? "pt-BR" : l, hreflang: l }, l.toUpperCase());
+    if (l === R.lang) a.setAttribute("aria-current", "true");
+    $("#g-langs").append(a);
+  }
+  // "Open in the app": iPhone goes to the App Store page (it says Open when the app is there), Android asks the app
+  // first and falls back to Google Play, a computer gets both store buttons.
+  {
+    const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+    const open = $("#g-open"), play = "https://play.google.com/store/apps/details?id=com.miapera.promovote";
+    if (android) open.href = `intent://chain#Intent;scheme=promovote;package=com.miapera.promovote;S.browser_fallback_url=${encodeURIComponent(play)};end`;
+    else if (!ios) {
+      open.href = "#g-stores"; open.setAttribute("aria-expanded", "false"); open.setAttribute("aria-controls", "g-stores");
+      open.addEventListener("click", (e) => { e.preventDefault(); const st = $("#g-stores"); st.hidden = !st.hidden; open.setAttribute("aria-expanded", String(!st.hidden)); if (!st.hidden) $("a", st).focus(); });
+    }
+  }
+  // The headline is as big as the design allows (77 px on a computer, 43 on a phone) and steps down until both lines
+  // fit; only below the floor does it wrap, so no language is ever cut.
+  function fitHeadline() {
+    const el = $("#g-h1"); if (!el || $("#guest").hidden || mode === "closed") return;
+    const phone = innerWidth <= 860, max = phone ? 43 : 77, min = phone ? 30 : 46;
+    el.classList.remove("wrap");
+    let size = max; el.style.fontSize = size + "px";
+    const fits = () => [...el.children].every((sp) => sp.scrollWidth <= el.clientWidth + 1);
+    while (size > min && !fits()) { size -= 1; el.style.fontSize = size + "px"; }
+    if (!fits()) el.classList.add("wrap");
+  }
+  function guestView() {
+    const closed = mode === "closed", n = RACE.num(data.board.finish || 1000);
+    $("#guest").classList.toggle("closed", closed);
+    $("#g-eye").hidden = closed;
+    const [l1, l2] = $$("#g-h1 span");
+    l1.textContent = closed ? tr("closed_t") : tr("g_h1"); l2.textContent = closed ? "" : tr("g_h2"); l2.hidden = closed;
+    $("#g-h1").classList.toggle("wrap", closed);
+    if (closed) $("#g-h1").style.fontSize = "";
+    $("#g-p").textContent = closed ? tr("closed_p") : tr("g_p", { n });
+    $("#g-target").textContent = n;
+    // Until the API answers nobody is asked to join (the race could be closed); the space is kept so nothing jumps.
+    $("#g-cta").hidden = closed; $("#g-cta").classList.toggle("wait", mode === "loading");
+    if (!closed) requestAnimationFrame(fitHeadline);
   }
 
   // Tab labels in the visitor's language.
@@ -352,13 +384,16 @@
   function show(v) { v = +v; pager.scrollTo({ left: (v - 1) * pager.clientWidth, behavior: calm() || Math.abs(v - cur) > 1 ? "auto" : "smooth" }); if (v !== cur && v === 4) drawRace(); mark(v); }
   pager.addEventListener("scroll", () => requestAnimationFrame(() => { const v = Math.round(pager.scrollLeft / pager.clientWidth) + 1; if (v !== cur) { if (v === 4) drawRace(); mark(v); } }), { passive: true });
   $$("#tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.v)));
-  function drawAll() { if (mode === "ok") { drawChain(); drawTree(); } drawRace(); pager.scrollLeft = (cur - 1) * pager.clientWidth; }
+  function drawAll() { if (mode === "ok") { drawChain(); drawTree(); } else fitHeadline(); drawRace(); pager.scrollLeft = (cur - 1) * pager.clientWidth; }
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAll, 120); });
 
   function render() {
     document.body.dataset.mode = mode; // for tests and styles: loading, signin, none, ok, error
     $("#demo-chip").hidden = !demo || q.get("shot") === "1"; // shot=1: store and doc screenshots without the chip
-    if (mode === "ok") { chainView(); seatsView(); treeView(); climbView(); } else { stateView(mode); for (const id of ["#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(...(mode === "loading" || mode === "error" ? [h("div", { class: "state" }, h("p", {}, mode === "loading" ? tr("loading_t") + "." : tr("error_p")))] : [])); }
+    // Signed in with a chain: the five screens of the app. Everyone else: the guest page.
+    const app = mode === "ok";
+    document.body.classList.toggle("app", app); $("#phone").hidden = !app; $("#guest").hidden = app;
+    if (app) { chainView(); seatsView(); treeView(); climbView(); } else { for (const id of ["#v-1", "#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(); guestView(); }
     raceView();
     // Signed out or no chain: Chain and Race only. Loading and error keep all five tabs in place.
     $$("#tabs button").forEach((b) => (b.hidden = (mode === "signin" || mode === "none") && b.dataset.v !== "1" && b.dataset.v !== "4"));
@@ -377,6 +412,8 @@
     mode = "loading"; render();
     // The public ranking first: it needs no sign in, so a guest always sees the real race.
     const lb = await fetch(API + "/v1/chains/leaderboard").catch(() => null);
+    // The race is switched off on the API (404): no call to join, only the rules.
+    if (lb && lb.status === 404) { mode = "closed"; return render(); }
     const board = lb && lb.ok ? await lb.json().catch(() => null) : null;
     if (board) data = { ...EMPTY, board: { finish: board.finish || 1000, chains: board.chains || [] } };
     try {
