@@ -272,16 +272,12 @@ export default function Feed() {
             })}
           </ScrollView>
           <View style={{ flexGrow: 1, minWidth: 6 }} />
-          {/* Duel left the tab bar (owner decision 2026-12-14): a small text link here, the screen stays at /duel. */}
-          <Pressable onPress={() => router.push('/duel')} style={styles.duel} accessibilityRole="link" hitSlop={4}>
-            <Text style={styles.duelText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('d_title')}</Text>
-            <Icon name="link" size={14} color="#fff" />
-          </Pressable>
           <Pressable onPress={() => setMuted(!muted)} style={styles.sound} accessibilityRole="button" accessibilityLabel={muted ? t('sound_on') : t('sound_off')}>
             <Icon name={muted ? 'mute' : 'sound'} size={20} />
           </Pressable>
         </View>
-        {tab === 'drop' && dropSize > 0 && active < dropSize ? (
+        {/* Over promos only: the end card and the empty and loading screens have their own content up here. */}
+        {onPromo ? (
           <View style={styles.stripRow} pointerEvents="box-none">
             {line === 'score' ? (
               <Pressable onPress={() => router.navigate('/me')} style={styles.strip} accessibilityRole="button" hitSlop={4}>
@@ -290,7 +286,15 @@ export default function Feed() {
               </Pressable>
             ) : null}
             <View style={{ flexGrow: 1 }} />
-            <Text style={styles.counter} numberOfLines={1} accessibilityLabel={`${active + 1} / ${dropSize}`} maxFontSizeMultiplier={1.2}>{active + 1} / {dropSize}</Text>
+            {/* Duel left the tab bar (owner decision 2026-12-14): a small text link on every feed tab, next to the
+                counter; the screen stays at /duel. */}
+            <Pressable onPress={() => router.push('/duel')} style={styles.duel} accessibilityRole="link" hitSlop={4}>
+              <Text style={styles.duelText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('d_title')}</Text>
+              <Icon name="link" size={14} color="#fff" />
+            </Pressable>
+            {tab === 'drop' && dropSize > 0 && active < dropSize ? (
+              <Text style={styles.counter} numberOfLines={1} accessibilityLabel={`${active + 1} / ${dropSize}`} maxFontSizeMultiplier={1.2}>{active + 1} / {dropSize}</Text>
+            ) : null}
           </View>
         ) : null}
         {line === 'picks_note' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}

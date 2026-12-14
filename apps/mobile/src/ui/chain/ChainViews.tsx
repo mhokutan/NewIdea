@@ -9,7 +9,7 @@ import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode 
 import { barShare, heroHeight, type ChainDetail } from '@/lib/chain-pager';
 import { branchSelect, fillText, groupNum, selectedNode, shownCounts, upper } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
-import { theme } from '@/lib/theme';
+import { theme, TYPE } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Sheet';
 import { router } from 'expo-router';
@@ -122,6 +122,13 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
         </View>
       </View>
       <View style={st.foot} onLayout={onFoot}>
+        <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
+        <View style={st.legend}>
+          <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
+        </View>
+        <View style={st.facts}>
+          <Fact n={short(c.members, lang)} label={tn('z_joined', c.members)} /><Fact n={short(c.counted, lang)} label={tn('z_counted', c.counted)} /><Fact n={fmt(mine)} label={tn('z_through', mine)} />
+        </View>
         {/* UI 1.2: the live links and the season goal together, the badge line as its own sentence. */}
         <View style={st.goal} accessible accessibilityLabel={`${t('z_season_goal')}: ${fmt(live)} / ${fmt(goal)}. ${badge}`}>
           <View style={st.goalRow}>
@@ -130,13 +137,6 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
           </View>
           <View style={st.goalBar}><View style={[st.goalFill, { width: `${Math.round(100 * Math.min(1, live / goal))}%` }]} /></View>
           <Text style={st.badgeLine}>{badge}</Text>
-        </View>
-        <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
-        <View style={st.legend}>
-          <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
-        </View>
-        <View style={st.facts}>
-          <Fact n={short(c.members, lang)} label={tn('z_joined', c.members)} /><Fact n={short(c.counted, lang)} label={tn('z_counted', c.counted)} /><Fact n={fmt(mine)} label={tn('z_through', mine)} />
         </View>
         <ArrowButton label={t('z_invite')} onPress={onInvite} />
       </View>
@@ -201,7 +201,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
                 <Initials name={p.name} size={36} onNavy={counted ? theme.scheme !== 'dark' : theme.scheme === 'dark'} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[st.tkName, { color: ink }]} numberOfLines={1}>{p.name}</Text>
-                  <Text style={[st.tkSub, { color: counted ? ink : K.muted, opacity: counted ? 0.75 : 1 }]} numberOfLines={2}>{sub}</Text>
+                  <Text style={[st.tkSub, { color: counted ? ink : K.muted, opacity: counted ? 0.75 : 1 }]} numberOfLines={3}>{sub}</Text>
                   {!counted && !review ? <View style={st.punch}>{[0, 1, 2].map((k) => <View key={k} style={[st.hole, { borderColor: K.text }, k < (p.calls || 0) && { backgroundColor: K.text }]} />)}</View> : null}
                 </View>
               </View>
@@ -214,7 +214,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
           return (
             <View key={o.code} style={[st.tk, st.tkSent, { borderColor: K.text }]}>
               <Text style={[st.tkNo, { color: K.text, borderRightColor: K.text }]}>{no}</Text>
-              <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.text }]}>{t('z_tk_out')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={2}>{t('z_tk_out_p')}</Text></View></View>
+              <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.text }]}>{t('z_tk_out')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={3}>{t('z_tk_out_p')}</Text></View></View>
               <Pressable onPress={() => onShare(o.url)} accessibilityRole="button" accessibilityLabel={`${t('z_tk_share')}, ${fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) })}`} style={st.tkAct}>
                 <Text style={[st.tkHours, { color: K.text }]}>{up(fill(t('z_hours_left'), { n: hoursLeft(o.expiresAt) }))}</Text>
                 <Text style={[st.tkSub, { color: K.muted, textDecorationLine: 'underline' }]}>{t('z_tk_share')}</Text>
@@ -227,7 +227,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
           return (
             <View key={`f${k}`} style={[st.tk, { borderColor: K.line, borderStyle: 'dashed' }]}>
               <Text style={[st.tkNo, { color: K.muted, borderRightColor: K.line }]}>{no}</Text>
-              <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.muted }]}>{t('z_tk_free')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={2}>{t('z_tk_free_p')}</Text></View></View>
+              <View style={st.tkWho}><View style={{ flex: 1 }}><Text style={[st.tkName, { color: K.muted }]}>{t('z_tk_free')}</Text><Text style={[st.tkSub, { color: K.muted }]} numberOfLines={3}>{t('z_tk_free_p')}</Text></View></View>
               <Pressable onPress={onInvite} accessibilityRole="button" style={st.tkAct}><Text style={[st.tkSt, { color: K.primary, textDecorationLine: 'underline' }]}>{up(t('z_tk_invite'))}</Text></Pressable>
             </View>
           );
@@ -289,7 +289,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
       <View style={st.h}>
         <Text style={st.kicker}>{t('z_race_p')}</Text>
         <Text style={st.h1} accessibilityRole="header">{fill(t('z_race_t'), {})}</Text>
-        {gapLine ? <Text style={[st.sub, { marginTop: 4 }]}>{gapLine}</Text> : null}
+        {gapLine && rows.length ? <Text style={[st.sub, { marginTop: 4 }]}>{gapLine}</Text> : null}
       </View>
       {rows.length ? (
         <View style={st.board}>
@@ -407,17 +407,18 @@ const st = StyleSheet.create({
   feedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   feedText: { flex: 1, fontFamily: FONT.b4, fontSize: 14, lineHeight: 19, color: Z.white },
   h: { paddingHorizontal: 16, paddingTop: 6 },
-  h1: { fontFamily: FONT.d8, fontSize: 38, lineHeight: 46, color: Z.white },
+  // Title size from the design (UI 1.2): 32/36, 26/29 on a narrow phone; a long word never breaks in the middle.
+  h1: { fontFamily: FONT.d8, ...TYPE.title, color: Z.white },
   sheet: { flex: 1, marginTop: 14, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 16, gap: 10, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   tk: { flexDirection: 'row', alignItems: 'center', minHeight: 62, borderWidth: 2.5, borderRadius: 6 },
   tkSent: { borderStyle: 'dashed', marginLeft: 26, transform: [{ rotate: '-1.2deg' }] },
-  tkNo: { width: 54, alignSelf: 'stretch', textAlign: 'center', textAlignVertical: 'center', fontFamily: FONT.d9, fontSize: 34, borderRightWidth: 2, borderStyle: 'dashed', paddingTop: 10 },
+  tkNo: { width: 44, alignSelf: 'stretch', textAlign: 'center', textAlignVertical: 'center', fontFamily: FONT.d9, fontSize: 26, borderRightWidth: 2, borderStyle: 'dashed', paddingTop: 10 },
   tkWho: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, minWidth: 0 },
   tkName: { fontFamily: FONT.b7, fontSize: 16 },
   tkSub: { fontFamily: FONT.b6, fontSize: 12.5 },
-  tkSt: { fontFamily: FONT.d8, fontSize: 15, letterSpacing: 0.9, paddingRight: 12 },
+  tkSt: { fontFamily: FONT.d8, fontSize: 13, letterSpacing: 0.4, paddingRight: 10, flexShrink: 0 },
   tkAct: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 12 },
-  tkHours: { fontFamily: FONT.d9, fontSize: 30, lineHeight: 30 },
+  tkHours: { fontFamily: FONT.d9, fontSize: 22, lineHeight: 26 },
   punch: { flexDirection: 'row', gap: 5, marginTop: 3 },
   hole: { width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
   note: { fontFamily: FONT.b4, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
@@ -432,7 +433,7 @@ const st = StyleSheet.create({
   laneScore: { fontFamily: FONT.b7, fontSize: 17, lineHeight: 22, color: Z.white, fontVariant: ['tabular-nums'] },
   laneBar: { height: 6, borderRadius: 3, backgroundColor: Z.bar, overflow: 'hidden' },
   laneFill: { height: 6, borderRadius: 3 },
-  goal: { marginBottom: 14, gap: 8 },
+  goal: { marginTop: 14, marginBottom: 4, gap: 8 },
   goalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   goalLabel: { fontFamily: FONT.b7, fontSize: 15, lineHeight: 21, color: Z.white },
   goalValue: { fontFamily: FONT.b7, fontSize: 15, lineHeight: 21, color: Z.white, fontVariant: ['tabular-nums'] },
