@@ -17,7 +17,7 @@ import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
-import { goBack } from '../chain';
+import { goBack } from '@/ui/chain/nav';
 
 const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
 

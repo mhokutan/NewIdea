@@ -1,21 +1,21 @@
-// Chain race (Zincir Yarışı), direction 1 "Scoreboard" (founder decisions 2026-12-08). Five screens side by side
-// with a bottom bar: chain, seats, branch, race, climb. The API keeps the race switched off (404) until it opens;
-// then this screen shows "not open" and the entry card on the profile stays hidden.
+// Chain race (Zincir Yarışı), direction 1 "Scoreboard" (founder decisions 2026-12-08). A tab since UI 1.2 (owner
+// decision 2026-12-14): three segments side by side, My chain, Invites, Race, picked at the top; Branch and Climb open
+// from rows inside My chain. /chain links still land here (?v= old page numbers map through lib/chain-pager
+// startTarget). The API keeps the race switched off (404) until it opens; then this screen shows "not open".
 import { useFonts } from 'expo-font';
 import * as WebBrowser from 'expo-web-browser';
 import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { obj, parseChainBoard, parseChainTree, parseMyChain, readJson } from '@/lib/api-parse';
 import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
-import { pageIndex, restingPage, startPage } from '@/lib/chain-pager';
-import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
+import { CHAIN_SEGMENTS, pageIndex, restingPage, startTarget, type ChainDetail } from '@/lib/chain-pager';
+import { readSeen, signatureDelta } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 
@@ -28,17 +28,19 @@ import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Z } from '@/ui/chain/ChainArt';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
-import { ago, ArrowButton, BranchView, ChainView, ClimbView, FONT, RaceView, SeatsView, shareInvite, StateView, up } from '@/ui/chain/ChainViews';
+import { ago, ArrowButton, BranchView, ChainView, ClimbView, FONT, RaceView, SeatsView, shareInvite, StateView } from '@/ui/chain/ChainViews';
 
 // Last good answer for the offline view: in memory for this run and in a file for a start without network
 // (cleared on sign out, lib/use-me).
 const cache = chainMem as { data: MyChain | null; tree: ChainTree | null; board: ChainBoard | null; at: string | null; seen: number | null | undefined; gen: number };
 let busy = 0; // loads on their way; a background refresh skips while one runs
 const POLL_MS = 30000; // light refresh while the screen is open (someone may take a seat)
-export function goBack() { if (backTarget(router.canGoBack()) === 'back') router.back(); else router.replace('/'); }
 
 type Mode = 'loading' | 'ok' | 'none' | 'error' | 'offline' | 'closed' | 'signin';
-const TABS = ['z_tab_chain', 'z_tab_seats', 'z_tab_branch', 'z_tab_race', 'z_tab_climb'] as const;
+const TABS = CHAIN_SEGMENTS;
+// The web menu floats at the top; the iOS tab bar floats over the bottom (Android's sits below the screen).
+const WEB_MENU = Platform.OS === 'web' ? 64 : 0;
+const TAB_BAR = Platform.OS === 'ios' ? 49 : 0;
 
 export default function ChainScreen() {
   // Already loaded by the root layout before the splash hides; the gate only covers a failed or slow load.
@@ -50,7 +52,16 @@ export default function ChainScreen() {
   const [data, setData] = useState<MyChain | null>(cache.data);
   const [tree, setTree] = useState<ChainTree | null>(cache.tree);
   const [board, setBoard] = useState<ChainBoard | null>(cache.board);
-  const [cur, setCur] = useState(() => startPage(params.v, TABS.length));
+  const [cur, setCur] = useState(() => startTarget(params.v).page);
+  // Branch or Climb opened from a row in My chain (a link with the old page 2 or 4 opens them directly).
+  const [detail, setDetail] = useState<ChainDetail>(() => startTarget(params.v).detail);
+  const openDetail = (d: ChainDetail) => { setDetail(d); if (d === 'branch') api.event('chain_tree_view'); };
+  // Android back closes the detail first (the tab itself has nowhere to go back to).
+  useEffect(() => {
+    if (!detail) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setDetail(null); return true; });
+    return () => sub.remove();
+  }, [detail]);
   const [sig, setSig] = useState({ delta: 0, key: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [name, setName] = useState('');
@@ -64,11 +75,11 @@ export default function ChainScreen() {
   // Now: the start offset is fixed at mount and never changes, a tap sets the page and then scrolls, and the end of
   // that tap scroll changes nothing when it lands on the tapped page. Other scrolls (a drag, VoiceOver moving to the
   // next page) set the page from the offset, so the bar always shows the page in view (lib/chain-pager, tested).
-  const [startOffset] = useState(() => ({ x: startPage(params.v, TABS.length) * width, y: 0 }));
+  const [startOffset] = useState(() => ({ x: startTarget(params.v).page * width, y: 0 }));
   const curRef = useRef(cur);
   const tapTarget = useRef<number | null>(null); // the page a tab tap is scrolling to
   const placed = useRef(false); // the pager got its first layout
-  const select = (i: number) => { if (i === curRef.current) return; curRef.current = i; setCur(i); if (i === 2) api.event('chain_tree_view'); };
+  const select = (i: number) => { if (i === curRef.current) return; curRef.current = i; setCur(i); };
   // A new window width (split view, rotation) keeps the same page in view; skipped on the first render.
   const lastWidth = useRef(width);
   useEffect(() => {
@@ -180,10 +191,25 @@ export default function ChainScreen() {
   const page = (i: number) => {
     if (mode === 'ok' || (mode === 'offline' && shown?.chain)) {
       const d = shown!;
-      return [<ChainView key="c" data={d} onInvite={invite} sig={sig} refresh={refresh} />, <SeatsView key="s" data={d} onInvite={invite} onShare={share} refresh={refresh} />, <BranchView key="b" data={d} tree={mode === 'offline' ? cache.tree : tree} />, <RaceView key="r" data={d} board={board} refresh={refresh} />, <ClimbView key="l" data={d} refresh={refresh} />][i];
+      const mine = detail === 'branch' ? <BranchView key="b" data={d} tree={mode === 'offline' ? cache.tree : tree} />
+        : detail === 'climb' ? <ClimbView key="l" data={d} refresh={refresh} />
+        : <ChainView key="c" data={d} onInvite={invite} sig={sig} refresh={refresh} onOpen={openDetail} />;
+      return [
+        detail ? (
+          <View key="m" style={s.fill}>
+            <Pressable onPress={() => setDetail(null)} accessibilityRole="button" style={s.detailBack}>
+              <Icon name="back" size={20} color={Z.white} />
+              <Text style={s.detailBackText} numberOfLines={1}>{t('z_seg_mine')}</Text>
+            </Pressable>
+            {mine}
+          </View>
+        ) : mine,
+        <SeatsView key="s" data={d} onInvite={invite} onShare={share} refresh={refresh} />,
+        <RaceView key="r" data={d} board={board} refresh={refresh} />,
+      ][i];
     }
     // Without my own chain id (still loading or failed) no lane can be reported, so nobody reports their own chain.
-    if (i === 3) return <RaceView data={mode === 'none' ? data : null} board={board} refresh={refresh} reportable={mode === 'none'} />;
+    if (i === 2) return <RaceView data={mode === 'none' ? data : null} board={board} refresh={refresh} reportable={mode === 'none'} />;
     if (i !== 0) return <StateView kind={mode === 'error' ? 'error' : 'loading'} />;
     // The name field and the start button scroll above the keyboard (Mac mini test 5: on iPhone SE and small Android
     // both were under it in all 6 languages).
@@ -206,12 +232,23 @@ export default function ChainScreen() {
 
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
-    <View style={[s.root, { paddingTop: insets.top }]}>
+    <View style={[s.root, { paddingTop: insets.top + WEB_MENU, paddingBottom: TAB_BAR ? TAB_BAR + insets.bottom : 0 }]}>
       <View style={s.top}>
-        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.white} /></Pressable>
-        <Text style={s.brand}>PROMOVOTE</Text>
-        <Pressable onPress={() => WebBrowser.openBrowserAsync(RULES_URL).catch(() => Linking.openURL(RULES_URL))} accessibilityRole="link" style={{ marginLeft: 'auto', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 0 }}><Text style={s.rules} numberOfLines={1}>{t('z_rules')}</Text></Pressable>
+        <Text style={s.brand} accessibilityRole="header">{t('tab_chain')}</Text>
+        <Pressable onPress={() => WebBrowser.openBrowserAsync(RULES_URL).catch(() => Linking.openURL(RULES_URL))} accessibilityRole="link" style={s.rulesBtn}>
+          <Text style={s.rules} numberOfLines={1}>{t('z_rules')}</Text>
+          <Icon name="link" size={14} color={Z.muted} />
+        </Pressable>
       </View>
+      {showTabs ? (
+        <View style={s.tabs} accessibilityRole="tablist">
+          {TABS.map((k, i) => (
+            <Pressable key={k} onPress={() => { if (i === 0 && cur === 0) setDetail(null); go(i); }} accessibilityRole="tab" accessibilityState={{ selected: cur === i }} style={[s.tab, cur === i && s.tabOn]}>
+              <Text style={[s.tabText, cur === i && s.tabTextOn]} numberOfLines={2} maxFontSizeMultiplier={1.4}>{t(k)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {mode === 'offline' ? <Text style={[s.small, { paddingHorizontal: 16, opacity: 1 }]} accessibilityLiveRegion="polite"><Text style={s.offline}>{t('z_offline_t')}. </Text>{t('z_offline_p').replace('{ago}', ago(cache.at))}</Text> : null}
       <ScrollView
         ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={showTabs}
@@ -239,18 +276,8 @@ export default function ChainScreen() {
           if (!placed.current) { placed.current = true; pager.current?.scrollTo({ x: (showTabs ? curRef.current : 0) * width, animated: false }); }
         }}
       >
-        {(showTabs ? [0, 1, 2, 3, 4] : [0]).map((i) => <View key={i} style={{ width, height: pageH || undefined }}>{page(i)}</View>)}
+        {(showTabs ? [0, 1, 2] : [0]).map((i) => <View key={i} style={{ width, height: pageH || undefined }}>{page(i)}</View>)}
       </ScrollView>
-      {showTabs ? (
-        <View style={[s.tabs, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
-          {TABS.map((k, i) => (
-            <Pressable key={k} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: cur === i }} style={s.tab}>
-              {cur === i ? <Svg width={26} height={10} style={s.mark}><Path d="M2 1l11 7 11-7" fill="none" stroke={Z.accent} strokeWidth={3.5} /></Svg> : null}
-              <Text style={[s.tabText, cur === i && { color: Z.white }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{up(t(k))}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -258,15 +285,19 @@ export default function ChainScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: Z.page },
   fill: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
-  back: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
-  brand: { fontFamily: FONT.d7, fontSize: 18, letterSpacing: 1.1, color: Z.white },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
+  brand: { fontFamily: FONT.d7, fontSize: 26, lineHeight: 32, color: Z.white, flexShrink: 1 },
+  rulesBtn: { marginLeft: 'auto', minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, flexShrink: 0 },
   offline: { fontFamily: FONT.b7, fontSize: 13, color: Z.accent },
-  rules: { fontFamily: FONT.b6, fontSize: 12, color: Z.muted, textDecorationLine: 'underline' },
+  rules: { fontFamily: FONT.b6, fontSize: 14, color: Z.muted },
   small: { fontFamily: FONT.b4, fontSize: 13, color: Z.muted, lineHeight: 18 },
   input: { height: 48, borderWidth: 2, borderColor: Z.white, color: Z.white, paddingHorizontal: 12, fontFamily: FONT.b6, fontSize: 16 },
-  tabs: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: Z.line, backgroundColor: Z.page },
-  tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  tabText: { fontFamily: FONT.d7, fontSize: 15, letterSpacing: 1.1, color: Z.muted },
-  mark: { position: 'absolute', top: -1 },
+  // Segmented control at the top (the app's tab bar is at the bottom now): navy section, the chosen one white.
+  tabs: { flexDirection: 'row', marginHorizontal: 16, marginTop: 4, marginBottom: 8, padding: 4, gap: 4, borderRadius: 13, backgroundColor: Z.section },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 4, borderRadius: 10 },
+  tabOn: { backgroundColor: Z.white },
+  tabText: { fontFamily: FONT.b6, fontSize: 14, lineHeight: 19, color: Z.white, textAlign: 'center' },
+  tabTextOn: { fontFamily: FONT.b7, color: Z.page },
+  detailBack: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, alignSelf: 'flex-start' },
+  detailBackText: { fontFamily: FONT.b6, fontSize: 15, color: Z.white },
 });

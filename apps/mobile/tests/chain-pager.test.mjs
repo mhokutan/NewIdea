@@ -51,7 +51,7 @@ test("startPage reads the v link parameter safely", () => {
 
 // The tap bug came from two writers of the pager position. Guard the source so it does not come back.
 test("chain.tsx: one writer per source, no controlled contentOffset, a tap scroll end that lands on the tapped page changes nothing", () => {
-  const src = readFileSync(new URL("../src/app/chain.tsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
   const pager = src.slice(src.indexOf("ref={pager}"), src.indexOf("</ScrollView>"));
   assert.ok(!/contentOffset=\{\{\s*x:\s*cur/.test(pager), "contentOffset must not follow cur");
   assert.match(pager, /contentOffset=\{startOffset\}/);

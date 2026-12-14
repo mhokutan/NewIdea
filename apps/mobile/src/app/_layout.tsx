@@ -67,7 +67,7 @@ export default function RootLayout() {
         <Stack.Screen name="upload" options={{ presentation: 'modal' }} />
         <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity" />
-        <Stack.Screen name="chain" />
+        <Stack.Screen name="duel" />
         <Stack.Screen name="z/[code]" />
       </Stack>
       <GateHost />

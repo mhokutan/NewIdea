@@ -92,7 +92,7 @@ test("PV-2: a guest's Start your chain opens sign in, a scout's the chain; an in
   assert.deepEqual(introAction(null, true), { label: "z_intro_start", href: "/sign-in" });
   assert.deepEqual(introAction(null, false), { label: "z_intro_start", href: "/chain" });
   assert.deepEqual(introAction("K7QX4M2PZA", true), { label: "z_intro_take", href: "/z/K7QX4M2PZA" });
-  const chain = src("app/chain.tsx");
+  const chain = src("app/(tabs)/chain.tsx");
   assert.match(chain, /const mode: Mode = guest \? 'signin' : loadMode/, "a guest never waits for the server");
   assert.match(chain, /if \(guestRef\.current\) \{ setMode\('signin'\); return; \}/, "no request for a guest");
   assert.match(chain, /<StateView kind="guest">/);

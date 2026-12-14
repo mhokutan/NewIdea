@@ -78,6 +78,6 @@ test("Android opens promovote.com/z/<code> invites in the app (autoVerify) and t
   assert.equal(f?.autoVerify, true);
   assert.deepEqual(f.data, [{ scheme: "https", host: "promovote.com", pathPrefix: "/z/" }]);
   assert.deepEqual(f.category, ["BROWSABLE", "DEFAULT"]);
-  assert.match(src("app/chain.tsx"), /const RULES_URL = `https:\/\/promovote\.com\/zincir-kurallar\?lang=\$\{lang\}`/);
-  assert.doesNotMatch(src("app/chain.tsx"), /openBrowserAsync\('https:\/\/promovote\.com\/zincir-kurallar'\)/);
+  assert.match(src("app/(tabs)/chain.tsx"), /const RULES_URL = `https:\/\/promovote\.com\/zincir-kurallar\?lang=\$\{lang\}`/);
+  assert.doesNotMatch(src("app/(tabs)/chain.tsx"), /openBrowserAsync\('https:\/\/promovote\.com\/zincir-kurallar'\)/);
 });

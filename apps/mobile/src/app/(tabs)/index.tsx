@@ -271,6 +271,11 @@ export default function Feed() {
             })}
           </ScrollView>
           <View style={{ flexGrow: 1, minWidth: 6 }} />
+          {/* Duel left the tab bar (owner decision 2026-12-14): a small text link here, the screen stays at /duel. */}
+          <Pressable onPress={() => router.push('/duel')} style={styles.duel} accessibilityRole="link" hitSlop={4}>
+            <Text style={styles.duelText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('d_title')}</Text>
+            <Icon name="link" size={14} color="#fff" />
+          </Pressable>
           <Pressable onPress={() => setMuted(!muted)} style={styles.sound} accessibilityRole="button" accessibilityLabel={muted ? t('sound_on') : t('sound_off')}>
             <Icon name={muted ? 'mute' : 'sound'} size={20} />
           </Pressable>
@@ -451,6 +456,8 @@ const styles = StyleSheet.create({
   tabOn: { color: '#fff', fontWeight: '800' },
   dot: { marginTop: 5, width: 18, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
   dotOn: { backgroundColor: D.lime },
+  duel: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 6, flexShrink: 0 },
+  duelText: { color: '#fff', fontSize: 14, fontWeight: '600', ...shadow },
   sound: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(28,28,30,0.72)', alignItems: 'center', justifyContent: 'center' },
   stripRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 30, backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10 },

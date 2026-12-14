@@ -139,14 +139,14 @@ test("bug 2: the root layout loads the chain fonts before the splash hides; chai
   assert.match(l, /\.\.\.CHAIN_FONTS/);
   assert.match(l, /const ready = fontGate\(fontsLoaded, fontError\)/);
   assert.match(l, /if \(ready\) SplashScreen\.hideAsync\(\)/);
-  for (const f of ["app/chain.tsx", "app/z/[code].tsx"]) {
+  for (const f of ["app/(tabs)/chain.tsx", "app/z/[code].tsx"]) {
     const s = src(f);
     assert.match(s, /if \(!fontGate\(fontsOk, fontErr\)\) return <View style=\{s\.root\} \/>;/, f);
   }
-  // Every bottom tab label uses one style (one font family).
-  const c = src("app/chain.tsx");
-  assert.match(c, /<Text style=\{\[s\.tabText, cur === i && \{ color: Z\.white \}\]\}/);
-  assert.match(c, /tabText: \{ fontFamily: FONT\.d7/);
+  // Every segment label uses one style (one font family). UI 1.2: the segments sit at the top, not in a bottom bar.
+  const c = src("app/(tabs)/chain.tsx");
+  assert.match(c, /<Text style=\{\[s\.tabText, cur === i && s\.tabTextOn\]\}/);
+  assert.match(c, /tabText: \{ fontFamily: FONT\.b6/);
 });
 
 /* ---- bug 1: TalkBack focus on the intro title ---- */

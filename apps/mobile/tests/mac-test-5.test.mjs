@@ -31,7 +31,7 @@ const SHARED = "ui/KeyboardSafe.tsx";
 test("every screen with a text field is known (update this list when a new one appears)", () => {
   const found = files().filter((f) => usesTextInput(src(f))).sort();
   assert.deepEqual(found, [
-    "app/(tabs)/explore.tsx", "app/chain.tsx", "app/edit-profile.tsx", "app/feedback.tsx", "app/perk.tsx",
+    "app/(tabs)/chain.tsx", "app/(tabs)/explore.tsx", "app/edit-profile.tsx", "app/feedback.tsx", "app/perk.tsx",
     "app/sign-in.tsx", "app/upload.tsx", "ui/Onboarding.tsx",
   ]);
 });
@@ -65,7 +65,7 @@ test("nobody uses KeyboardAvoidingView any more: it measured from its own frame 
 });
 
 test("the three reported forms keep the field and its button together", () => {
-  for (const [f, button] of [["app/sign-in.tsx", "send_code"], ["app/chain.tsx", "z_start_btn"], ["app/feedback.tsx", "fb_send"]]) {
+  for (const [f, button] of [["app/sign-in.tsx", "send_code"], ["app/(tabs)/chain.tsx", "z_start_btn"], ["app/feedback.tsx", "fb_send"]]) {
     const s = src(f), open = s.indexOf("<KeyboardGroup"), close = s.indexOf("</KeyboardGroup>");
     assert.ok(open >= 0 && close > open, `${f}: KeyboardGroup`);
     const inner = s.slice(open, close);
@@ -80,8 +80,8 @@ test("Return sends on the one line forms (sign in email and code, chain name)", 
   assert.match(sign, /onSubmitEditing=\{\(\) => \{ if \(code\.trim\(\)\.length === 6\) verify\(\); \}\}/, "a partial code never goes out");
   assert.match(sign, /const send = once\(/, "one send at a time");
   assert.match(sign, /const verify = once\(/);
-  assert.match(src("app/chain.tsx"), /if \(starting\.current\) return;/);
-  assert.match(src("app/chain.tsx"), /onSubmitEditing=\{\(\) => \{ if \(name\.trim\(\)\) start\(\); \}\}/);
+  assert.match(src("app/(tabs)/chain.tsx"), /if \(starting\.current\) return;/);
+  assert.match(src("app/(tabs)/chain.tsx"), /onSubmitEditing=\{\(\) => \{ if \(name\.trim\(\)\) start\(\); \}\}/);
 });
 
 test("the shared container: taps outside a field close the keyboard, bottom padding on both platforms", () => {
@@ -110,7 +110,7 @@ test("every screen shown as an iOS page sheet tells the container (the sheet off
     if (!usesTextInput(s)) continue;
     assert.match(s, /<KeyboardSafeScroll sheet\b/, `${r}: sheet`);
   }
-  for (const f of ["app/chain.tsx", "app/(tabs)/me.tsx", "app/(tabs)/explore.tsx"]) assert.doesNotMatch(src(f), /<KeyboardSafeScroll sheet\b/, f);
+  for (const f of ["app/(tabs)/chain.tsx", "app/(tabs)/me.tsx", "app/(tabs)/explore.tsx"]) assert.doesNotMatch(src(f), /<KeyboardSafeScroll sheet\b/, f);
 });
 
 test("Android: adjustResize in app.json (edge to edge still needs the padding above)", () => {

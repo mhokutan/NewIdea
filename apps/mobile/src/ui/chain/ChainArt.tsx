@@ -6,7 +6,7 @@ import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'rea
 
 import { at, chainPath, layout, sample, type Avoid, type Drawing, type LinkState, type PlacedNode } from '@/lib/chain-draw';
 
-export const Z = { page: '#0B1B3A', white: '#FFFFFF', muted: '#B6C2D9', dim: '#3A527F', fadeText: '#8FA0C2', accent: '#FFD60A', line: '#1D3566' };
+export const Z = { page: '#0B1B3A', section: '#132A55', white: '#FFFFFF', muted: '#B6C2D9', dim: '#3A527F', fadeText: '#8FA0C2', accent: '#FFD60A', line: '#1D3566', bar: '#284777' };
 
 // One link: face on (long) and side on (thin) links alternate. live = solid, wait = left half filled, fade = dim.
 export function Link({ x, y, ang, i, state, me, scale = 1, id }: { x: number; y: number; ang: number; i: number; state: LinkState; me?: boolean; scale?: number; id: string }) {
