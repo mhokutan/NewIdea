@@ -36,7 +36,9 @@ const windowH = () => Dimensions.get('window').height;
 const win = (v: Measurable) => new Promise<Rect>((res) => v.measureInWindow((x, y, width, height) => res({ x, y, width, height })));
 // Fabric calls the failure callback when `rel` is not an ancestor: a field in another screen or modal is not ours.
 const inside = (v: Measurable, rel: unknown) => new Promise<boolean>((res) => (v.measureLayout ? v.measureLayout(rel, () => res(true), () => res(false)) : res(true)));
-const focused = () => TextInput.State.currentlyFocusedInput() as unknown as Measurable | null;
+// react-native-web's TextInput.State has no currentlyFocusedInput (it threw every 300 ms from the focus poll in the web
+// build). The browser moves the page for its own keyboard, so on web there is nothing to measure.
+const focused = () => (Platform.OS === 'web' ? null : TextInput.State.currentlyFocusedInput() as unknown as Measurable | null);
 // iOS sends will and did events for show, hide and frame changes; Android only the did events.
 const EVENTS: KbEvent[] = IOS ? ['willShow', 'didShow', 'willChangeFrame', 'didChangeFrame', 'willHide', 'didHide'] : ['didShow', 'didHide'];
 const rnName = (e: KbEvent) => `keyboard${e[0].toUpperCase()}${e.slice(1)}` as KeyboardEventName;
@@ -86,7 +88,8 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
     // The focus moved (next field, code step, or the JS side learned it after the keyboard events): check again.
     const poll = setInterval(() => { const f = focused(); if (seq.top !== null && f && f !== field.current) { field.current = f; seq.changed(16); } }, 300);
     // Mounted while the keyboard is already up (a step change, a new screen): start from the current frame.
-    const m = Keyboard.metrics(), t0 = m ? keyboardTop(m, ANDROID ? screenH() : windowH(), IOS) : null;
+    // react-native-web has no Keyboard.metrics (it threw here and blanked the web build).
+    const m = Platform.OS === 'web' ? null : Keyboard.metrics(), t0 = m ? keyboardTop(m, ANDROID ? screenH() : windowH(), IOS) : null;
     if (t0 !== null) seq.frame(t0);
     return () => { subs.forEach((x) => x.remove()); clearInterval(poll); seq.hide(); };
   }, []);
