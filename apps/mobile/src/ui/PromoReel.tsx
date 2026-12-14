@@ -200,6 +200,10 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
     : `${t('result_on')} ${shortDate(call.resolvesAt)}${call.rank ? `  ·  ${t('scout_n')}${call.rank}` : ''}${call.split && call.split.total >= 5 ? `  ·  ${call.split.blowUpPct}% ${t('say_blow_up')}` : ''}`;
   const mode = barMode({ hasCall: !!call, saving: !!saving, failed: !!failed, justCalled: !!just, resolved: done || !!late });
   const same = just === 'saved' ? sameCallPct(call) : null;
+  // Short screens (iPhone SE): a tighter card, and the description waits until the card folds, so the creator block
+  // never runs into the top overlay. Creator, Follow, title, Save and Share always stay.
+  const short = height < 700;
+  const hideDesc = mode === 'card' && short && !open;
   const cardLine = call ? fillText(t(just === 'kept' ? 'call_kept_p' : 'call_saved_p'), { choice: t(call.choice), date: longDate(call.resolvesAt) }, lang) : '';
   // Notify me at launch = follow the creator (followers hear about the launch). Tapping again does nothing.
   const following = vs.following.includes(c.handle);
@@ -295,8 +299,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
         {/* Collapsed by default so the video stays visible. Tapping the text opens the full details. */}
         <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={4}>
           <Text maxFontSizeMultiplier={1.35} style={styles.title} numberOfLines={open ? undefined : 1}>{promo.title}</Text>
-          {promo.description ? <Text maxFontSizeMultiplier={1.35} style={styles.desc} numberOfLines={open ? undefined : 1}>{promo.description}</Text> : null}
-          <Text maxFontSizeMultiplier={1.35} style={styles.more}>{open ? t('less') : t('more')}</Text>
+          {promo.description && !hideDesc ? <Text maxFontSizeMultiplier={1.35} style={styles.desc} numberOfLines={open ? undefined : 1}>{promo.description}</Text> : null}
+          {!hideDesc ? <Text maxFontSizeMultiplier={1.35} style={styles.more}>{open ? t('less') : t('more')}</Text> : null}
         </Pressable>
         {open && promo.tags.length ? (
           <View style={styles.tags}>
@@ -334,7 +338,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
           now) or a ticket (earlier) with the result date. */}
       <View style={[styles.callBar, { bottom }]} onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))}>
         {mode === 'card' && call ? (
-          <Animated.View entering={FadeInDown.springify().damping(16)} style={styles.card} accessibilityLiveRegion="polite">
+          <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.card, short && styles.cardShort]} accessibilityLiveRegion="polite">
             <View accessible accessibilityLabel={`${t(just === 'kept' ? 'call_kept_t' : 'call_saved_t')}. ${cardLine}${same !== null ? ` ${t('call_same')}: ${pctText(same)}` : ''}`}>
               <View style={styles.cardHead}>
                 <Icon name="done" size={18} color={D.lime} />
@@ -343,7 +347,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
               <Text maxFontSizeMultiplier={1.35} style={styles.cardSub}>{cardLine}</Text>
               {/* The crowd split only from 5 calls; below that the whole line is left out, never an empty bar. */}
               {same !== null ? (
-                <View style={styles.split}>
+                <View style={[styles.split, short && styles.splitShort]}>
                   <View style={styles.splitRow}>
                     <Text maxFontSizeMultiplier={1.35} style={styles.splitLabel}>{t('call_same')}</Text>
                     <Text maxFontSizeMultiplier={1.35} style={styles.splitPct}>{pctText(same)}</Text>
@@ -467,6 +471,8 @@ const styles = StyleSheet.create({
   ticketSub: { color: '#c7c7cc', fontSize: 12, marginTop: 1 },
   dimmed: { opacity: 0.45 },
   card: { flex: 1, borderRadius: 18, backgroundColor: 'rgba(11,27,58,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', padding: 14, gap: 12 },
+  cardShort: { padding: 12, gap: 8 },
+  splitShort: { marginTop: 8, paddingVertical: 8, gap: 6 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { color: '#fff', ...F.display, fontSize: 18, flexShrink: 1 },
   cardSub: { color: D.text2, fontSize: 14, lineHeight: 19, marginTop: 4 },

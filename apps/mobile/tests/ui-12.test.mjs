@@ -183,3 +183,20 @@ test("no em or en dash in the changed files", () => {
     assert.doesNotMatch(src(f), /[–—]/, f);
   }
 });
+
+// ---- found while checking the web build at 320, 390 and 430
+test("web build: the keyboard container never calls native only APIs on web", () => {
+  const k = src("ui/KeyboardSafe.tsx");
+  assert.match(k, /Platform\.OS === 'web' \? null : TextInput\.State\.currentlyFocusedInput\(\)/);
+  assert.match(k, /Platform\.OS === 'web' \? null : Keyboard\.metrics\(\)/);
+});
+
+test("320 wide: the counter stays on one line, the card is tighter, labels wrap instead of cutting", () => {
+  const feed = src("app/(tabs)/index.tsx");
+  assert.match(feed, /counter: \{ flexShrink: 0,/);
+  assert.match(feed, /onPromo \? <Fade/, "no video scrim over the end card");
+  const reel = src("ui/PromoReel.tsx");
+  assert.match(reel, /const hideDesc = mode === 'card' && short && !open;/);
+  assert.match(reel, /styles\.whoName/, "creator name never hidden");
+  assert.match(src("app/(tabs)/explore.tsx"), /styles\.segText[^\n]*numberOfLines=\{2\}/);
+});

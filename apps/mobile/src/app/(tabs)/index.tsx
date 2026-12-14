@@ -248,7 +248,8 @@ export default function Feed() {
         />
       )}
       <ResultReveal enabled={focused} />
-      <Fade colors={['rgba(0,0,0,0.82)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} locations={[0, 0.55, 1]} style={[styles.scrim, { height: insets.top + WEB_MENU + 150 }]} />
+      {/* The top scrim only over video; the end card has its own solid background (UI 1.2). */}
+      {onPromo ? <Fade colors={['rgba(0,0,0,0.82)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} locations={[0, 0.55, 1]} style={[styles.scrim, { height: insets.top + WEB_MENU + 150 }]} /> : null}
       <View style={[styles.top, { paddingTop: insets.top + 6 + WEB_MENU }]} pointerEvents="box-none">
         <View style={styles.bar} pointerEvents="box-none">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
@@ -283,7 +284,7 @@ export default function Feed() {
               </Pressable>
             ) : null}
             <View style={{ flexGrow: 1 }} />
-            <Text style={styles.counter} accessibilityLabel={`${active + 1} / ${dropSize}`} maxFontSizeMultiplier={1.2}>{active + 1} / {dropSize}</Text>
+            <Text style={styles.counter} numberOfLines={1} accessibilityLabel={`${active + 1} / ${dropSize}`} maxFontSizeMultiplier={1.2}>{active + 1} / {dropSize}</Text>
           </View>
         ) : null}
         {line === 'picks_note' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}
@@ -454,7 +455,7 @@ const styles = StyleSheet.create({
   stripRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 30, backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10 },
   stripText: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1, fontVariant: ['tabular-nums'] },
-  counter: { marginRight: 4, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden', fontVariant: ['tabular-nums'] },
+  counter: { flexShrink: 0, marginRight: 4, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden', fontVariant: ['tabular-nums'] },
   end: { paddingHorizontal: '5%', backgroundColor: D.bg, width: '100%', maxWidth: 520, alignSelf: 'center' },
   endLabel: { color: D.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
   endCount: { color: D.text, fontSize: 84, lineHeight: 88, ...F.display, letterSpacing: -2, fontVariant: ['tabular-nums'], marginTop: 6 },

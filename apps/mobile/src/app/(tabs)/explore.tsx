@@ -93,7 +93,7 @@ export default function Explore() {
       <View style={[styles.pad, styles.segment]} accessibilityRole="tablist">
         {(['creators', 'charts'] as const).map((m) => (
           <Pressable key={m} onPress={() => pickMode(m)} style={[styles.segBtn, mode === m && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}>
-            <Text style={[styles.segText, mode === m && { color: C.bg }]} numberOfLines={1}>{t(m === 'creators' ? 'ex_creators' : 'ex_charts')}</Text>
+            <Text style={[styles.segText, mode === m && { color: C.bg }]} numberOfLines={2} maxFontSizeMultiplier={1.4}>{t(m === 'creators' ? 'ex_creators' : 'ex_charts')}</Text>
           </Pressable>
         ))}
       </View>
@@ -178,9 +178,9 @@ const styles = themed(() => ({
   pad: { paddingHorizontal: 16 },
   segment: { flexDirection: 'row', gap: 8, marginTop: 14 },
   h1: { color: C.text, fontSize: 32, lineHeight: 36, ...F.display, marginBottom: 12 },
-  segBtn: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 8 },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 8, paddingVertical: 4 },
   segOn: { backgroundColor: C.text, borderColor: C.text },
-  segText: { color: C.text2, fontWeight: '700', fontSize: 13 },
+  segText: { color: C.text2, fontWeight: '700', fontSize: 13, textAlign: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: C.line },
   input: { flex: 1, color: C.text, fontSize: 15, paddingVertical: 13 },
   row: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4, gap: 8 },
