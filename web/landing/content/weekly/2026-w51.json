@@ -1,0 +1,27 @@
+{
+  "week": "2026-w51",
+  "note": "HE, Poleris, Dropolis and Dovelet get daily promos (playbook section 9), so the weekly batch is only Nicheable.",
+  "creators": {},
+  "promos": [
+    {
+      "id": "nicheable-taxes-january",
+      "creator": "nicheable",
+      "lang": "en",
+      "video": "nicheable-taxes-january",
+      "dur": 22,
+      "tags": ["planner", "taxseason", "digitalplanner"],
+      "link": "https://nicheable.etsy.com",
+      "linkKind": "shop",
+      "title": {
+        "en": "Taxes. January. Sorted.",
+        "es": "Impuestos. Enero. Listo.",
+        "tr": "Vergi. Ocak. Hazır."
+      },
+      "desc": {
+        "en": "A rental tax tracker where you pick a category and Schedule E adds up, monthly pages that start in any month, and E-Ink planners with tap to navigate.",
+        "es": "Un control de impuestos de alquiler donde eliges una categoría y el Schedule E se suma solo, páginas mensuales que empiezan en cualquier mes y planificadores E-Ink con navegación por toque.",
+        "tr": "Kategori seçtiğin ve Schedule E toplamının kendiliğinden çıktığı kiralama vergi takibi, istediğin ayda başlayan aylık sayfalar ve dokunarak gezilen E-Ink planlayıcılar."
+      }
+    }
+  ]
+}
