@@ -44,6 +44,11 @@
               "scheme": "https",
               "host": "promovote.com",
               "pathPrefix": "/z/"
+            },
+            {
+              "scheme": "https",
+              "host": "promovote.com",
+              "path": "/zincir"
             }
           ],
           "category": [
