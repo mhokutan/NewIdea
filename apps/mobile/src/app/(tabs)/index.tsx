@@ -7,14 +7,15 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewToken } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setStatusBarStyle } from 'expo-status-bar';
 
 import { api, type Promo, type ScoutSummary } from '@/lib/api';
 import { nextRound } from '@/lib/fair-queue';
 import { chainHref, setFeedVisible, STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
-import { callsMadeToday, dropEndLines, firstResultAt, nextDropAt, type EndLine } from '@/lib/drop-end';
+import { dropEndCard, firstResultAt, nextDropAt } from '@/lib/drop-end';
+import { topLine } from '@/lib/feed-overlay';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
@@ -117,7 +118,8 @@ export default function Feed() {
       const linked = v ? pool.find((p) => p.slug === v || p.id === v) : undefined;
       const list = linked ? [linked, ...drop.filter((p) => p.id !== linked.id)] : drop;
       const mapped: Item[] = list.map((p) => ({ key: `${tab}-${p.id}`, promo: p }));
-      if (tab === 'drop') { api.event('drop_view'); setDropSize(list.length); mapped.push({ key: 'drop-end', end: true }); }
+      // The end card follows a real drop only: an empty answer shows the empty text, an error the error view (PV-16).
+      if (tab === 'drop') { api.event('drop_view'); setDropSize(list.length); if (list.length) mapped.push({ key: 'drop-end', end: true }); }
       setItems(mapped);
     }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
@@ -185,12 +187,18 @@ export default function Feed() {
     return () => { alive = false; };
   }, [isScout, focused, callCount]);
   const fill = (key: Parameters<typeof t>[0], vars: Record<string, number>) => Object.entries(vars).reduce((a, [k, n]) => a.replace(`{${k}}`, String(n)), t(key));
-  const stripText = !isScout || !scout || (!scout.score && !scout.resolved)
-    ? t('strip_guest')
+  // The scout's own numbers only. The old guest hint ("Make your call. Results in 7 days.") repeated the call bar and
+  // is gone (UI 1.2, PV-1/5).
+  const scoreKnown = isScout && !!scout && (!!scout.score || !!scout.resolved);
+  const stripText = !scoreKnown || !scout ? ''
     : [fill('strip_score', { n: scout.score }),
       scout.streak?.weeks ? fill('strip_streak', { n: scout.streak.weeks }) : '',
       scout.resolved ? fill('strip_right', { n: scout.right, m: scout.resolved }) : ''].filter(Boolean).join('  ·  ');
-  const showStrip = tab === 'drop' && dropSize > 0 && active < dropSize && me?.profile?.type !== 'creator';
+  const chain = useChainStrip(isScout);
+  // At most one small line over the video besides the tabs and the counter (lib/feed-overlay, tested).
+  const line = topLine({ tab, active, dropSize, onPromo, chainStrip: chain.show, fresh, scoreKnown });
+  // "Next video" on the post-call card: glide to the next item (the end card after the 7th promo).
+  const next = (i: number) => { if (i + 1 < shownItems.length) listRef.current?.scrollToIndex({ index: i + 1, animated: true }); };
 
   if (error) {
     // A failed request (no connection, server error, an answer the app cannot read): the shared error view, never the
@@ -220,9 +228,10 @@ export default function Feed() {
           data={shownItems}
           keyExtractor={(i) => i.key}
           renderItem={({ item, index }) => item.end ? (
-            <EndCard height={height} day={dropDay} guest={!me} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
+            <EndCard height={height} day={dropDay} guest={!me} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
+              top={insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
           ) : (
-            <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} />
+            <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} onNext={() => next(index)} />
           )}
           pagingEnabled
           snapToInterval={height}
@@ -267,8 +276,8 @@ export default function Feed() {
         </View>
         {tab === 'drop' && dropSize > 0 && active < dropSize ? (
           <View style={styles.stripRow} pointerEvents="box-none">
-            {showStrip ? (
-              <Pressable onPress={() => router.navigate(isScout ? '/me' : '/sign-in')} style={styles.strip} accessibilityRole="button" hitSlop={4}>
+            {line === 'score' ? (
+              <Pressable onPress={() => router.navigate('/me')} style={styles.strip} accessibilityRole="button" hitSlop={4}>
                 <Icon name="chevrons" size={14} color={D.lime} />
                 <Text style={styles.stripText} numberOfLines={1} maxFontSizeMultiplier={1.2}>{stripText}</Text>
               </Pressable>
@@ -277,11 +286,11 @@ export default function Feed() {
             <Text style={styles.counter} accessibilityLabel={`${active + 1} / ${dropSize}`} maxFontSizeMultiplier={1.2}>{active + 1} / {dropSize}</Text>
           </View>
         ) : null}
-        {tab === 'picks' && items.length > 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}
-        {tab === 'drop' && fresh > 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('drop_fresh').replace('{n}', String(fresh))}</Text> : null}
-        {tab === 'drop' && fresh === 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('drop_nothing_new')}</Text> : null}
+        {line === 'picks_note' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}
+        {line === 'fresh' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('drop_fresh').replace('{n}', String(fresh))}</Text> : null}
+        {line === 'nothing_new' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('drop_nothing_new')}</Text> : null}
         {/* Never over the end card, which has its own chain line (UI review 1.1.2, PV-9: the message showed twice). */}
-        {active <= 2 && onPromo ? <ChainStrip isScout={isScout} /> : null}
+        {line === 'chain' ? <ChainStrip onGo={chain.go} onClose={chain.hide} /> : null}
       </View>
     </View>
     </GestureDetector>
@@ -289,13 +298,15 @@ export default function Feed() {
 }
 
 // Shown after the 7th promo of Today's Drop: a finite day, then optional endless watching. It gives a reason to come
-// back (UI review 1.1.2, PV-9): calls today, the first result date, the next drop time (lib/drop-end, tested); a
-// value the app does not know is left out.
-function EndCard({ height, day, guest, onMore, onExplore }: {
-  height: number; day: string; guest: boolean; onMore: () => void; onExplore: () => void;
+// back (UI review 1.1.2, PV-9; look from UI 1.2, design PV-9/16): a big N of 7 counter, the new drop time and the first
+// result date as rows (lib/drop-end dropEndCard, tested); a value the app does not know is left out, never guessed.
+// It only follows a loaded drop: a failed request shows the error view instead (PV-16).
+function EndCard({ height, day, guest, drop, top, bottom, onMore, onExplore }: {
+  height: number; day: string; guest: boolean; drop: string[]; top: number; bottom: number; onMore: () => void; onExplore: () => void;
 }) {
   useEffect(() => { api.event('drop_complete'); }, []);
   const vs = useViewerState();
+  const { width } = useWindowDimensions();
   // After a finished drop (signed in), offer the daily reminder once. Local notification only.
   const [remind, setRemind] = useState<'hidden' | 'offer' | 'on' | 'denied'>('hidden');
   useEffect(() => {
@@ -306,41 +317,71 @@ function EndCard({ height, day, guest, onMore, onExplore }: {
   }, [guest]);
   // The moment the card was reached: enough for "today" and "tomorrow" on this card.
   const [now] = useState(() => Date.now());
-  const calls = Object.values(vs.calls);
-  const lines = dropEndLines({
-    guest, guestCalls: guest ? guestCallCount() : 0, callsToday: callsMadeToday(calls, now),
+  const calls = Object.values(vs.calls).filter((c): c is NonNullable<typeof c> => !!c);
+  const card = dropEndCard({
+    guest, guestCalls: guest ? guestCallCount() : 0, dropIds: drop, calls: vs.calls, totalCalls: calls.length,
     firstResultMs: firstResultAt(calls, now), nextDropMs: nextDropAt(day, now), nowMs: now,
   });
-  const text = lines.map(endText).join(' ');
+  const small = width < 360 || height < 640;
+  const time = (ms: number) => new Date(ms).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+  const date = (ms: number) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'long' });
+  const sub = fillText('size' in card.line && card.line.size !== undefined ? t(card.line.key) : card.line.n !== undefined ? tn(card.line.key, card.line.n) : t(card.line.key),
+    { n: card.line.n ?? 0, size: ('size' in card.line && card.line.size) || card.size }, lang);
+  const label = `${date(now)} / ${t('home_drop')}`.toLocaleUpperCase(lang);
+  // Large text: the card scrolls instead of cutting text (only then, so the feed swipe stays as it is).
+  const [overflow, setOverflow] = useState(false);
   return (
-    <View style={[styles.end, { height }]}>
-      <Icon name="chevrons" size={44} color={D.lime} />
-      <Text style={styles.endTitle} accessibilityRole="header">{t('drop_done_t')}</Text>
-      <Text style={styles.endText}>{text}</Text>
-      <View style={{ width: '100%', maxWidth: 320, gap: 10, marginTop: 18 }}>
-        {guest ? <Button onDark label={t('sign_in')} onPress={() => router.push('/sign-in')} /> : null}
-        {remind === 'offer' ? <Button onDark label={t('remind_me')} onPress={() => turnOnReminder().then((ok) => { setRemind(ok ? 'on' : 'denied'); if (ok) api.event('reminder_on'); })} /> : null}
-        {remind === 'on' ? <Text style={styles.endText}>{t('remind_on')}</Text> : null}
-        {remind === 'denied' ? <Text style={styles.endText}>{t('remind_denied')}</Text> : null}
-        {!guest ? <ChainLine /> : null}
-        <Button onDark label={t('keep_watching')} ghost={guest || remind === 'offer'} onPress={onMore} />
-        <Button onDark label={t('tab_explore')} ghost onPress={onExplore} />
-      </View>
+    <View style={{ height, backgroundColor: D.bg }}>
+      <ScrollView scrollEnabled={overflow} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
+        onContentSizeChange={(_, h) => setOverflow(h > height + 1)}
+        contentContainerStyle={[styles.end, { minHeight: height, paddingTop: top, paddingBottom: bottom }]}>
+        <View accessible accessibilityLabel={`${t('home_drop')}: ${card.done} / ${card.size}`}>
+          <Text style={styles.endLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
+          <Text style={[styles.endCount, small && styles.endCountSmall]} maxFontSizeMultiplier={1.2}>
+            {card.done}<Text style={styles.endSlash}> / </Text>{card.size}
+          </Text>
+        </View>
+        {card.size > 0 && card.size <= 12 ? (
+          <View style={styles.endBars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            {Array.from({ length: card.size }, (_, i) => <View key={i} style={[styles.endBar, i < card.done && styles.endBarOn]} />)}
+          </View>
+        ) : null}
+        <Text style={[styles.endTitle, small && styles.endTitleSmall]} accessibilityRole="header">{t(card.title)}</Text>
+        <Text style={styles.endText}>{sub}</Text>
+        {card.next || card.first !== null ? (
+          <View style={styles.endRows}>
+            {card.next ? (
+              <View style={styles.endRow}>
+                <Text style={styles.endRowLabel}>{t('drop_end_next')}</Text>
+                <Text style={styles.endRowValue}>{fillText(t(card.next.day === 'today' ? 'drop_end_today_at' : 'drop_end_tomorrow_at'), { time: time(card.next.at) }, lang)}</Text>
+              </View>
+            ) : null}
+            {card.next && card.first !== null ? <View style={styles.endRule} /> : null}
+            {card.first !== null ? (
+              <View style={styles.endRow}>
+                <Text style={styles.endRowLabel}>{t('drop_end_first')}</Text>
+                <Text style={styles.endRowValue}>{date(card.first)}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        <View style={{ flexGrow: 1, minHeight: small ? 12 : 20 }} />
+        <View style={{ gap: 10 }}>
+          <Button onDark label={t('drop_end_discover')} onPress={onExplore} />
+          {guest ? <Button onDark ghost label={t('sign_in')} onPress={() => router.push('/sign-in')} /> : null}
+          {remind === 'offer' ? <Button onDark ghost label={t('remind_me')} onPress={() => turnOnReminder().then((ok) => { setRemind(ok ? 'on' : 'denied'); if (ok) api.event('reminder_on'); })} /> : null}
+          {remind === 'on' ? <Text style={styles.endNote}>{t('remind_on')}</Text> : null}
+          {remind === 'denied' ? <Text style={styles.endNote}>{t('remind_denied')}</Text> : null}
+          <Button onDark ghost label={t('keep_watching')} onPress={onMore} />
+          {card.chain ? <ChainLine /> : null}
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
-function endText(l: EndLine): string {
-  const at = l.at ?? 0;
-  return fillText(l.n !== undefined ? tn(l.key, l.n) : t(l.key), {
-    n: l.n ?? 0,
-    date: new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'short' }),
-    time: new Date(at).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }),
-  }, lang);
-}
-
-// Chain race line on the drop end card (expert review 2026-12-08): only the viewer's own state, never a friend's
-// name. Hidden while the race is off (the API answers 404).
+// Chain line on the drop end card (expert review 2026-12-08): only the viewer's own state, never a friend's name.
+// One plain link line (UI 1.2), shown after the 3rd call. Hidden while the race is off (the API answers 404).
 function ChainLine() {
   const [txt, setTxt] = useState<string | null>(null);
   useEffect(() => {
@@ -350,16 +391,17 @@ function ChainLine() {
   }, []);
   if (!txt) return null;
   return (
-    <Pressable onPress={() => router.push(chainHref(false))} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.8 }]}>
-      <Icon name="chevrons" size={18} color={D.lime} />
-      <Text style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' }}>{txt}</Text>
+    <Pressable onPress={() => router.push(chainHref(false))} accessibilityRole="link" style={({ pressed }) => [styles.endChain, pressed && { opacity: 0.7 }]}>
+      <Text style={styles.endChainText}>{txt}</Text>
+      <Icon name="link" size={16} color="#fff" />
     </Pressable>
   );
 }
 
 // Chain race strip (1.1.0): a scout without a chain sees it at most once a week while the race is on; never creators,
-// never guests (they get the intro popup). Dismissible; rules in lib/chain-intro (tested).
-function ChainStrip({ isScout }: { isScout: boolean }) {
+// never guests (they get the intro popup). Dismissible; rules in lib/chain-intro (tested). The state lives in the feed
+// so the strip counts as the one extra line over the video (lib/feed-overlay).
+function useChainStrip(isScout: boolean) {
   const flags = useFlags();
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -373,14 +415,22 @@ function ChainStrip({ isScout }: { isScout: boolean }) {
     });
     return () => { alive = false; };
   }, [flags, isScout]);
-  if (!show || !flags.chainRace || !isScout) return null;
+  const on = show && flags.chainRace && isScout;
+  return {
+    show: on,
+    hide: () => setShow(false),
+    go: () => { setShow(false); api.event('chain_strip_go'); router.push(chainHref(!isScout)); },
+  };
+}
+
+function ChainStrip({ onGo, onClose }: { onGo: () => void; onClose: () => void }) {
   return (
     <View style={styles.chainStrip}>
-      <Pressable onPress={() => { setShow(false); api.event('chain_strip_go'); router.push(chainHref(!isScout)); }} accessibilityRole="button" style={styles.chainStripMain}>
+      <Pressable onPress={onGo} accessibilityRole="button" style={styles.chainStripMain}>
         <Icon name="chevrons" size={16} color={D.lime} />
         <Text style={styles.chainStripText} maxFontSizeMultiplier={1.3}>{t('z_strip')}</Text>
       </Pressable>
-      <Pressable onPress={() => setShow(false)} accessibilityRole="button" accessibilityLabel={t('z_strip_close')} style={styles.chainStripX} hitSlop={4}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('z_strip_close')} style={styles.chainStripX} hitSlop={4}>
         <Icon name="close" size={16} color="#fff" />
       </Pressable>
     </View>
@@ -405,9 +455,25 @@ const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 30, backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10 },
   stripText: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1, fontVariant: ['tabular-nums'] },
   counter: { marginRight: 4, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden', fontVariant: ['tabular-nums'] },
-  end: { alignItems: 'center', justifyContent: 'center', backgroundColor: D.bg, padding: 32, gap: 8 },
-  endTitle: { color: D.text, fontSize: 26, ...F.display, textAlign: 'center', marginTop: 8 },
-  endText: { color: D.text2, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
+  end: { paddingHorizontal: '5%', backgroundColor: D.bg, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  endLabel: { color: D.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
+  endCount: { color: D.text, fontSize: 84, lineHeight: 88, ...F.display, letterSpacing: -2, fontVariant: ['tabular-nums'], marginTop: 6 },
+  endCountSmall: { fontSize: 54, lineHeight: 57 },
+  endSlash: { color: D.lime },
+  endBars: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  endBar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: D.line },
+  endBarOn: { backgroundColor: D.lime },
+  endTitle: { color: D.text, fontSize: 32, lineHeight: 36, ...F.display, marginTop: 20 },
+  endTitleSmall: { fontSize: 26, lineHeight: 29, marginTop: 14 },
+  endText: { color: D.text2, fontSize: 15, lineHeight: 21, marginTop: 6 },
+  endNote: { color: D.text2, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  endRows: { marginTop: 16, backgroundColor: D.surface, borderRadius: 18, paddingHorizontal: 18 },
+  endRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingVertical: 14 },
+  endRowLabel: { color: D.text2, fontSize: 15 },
+  endRowValue: { color: D.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  endRule: { height: StyleSheet.hairlineWidth, backgroundColor: D.line },
+  endChain: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
+  endChainText: { color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   note: { alignSelf: 'flex-start', marginTop: 8, marginLeft: 4, maxWidth: 320, color: '#fff', fontSize: 12, fontWeight: '600', backgroundColor: 'rgba(10,10,10,0.78)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   chainStrip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: 360, marginTop: 8, marginLeft: 4, backgroundColor: '#0B1B3A', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },

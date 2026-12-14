@@ -73,3 +73,41 @@ export function dropEndLines(p: { guest: boolean; guestCalls: number; callsToday
   }
   return out;
 }
+
+/** The end card as data (UI 1.2, design PV-9/16): a big N of size counter, a short title, one sentence, the "New drop"
+ * and "First result" rows (each left out when unknown) and whether the chain line may show. */
+export type DropEndCard = {
+  /** Promos of today's drop the viewer called (a guest's kept calls count too: they show on the reel). */
+  done: number;
+  size: number;
+  title: 'drop_end_all_t' | 'drop_done_t';
+  line: EndLine | { key: 'drop_end_all_p' | 'drop_done_calls'; n: number; size?: number };
+  next: { at: number; day: 'today' | 'tomorrow' } | null;
+  first: number | null;
+  /** The optional chain invite line: signed in, and only after the 3rd call ever (design: never before). */
+  chain: boolean;
+};
+
+export function dropEndCard(p: {
+  guest: boolean; guestCalls: number; dropIds: string[]; calls: Record<string, CallLike | undefined>; totalCalls: number;
+  firstResultMs: number | null; nextDropMs: number | null; nowMs: number;
+}): DropEndCard {
+  const ids = [...new Set(p.dropIds.filter(Boolean))];
+  const size = ids.length;
+  const done = ids.filter((id) => !!p.calls[id]).length;
+  const all = size > 0 && done === size;
+  let line: DropEndCard['line'];
+  if (p.guest) line = p.guestCalls > 0 ? { key: 'drop_done_guest_kept', n: p.guestCalls } : { key: 'drop_done_guest' };
+  else if (all) line = { key: 'drop_end_all_p', n: size };
+  else if (done > 0) line = { key: 'drop_done_calls', n: done, size };
+  else line = { key: 'drop_done_zero' };
+  let next: DropEndCard['next'] = null;
+  if (p.nextDropMs !== null && p.nextDropMs > p.nowMs) {
+    const d = localDay(p.nextDropMs);
+    if (d === localDay(p.nowMs)) next = { at: p.nextDropMs, day: 'today' };
+    else if (d === tomorrowOf(p.nowMs)) next = { at: p.nextDropMs, day: 'tomorrow' };
+  }
+  // A guest call has no result until it counts, so a guest never gets a result date.
+  const first = !p.guest && p.firstResultMs !== null && p.firstResultMs > p.nowMs ? p.firstResultMs : null;
+  return { done, size, title: all ? 'drop_end_all_t' : 'drop_done_t', line, next, first, chain: !p.guest && p.totalCalls >= 3 };
+}

@@ -160,9 +160,12 @@ test("PV-9 and PV-4: a guest gets the one guest rule and the next drop, no resul
 
 test("PV-9: the race strip never shows over the end card; the card has one chain line", () => {
   const feed = src("app/(tabs)/index.tsx");
-  assert.match(feed, /active <= 2 && onPromo \? <ChainStrip/);
+  // UI 1.2: the strip is the one extra line chosen by lib/feed-overlay topLine (only on a promo, only near the start;
+  // tested in ui-12.test.mjs), and the end card data comes from dropEndCard.
+  assert.match(feed, /line === 'chain' \? <ChainStrip/);
+  assert.match(feed, /topLine\(\{[^}]*onPromo/);
   assert.equal((feed.match(/<ChainLine \/>/g) || []).length, 1);
-  assert.match(feed, /dropEndLines\(/);
+  assert.match(feed, /dropEndCard\(/);
 });
 
 // ---- texts
