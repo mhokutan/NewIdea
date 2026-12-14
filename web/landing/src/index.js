@@ -1,6 +1,5 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
-import { chainBanner } from "./chain-banner.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
@@ -1973,11 +1972,9 @@ async function serveRules(request, env, url) {
   return withCounter(out);
 }
 
-// Chain race banner on the home page (1.1.0): a slim link to /zincir, only while CHAINS_ON is "1" (the same switch as
-// the /zincir pages, so it never links to a 404). Injected here instead of build.py so it follows the switch without a
-// new build. English like the site; plain text, no script, styles inline (the CSP allows inline styles only).
-// The text lives in its own module: a string exported from this main module stops the Workers runtime from starting
-// ("Incorrect type for map entry 'CHAIN_BANNER'"), because every named export here is read as an entrypoint.
+// Chain race links on the home page: shown only while CHAINS_ON is "1" (the same switch as the /zincir pages, so
+// they never link to a 404). Done here instead of build.py so they follow the switch without a new build.
+// (Never export a string from this main module: every named export is read as an entrypoint and the runtime stops.)
 const isHome = (url) => url.pathname === "/" || url.pathname === "/index.html";
 export function withChainBanner(res, env, url, request) {
   if (!isHome(url)) return res;
@@ -1988,9 +1985,10 @@ export function withChainBanner(res, env, url, request) {
   res.headers.set("Cache-Control", "no-cache");
   if (env.CHAINS_ON !== "1") return res;
   if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
-  res.headers.append("Vary", "Accept-Language");
-  const lang = request ? rulesLang(url, request) : "en";
-  return new HTMLRewriter().on("body", { element: (el) => el.prepend(chainBanner(lang), { html: true }) }).transform(res);
+  // The home page of 2026-12-14 has its own "Chain race" links in the header and the footer (hidden in the HTML).
+  // With the switch on they are shown here; the old floating banner would cover the new headline, so it is no
+  // longer added (src/chain-banner.js stays for a page that wants it).
+  return new HTMLRewriter().on("[data-chain-link]", { element: (el) => el.removeAttribute("hidden") }).transform(res);
 }
 
 function withCounter(res) {
