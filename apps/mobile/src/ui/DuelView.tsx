@@ -10,6 +10,7 @@ import { api, type Promo } from '@/lib/api';
 import { upper } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
 import { D, F } from '@/lib/theme';
+import { ErrorView } from './ErrorView';
 import { Icon } from './Icon';
 import { Button } from './Pill';
 
@@ -43,11 +44,15 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
+  // A failed request shows the error view with "Try again" (bumps attempt); "nothing" only for a real empty answer.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api.explore({}).then((r) => { setAll(r.promos); setPairs(makePairs(r.promos, blocked)); }).catch(() => setError(true));
+    let alive = true;
+    api.explore({}).then((r) => { if (alive) { setAll(r.promos); setPairs(makePairs(r.promos, blocked)); } }).catch(() => { if (alive) setError(true); });
+    return () => { alive = false; };
     // Pairs are made once per visit to the tab; a block made elsewhere applies from the next session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   const pair = pairs[round];
   const pick = (p: Promo) => {
@@ -64,7 +69,7 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
   const again = () => { if (all) setPairs(makePairs(all, blocked)); setRound(0); setPicked(null); setSound(null); setDone(false); };
 
   const pad = { paddingTop: topInset, paddingBottom: bottomInset + 10 };
-  if (error) return <View style={[styles.root, styles.center, pad]}><Text style={styles.endB}>{t('error')}</Text></View>;
+  if (error) return <View style={[styles.root, styles.center, pad]}><ErrorView onDark onRetry={() => { setError(false); setAll(null); setAttempt((n) => n + 1); }} /></View>;
   if (!all) return <View style={[styles.root, styles.center, pad]}><ActivityIndicator color={D.lime} /></View>;
   if (done || !pair) {
     return (

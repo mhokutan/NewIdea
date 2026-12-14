@@ -16,6 +16,7 @@ import { Icon } from '@/ui/Icon';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Pill } from '@/ui/Pill';
 import { Fade } from '@/ui/Fade';
+import { ErrorView } from '@/ui/ErrorView';
 
 const CATS = [{ id: 'all', label: 'all' as const }, ...EXPLORE_CATEGORIES];
 
@@ -32,23 +33,31 @@ export default function Explore() {
   const [creators, setCreators] = useState<Creator[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [charts, setCharts] = useState<{ promos: Promo[]; progress?: { scouts: number; goal: number } } | null>(null);
+  // The grid request failed (no connection, server error, a broken answer): the shared error view, never "Nothing
+  // matches yet." (UI review 1.1.2, PV-16). "Try again" asks for everything on this screen again.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => { setFailed(false); setPromos(null); setAttempt((n) => n + 1); };
 
   // A hashtag tapped in the feed arrives as a route param; adopt it when it changes.
   const [paramTag, setParamTag] = useState(params.tag);
   if (params.tag !== paramTag) { setParamTag(params.tag); setTag(params.tag || ''); }
-  useEffect(() => { api.home('top').then(setCharts).catch(() => {}); }, []);
+  useEffect(() => { api.home('top').then(setCharts).catch(() => {}); }, [attempt]);
   useEffect(() => {
     api.hashtags().then((r) => setTags(r.hashtags.map((h) => h.tag))).catch(() => {});
-  }, []);
+  }, [attempt]);
   useEffect(() => {
     api.creators(cat === 'all' ? undefined : cat).then((r) => setCreators(r.creators)).catch(() => {});
-  }, [cat]);
+  }, [cat, attempt]);
   useEffect(() => {
+    let alive = true;
     const id = setTimeout(() => {
-      api.explore({ q, cat: cat === 'all' ? '' : cat, tag }).then((r) => setPromos(r.promos)).catch(() => setPromos([]));
+      api.explore({ q, cat: cat === 'all' ? '' : cat, tag })
+        .then((r) => { if (alive) { setFailed(false); setPromos(r.promos); } })
+        .catch(() => { if (alive) { setFailed(true); setPromos(null); } });
     }, 200);
-    return () => clearTimeout(id);
-  }, [q, cat, tag]);
+    return () => { alive = false; clearTimeout(id); };
+  }, [q, cat, tag, attempt]);
 
   // Two columns, every third tile in a column is tall, so the grid feels like Instagram Explore.
   const colW = (width - 16 * 2 - 8) / 2;
@@ -134,7 +143,7 @@ export default function Explore() {
       </>)}
 
       <View style={[styles.pad, styles.grid]}>
-        {promos === null ? <ActivityIndicator color={C.accent} style={{ marginTop: 40, flex: 1 }} /> : promos.length === 0 ? (
+        {failed ? <ErrorView onRetry={retry} style={{ flex: 1 }} /> : promos === null ? <ActivityIndicator color={C.accent} style={{ marginTop: 40, flex: 1 }} /> : promos.length === 0 ? (
           <Text style={styles.empty}>{t('nothing')}</Text>
         ) : columns.map((col, ci) => (
           <View key={ci} style={{ width: colW, gap: 8 }}>
