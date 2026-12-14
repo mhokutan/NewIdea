@@ -174,3 +174,15 @@ for (const [lang, h1, goal] of [["en", /Start a chain\.\s*Win together\./, "1,00
     await ctx.close();
   });
 }
+
+test("home Watch all opens /izle, the full screen feed, with promos and no CSP block", async (t) => {
+  if (!apiUp) return t.skip("api.promovote.com not reachable");
+  const { page, ctx, problems } = await open("/?lang=tr", "tr-TR", { width: 390, height: 844 });
+  assert.equal(await page.locator("#hm-all").innerText(), "Hepsini izle");
+  await Promise.all([page.waitForURL(/\/izle/), page.click("#hm-all")]);
+  await page.waitForSelector("#feed [data-reel] video");
+  assert.ok(await page.locator("#feed [data-reel]").count() >= 5, "endless feed has its first rounds");
+  assert.match(await page.locator("#feed [data-reel] .rail-up").first().innerText(), /Patlayacak/);
+  assert.ok(!problems.some((p) => /Content Security Policy|CSP|Refused/i.test(p)), problems.join("\n"));
+  await ctx.close();
+});
