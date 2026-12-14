@@ -1,6 +1,8 @@
 // One full screen promo in the vertical feed. Plays only while it is the active item.
 // PromoVote's own layout: a bottom call bar (Not for me / Will blow up) that turns into a call ticket after
-// voting; save, share and the menu (report, block) stay on the right.
+// voting; save, share and the menu (report, block) stay on the right. UI 1.2 (design PV-3): right after a call the bar
+// becomes a card with the choice, the real result date from the API, the crowd split (only from 5 calls) and "Next";
+// a call that failed to save shows a retry, never a confirmation (lib/call-card, tested).
 import { useEventListener } from 'expo';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -15,6 +17,8 @@ import { api, ApiError, type Call, type Promo } from '@/lib/api';
 import { call as readCall } from '@/lib/api-parse';
 import { askToKeepCalls, asMember, asScout, isGuestNow } from '@/lib/gate';
 import { addGuestCall, guestCallCount, GUEST_FREE_CALLS } from '@/lib/guest-calls';
+import { barMode, sameCallPct } from '@/lib/call-card';
+import { fillText } from '@/lib/chain-text';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
@@ -29,9 +33,13 @@ import { Fade } from './Fade';
 
 const tap = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+const longDate = (iso: string) => new Date(iso).toLocaleDateString(lang, { day: 'numeric', month: 'long' });
+const pctText = (n: number) => { try { return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(n / 100); } catch { return `${n}%`; } };
 
-export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 0 }: {
+export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 0, onNext }: {
   promo: Promo; active: boolean; height: number; muted: boolean; onSeen: (id: string) => void; bottomInset?: number;
+  /** "Next" on the post-call card; the card has no Next button without it. */
+  onNext?: () => void;
 }) {
   const vs = useViewerState();
   const call: Call | undefined = vs.calls[promo.id];
@@ -48,6 +56,15 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
   const [paused, setPaused] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The call being saved, a call that failed to save (retry), and a call made here just now ('saved' on the server,
+  // 'kept' on this phone for a guest). Leaving the reel folds the card back into the one line ticket.
+  const [saving, setSaving] = useState<Call['choice'] | null>(null);
+  const [failed, setFailed] = useState<Call['choice'] | null>(null);
+  const [just, setJust] = useState<'saved' | 'kept' | null>(null);
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) { setWasActive(active); if (!active) { setJust(null); setFailed(null); } }
+  // Height of the call bar or card: the creator info and the right rail sit above it.
+  const [barH, setBarH] = useState(44);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState('');
   const [gift, setGift] = useState(false);
@@ -126,6 +143,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
     api.event(n === 1 ? 'guest_first_call' : 'guest_call');
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     AccessibilityInfo.announceForAccessibility(t('called'));
+    setJust('kept');
     if (n >= GUEST_FREE_CALLS) setTimeout(askToKeepCalls, 900);
   };
   const vote = (choice: Call['choice']) => {
@@ -134,19 +152,22 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
     asScout(async () => {
       if (busy) return;
       setBusy(true);
+      setFailed(null);
+      // No confirmation before the server saved the call: the buttons wait, then the card shows the real result date.
+      setSaving(choice);
       const first = Object.keys(vs.calls).length === 0;
-      setCall(promo.id, { choice, rank: null, resolvesAt: new Date(Date.now() + 7 * 864e5).toISOString() });
       try {
         const r = await api.vote(promo.id, choice);
         setCall(promo.id, r.call);
+        setJust('saved');
         api.event(first ? 'first_call' : 'call');
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        AccessibilityInfo.announceForAccessibility(`${t('called')}. ${t('result_on')} ${shortDate(r.call.resolvesAt)}`);
+        AccessibilityInfo.announceForAccessibility(`${t('call_saved_t')}. ${t('result_on')} ${shortDate(r.call.resolvesAt)}`);
       } catch (e) {
         const was = e instanceof ApiError && e.code === 'already_voted' ? readCall((e.body as { call?: unknown } | undefined)?.call) : null;
         if (was) { setCall(promo.id, was); flash(t('already_called')); }
-        else { setCall(promo.id, null); flash(t('error')); }
-      } finally { setBusy(false); }
+        else { setFailed(choice); AccessibilityInfo.announceForAccessibility(t('call_failed')); }
+      } finally { setBusy(false); setSaving(null); }
     });
   };
   const toggleSave = () => {
@@ -177,6 +198,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
   const sub = !call ? '' : late
     ? late
     : `${t('result_on')} ${shortDate(call.resolvesAt)}${call.rank ? `  ·  ${t('scout_n')}${call.rank}` : ''}${call.split && call.split.total >= 5 ? `  ·  ${call.split.blowUpPct}% ${t('say_blow_up')}` : ''}`;
+  const mode = barMode({ hasCall: !!call, saving: !!saving, failed: !!failed, justCalled: !!just, resolved: done || !!late });
+  const same = just === 'saved' ? sameCallPct(call) : null;
+  const cardLine = call ? fillText(t(just === 'kept' ? 'call_kept_p' : 'call_saved_p'), { choice: t(call.choice), date: longDate(call.resolvesAt) }, lang) : '';
   // Notify me at launch = follow the creator (followers hear about the launch). Tapping again does nothing.
   const following = vs.following.includes(c.handle);
   const notifyMe = () => {
@@ -239,7 +263,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
 
       <Fade colors={['rgba(6,6,10,0)', 'rgba(6,6,10,0.82)', 'rgba(6,6,10,0.96)']} locations={[0, 0.45, 1]} style={[styles.shade, open && styles.shadeOpen]} />
 
-      <View style={[styles.info, { bottom: bottom + 64 }]} pointerEvents="box-none">
+      <View style={[styles.info, { bottom: bottom + barH + 20 }]} pointerEvents="box-none">
         <View style={styles.whoRow}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={styles.who} accessibilityRole="link" hitSlop={6}>
@@ -300,15 +324,42 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
         ) : null}
       </View>
 
-      <View style={[styles.rail, { bottom: bottom + 76 }]}>
+      <View style={[styles.rail, { bottom: bottom + barH + 32 }]}>
         <RailButton icon={saved ? 'saved' : 'save'} label={saveCount ? compact(saveCount) : saved ? t('saved') : t('save')} a11y={`${saved ? t('saved') : t('save')}${saveCount ? `, ${saveCount}` : ''}`} on={saved} onPress={toggleSave} />
         <RailButton icon="share" label={t('share')} onPress={share} />
         <RailButton icon="more" label={t('more_actions')} onPress={() => { tap(); setMenu(true); }} />
       </View>
 
-      {/* Call bar: the core PromoVote action. After a call it becomes a ticket with the result date. */}
-      <View style={[styles.callBar, { bottom }]}>
-        {call ? (
+      {/* Call bar: the core PromoVote action, always Not for me then Will blow up. After a call it becomes a card (just
+          now) or a ticket (earlier) with the result date. */}
+      <View style={[styles.callBar, { bottom }]} onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))}>
+        {mode === 'card' && call ? (
+          <Animated.View entering={FadeInDown.springify().damping(16)} style={styles.card} accessibilityLiveRegion="polite">
+            <View accessible accessibilityLabel={`${t(just === 'kept' ? 'call_kept_t' : 'call_saved_t')}. ${cardLine}${same !== null ? ` ${t('call_same')}: ${pctText(same)}` : ''}`}>
+              <View style={styles.cardHead}>
+                <Icon name="done" size={18} color={D.lime} />
+                <Text maxFontSizeMultiplier={1.35} style={styles.cardTitle}>{t(just === 'kept' ? 'call_kept_t' : 'call_saved_t')}</Text>
+              </View>
+              <Text maxFontSizeMultiplier={1.35} style={styles.cardSub}>{cardLine}</Text>
+              {/* The crowd split only from 5 calls; below that the whole line is left out, never an empty bar. */}
+              {same !== null ? (
+                <View style={styles.split}>
+                  <View style={styles.splitRow}>
+                    <Text maxFontSizeMultiplier={1.35} style={styles.splitLabel}>{t('call_same')}</Text>
+                    <Text maxFontSizeMultiplier={1.35} style={styles.splitPct}>{pctText(same)}</Text>
+                  </View>
+                  <View style={styles.splitBar}><View style={[styles.splitFill, { width: `${same}%` }]} /></View>
+                </View>
+              ) : null}
+            </View>
+            {onNext ? (
+              <Pressable onPress={() => { tap(); onNext(); }} style={({ pressed }) => [styles.next, pressed && styles.pressed]} accessibilityRole="button" android_ripple={{ color: 'rgba(0,0,0,0.12)' }}>
+                <Text maxFontSizeMultiplier={1.35} style={styles.nextText}>{t('call_next')}</Text>
+                <Icon name="next" size={18} color={D.ink} />
+              </Pressable>
+            ) : null}
+          </Animated.View>
+        ) : mode === 'ticket' && call ? (
           <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.ticket, done && call.outcome === 'correct' && styles.ticketWin]} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${sub}`}>
             <View style={[styles.ticketIcon, call.choice === 'will_blow_up' ? styles.ticketUp : styles.ticketDown]}>
               <Icon name={call.choice === 'will_blow_up' ? 'chevrons' : 'down'} size={18} color={call.choice === 'will_blow_up' ? D.ink : '#fff'} />
@@ -318,16 +369,28 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
               <Text maxFontSizeMultiplier={1.35} style={[styles.ticketSub, done && call.outcome === 'correct' && { color: D.lime, fontWeight: '700' }]} numberOfLines={1}>{sub}</Text>
             </View>
           </Animated.View>
+        ) : mode === 'failed' && failed ? (
+          <View style={styles.failRow} accessibilityLiveRegion="assertive">
+            <Text maxFontSizeMultiplier={1.35} style={styles.failText}>{t('call_failed')}</Text>
+            <Pressable onPress={() => vote(failed)} style={({ pressed }) => [styles.retry, pressed && styles.pressed]} accessibilityRole="button" android_ripple={{ color: 'rgba(0,0,0,0.12)' }}>
+              <Text maxFontSizeMultiplier={1.35} style={styles.retryText}>{t('retry')}</Text>
+            </Pressable>
+            <Pressable onPress={() => setFailed(null)} style={styles.failX} accessibilityRole="button" accessibilityLabel={t('cancel')} hitSlop={4}>
+              <Icon name="close" size={16} color="#fff" />
+            </Pressable>
+          </View>
         ) : (
           <>
-            <Pressable onPress={() => vote('not_for_me')} disabled={busy} accessibilityRole="button" accessibilityLabel={t('not_for_me')} android_ripple={{ color: 'rgba(255,255,255,0.15)' }}
-              style={({ pressed }) => [styles.callBtn, styles.callNo, pressed && styles.pressed]}>
-              <Text maxFontSizeMultiplier={1.35} style={styles.callNoText}>{t('not_for_me')}</Text>
+            <Pressable onPress={() => vote('not_for_me')} disabled={busy} accessibilityRole="button" accessibilityLabel={t('not_for_me')} accessibilityState={{ disabled: busy, busy: saving === 'not_for_me' }} android_ripple={{ color: 'rgba(255,255,255,0.15)' }}
+              style={({ pressed }) => [styles.callBtn, styles.callNo, pressed && styles.pressed, saving === 'will_blow_up' && styles.dimmed]}>
+              {saving === 'not_for_me' ? <ActivityIndicator color="#fff" /> : <Text maxFontSizeMultiplier={1.35} style={styles.callNoText}>{t('not_for_me')}</Text>}
             </Pressable>
-            <Pressable onPress={() => vote('will_blow_up')} disabled={busy} accessibilityRole="button" accessibilityLabel={t('will_blow_up')} android_ripple={{ color: 'rgba(0,0,0,0.15)' }}
-              style={({ pressed }) => [styles.callBtn, styles.callYes, pressed && styles.pressed]}>
-              <Icon name="chevrons" size={18} color={D.ink} />
-              <Text maxFontSizeMultiplier={1.35} style={styles.callYesText}>{t('will_blow_up')}</Text>
+            <Pressable onPress={() => vote('will_blow_up')} disabled={busy} accessibilityRole="button" accessibilityLabel={t('will_blow_up')} accessibilityState={{ disabled: busy, busy: saving === 'will_blow_up' }} android_ripple={{ color: 'rgba(0,0,0,0.15)' }}
+              style={({ pressed }) => [styles.callBtn, styles.callYes, pressed && styles.pressed, saving === 'not_for_me' && styles.dimmed]}>
+              {saving === 'will_blow_up' ? <ActivityIndicator color={D.ink} /> : (<>
+                <Icon name="chevrons" size={18} color={D.ink} />
+                <Text maxFontSizeMultiplier={1.35} style={styles.callYesText}>{t('will_blow_up')}</Text>
+              </>)}
             </Pressable>
           </>
         )}
@@ -402,6 +465,24 @@ const styles = StyleSheet.create({
   ticketDown: { backgroundColor: 'rgba(255,255,255,0.15)' },
   ticketTitle: { color: '#fff', ...F.display, fontSize: 13 },
   ticketSub: { color: '#c7c7cc', fontSize: 12, marginTop: 1 },
+  dimmed: { opacity: 0.45 },
+  card: { flex: 1, borderRadius: 18, backgroundColor: 'rgba(11,27,58,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', padding: 14, gap: 12 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { color: '#fff', ...F.display, fontSize: 18, flexShrink: 1 },
+  cardSub: { color: D.text2, fontSize: 14, lineHeight: 19, marginTop: 4 },
+  split: { marginTop: 12, backgroundColor: D.surface, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  splitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  splitLabel: { color: '#fff', fontSize: 14, fontWeight: '700', flexShrink: 1 },
+  splitPct: { color: '#fff', fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  splitBar: { height: 6, borderRadius: 3, backgroundColor: D.line, overflow: 'hidden' },
+  splitFill: { height: 6, borderRadius: 3, backgroundColor: D.lime },
+  next: { minHeight: 46, borderRadius: 13, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
+  nextText: { color: D.ink, fontWeight: '800', fontSize: 15 },
+  failRow: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: 'rgba(28,28,30,0.94)', borderWidth: 1, borderColor: D.danger, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingLeft: 12 },
+  failText: { color: '#fff', fontSize: 13, fontWeight: '700', flexGrow: 1, flexShrink: 1, flexBasis: 140, paddingVertical: 8 },
+  retry: { minHeight: 44, borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  retryText: { color: D.ink, fontWeight: '800', fontSize: 14 },
+  failX: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.95)', borderRadius: 99, paddingHorizontal: 16, paddingVertical: 9 },
   toastText: { color: '#fff', fontWeight: '600', fontSize: 13 },
 });

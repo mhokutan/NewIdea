@@ -20,6 +20,8 @@ const MAP = {
   gift: { ios: 'gift.fill', android: 'redeem', web: 'redeem' },
   bell: { ios: 'bell.fill', android: 'notifications', web: 'notifications' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  done: { ios: 'checkmark', android: 'check', web: 'check' },
+  next: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
 } as const;
 export type IconName = keyof typeof MAP;
 

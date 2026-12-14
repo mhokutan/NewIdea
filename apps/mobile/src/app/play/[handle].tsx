@@ -1,6 +1,6 @@
 // One creator's promos as a vertical player (opened from the creator page grid). iOS edge back works as usual.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, type ViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -20,6 +20,7 @@ export default function CreatorPlayer() {
   const [height, setHeight] = useState(0);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
+  const listRef = useRef<FlatList<Promo>>(null);
   useFocusEffect(useCallback(() => { setStatusBarStyle('light'); return () => setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); }, []));
 
   useEffect(() => {
@@ -46,9 +47,11 @@ export default function CreatorPlayer() {
         <View style={styles.center}><Text style={styles.msg}>{t('no_promos')}</Text></View>
       ) : (
         <FlatList
+          ref={listRef}
           data={promos}
           keyExtractor={(p) => p.id}
-          renderItem={({ item, index }) => <PromoReel promo={item} active={index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={insets.bottom} />}
+          renderItem={({ item, index }) => <PromoReel promo={item} active={index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={insets.bottom}
+            onNext={index + 1 < promos.length ? () => listRef.current?.scrollToIndex({ index: index + 1, animated: true }) : undefined} />}
           pagingEnabled
           snapToInterval={height}
           decelerationRate="fast"
