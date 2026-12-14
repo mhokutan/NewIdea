@@ -9,8 +9,13 @@
   // Language: saved choice, else browser language, else English
   // =====================================================================
   const I18N = window.PV_I18N || { ui: { en: {} }, promos: {}, creators: {} };
-  const LANGS = Object.keys(I18N.ui);
+  // pt, de and fr carry only the home page texts so far ("_partial"): other pages keep en, es and tr.
+  const HOME = !!document.querySelector("[data-home]");
+  const LANGS = Object.keys(I18N.ui).filter((l) => HOME || !I18N.ui[l]._partial);
   const detect = () => {
+    // ?lang=xx (the footer language links) wins and is remembered.
+    const asked = String(new URLSearchParams(location.search).get("lang") || "").slice(0, 2).toLowerCase();
+    if (LANGS.includes(asked)) { store.set("pv_lang", asked); return asked; }
     const saved = store.get("pv_lang");
     if (saved && LANGS.includes(saved)) return saved;
     for (const l of navigator.languages || [navigator.language || "en"]) {
@@ -52,7 +57,9 @@
     if (window.PV_onLang) window.PV_onLang();
     if (soundBtn) renderSound();
   }
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  window.PV_T = T;
+  window.PV_LANG = lang;
   document.querySelectorAll(".lang-select").forEach((s) => {
     s.value = lang;
     s.addEventListener("change", () => setLang(s.value));
