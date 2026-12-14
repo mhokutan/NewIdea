@@ -45,7 +45,7 @@
     "h_chain": "Chain race", "h_explore": "Explore", "h_duel": "Duel", "h_about": "About",
     "h_developers": "Developers", "h_privacy": "Privacy", "h_terms": "Terms", "h_cookies": "Cookies",
     "h_guidelines": "Guidelines", "h_copyright": "Copyright", "h_accessibility": "Accessibility", "h_support": "Support",
-    "h_more": "More from PromoVote", "h_lang": "Language", "h_by": "by {name}"
+    "h_more": "More from PromoVote", "h_lang": "Language", "h_by": "by {name}", "h_all": "Watch all"
   },
   "es": {
     "lang_name": "Español",
@@ -93,7 +93,7 @@
     "h_chain": "Carrera de cadenas", "h_explore": "Explorar", "h_duel": "Duelo", "h_about": "Acerca de",
     "h_developers": "Desarrolladores", "h_privacy": "Privacidad", "h_terms": "Términos", "h_cookies": "Cookies",
     "h_guidelines": "Normas", "h_copyright": "Derechos de autor", "h_accessibility": "Accesibilidad", "h_support": "Soporte",
-    "h_more": "Más de PromoVote", "h_lang": "Idioma", "h_by": "de {name}"
+    "h_more": "Más de PromoVote", "h_lang": "Idioma", "h_by": "de {name}", "h_all": "Ver todas"
   },
   "tr": {
     "lang_name": "Türkçe",
@@ -141,7 +141,7 @@
     "h_chain": "Zincir yarışı", "h_explore": "Keşfet", "h_duel": "Düello", "h_about": "Hakkında",
     "h_developers": "Geliştiriciler", "h_privacy": "Gizlilik", "h_terms": "Koşullar", "h_cookies": "Çerezler",
     "h_guidelines": "Topluluk kuralları", "h_copyright": "Telif hakkı", "h_accessibility": "Erişilebilirlik", "h_support": "Destek",
-    "h_more": "PromoVote'ta daha fazlası", "h_lang": "Dil", "h_by": "{name}"
+    "h_more": "PromoVote'ta daha fazlası", "h_lang": "Dil", "h_by": "{name}", "h_all": "Hepsini izle"
   },
   "pt": {
     "lang_name": "Português", "lang_label": "Idioma", "skip": "Pular para o conteúdo", "_partial": true,
@@ -155,7 +155,7 @@
     "h_chain": "Corrida de correntes", "h_explore": "Explorar", "h_duel": "Duelo", "h_about": "Sobre",
     "h_developers": "Desenvolvedores", "h_privacy": "Privacidade", "h_terms": "Termos", "h_cookies": "Cookies",
     "h_guidelines": "Diretrizes", "h_copyright": "Direitos autorais", "h_accessibility": "Acessibilidade", "h_support": "Suporte",
-    "h_more": "Mais do PromoVote", "h_lang": "Idioma", "h_by": "de {name}"
+    "h_more": "Mais do PromoVote", "h_lang": "Idioma", "h_by": "de {name}", "h_all": "Assistir todas"
   },
   "de": {
     "lang_name": "Deutsch", "lang_label": "Sprache", "skip": "Zum Inhalt springen", "_partial": true,
@@ -169,7 +169,7 @@
     "h_chain": "Kettenrennen", "h_explore": "Entdecken", "h_duel": "Duell", "h_about": "Über uns",
     "h_developers": "Entwickler", "h_privacy": "Datenschutz", "h_terms": "Nutzungsbedingungen", "h_cookies": "Cookies",
     "h_guidelines": "Richtlinien", "h_copyright": "Urheberrecht", "h_accessibility": "Barrierefreiheit", "h_support": "Support",
-    "h_more": "Mehr von PromoVote", "h_lang": "Sprache", "h_by": "von {name}"
+    "h_more": "Mehr von PromoVote", "h_lang": "Sprache", "h_by": "von {name}", "h_all": "Alle ansehen"
   },
   "fr": {
     "lang_name": "Français", "lang_label": "Langue", "skip": "Aller au contenu", "_partial": true,
@@ -183,6 +183,6 @@
     "h_chain": "Course des chaînes", "h_explore": "Explorer", "h_duel": "Duel", "h_about": "À propos",
     "h_developers": "Développeurs", "h_privacy": "Confidentialité", "h_terms": "Conditions", "h_cookies": "Cookies",
     "h_guidelines": "Règles", "h_copyright": "Droits d'auteur", "h_accessibility": "Accessibilité", "h_support": "Assistance",
-    "h_more": "Plus de PromoVote", "h_lang": "Langue", "h_by": "par {name}"
+    "h_more": "Plus de PromoVote", "h_lang": "Langue", "h_by": "par {name}", "h_all": "Tout regarder"
   }
 }

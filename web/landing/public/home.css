@@ -57,6 +57,8 @@ body.hm{background:var(--hm-bg);color:#fff;font:400 16px/1.5 var(--hm-font);min-
 .hm-stores{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .hm-store{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:13px;background:#fff;color:var(--hm-bg)!important;font-weight:700;font-size:15px;text-decoration:none;flex:1 1 auto}
 .hm-app-x{margin-top:8px;min-height:44px;border:0;background:none;color:var(--hm-mut);font:600 15px var(--hm-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:0}
+.hm-all{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;border-top:1px solid var(--hm-line);font-weight:700;font-size:16px;text-decoration:none}
+.hm-all:hover{background:var(--hm-alt)}
 .hm-how{background:var(--hm-sec);padding:64px 8% 72px}
 .hm-how h2{font-family:var(--hm-font);font-weight:700;font-size:38px;line-height:1.15;letter-spacing:-.01em}
 .hm-steps{list-style:none;padding:0;margin:36px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:38px}

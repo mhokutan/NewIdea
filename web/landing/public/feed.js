@@ -218,7 +218,7 @@
           if (nv && nv.preload === "none") nv.preload = "metadata";
           if (i >= list.length - 3) appendRound(); // endless
           const id = current.dataset.id;
-          if (id) history.replaceState(null, "", `/?v=${id}`);
+          if (id) history.replaceState(null, "", `${location.pathname}?v=${id}`); // /izle keeps its own address
         } else if (e.target === current && e.intersectionRatio < 0.6) {
           stop(e.target);
         }
