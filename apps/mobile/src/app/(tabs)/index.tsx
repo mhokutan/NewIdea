@@ -13,7 +13,8 @@ import { setStatusBarStyle } from 'expo-status-bar';
 
 import { api, type Promo, type ScoutSummary } from '@/lib/api';
 import { nextRound } from '@/lib/fair-queue';
-import { STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
+import { chainHref, setFeedVisible, STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
+import { callsMadeToday, dropEndLines, firstResultAt, nextDropAt, type EndLine } from '@/lib/drop-end';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
@@ -28,6 +29,7 @@ import { Icon } from '@/ui/Icon';
 import { PromoReel } from '@/ui/PromoReel';
 import { ResultReveal } from '@/ui/ResultReveal';
 import { Fade } from '@/ui/Fade';
+import { ErrorView } from '@/ui/ErrorView';
 
 type Item = { key: string; promo: Promo; end?: false } | { key: string; end: true; promo?: undefined };
 // On web, NativeTabs draws the app menu as a floating bar at the top; keep the home tabs below it.
@@ -50,6 +52,8 @@ export default function Feed() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('drop');
   const [dropSize, setDropSize] = useState(0);
+  // UTC date of today's drop (/v1/drop `day`), for "new drop at" on the end card.
+  const [dropDay, setDropDay] = useState('');
   const [all, setAll] = useState<Promo[] | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState(false);
@@ -100,6 +104,7 @@ export default function Feed() {
         const uncalled = d.promos.filter((p) => !callsNow.current[p.id]);
         const pick = [...uncalled, ...d.promos.filter((p) => callsNow.current[p.id])].slice(0, d.size || 7);
         setFresh(Object.keys(callsNow.current).length ? Math.min(uncalled.length, d.size || 7) : -1);
+        setDropDay(d.day);
         return { drop: pick, pool: f.promos };
       })
       : tab === 'following' && !me?.profile
@@ -148,7 +153,13 @@ export default function Feed() {
     scrollTo.current = null;
     requestAnimationFrame(() => listRef.current?.scrollToIndex({ index: i, animated: true }));
   }, [items.length]);
-  const dropCalls = items.filter((i) => i.promo && vs.calls[i.promo.id]).length;
+  const shownItems = blocked.length ? items.filter((i) => !i.promo || !blocked.includes(i.promo.creator.handle)) : items;
+  const onPromo = !!shownItems[active]?.promo;
+  // The chain intro popup opens only over a playing feed (lib/chain-intro introDue): this screen in front, the list
+  // loaded and a promo on screen, never the loading screen, an error or the end card.
+  const feedVisible = focused && !error && !!all && height > 0 && onPromo;
+  useEffect(() => { setFeedVisible(feedVisible); }, [feedVisible]);
+  useEffect(() => () => setFeedVisible(false), []);
 
   // Swipe left on a promo plays the same creator's other promos (founder rule, CLAUDE.md); tabs change by tap.
   // Vertical moves fail the gesture right away, and the screen edges are left to the system back gesture.
@@ -182,12 +193,9 @@ export default function Feed() {
   const showStrip = tab === 'drop' && dropSize > 0 && active < dropSize && me?.profile?.type !== 'creator';
 
   if (error) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.msg}>{t('error')}</Text>
-        <View style={{ width: 200, marginTop: 16 }}><Button onDark label={t('retry')} onPress={() => { setError(false); setAttempt((n) => n + 1); }} /></View>
-      </View>
-    );
+    // A failed request (no connection, server error, an answer the app cannot read): the shared error view, never the
+    // end card or an empty text (UI review 1.1.2, PV-16).
+    return <ErrorView onDark style={styles.center} onRetry={() => { setError(false); setAll(null); setItems([]); setAttempt((n) => n + 1); }} />;
   }
   return (
     <GestureDetector gesture={swipe}>
@@ -209,10 +217,10 @@ export default function Feed() {
         <FlatList
           ref={listRef}
           key={`${tab}-${v || 'feed'}`}
-          data={blocked.length ? items.filter((i) => !i.promo || !blocked.includes(i.promo.creator.handle)) : items}
+          data={shownItems}
           keyExtractor={(i) => i.key}
           renderItem={({ item, index }) => item.end ? (
-            <EndCard height={height} calls={dropCalls} size={dropSize} guest={!me} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
+            <EndCard height={height} day={dropDay} guest={!me} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
           ) : (
             <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} />
           )}
@@ -272,18 +280,22 @@ export default function Feed() {
         {tab === 'picks' && items.length > 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}
         {tab === 'drop' && fresh > 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('drop_fresh').replace('{n}', String(fresh))}</Text> : null}
         {tab === 'drop' && fresh === 0 && active === 0 ? <Text style={styles.note} maxFontSizeMultiplier={1.3}>{t('drop_nothing_new')}</Text> : null}
-        {active <= 2 ? <ChainStrip isScout={isScout} /> : null}
+        {/* Never over the end card, which has its own chain line (UI review 1.1.2, PV-9: the message showed twice). */}
+        {active <= 2 && onPromo ? <ChainStrip isScout={isScout} /> : null}
       </View>
     </View>
     </GestureDetector>
   );
 }
 
-// Shown after the 7th promo of Today's Drop: a finite day, results in 7 days, then optional endless watching.
-function EndCard({ height, calls, size, guest, onMore, onExplore }: {
-  height: number; calls: number; size: number; guest: boolean; onMore: () => void; onExplore: () => void;
+// Shown after the 7th promo of Today's Drop: a finite day, then optional endless watching. It gives a reason to come
+// back (UI review 1.1.2, PV-9): calls today, the first result date, the next drop time (lib/drop-end, tested); a
+// value the app does not know is left out.
+function EndCard({ height, day, guest, onMore, onExplore }: {
+  height: number; day: string; guest: boolean; onMore: () => void; onExplore: () => void;
 }) {
   useEffect(() => { api.event('drop_complete'); }, []);
+  const vs = useViewerState();
   // After a finished drop (signed in), offer the daily reminder once. Local notification only.
   const [remind, setRemind] = useState<'hidden' | 'offer' | 'on' | 'denied'>('hidden');
   useEffect(() => {
@@ -292,15 +304,19 @@ function EndCard({ height, calls, size, guest, onMore, onExplore }: {
     reminderOn().then((on) => { if (alive && !on) setRemind('offer'); });
     return () => { alive = false; };
   }, [guest]);
-  // A guest who already made free calls is asked to keep them, not "to make calls" (review 2026-11-26).
-  const kept = guest ? guestCallCount() : 0;
-  const line = guest ? (kept ? t('drop_done_guest_kept').replace('{n}', String(kept)) : t('drop_done_guest')) : calls ? t('drop_done_calls').replace('{n}', String(calls)).replace('{size}', String(size)) : t('drop_done_zero');
+  // The moment the card was reached: enough for "today" and "tomorrow" on this card.
+  const [now] = useState(() => Date.now());
+  const calls = Object.values(vs.calls);
+  const lines = dropEndLines({
+    guest, guestCalls: guest ? guestCallCount() : 0, callsToday: callsMadeToday(calls, now),
+    firstResultMs: firstResultAt(calls, now), nextDropMs: nextDropAt(day, now), nowMs: now,
+  });
+  const text = lines.map(endText).join(' ');
   return (
     <View style={[styles.end, { height }]}>
       <Icon name="chevrons" size={44} color={D.lime} />
       <Text style={styles.endTitle} accessibilityRole="header">{t('drop_done_t')}</Text>
-      <Text style={styles.endText}>{line}</Text>
-      {!guest && calls ? <Text style={styles.endText}>{t('drop_done_p')}</Text> : null}
+      <Text style={styles.endText}>{text}</Text>
       <View style={{ width: '100%', maxWidth: 320, gap: 10, marginTop: 18 }}>
         {guest ? <Button onDark label={t('sign_in')} onPress={() => router.push('/sign-in')} /> : null}
         {remind === 'offer' ? <Button onDark label={t('remind_me')} onPress={() => turnOnReminder().then((ok) => { setRemind(ok ? 'on' : 'denied'); if (ok) api.event('reminder_on'); })} /> : null}
@@ -314,6 +330,15 @@ function EndCard({ height, calls, size, guest, onMore, onExplore }: {
   );
 }
 
+function endText(l: EndLine): string {
+  const at = l.at ?? 0;
+  return fillText(l.n !== undefined ? tn(l.key, l.n) : t(l.key), {
+    n: l.n ?? 0,
+    date: new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'short' }),
+    time: new Date(at).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }),
+  }, lang);
+}
+
 // Chain race line on the drop end card (expert review 2026-12-08): only the viewer's own state, never a friend's
 // name. Hidden while the race is off (the API answers 404).
 function ChainLine() {
@@ -325,7 +350,7 @@ function ChainLine() {
   }, []);
   if (!txt) return null;
   return (
-    <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.8 }]}>
+    <Pressable onPress={() => router.push(chainHref(false))} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.8 }]}>
       <Icon name="chevrons" size={18} color={D.lime} />
       <Text style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' }}>{txt}</Text>
     </Pressable>
@@ -351,7 +376,7 @@ function ChainStrip({ isScout }: { isScout: boolean }) {
   if (!show || !flags.chainRace || !isScout) return null;
   return (
     <View style={styles.chainStrip}>
-      <Pressable onPress={() => { setShow(false); api.event('chain_strip_go'); router.push('/chain'); }} accessibilityRole="button" style={styles.chainStripMain}>
+      <Pressable onPress={() => { setShow(false); api.event('chain_strip_go'); router.push(chainHref(!isScout)); }} accessibilityRole="button" style={styles.chainStripMain}>
         <Icon name="chevrons" size={16} color={D.lime} />
         <Text style={styles.chainStripText} maxFontSizeMultiplier={1.3}>{t('z_strip')}</Text>
       </Pressable>

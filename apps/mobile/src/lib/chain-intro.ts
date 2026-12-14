@@ -25,12 +25,86 @@ export function shouldShowIntro(flags: Flags, seen: string | null | undefined): 
   return flags.chainIntro && flags.chainRace && !(seen && seen.trim());
 }
 
-/** Main button: an invite waiting on this phone wins ("take your seat"), else the chain screen, which itself asks a
- * guest to sign in first. */
-export function introAction(pendingInvite: string | null | undefined): { label: 'z_intro_take' | 'z_intro_start'; href: string } {
+const INVITE_RE = /^[A-Z2-9]{8,16}$/;
+const isInvite = (code: string | null | undefined) => INVITE_RE.test((code || '').trim());
+
+/** Main button: an invite waiting on this phone wins ("take your seat"), else the chain screen. A guest goes straight
+ * to sign in (UI review 1.1.2, PV-2: the chain screen had nothing to show a guest). */
+export function introAction(pendingInvite: string | null | undefined, guest = false): { label: 'z_intro_take' | 'z_intro_start'; href: string } {
   const code = (pendingInvite || '').trim();
-  if (/^[A-Z2-9]{8,16}$/.test(code)) return { label: 'z_intro_take', href: `/z/${code}` };
-  return { label: 'z_intro_start', href: '/chain' };
+  if (isInvite(code)) return { label: 'z_intro_take', href: `/z/${code}` };
+  return { label: 'z_intro_start', href: chainHref(guest) };
+}
+
+/** Where "Start your chain" (popup, strip, drop end card, profile card) leads: sign in for a guest, else the chain. */
+export function chainHref(guest: boolean): '/sign-in' | '/chain' {
+  return guest ? '/sign-in' : '/chain';
+}
+
+// ---- when the popup may open (UI review 1.1.2, PV-1 and PV-7)
+// Not on the first app open: a new person first watches and calls. The popup waits for the 3rd call or the 2nd
+// session, whichever comes first, and opens only over a playing feed (never over a gray loading screen, a sign in
+// sheet or another screen). Someone who came in through an invite link ("take your seat") gets it right away.
+
+/** Sessions on this install: how many, and when the app was last in front (ms). */
+export const SESSION_KEY = 'pv_sessions_v1';
+/** Away for this long and the next open is a new session. */
+export const SESSION_GAP_MS = 30 * 60e3;
+export const INTRO_AFTER_CALLS = 3;
+export const INTRO_AFTER_SESSIONS = 2;
+/** After a sign in or "keep your calls" sheet closes, the popup waits this long, so two asks never come back to back. */
+export const INTRO_QUIET_MS = 20e3;
+
+export type Sessions = { n: number; last: number };
+export function readSessions(raw: string | null | undefined): Sessions | null {
+  try {
+    const o = raw ? JSON.parse(raw) : null;
+    if (!o || typeof o.n !== 'number' || typeof o.last !== 'number' || !Number.isFinite(o.n) || !Number.isFinite(o.last) || o.n < 1) return null;
+    return { n: Math.floor(o.n), last: o.last };
+  } catch { return null; }
+}
+/** The app came to the front (a cold start or back from the background): a new session after SESSION_GAP_MS away. */
+export function openSession(prev: Sessions | null, nowMs: number): Sessions {
+  if (!prev) return { n: 1, last: nowMs };
+  const away = nowMs - prev.last;
+  return { n: away >= SESSION_GAP_MS ? prev.n + 1 : prev.n, last: nowMs };
+}
+/** The app went to the background: remember when, so the gap is measured from here. */
+export function leaveSession(prev: Sessions | null, nowMs: number): Sessions {
+  return { n: prev?.n ?? 1, last: nowMs };
+}
+
+export type IntroMoment = {
+  flags: Flags;
+  /** The seen flag of this install (INTRO_KEY). */
+  seen: string | null | undefined;
+  /** Invite code waiting on this phone (came in through promovote.com/z/<code>). */
+  invite: string | null | undefined;
+  /** Calls this viewer has made (a guest's kept calls included). */
+  calls: number;
+  /** Session number on this install (1 on the first open). */
+  sessions: number;
+  /** The feed is in front and a promo (not the loading screen) is on screen. */
+  feedVisible: boolean;
+  /** A sign in, "keep your calls" or onboarding sheet is open. */
+  sheetOpen: boolean;
+  /** ms since such a sheet closed (Infinity when none did). */
+  sinceSheetMs: number;
+};
+/** May the popup open now? The server switch is the gate, then once per install, then the moment. */
+export function introDue(m: IntroMoment): boolean {
+  if (!shouldShowIntro(m.flags, m.seen)) return false;
+  if (isInvite(m.invite)) return true;
+  if (!m.feedVisible || m.sheetOpen || m.sinceSheetMs < INTRO_QUIET_MS) return false;
+  return m.calls >= INTRO_AFTER_CALLS || m.sessions >= INTRO_AFTER_SESSIONS;
+}
+
+/** What the screens tell the popup (memory only, this app run). The feed sets `visible`; lib/gate sets the sheet. */
+export const introSignals: { feedVisible: boolean; sheetOpen: boolean; sheetClosedAt: number } = { feedVisible: false, sheetOpen: false, sheetClosedAt: 0 };
+export function setFeedVisible(on: boolean) { introSignals.feedVisible = on; }
+export function setSheetOpen(on: boolean, nowMs: number) {
+  if (introSignals.sheetOpen && !on) introSignals.sheetClosedAt = nowMs;
+  introSignals.sheetOpen = on;
 }
 
 /** Feed strip: at most once a week, only while the race is on, only for a signed in scout without a chain.

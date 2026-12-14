@@ -13,7 +13,7 @@ import { Sheet } from '@/ui/Sheet';
 import { router } from 'expo-router';
 import Svg from 'react-native-svg';
 
-import { ChainDrawing, chainEnd, LaneChain, Link, Skeleton, TierMark, Tree, Z } from './ChainArt';
+import { ChainDrawing, chainEnd, LaneChain, Link, Skeleton, TierMark, Tree, WaveChain, Z } from './ChainArt';
 import { FONT } from './fonts';
 
 export { FONT };
@@ -314,12 +314,16 @@ export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh 
 }
 
 /* ---- states ---- */
-export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loading' | 'error' | 'offline' | 'none'; onRetry?: () => void; children?: React.ReactNode; ago?: string }) {
+// error uses the app's one error text (UI review 1.1.2, PV-16). guest: a small chain and one sentence on how it
+// works, then the caller's sign in button (PV-2: a guest used to see an empty navy page).
+export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loading' | 'error' | 'offline' | 'none' | 'guest'; onRetry?: () => void; children?: React.ReactNode; ago?: string }) {
   const [size, onLayout] = useSize();
-  const T = kind === 'loading' ? [t('z_loading_t'), t('z_loading_p')] : kind === 'error' ? [t('z_error_t'), t('z_error_p')] : kind === 'offline' ? [t('z_offline_t'), fill(t('z_offline_p'), { ago: when || '' })] : [t('z_none_t'), t('z_none_p')];
+  const T = kind === 'loading' ? [t('z_loading_t'), t('z_loading_p')] : kind === 'error' ? [t('net_err_t'), t('net_err_p')] : kind === 'offline' ? [t('z_offline_t'), fill(t('z_offline_p'), { ago: when || '' })] : kind === 'guest' ? [t('z_guest_t'), t('z_guest_p')] : [t('z_none_t'), t('z_none_p')];
   return (
     <View style={st.fill}>
-      {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View> : <View style={{ flex: 1 }} />}
+      {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View>
+        : kind === 'guest' ? <View style={[st.fill, { justifyContent: 'flex-end', paddingHorizontal: 16 }]} onLayout={onLayout}><WaveChain width={Math.min(size.w - 32, 420)} idPrefix="zg" /></View>
+        : <View style={{ flex: 1 }} />}
       <View style={st.state} accessibilityLiveRegion="polite">
         <Text style={st.h1}>{up(T[0])}</Text>
         <Text style={st.sub}>{T[1]}</Text>

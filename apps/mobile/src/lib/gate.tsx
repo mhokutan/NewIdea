@@ -4,6 +4,7 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
+import { setSheetOpen } from './chain-intro';
 import { t } from './i18n';
 import { useMe } from './use-me';
 import { showGuestCalls, syncGuestCalls } from './guest-calls';
@@ -53,6 +54,8 @@ export function GateHost() {
   const next = useRef<(() => void) | null>(null);
   const where = useRef(pathname);
   useEffect(() => { where.current = pathname; }, [pathname]);
+  // The chain intro popup never opens over this sheet, nor right after it (lib/chain-intro introDue).
+  useEffect(() => { setSheetOpen(!!reason, Date.now()); }, [reason]);
   const handle = me?.profile?.handle;
   const hasProfile = !!me?.profile;
 

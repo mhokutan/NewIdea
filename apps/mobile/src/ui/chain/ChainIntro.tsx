@@ -1,41 +1,26 @@
-// Chain race intro popup (1.1.0): once per install, on the first app open while the server says so
-// (GET /v1/app/flags chainIntro, Worker var CHAIN_INTRO_ON). Direction 1 look: navy card, a chain of links, the
-// display font. Closing it in any way (Later, the main button, Android back) means it never opens by itself again:
-// the seen flag is written the moment it opens. Rules: docs/zincir/duyuru-ve-hatirlatma.md.
+// Chain race intro popup (1.1.0): once per install while the server says so (GET /v1/app/flags chainIntro, Worker
+// var CHAIN_INTRO_ON). Since 1.1.2 (UI review PV-1, PV-7) not on the first app open: after the 3rd call or on the 2nd
+// session, whichever comes first, and only over a playing feed; an invite link still opens it right away
+// (lib/chain-intro introDue, tested). Direction 1 look: navy card, a chain of links, the display font. Closing it in
+// any way (Later, the main button, Android back) means it never opens by itself again: the seen flag is written the
+// moment it opens. Rules: docs/zincir/duyuru-ve-hatirlatma.md.
 import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg from 'react-native-svg';
+import { AccessibilityInfo, AppState, findNodeHandle, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introFocusDelays, onPendingInvite, pendingInvite, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introFocusDelays, introSignals, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
 import { lang, t } from '@/lib/i18n';
 import { getLocal, setLocal } from '@/lib/store';
 import { useMe } from '@/lib/use-me';
-import { Link, Z } from './ChainArt';
+import { useViewerState } from '@/lib/viewer-state';
+import { WaveChain, Z } from './ChainArt';
 import { ArrowButton, FONT, up } from './ChainViews';
-
-// A short chain on a gentle wave: live links, two waiting, and the viewer's own (yellow) link at the end.
-const STATES = ['live', 'live', 'live', 'live', 'live', 'live', 'wait', 'live', 'wait', 'live'] as const;
-function IntroChain({ width }: { width: number }) {
-  const step = 21, n = Math.max(6, Math.min(STATES.length + 1, Math.floor((width - 30) / step))), h = 64;
-  const x0 = (width - (n - 1) * step) / 2;
-  const pts = Array.from({ length: n }, (_, i) => {
-    const x = x0 + i * step, a = (i / (n - 1)) * Math.PI * 1.4;
-    return { x, y: h / 2 + Math.sin(a) * 14, ang: (Math.atan(Math.cos(a) * 14 * ((Math.PI * 1.4) / ((n - 1) * step))) * 180) / Math.PI };
-  });
-  return (
-    <Svg width={width} height={h} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {/* Links alternate face on and side on; the viewer's own (last) link is always a face on one. */}
-      {pts.map((p, i) => <Link key={i} id={`in${i}`} x={p.x} y={p.y} ang={p.ang} i={i + ((n - 1) % 2)} state={i === n - 1 ? 'live' : STATES[i % STATES.length]} me={i === n - 1} />)}
-    </Svg>
-  );
-}
 
 // Moves the screen reader to one element (sendAccessibilityEvent where it exists, setAccessibilityFocus otherwise).
 function focusOn(el: View | null) {
@@ -48,11 +33,11 @@ function focusOn(el: View | null) {
 }
 
 /** shown: the popup window is on screen (Modal onShow); the title takes the screen reader focus only after that. */
-export function ChainIntroCard({ onGo, onLater, invite, shown = true }: { onGo: () => void; onLater: () => void; invite: string | null; shown?: boolean }) {
+export function ChainIntroCard({ onGo, onLater, invite, guest = false, shown = true }: { onGo: () => void; onLater: () => void; invite: string | null; guest?: boolean; shown?: boolean }) {
   const { width } = useWindowDimensions();
   const title = useRef<View>(null);
   const [laid, setLaid] = useState(false);
-  const action = introAction(invite);
+  const action = introAction(invite, guest);
   const heading = up(t('z_intro_t')), sentence = fillText(t('z_intro_p'), {}, lang);
   // Read as words, not capitals: the label uses the title as written.
   const a11y = introA11y(t('z_intro_t'), sentence, Platform.OS);
@@ -74,7 +59,7 @@ export function ChainIntroCard({ onGo, onLater, invite, shown = true }: { onGo: 
   return (
     <View style={s.card} accessibilityViewIsModal>
       <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && Math.abs(w - inner) > 1) setInner(w); }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <IntroChain width={inner} />
+        <WaveChain width={inner} />
       </View>
       {/* Title and sentence are one screen reader element, the title read first (lib/chain-intro introA11y, Mac mini test 3). */}
       <View ref={title} style={s.top} accessible accessibilityRole={a11y.role} accessibilityLabel={a11y.label} onLayout={() => setLaid(true)}>
@@ -108,33 +93,70 @@ export function ChainIntroHost() {
   const userId = offline ? null : me?.user?.id || null;
   useEffect(() => { if (userId) syncRaceNews(userId); }, [userId]);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setCalm).catch(() => {}); }, []);
+  // Sessions on this install (lib/chain-intro): counted at start and each time the app comes back after a while.
+  const sessions = useRef(1);
   useEffect(() => {
-    // Not over account creation; after it the next check opens it.
-    if (decided.current || loading || me?.needsOnboarding || !shouldShowIntro(flags, null)) return;
     let alive = true;
-    getLocal(INTRO_KEY).then((seen) => {
-      if (!alive || decided.current || !shouldShowIntro(flags, seen)) return;
+    getLocal(SESSION_KEY).then((raw) => {
+      if (!alive) return;
+      const next = openSession(readSessions(raw), Date.now());
+      sessions.current = next.n;
+      setLocal(SESSION_KEY, JSON.stringify(next));
+    });
+    const sub = AppState.addEventListener('change', (st) => {
+      getLocal(SESSION_KEY).then((raw) => {
+        const prev = readSessions(raw);
+        const next = st === 'active' ? openSession(prev, Date.now()) : leaveSession(prev, Date.now());
+        sessions.current = next.n;
+        setLocal(SESSION_KEY, JSON.stringify(next));
+      });
+    });
+    return () => { alive = false; sub.remove(); };
+  }, []);
+  const vs = useViewerState();
+  const calls = useRef(0);
+  useEffect(() => { calls.current = Object.keys(vs.calls).length; }, [vs.calls]);
+  const guest = !loading && !me;
+  // Checked once a second while it may still open: the moment depends on the feed, the sheets and the calls, which
+  // change outside React. Not over account creation; after it the next check opens it.
+  const mayOpen = !loading && !me?.needsOnboarding && shouldShowIntro(flags, null);
+  useEffect(() => {
+    if (!mayOpen || decided.current) return;
+    let alive = true;
+    // The seen flag is read once; only this popup writes it.
+    let seen: string | null | undefined;
+    getLocal(INTRO_KEY).then((v) => { seen = v; if (v && v.trim()) decided.current = true; });
+    const check = () => {
+      if (!alive || decided.current || seen === undefined) return;
+      const now = Date.now();
+      const due = introDue({
+        flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,
+        feedVisible: introSignals.feedVisible, sheetOpen: introSignals.sheetOpen, sinceSheetMs: now - introSignals.sheetClosedAt,
+      });
+      if (!due) return;
       decided.current = true;
       setLocal(INTRO_KEY, new Date().toISOString());
       setInvite(pendingInvite.code);
       setOpen(true);
       api.event('chain_intro_view');
-    });
-    return () => { alive = false; };
-  }, [flags, loading, me?.needsOnboarding]);
+    };
+    check();
+    const id = setInterval(check, 1000);
+    return () => { alive = false; clearInterval(id); };
+  }, [flags, mayOpen]);
   // onShow is the signal; the timer only covers a platform that never sends it.
   useEffect(() => { if (!open) return; const id = setTimeout(() => setShown(true), 600); return () => clearTimeout(id); }, [open]);
   const close = () => { setOpen(false); setShown(false); };
   const go = () => {
-    const a = introAction(invite);
+    const a = introAction(invite, guest);
     setOpen(false); setShown(false);
     api.event('chain_intro_go');
-    setTimeout(() => router.navigate(a.href as '/chain'), calm ? 0 : 200);
+    setTimeout(() => (a.href === '/sign-in' ? router.push('/sign-in') : router.navigate(a.href as '/chain')), calm ? 0 : 200);
   };
   return (
     <Modal visible={open} transparent animationType={calm ? 'none' : 'fade'} onRequestClose={close} onShow={() => setShown(true)} statusBarTranslucent>
       <View style={s.backdrop} importantForAccessibility="no" accessible={false}>
-        <ChainIntroCard onGo={go} onLater={close} invite={invite} shown={shown} />
+        <ChainIntroCard onGo={go} onLater={close} invite={invite} guest={guest} shown={shown} />
       </View>
     </Modal>
   );

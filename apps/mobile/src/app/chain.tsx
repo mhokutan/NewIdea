@@ -17,6 +17,7 @@ import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain
 import { pageIndex, restingPage, startPage } from '@/lib/chain-pager';
 import { backTarget, readSeen, signatureDelta } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
+import { useMe } from '@/lib/use-me';
 
 // Race rules in the app language (the page picks ?lang= first; in app browsers may not send the phone language).
 const RULES_URL = `https://promovote.com/zincir-kurallar?lang=${lang}`;
@@ -45,7 +46,7 @@ export default function ChainScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const params = useLocalSearchParams<{ v?: string }>();
-  const [mode, setMode] = useState<Mode>('loading');
+  const [loadMode, setMode] = useState<Mode>('loading');
   const [data, setData] = useState<MyChain | null>(cache.data);
   const [tree, setTree] = useState<ChainTree | null>(cache.tree);
   const [board, setBoard] = useState<ChainBoard | null>(cache.board);
@@ -76,12 +77,20 @@ export default function ChainScreen() {
     pager.current?.scrollTo({ x: curRef.current * width, animated: false });
   }, [width]);
   const [pageH, setPageH] = useState(0);
+  // A guest gets the sign in view at once, without asking the server (UI review 1.1.2, PV-2 and PV-16: a broken
+  // answer once showed a guest the chain name field). A signed in account without a profile finishes it first.
+  const { me, loading: meLoading } = useMe();
+  const guest = !meLoading && !me;
+  const guestRef = useRef(guest);
+  useEffect(() => { guestRef.current = guest; }, [guest]);
+  const mode: Mode = guest ? 'signin' : loadMode;
   const modeRef = useRef<Mode>('loading');
   useEffect(() => { modeRef.current = mode; }, [mode]);
 
   // quiet: a refresh in the background (polling, pull) keeps what is on screen if it fails.
   const load = useCallback(async (quiet = false) => {
     if (quiet && busy) return;
+    if (guestRef.current) { setMode('signin'); return; }
     if (!quiet) setMode((m) => (m === 'ok' || m === 'offline' ? m : 'loading'));
     const gen = cache.gen;
     busy++;
@@ -117,8 +126,10 @@ export default function ChainScreen() {
       if (!cache.data) {
         // The saved copy goes through the same parsers as an answer (an old or damaged copy never crashes the screen).
         const raw = await getBig(CHAIN_CACHE).then((x) => obj(readJson(x))).catch(() => ({} as Record<string, unknown>));
-        const data = parseMyChain(raw.data);
-        if (data.chain) {
+        // An unreadable copy is no copy (parseMyChain throws on a broken answer).
+        let data: MyChain | null = null;
+        try { data = parseMyChain(raw.data); } catch { data = null; }
+        if (data?.chain) {
           const saved = { data, tree: raw.tree ? parseChainTree(raw.tree) : null, board: raw.board ? parseChainBoard(raw.board) : null, at: typeof raw.at === 'string' ? raw.at : null };
           Object.assign(cache, saved); setTree(saved.tree); setBoard((b) => b || saved.board);
         }
@@ -188,7 +199,7 @@ export default function ChainScreen() {
         </StateView>
       </KeyboardSafeScroll>
     );
-    if (mode === 'signin') return <StateView kind="none"><ArrowButton label={t('sign_in')} onPress={() => router.push('/sign-in')} /></StateView>;
+    if (mode === 'signin') return <StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : router.push('/sign-in'))} /></StateView>;
     if (mode === 'closed') return <StateView kind="none"><Text style={s.small}>{t('soon')}</Text></StateView>;
     return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => load() : undefined} />;
   };

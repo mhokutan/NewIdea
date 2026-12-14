@@ -25,6 +25,25 @@ export function Link({ x, y, ang, i, state, me, scale = 1, id }: { x: number; y:
   );
 }
 
+// A short chain on a gentle wave: live links, two waiting, and the viewer's own (yellow) link at the end. Used by the
+// intro popup and the guest view of the chain screen. Decoration only: hidden from screen readers.
+const WAVE = ['live', 'live', 'live', 'live', 'live', 'live', 'wait', 'live', 'wait', 'live'] as const;
+export function WaveChain({ width, idPrefix = 'in' }: { width: number; idPrefix?: string }) {
+  const step = 21, n = Math.max(6, Math.min(WAVE.length + 1, Math.floor((width - 30) / step))), h = 64;
+  const x0 = (width - (n - 1) * step) / 2;
+  const pts = Array.from({ length: n }, (_, i) => {
+    const x = x0 + i * step, a = (i / (n - 1)) * Math.PI * 1.4;
+    return { x, y: h / 2 + Math.sin(a) * 14, ang: (Math.atan(Math.cos(a) * 14 * ((Math.PI * 1.4) / ((n - 1) * step))) * 180) / Math.PI };
+  });
+  if (width < 60) return null;
+  return (
+    <Svg width={width} height={h} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {/* Links alternate face on and side on; the viewer's own (last) link is always a face on one. */}
+      {pts.map((p, i) => <Link key={i} id={`${idPrefix}${i}`} x={p.x} y={p.y} ang={p.ang} i={i + ((n - 1) % 2)} state={i === n - 1 ? 'live' : WAVE[i % WAVE.length]} me={i === n - 1} />)}
+    </Svg>
+  );
+}
+
 export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height, youLabel, avoid }: { drawing: Drawing; width: number; height: number; youLabel: string; avoid?: Avoid | null }) {
   if (width < 10 || height < 10) return null;
   const L = layout(drawing, width, height, avoid);
