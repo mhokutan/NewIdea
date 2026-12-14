@@ -4,6 +4,10 @@
 // monochrome, color comes from the videos. Yellow (`lime`, kept as the key name) only on the call button, story ring,
 // picks, progress and the logo. Generic buttons and selected states are black or white. No purple, no neon.
 // The video feed and the creator player always use the dark palette (D), because text sits on video.
+// UI 1.2 (owner decision 2026-12-14): the app keeps the device setting (system, light, dark); DARK is the navy palette of
+// the design hand-off (bg #0B1B3A, section #132A55, secondary action #1A3566, divider #284777, text #FFFFFF, #DCE3EF,
+// #B6C2D9, yellow #FFD60A with #0B1B3A on it, error #FF8A80). Every text pair stays at 4.5:1 or more
+// (tests/ui-12-theme.test.mjs).
 import * as SecureStore from 'expo-secure-store';
 import { Appearance, Platform, StyleSheet } from 'react-native';
 
