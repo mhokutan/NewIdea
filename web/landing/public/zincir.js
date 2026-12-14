@@ -1,12 +1,14 @@
 // Chain race screens (Zincir Yarışı), direction 1 "Scoreboard" (founder pick 2026-12-08). Drawings follow the design
 // studio's preview (nakliye-patronu wip/tasarim-studyo, docs/tasarim/promovote/kaynak-yon-1.html) and run on the API
 // data: GET /v1/me/chain (links, seats, lately, race), GET /v1/me/chain/tree (nodes and edges) and
-// GET /v1/chains/leaderboard (lanes). With ?demo=1, or when the race is off, it shows clearly marked sample data.
+// GET /v1/chains/leaderboard (lanes). No sample data: signed out, the race explains itself and shows the real ranking.
 // Every text from data goes in through textContent, never HTML. ?play=1 plays the signature moment once.
 (() => {
   const API = "https://api.promovote.com";
   const TIERS = [100, 1000, 10000, 100000, 1000000];
   const NS = "http://www.w3.org/2000/svg";
+  const R = window.PV_RACE || { t: (k) => k, num: (n) => String(n), rulesHref: "/zincir-kurallar", lang: "en" }, RACE = R;
+  const tr = R.t;
   const q = new URLSearchParams(location.search);
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const h = (tag, attrs = {}, ...kids) => {
@@ -27,52 +29,10 @@
   const arrows = () => { const v = s("svg", { width: 26, height: 18, viewBox: "0 0 26 18", fill: "none", stroke: "currentColor", "stroke-width": 3.2, "aria-hidden": "true" }); s("path", { d: "M3 3l7 6-7 6M13 3l7 6-7 6" }, v); return v; };
   function toast(t) { const n = h("div", { class: "toast", role: "status" }, t); document.body.append(n); setTimeout(() => n.remove(), 2000); }
 
-  // Sample data in the API's shape (not real people).
-  const L = (state, n) => Array.from({ length: n }, () => ({ state }));
-  // ?members=N previews a chain of N members (the body summary above 40).
-  const demoDrawing = (n) => {
-    if (n <= 40) { const near = [...L("live", 7), ...L("fade", 1), ...L("live", 7), ...L("fade", 1), ...L("live", 2), { state: "live", me: true }, ...L("live", 3), ...L("wait", 1), ...L("live", 4), ...L("wait", 1), ...L("live", 2)].slice(-Math.max(1, n)); while (near.length < n) near.unshift({ state: near.length % 9 === 4 ? "fade" : "live" }); if (n === 1) near[0] = { state: "wait", me: true }; return { members: n, near, you: { index: near.findIndex((x) => x.me) }, body: { count: 0, live: 0, wait: 0, fade: 0 } }; }
-    const near = [{ state: "live", me: true }, ...L("live", 4), ...L("wait", 1), ...L("live", 3), ...L("fade", 1), ...L("live", 2)];
-    const b = n - near.length; return { members: n, near, you: { index: 0 }, body: { count: b, live: Math.round(b * .58), wait: Math.round(b * .3), fade: b - Math.round(b * .58) - Math.round(b * .3) } };
-  };
-  const qm = Math.max(1, Math.min(1e7, Number(q.get("members")) || 40));
-  const DEMO = {
-    chain: { name: "Night Haulers", owner: true, members: qm, counted: qm === 40 ? 39 : Math.round(qm * .64), live: qm === 40 ? 37 : Math.round(qm * .58), rank: 2 },
-    me: { status: "counted", live: true, memberNo: 1 },
-    drawing: demoDrawing(qm),
-    seats: { total: 5, free: 1,
-      people: [
-        { handle: "mira", name: "Mira", status: "counted", live: true, calls: 3, lastCallAt: new Date().toISOString() },
-        { handle: "devon", name: "Devon", status: "counted", live: true, calls: 3, lastCallAt: new Date(Date.now() - 864e5).toISOString() },
-        { handle: "kai", name: "Kai", status: "pending", live: false, calls: 1 },
-      ],
-      open: [{ code: "K7QX4M2PZA", url: "https://promovote.com/z/K7QX4M2PZA", expiresAt: new Date(Date.now() + 31 * 3600e3).toISOString() }] },
-    branch: qm === 1 ? { members: 0, live: 0 } : { members: 11, live: 7 },
-    lately: [
-      { name: "Kai", kind: "joined", at: new Date(Date.now() - 3 * 3600e3).toISOString(), via: "you" },
-      { name: "Max", kind: "joined", at: new Date(Date.now() - 864e5).toISOString(), via: "lee" },
-      { name: "Ana", kind: "counted", at: new Date(Date.now() - 2 * 864e5).toISOString(), via: "mira" },
-    ],
-    race: { ahead: { name: "Pixel Scouts", gap: 15 }, behind: { name: "Cozy Callers", gap: 8 }, chains: 5 },
-    tree: (() => {
-      const N = (id, name, depth, status, live, d) => ({ id, name, depth, status, live, lastCallAt: new Date(Date.now() - (d ?? 0) * 864e5).toISOString() });
-      return { root: { id: "you", name: "You", depth: 0, status: "counted", live: true },
-        nodes: [N("mira", "Mira", 1, "counted", true), N("devon", "Devon", 1, "counted", true, 1), N("kai", "Kai", 1, "pending", false),
-          N("sol", "Sol", 2, "counted", true, 1), N("ana", "Ana", 2, "counted", true), N("rui", "Rui", 2, "pending", false),
-          N("lee", "Lee", 2, "counted", true, 3), N("joss", "Joss", 2, "counted", false, 9),
-          N("ines", "Ines", 3, "counted", true, 2), N("theo", "Theo", 3, "counted", false, 9), N("max", "Max", 3, "counted", true)],
-        edges: [["you", "mira"], ["you", "devon"], ["you", "kai"], ["mira", "sol"], ["mira", "ana"], ["mira", "rui"], ["devon", "lee"], ["devon", "joss"], ["sol", "ines"], ["sol", "theo"], ["lee", "max"]].map(([from, to]) => ({ from, to })),
-        truncated: false };
-    })(),
-    board: { finish: 1000, chains: [
-      { rank: 1, name: "Pixel Scouts", flag: "haulingempire", live: 52, lane: 0.052 },
-      { rank: 2, name: "Night Haulers", flag: null, live: 37, lane: 0.037, mine: true },
-      { rank: 3, name: "Cozy Callers", flag: "poleris", live: 29, lane: 0.029 },
-      { rank: 4, name: "Etsy Hunters", flag: "nicheable", live: 18, lane: 0.018 },
-      { rank: 5, name: "Mars Crew", flag: "dropolis", live: 11, lane: 0.011 },
-    ] },
-  };
-  let data = DEMO, demo = true, mode = "ok";
+  // No sample data on the live page (2026-12-13): every number and name comes from the API. Before it answers, and
+  // when it cannot, the page shows an honest state, never a made up chain or ranking.
+  const EMPTY = { chain: null, me: null, drawing: null, seats: null, branch: { members: 0, live: 0 }, lately: [], race: null, tree: null, board: { finish: 1000, chains: [] } };
+  let data = EMPTY, demo = false, mode = "loading";
 
   // A drawn face from the name (no photo): hair and tone change with a small hash. Markup holds no data text.
   function avatar(name, size, onNavy) {
@@ -165,16 +125,6 @@
     const u = $("#unit");
     if (u) { u.hidden = !nb || full || unit === 1; $("b", u).textContent = `= ${fmt(unit)} ${unit === 1 ? "member" : "members"}`; }
   }
-  // Loading: dim skeleton links that glow one after another. Error: a dim chain broken in the middle.
-  function drawSkeleton(svg, broken) {
-    const r = svg.getBoundingClientRect(), W = r.width, H = r.height; svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const path = chainPath(svg, W, H), len = path.getTotalLength(), g = s("g", {}, svg);
-    for (let i = 0, l = 8; l < len - 20; i++, l += 21) {
-      if (broken && l > len * .42 && l < len * .52) continue;
-      const { p, ang } = at(path, l), k = link(g, p.x, p.y, ang, i, "fade", false);
-      if (!broken && !calm()) k.animate([{ opacity: .25 }, { opacity: .7 }, { opacity: .25 }], { duration: 1400, delay: i * 40, iterations: Infinity });
-    }
-  }
   // Signature moment: a friend counts, a link spins in and hooks onto the end of the chain (1.2 s).
   function signature() {
     if (!chainEnd) return;
@@ -255,7 +205,6 @@
         h("p", { class: "note" }, "An unused invite comes back after 48 hours. Nobody is deleted; a friend who fades can come back with one call.")));
   }
   async function makeInvite() {
-    if (demo) return toast("Preview: an invite link would be made here");
     try {
       const r = await fetch(API + "/v1/chains/invites", { method: "POST", credentials: "include" });
       const b = await r.json();
@@ -321,13 +270,24 @@
   }
 
   function raceView() {
-    const v = $("#v-4"), B = data.board, me = B.chains.find((x) => x.mine), R = data.race || {};
+    const guest = mode !== "ok", v = guest ? $("#g-race") : $("#v-4"), B = data.board, me = B.chains.find((x) => x.mine), R = data.race || {};
+    (guest ? $("#v-4") : $("#g-race")).replaceChildren();
+    if (mode === "closed") return v.replaceChildren();
     const gap = R.ahead ? h("p", { class: "gap" }, h("b", { class: "num" }, fmt(R.ahead.gap)), `links behind ${R.ahead.name}. `, R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null)
       : me ? h("p", { class: "gap" }, h("b", { class: "num" }, "1"), "You lead the race. ", R.behind ? h("em", {}, `${fmt(R.behind.gap)} ahead of ${R.behind.name}.`) : null) : null;
-    v.replaceChildren(
-      h("div", { class: "h" }, h("h1", { class: "d" }, "First to", h("br"), B.finish === 1000 ? "one thousand" : fmt(B.finish)), h("p", {}, "Season one, 90 days, ranked by live links")),
+    const goal = B.finish === 1000 ? tr("one_thousand") : RACE.num(B.finish);
+    const head = guest ? h("div", { class: "h" }, h("h2", {}, `${tr("first_to")} ${goal}`), h("p", {}, tr("season_line")))
+      : h("div", { class: "h" }, h("h1", { class: "d" }, tr("first_to"), h("br"), goal), h("p", {}, tr("season_line")));
+    if (!B.chains.length) {
+      let more = null;
+      if (mode === "error") { more = h("button", { class: guest ? "g-btn" : "btn", type: "button" }, tr("try_again")); more.addEventListener("click", load); }
+      else if (!guest) more = storeButtons();
+      v.replaceChildren(head, h("div", { class: "state" }, h("p", {}, mode === "loading" ? tr("race_loading") : mode === "error" ? tr("race_error") : tr("race_empty")), more));
+      return;
+    }
+    v.replaceChildren(head,
       h("div", { class: "lanes", id: "lanes" }, h("div", { class: "finish", "aria-hidden": "true" }, h("span", {}, fmt(B.finish)))),
-      gap);
+      ...(gap ? [gap] : []));
   }
   function drawRace() {
     const host = $("#lanes"); if (!host) return;
@@ -335,15 +295,15 @@
     const W = host.getBoundingClientRect().width - 16 - 38 - 30 - 48;
     // Early in the season the lanes zoom to the leader; the finish column then says how far the target is.
     const B = data.board, top = B.chains[0]?.live || 1, scale = Math.min(B.finish, Math.max(top * 1.25, 20));
-    $(".finish span", host).textContent = scale < B.finish ? `to ${fmt(B.finish)}` : fmt(B.finish);
+    $(".finish span", host).textContent = scale < B.finish ? tr("to_finish", { n: R.num(B.finish) }) : R.num(B.finish);
     data.board.chains.slice(0, 8).forEach((c, i) => {
       const d = h("div", { class: "lane" + (i === 0 ? " first" : "") + (c.mine ? " me" : "") });
       const w = Math.max(24, W * Math.min(1, c.live / scale)), links = Math.max(2, Math.round(w / 13)), col = i === 0 ? "var(--accent)" : c.mine ? "#fff" : "#8FA0C2";
       const svg = s("svg", { width: links * 13 + 6, viewBox: `0 0 ${links * 13 + 6} 22`, "aria-hidden": "true" });
       for (let k = 0; k < links; k++) k % 2 === 0 ? s("rect", { x: k * 13 + 1, y: 5, width: 20, height: 12, rx: 6, fill: "none", stroke: col, "stroke-width": 3.5 }, svg) : s("rect", { x: k * 13 + 4, y: 9, width: 12, height: 4, rx: 2, fill: col }, svg);
       d.append(h("span", { class: "pos num" }, String(c.rank)),
-        h("div", { "aria-label": `${c.rank}. ${c.name}, ${fmt(c.live)} live links` }, h("div", { class: "nm" }, h("b", {}, c.name), h("span", {}, c.mine ? "your chain" : c.flag ? `@${c.flag}` : "")),
-          h("div", { class: "run" }, svg, h("span", { class: "sc num" }, fmt(c.live)))));
+        h("div", { "aria-label": tr("lane_label", { rank: c.rank, name: c.name, n: R.num(c.live) }) }, h("div", { class: "nm" }, h("b", {}, c.name), h("span", {}, c.mine ? tr("your_chain") : c.flag ? `@${c.flag}` : "")),
+          h("div", { class: "run" }, svg, h("span", { class: "sc num" }, R.num(c.live)))));
       host.append(d);
       if (!calm()) svg.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 500 + Math.min(60, c.live) * 8, delay: i * 60, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
     });
@@ -362,30 +322,78 @@
       ladder, h("p", { class: "gap", style: "margin-top:8px" }, t.next ? h("b", { class: "num" }, fmt(t.next - live)) : null, t.next ? `links to ${fmt(t.next)}.` : "Every mark reached."));
   }
 
-  // Empty, signed out, loading and error states fill the chain screen; the race still shows.
-  function stateView(kind) {
-    const v = $("#v-1");
-    const T = { loading: ["Counting links", "Your chain is on its way."], signin: ["Sign in first", "Open PromoVote and sign in as a scout to see your chain."], none: ["No chain yet", "Start a chain in the app, or ask a friend for an invite link."], error: ["The chain did not load", "Nothing is lost. Your links are safe on the server."] }[kind];
-    const kids = [h("h1", { class: "d" }, T[0]), h("p", {}, T[1])];
-    if (kind === "error") { const b = h("button", { class: "btn", type: "button" }, "Try again ", arrows()); b.addEventListener("click", load); kids.push(b); }
-    const art = kind === "loading" || kind === "error";
-    const svg = art ? s("svg", { class: "chain", "aria-hidden": "true" }) : null;
-    const text = h("div", { class: "state", "aria-live": "polite" }, ...kids);
-    if (art) v.replaceChildren(h("div", { class: "hero state-art" }, svg), text); else v.replaceChildren(text);
-    if (svg) requestAnimationFrame(() => drawSkeleton(svg, kind === "error"));
+  // Store buttons for the signed in race tab when it has no chains (the guest page has its own in the hero).
+  function storeButtons() {
+    const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+    const ap = h("a", { class: "btn", href: "https://apps.apple.com/app/id6819894584" }, tr("app_store"));
+    const gp = h("a", { class: "btn", href: "https://play.google.com/store/apps/details?id=com.miapera.promovote" }, tr("google_play"));
+    return h("div", { class: "stores" }, ...(ios ? [ap] : android ? [gp] : [ap, gp]));
+  }
+  /* ---- guest page (signed out, loading, no chain, error, race closed) ---- */
+  // Static texts in the visitor's language; numbers from the API go in later (the season goal).
+  $$("#guest [data-t]").forEach((el) => { el.textContent = tr(el.dataset.t); });
+  $("#g-rules").href = R.rulesHref;
+  $("#g-stores").setAttribute("aria-label", tr("g_pick"));
+  $("#g-langs").setAttribute("aria-label", tr("g_lang"));
+  for (const l of ["tr", "en", "de", "fr", "es", "pt"]) {
+    const a = h("a", { href: `/zincir?lang=${l}`, lang: l === "pt" ? "pt-BR" : l, hreflang: l }, l.toUpperCase());
+    if (l === R.lang) a.setAttribute("aria-current", "true");
+    $("#g-langs").append(a);
+  }
+  // "Open in the app": iPhone goes to the App Store page (it says Open when the app is there), Android asks the app
+  // first and falls back to Google Play, a computer gets both store buttons.
+  {
+    const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+    const open = $("#g-open"), play = "https://play.google.com/store/apps/details?id=com.miapera.promovote";
+    if (android) open.href = `intent://chain#Intent;scheme=promovote;package=com.miapera.promovote;S.browser_fallback_url=${encodeURIComponent(play)};end`;
+    else if (!ios) {
+      open.href = "#g-stores"; open.setAttribute("aria-expanded", "false"); open.setAttribute("aria-controls", "g-stores");
+      open.addEventListener("click", (e) => { e.preventDefault(); const st = $("#g-stores"); st.hidden = !st.hidden; open.setAttribute("aria-expanded", String(!st.hidden)); if (!st.hidden) $("a", st).focus(); });
+    }
+  }
+  // The headline is as big as the design allows (77 px on a computer, 43 on a phone) and steps down until both lines
+  // fit; only below the floor does it wrap, so no language is ever cut.
+  function fitHeadline() {
+    const el = $("#g-h1"); if (!el || $("#guest").hidden || mode === "closed") return;
+    const phone = innerWidth <= 860, max = phone ? 43 : 77, min = phone ? 30 : 46;
+    el.classList.remove("wrap");
+    let size = max; el.style.fontSize = size + "px";
+    const fits = () => [...el.children].every((sp) => sp.scrollWidth <= el.clientWidth + 1);
+    while (size > min && !fits()) { size -= 1; el.style.fontSize = size + "px"; }
+    if (!fits()) el.classList.add("wrap");
+  }
+  function guestView() {
+    const closed = mode === "closed", n = RACE.num(data.board.finish || 1000);
+    $("#guest").classList.toggle("closed", closed);
+    $("#g-eye").hidden = closed;
+    const [l1, l2] = $$("#g-h1 span");
+    l1.textContent = closed ? tr("closed_t") : tr("g_h1"); l2.textContent = closed ? "" : tr("g_h2"); l2.hidden = closed;
+    $("#g-h1").classList.toggle("wrap", closed);
+    if (closed) $("#g-h1").style.fontSize = "";
+    $("#g-p").textContent = closed ? tr("closed_p") : tr("g_p", { n });
+    $("#g-target").textContent = n;
+    // Until the API answers nobody is asked to join (the race could be closed); the space is kept so nothing jumps.
+    $("#g-cta").hidden = closed; $("#g-cta").classList.toggle("wait", mode === "loading");
+    if (!closed) requestAnimationFrame(fitHeadline);
   }
 
+  // Tab labels in the visitor's language.
+  $$("#tabs button").forEach((b) => { b.textContent = tr(["", "tab_chain", "tab_seats", "tab_branch", "tab_race", "tab_climb"][+b.dataset.v]); });
   const pager = $("#pager"); let cur = 1;
   function mark(v) { cur = v; $$("#tabs button").forEach((b) => (+b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"))); }
   function show(v) { v = +v; pager.scrollTo({ left: (v - 1) * pager.clientWidth, behavior: calm() || Math.abs(v - cur) > 1 ? "auto" : "smooth" }); if (v !== cur && v === 4) drawRace(); mark(v); }
   pager.addEventListener("scroll", () => requestAnimationFrame(() => { const v = Math.round(pager.scrollLeft / pager.clientWidth) + 1; if (v !== cur) { if (v === 4) drawRace(); mark(v); } }), { passive: true });
   $$("#tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.v)));
-  function drawAll() { if (mode === "ok") { drawChain(); drawTree(); } drawRace(); pager.scrollLeft = (cur - 1) * pager.clientWidth; }
+  function drawAll() { if (mode === "ok") { drawChain(); drawTree(); } else fitHeadline(); drawRace(); pager.scrollLeft = (cur - 1) * pager.clientWidth; }
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAll, 120); });
 
   function render() {
+    document.body.dataset.mode = mode; // for tests and styles: loading, signin, none, ok, error
     $("#demo-chip").hidden = !demo || q.get("shot") === "1"; // shot=1: store and doc screenshots without the chip
-    if (mode === "ok") { chainView(); seatsView(); treeView(); climbView(); } else { stateView(mode); for (const id of ["#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(...(mode === "loading" || mode === "error" ? [h("div", { class: "state" }, h("p", {}, mode === "loading" ? "Counting links." : "Nothing is lost. Try again on the chain tab."))] : [])); }
+    // Signed in with a chain: the five screens of the app. Everyone else: the guest page.
+    const app = mode === "ok";
+    document.body.classList.toggle("app", app); $("#phone").hidden = !app; $("#guest").hidden = app;
+    if (app) { chainView(); seatsView(); treeView(); climbView(); } else { for (const id of ["#v-1", "#v-2", "#v-3", "#v-5"]) $(id).replaceChildren(); guestView(); }
     raceView();
     // Signed out or no chain: Chain and Race only. Loading and error keep all five tabs in place.
     $$("#tabs button").forEach((b) => (b.hidden = (mode === "signin" || mode === "none") && b.dataset.v !== "1" && b.dataset.v !== "4"));
@@ -395,26 +403,30 @@
   function maybePlay() {
     if (mode !== "ok") return;
     let last = null; try { last = Number(localStorage.getItem("pv_chain_seen")); } catch {}
-    const now = data.branch.live;
+    const now = data.branch ? data.branch.live : 0;
     if (q.get("play") === "1" || (!demo && last !== null && !Number.isNaN(last) && now > last)) setTimeout(signature, 500);
     try { if (!demo) localStorage.setItem("pv_chain_seen", String(now)); } catch {}
   }
 
   async function load() {
-    if (q.get("demo") === "1") { data = DEMO; demo = true; mode = "ok"; return render(); }
-    mode = "loading"; demo = false; render();
+    mode = "loading"; render();
+    // The public ranking first: it needs no sign in, so a guest always sees the real race.
+    const lb = await fetch(API + "/v1/chains/leaderboard").catch(() => null);
+    // The race is switched off on the API (404): no call to join, only the rules.
+    if (lb && lb.status === 404) { mode = "closed"; return render(); }
+    const board = lb && lb.ok ? await lb.json().catch(() => null) : null;
+    if (board) data = { ...EMPTY, board: { finish: board.finish || 1000, chains: board.chains || [] } };
     try {
-      const [me, lb] = await Promise.all([fetch(API + "/v1/me/chain", { credentials: "include" }), fetch(API + "/v1/chains/leaderboard")]);
-      if (me.status === 404 || lb.status === 404) { data = DEMO; demo = true; mode = "ok"; return render(); }
-      const board = lb.ok ? await lb.json() : { finish: 100, chains: [] };
-      if (me.status === 401 || me.status === 403) { data = { ...DEMO, board: { finish: board.finish, chains: board.chains } }; mode = "signin"; return render(); }
+      const me = await fetch(API + "/v1/me/chain", { credentials: "include" });
+      // Not signed in (or the race is closed for this person): the guest page, not an error.
+      if (me.status === 401 || me.status === 403 || me.status === 404) { mode = "signin"; return render(); }
       if (!me.ok) throw new Error("me");
       const m = await me.json();
-      if (!m.chain) { data = { ...DEMO, board: { finish: board.finish, chains: board.chains } }; mode = "none"; return render(); }
+      if (!m.chain) { mode = "none"; return render(); }
       const tr = await fetch(API + "/v1/me/chain/tree", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      data = { ...m, tree: tr, board: { finish: board.finish, chains: board.chains.map((c) => ({ ...c, mine: c.id === m.chain.id })) } };
+      data = { ...m, tree: tr, board: { finish: data.board.finish, chains: data.board.chains.map((c) => ({ ...c, mine: c.id === m.chain.id })) } };
       mode = "ok"; render();
-    } catch { mode = "error"; render(); }
+    } catch { mode = board ? "signin" : "error"; render(); }
   }
   load();
 })();

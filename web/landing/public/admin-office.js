@@ -20,15 +20,18 @@ const STATUS = {
 };
 const st = (s) => STATUS[s] || STATUS.idle;
 
-// Departments (founder 2026-11-13, 52 person team): an agent's department comes from its id PREFIX, so new rows need
-// no code change. Rooms are made from the member count (one spare desk, at most 9 desks) and packed in rows; each row
-// has a corridor in front of it and every door opens onto that corridor. The right column holds the CEO room, the
-// lounge and shelves; a vertical corridor joins all rows. World meters: x to the right, z toward the viewer.
-const WALL_H = 2.7, GLASS_H = 1.15;
+// Departments (founder 2026-11-13): an agent's department comes from its id PREFIX, so new rows need no code change.
+// Villa 2 (founder 2026-12-09, "hepsi önerin gibi olsun"): the office is a house. Every department with at least one
+// person is a room of the house (a department with nobody gets no room), sized by its member count. Rooms sit in rows
+// along a hall; the rows end at the foyer (antre) on the east side, where the entrance door opens onto the terrace and
+// the pool. The CEO room is next to the entrance, the living room (SALON), the kitchen (MUTFAK) and the meeting room
+// (TOPLANTI ODASI) are rooms of the house too. World meters: x to the right, z toward the viewer.
+const WALL_H = 2.7, CUT_H = 0.95, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
 const DEPTS = [
   { key: "hauling", name: "HAULING EMPIRE", color: "#f97316", match: (id) => /^hauling-/.test(id) || id === "empire-desktop" },
   { key: "dropolis", name: "DROPOLIS", color: "#3b82f6", match: (id) => /^dropolis-/.test(id) || id === "robo-works" },
   { key: "dovelet", name: "DOVELET", color: "#ec4899", match: (id) => /^dovelet-/.test(id) },
+  { key: "poleris", name: "POLERIS", color: "#06b6d4", match: (id) => /^poleris-/.test(id) },
   { key: "promovote", name: "PROMOVOTE", color: "#8b5cf6", match: (id) => /^promovote-/.test(id) },
   { key: "salesforce", name: "SALESFORCE", color: "#14b8c4", match: (id) => /^salesforce-/.test(id) },
   { key: "store", name: "MAĞAZA VE BÜYÜME", color: "#f59e0b", match: (id) => /^store-/.test(id) },
@@ -41,62 +44,75 @@ const DEPTS = [
 const CEO_DEPT = { key: "ceo", name: "GENEL MÜDÜR", color: "#facc15" };
 const deptOf = (id) => (id === "ceo" ? "ceo" : DEPTS.find((d) => d.match(id)).key);
 // Role text holds the model in brackets, for example "QA (Haiku)" (founder 2026-11-13).
-const MODEL_RE = /\s*\((Opus|Sonnet|Haiku)\)\s*$/i;
+const MODEL_RE = /\s*\((Opus|Sonnet|Haiku|Fable)\)\s*$/i;
 const modelOf = (role) => (String(role || "").match(MODEL_RE)?.[1] || "").replace(/^./, (c) => c.toUpperCase());
 const shortName = (role) => String(role || "").replace(MODEL_RE, "");
-// Inside its own room a bubble drops the project word (founder 2026-11-13): "Hauling Lider Geliştirici" in the
-// HAULING EMPIRE room reads "Lider Geliştirici". The side panel and the list keep the full role.
-const ROOM_WORD = { hauling: "hauling", dropolis: "dropolis", dovelet: "dovelet", promovote: "promovote", dopazon: "dopazon", salesforce: "salesforce" };
-function bubbleName(role, deptKey) {
-  const name = shortName(role), word = ROOM_WORD[deptKey];
-  if (!word) return name;
-  const m = name.match(/^(\S+)\s+(.+)$/);
-  return m && m[1].toLocaleLowerCase("tr") === word ? m[2] : name;
-}
-
-let W = 40, D = 30, ROOMS = [], CROSS_X = 30, RIGHT_X = 31, layoutKey = "";
-const ROW_W = 44; // width of the room area before the vertical corridor (4 big rooms per row)
+const MAX_DESKS = 16;
+let W = 40, D = 30, RX = 36, ROOMS = [], DOORS = [], layoutKey = "";
+// Rooms of the house that are not departments.
+const PLACE = {
+  toplanti: { key: "toplanti", name: "TOPLANTI ODASI", color: "#ffd60a", place: "toplanti", w: 7.4 },
+  mutfak: { key: "mutfak", name: "MUTFAK", color: "#a8a29e", place: "mutfak", w: 6.4 },
+  salon: { key: "salon", name: "SALON", color: "#a8a29e", place: "salon", w: 10.8 },
+};
+// Room door: on the hall side, near the west corner (place rooms: in the middle of the wall).
+const doorX = (r) => (r.place ? r.x + r.w / 2 : r.x + 1.3);
+const doorZ = (r) => (r.door === "s" ? r.z + r.d : r.z);
 function layout() {
   const count = {};
   for (const a of agents) { const k = deptOf(a.id); count[k] = (count[k] || 0) + 1; }
-  const rooms = [];
+  for (const d of DEPTS) if (d.key !== "diger" && count[d.key] > MAX_DESKS) { count.diger = (count.diger || 0) + count[d.key] - MAX_DESKS; count[d.key] = MAX_DESKS; }
+  const depts = [];
   for (const d of DEPTS) {
-    const n = count[d.key] || 0;
-    if (d.key === "diger" && !n) continue; // DİĞER opens when an unknown id arrives
-    const desks = Math.min(9, Math.max(2, n + (n < 9 ? 1 : 0)));
-    const cols = desks <= 2 ? 2 : desks === 4 ? 2 : 3;
-    const rowsN = Math.ceil(desks / cols);
-    rooms.push({ ...d, desks, cols, w: cols * 2.4 + 1.6, d: rowsN * 2.6 + 0.6, door: "s" });
+    const n = Math.min(MAX_DESKS, count[d.key] || 0);
+    if (!n) continue; // a department with nobody gets no room
+    const cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4;
+    const rowsN = Math.ceil(n / cols);
+    depts.push({ ...d, desks: n, cols, w: Math.max(5.4, cols * 2.4 + 1.6), d: rowsN * 2.6 + 1.6 });
   }
-  rooms.push({ key: "bos", name: "BOŞ ODA", color: "#a8a29e", desks: 2, cols: 2, w: 6.4, d: 5.8, door: "s", spare: true });
-  // Pack into rows.
-  const rows = [];
-  let cur = [], x = 1;
-  for (const r of rooms) {
-    if (cur.length && x + r.w > ROW_W) { rows.push(cur); cur = []; x = 1; }
-    r.x = x; x += r.w + 1.4; cur.push(r);
-  }
-  if (cur.length) rows.push(cur);
-  let z = 1;
-  const corridorsZ = [];
-  for (const row of rows) {
-    const rd = Math.max(...row.map((r) => r.d));
-    for (const r of row) { r.z = z; r.d = rd; }
-    z += rd;
-    corridorsZ.push(z);
-    z += 2;
-  }
-  CROSS_X = Math.max(...rooms.map((r) => r.x + r.w)) + 0.9;
-  RIGHT_X = CROSS_X + 0.9;
-  const ceo = { ...CEO_DEPT, ceo: true, desks: 1, cols: 1, x: RIGHT_X, z: 1, w: 7.5, d: rows[0] ? Math.max(...rows[0].map((r) => r.d)) : 7, door: "s" };
-  rooms.push(ceo);
-  W = RIGHT_X + ceo.w + 1;
-  // The right column under the CEO room is the open break area (founder 2026-11-17): coffee bar, sofas, game corner.
-  D = Math.max(z, 1 + ceo.d + 2 + 16) + 0.5;
-  ROOMS = rooms;
-  return { rows, corridorsZ };
+  const ceo = { ...CEO_DEPT, ceo: true, desks: 1, cols: 1, w: 6.6, d: 6.4 };
+  const fixedW = PLACE.toplanti.w + PLACE.mutfak.w + PLACE.salon.w + ceo.w;
+  const total = fixedW + depts.reduce((s, r) => s + r.w, 0);
+  // A long house is hard to see from the corner, so a bigger team gets four rows (two halls) instead of two.
+  const R = total > 62 ? 4 : 2;
+  const rows = Array.from({ length: R }, () => ({ rooms: [], fixed: [], w: 0 }));
+  rows[0].fixed.push({ ...PLACE.toplanti, desks: 0, d: 5.6 });
+  rows[R - 1].fixed.push({ ...PLACE.mutfak, desks: 0, d: 6.4 }, { ...PLACE.salon, desks: 0, d: 6.4 }, ceo);
+  for (const row of rows) row.w = row.fixed.reduce((s, r) => s + r.w, 0);
+  for (const r of depts) { const row = rows.reduce((a, b) => (b.w < a.w ? b : a)); row.rooms.push(r); row.w += r.w; }
+  RX = Math.max(...rows.map((r) => r.w));
+  let z = 0;
+  const halls = [];
+  rows.forEach((row, i) => {
+    const list = [...row.rooms, ...row.fixed];
+    // Every row ends at the foyer: the last department room (or the first room) takes the spare width.
+    const grow = row.rooms.at(-1) || list[0];
+    grow.w += RX - row.w;
+    let x = 0;
+    row.d = Math.max(6.4, ...list.map((r) => r.d));
+    row.z = z;
+    for (const r of list) { r.x = x; x += r.w; r.z = z; r.d = row.d; r.door = i % 2 ? "n" : "s"; r.row = i; }
+    row.list = list;
+    z += row.d;
+    if (i % 2 === 0) { halls.push({ z0: z, z1: z + HALL }); z += HALL; }
+  });
+  D = z;
+  W = RX + FOYER;
+  ROOMS = rows.flatMap((r) => r.list);
+  // Doors: every room opens onto its hall; the kitchen opens into the living room, the living room onto the terrace,
+  // the CEO room onto the foyer; the halls open into the foyer; the entrance is the foyer's south wall.
+  DOORS = [];
+  const door = (line, at, a, b, extra = {}) => DOORS.push({ line, at, a, b, ...extra });
+  for (const r of ROOMS) door("h", doorZ(r), doorX(r) - 0.65, doorX(r) + 0.65, { color: r.color, room: r });
+  const sal = ROOMS.find((r) => r.place === "salon"), mut = ROOMS.find((r) => r.place === "mutfak"), boss = ROOMS.find((r) => r.ceo);
+  door("h", D, sal.x + sal.w / 2 - 1.3, sal.x + sal.w / 2 + 1.3, { glass: true });
+  door("v", sal.x, mut.z + mut.d / 2 - 0.65, mut.z + mut.d / 2 + 0.65, { color: "#a8a29e" });
+  door("v", RX, boss.z + boss.d / 2 - 0.65, boss.z + boss.d / 2 + 0.65, { color: boss.color });
+  for (const h of halls) door("v", RX, h.z0, h.z1, { open: true });
+  door("h", D, RX + 0.45, W - 0.45, { entrance: true, color: "#ffd60a" });
+  return { rows, halls };
 }
-let plan = { rows: [], corridorsZ: [] };
+let plan = { rows: [], halls: [] };
 
 const ny = (iso) => {
   const d = new Date(iso || "");
@@ -151,12 +167,14 @@ let selected = null; // agent id
 
 // ---------- desk plan: which agent sits where ----------
 function deskSlots(r) {
+  if (!r.desks) return [];
   const cols = r.cols || 1;
   const rows = Math.ceil(r.desks / cols);
   const out = [];
+  const x0 = r.x + (r.w - cols * 2.4) / 2 + 1.2; // desks centered in the room
   for (let i = 0; i < r.desks; i++) {
     const c = i % cols, row = Math.floor(i / cols);
-    const x = r.ceo ? r.x + r.w - 1.9 : r.x + 2.0 + c * 2.4;
+    const x = r.ceo ? r.x + r.w - 1.9 : x0 + c * 2.4;
     const z = r.door === "s" ? r.z + 1.7 + row * 2.6 : r.z + r.d - 1.9 - (rows - 1 - row) * 2.6;
     out.push({ room: r, x, z, agent: null });
   }
@@ -165,17 +183,16 @@ function deskSlots(r) {
 let slots = [];
 function makePlan() {
   plan = layout();
-  layoutKey = ROOMS.map((r) => r.key + r.desks).join(",");
+  layoutKey = ROOMS.map((r) => r.key + r.desks + ":" + r.w.toFixed(1)).join(",");
   slots = ROOMS.flatMap(deskSlots);
   const free = (key) => slots.find((s) => s.room.key === key && !s.agent);
   for (const a of agents) {
-    // A tenth member of a full room sits in DİĞER, then in the empty room.
-    const s = free(deptOf(a.id)) || free("diger") || free("bos");
+    const s = free(deptOf(a.id)) || free("diger");
     if (s) s.agent = a;
   }
 }
 const slotOf = (id) => slots.find((s) => s.agent?.id === id) || null;
-const roomLabel = (r) => (r.spare && slots.some((s) => s.room === r && s.agent) ? "DİĞER" : r.name);
+const roomLabel = (r) => r.name;
 
 // ---------- plain list and side panel (work with or without 3D) ----------
 const listEl = document.getElementById("of-list");
@@ -235,7 +252,8 @@ function personaLine(a) {
   const ps = personaOf(a);
   if (!ps) return null;
   return el("span", { class: "of-persona" }, el("b", {}, ps.name), ps.style ? ` · ${ps.style}` : "", ps.bio ? el("small", {}, ps.bio) : null,
-    ps.likes || ps.dislikes ? el("small", {}, [ps.expertise ? `Uzmanlık: ${ps.expertise}.` : "", ps.likes ? ` Sever: ${ps.likes}.` : "", ps.dislikes ? ` Sevmez: ${ps.dislikes}.` : ""].join("").trim()) : null);
+    ps.likes || ps.dislikes ? el("small", {}, [ps.expertise ? `Uzmanlık: ${ps.expertise}.` : "", ps.likes ? ` Sever: ${ps.likes}.` : "", ps.dislikes ? ` Sevmez: ${ps.dislikes}.` : ""].join("").trim()) : null,
+    ps.desk ? el("small", {}, `Masasında: ${ps.desk}.`) : null);
 }
 function lastTalk(p) {
   const t = p?.lastTopic;
@@ -552,103 +570,212 @@ function canvasTex(w, h, draw) {
   return tex;
 }
 
-const windowMat = new THREE.MeshStandardMaterial({ color: 0xbfe1f2, roughness: 0.15, metalness: 0.1, emissive: 0x9fd0ea, emissiveIntensity: 0.25 });
-// Outer walls: white, with windows, only on the back (z = 0) and the left (x = 0), so the camera sees in.
-function outerWalls(g) {
-  const white = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.95 });
-  const glass = windowMat;
-  const frame = new THREE.MeshStandardMaterial({ color: 0xe5e3dc, roughness: 0.8 });
-  box(g, W + 0.25, WALL_H, 0.25, 0, W / 2 - 0.125, WALL_H / 2, -0.125, { mat: white });
-  box(g, 0.25, WALL_H, D, 0, -0.125, WALL_H / 2, D / 2, { mat: white });
-  box(g, W + 0.25, 0.12, 0.3, 0, W / 2 - 0.125, 0.06, -0.15, { mat: frame, shadow: false }); // skirting
-  const win = (x, z, alongX) => {
-    const ww = 2.2, wh = 1.3, y = 1.55;
-    if (alongX) { box(g, ww, wh, 0.04, 0, x, y, 0.02, { mat: glass, shadow: false }); box(g, ww + 0.12, 0.08, 0.08, 0, x, y - wh / 2, 0.04, { mat: frame }); box(g, 0.06, wh, 0.06, 0, x, y, 0.05, { mat: frame }); }
-    else { box(g, 0.04, wh, ww, 0, 0.02, y, z, { mat: glass, shadow: false }); box(g, 0.08, 0.08, ww + 0.12, 0, 0.04, y - wh / 2, z, { mat: frame }); box(g, 0.06, wh, 0.06, 0, 0.05, y, z, { mat: frame }); }
-  };
-  for (let x = 4; x < W - 2; x += 6.5) win(x, 0, true);
-  for (let z = 4.5; z < D - 2; z += 8) win(0, z, false);
-  // Wall sign over the CEO room and lounge.
-  const sign = canvasTex(1024, 256, (ctx) => {
-    ctx.fillStyle = "#18181b"; ctx.beginPath(); ctx.roundRect(8, 8, 1008, 240, 40); ctx.fill();
-    ctx.fillStyle = "#ffd60a"; ctx.beginPath(); ctx.arc(130, 128, 46, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff"; ctx.font = "800 120px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillText("Mevlüt HQ", 210, 134);
+const windowMat = new THREE.MeshStandardMaterial({ color: 0xbfe1f2, roughness: 0.15, metalness: 0.1, emissive: 0x9fd0ea, emissiveIntensity: 0.25, transparent: true, opacity: 0.55 });
+// ---------- villa 2: real walls with doors and windows, a cut roof, floors per room ----------
+// Walls are drawn as merged boxes (a few draw calls for the whole house). In the bird's eye view every wall is cut at
+// CUT_H with a dark cap, like an architect's cut model, except the north and west outer walls, which stay full height
+// with windows and a roof edge. In the walk view every wall is full height. Doors are gaps in the walls with a frame in
+// the room's color; people and the walking camera can only pass through those gaps (see the walk grid below).
+const WALL_MAT = new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.92 });
+const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.7 });
+const ROOF_MAT = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+const SILL_MAT = new THREE.MeshStandardMaterial({ color: 0xe7e2da, roughness: 0.6 });
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+function mergeBoxes(list) {
+  const P = UNIT_BOX.attributes.position.array, N = UNIT_BOX.attributes.normal.array, U = UNIT_BOX.attributes.uv.array, n = P.length / 3;
+  const pos = new Float32Array(list.length * P.length), nor = new Float32Array(list.length * N.length), uv = new Float32Array(list.length * U.length);
+  list.forEach(([cx, cy, cz, sx, sy, sz], k) => {
+    const o = k * P.length;
+    for (let i = 0; i < n; i++) { pos[o + i * 3] = P[i * 3] * sx + cx; pos[o + i * 3 + 1] = P[i * 3 + 1] * sy + cy; pos[o + i * 3 + 2] = P[i * 3 + 2] * sz + cz; }
+    nor.set(N, k * N.length); uv.set(U, k * U.length);
   });
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), new THREE.MeshBasicMaterial({ map: sign, transparent: true }));
-  board.position.set(RIGHT_X + 3.75, 1.95, 0.03);
-  g.add(board);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  geo.computeBoundingSphere();
+  return geo;
 }
-
-// Corridors: a lighter band with two thin white stripes on the wood.
-function corridors(g) {
-  const band = 0xe7ddcc, line = 0xffffff;
-  const hz = (z0, z1, x0 = 0, x1 = W) => { const zc = (z0 + z1) / 2, w = x1 - x0, xc = (x0 + x1) / 2; flat(g, w, z1 - z0 - 0.3, band, xc, zc, 0.006); flat(g, w, 0.07, line, xc, z0 + 0.25, 0.008); flat(g, w, 0.07, line, xc, z1 - 0.25, 0.008); };
-  const vt = (x0, x1, z0, z1) => { const xc = (x0 + x1) / 2, d = z1 - z0, zc = (z0 + z1) / 2; flat(g, x1 - x0 - 0.3, d, band, xc, zc, 0.005); flat(g, 0.07, d, line, x0 + 0.25, zc, 0.007); flat(g, 0.07, d, line, x1 - 0.25, zc, 0.007); };
-  // Only the first corridor runs across the right column (it leads to the CEO room and the break area); the others end
-  // at the vertical corridor, so the break area stays open floor.
-  plan.corridorsZ.forEach((z, i) => hz(z, z + 2, 0, i === 0 ? W : CROSS_X + 0.75));
-  const last = plan.corridorsZ.at(-1) ?? 8;
-  vt(CROSS_X - 0.75, CROSS_X + 0.75, 1, last);
+// Layers: "all" always shows, "walk" only in the walk view (upper walls, glass, lintels), "home" only in the bird's eye
+// view (the dark caps of the cut).
+const LAYERS = { all: null, walk: null, home: null };
+let boxBins = new Map();
+function addBox(mat, layer, cx, cy, cz, sx, sy, sz) {
+  const k = mat.uuid + "|" + layer;
+  if (!boxBins.has(k)) boxBins.set(k, { mat, layer, list: [] });
+  boxBins.get(k).list.push([cx, cy, cz, sx, sy, sz]);
 }
-
-// Glass room: thin dark frame, clear half height glass, a door gap, a colored rug under the desks.
-const glassMat = new THREE.MeshStandardMaterial({ color: 0xe3f2fc, emissive: 0xcfe8f8, emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
-const frameMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.5 }); // white frame posts and rails
-function glassWall(g, x1, z1, x2, z2, door) {
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const alongX = Math.abs(z2 - z1) < 1e-6;
-  const parts = door ? [[0, door[0]], [door[1], len]] : [[0, len]];
-  for (const [a, b] of parts) {
-    if (b - a < 0.05) continue;
-    const mid = (a + b) / 2, L = b - a;
-    const px = alongX ? x1 + mid : x1, pz = alongX ? z1 : z1 + mid;
-    const pane = new THREE.Mesh(alongX ? new THREE.BoxGeometry(L, GLASS_H, 0.03) : new THREE.BoxGeometry(0.03, GLASS_H, L), glassMat);
-    pane.position.set(px, GLASS_H / 2, pz); pane.renderOrder = 2;
-    g.add(pane);
-    // Top rail and bottom rail.
-    box(g, alongX ? L : 0.045, 0.04, alongX ? 0.045 : L, 0, px, GLASS_H, pz, { mat: frameMat, shadow: false });
-    box(g, alongX ? L : 0.04, 0.04, alongX ? 0.04 : L, 0, px, 0.02, pz, { mat: frameMat, shadow: false });
-    // White posts at the corners, at the door and between every glass panel (about 1.2 m wide).
-    const n = Math.max(1, Math.round(L / 1.2));
-    for (let i = 0; i <= n; i++) {
-      const t = a + (L * i) / n;
-      box(g, 0.05, GLASS_H, 0.05, 0, alongX ? x1 + t : x1, GLASS_H / 2, alongX ? z1 : z1 + t, { mat: frameMat, shadow: false });
+function lineBox(mat, layer, line, at, a, b, y0, y1, thick = WALL_T) {
+  if (y1 - y0 < 0.004 || b - a < 0.004) return;
+  const c = (a + b) / 2, L = b - a, cy = (y0 + y1) / 2, h = y1 - y0;
+  if (line === "h") addBox(mat, layer, c, cy, at, L, h, thick); else addBox(mat, layer, at, cy, c, thick, h, L);
+}
+// A wall part from y0 to y1: fixed walls in one piece, cut walls split at CUT_H (the top part only in the walk view).
+function wallPart(mat, line, at, a, b, y0, y1, fixed, thick) {
+  if (fixed) { lineBox(mat, "all", line, at, a, b, y0, y1, thick); return; }
+  lineBox(mat, "all", line, at, a, b, y0, Math.min(y1, CUT_H), thick);
+  lineBox(mat, "walk", line, at, a, b, Math.max(y0, CUT_H), y1, thick);
+}
+let WALLS = []; // wall rectangles [x0, z0, x1, z1] for the walk grid
+let OBST = []; // furniture rectangles for the walk grid
+const solid = (x0, z0, x1, z1) => OBST.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
+const back = (r, t) => (r.door === "s" ? r.z + t : r.z + r.d - t); // t meters from the wall opposite the door
+const faceDoor = (r) => (r.door === "s" ? 0 : Math.PI); // an object that faces the door side
+const faceBack = (r) => (r.door === "s" ? Math.PI : 0);
+function wallLines() {
+  const H = new Map(), V = [];
+  const addH = (z, a, b) => { const k = z.toFixed(3); const e = H.get(k); if (e) { e.a = Math.min(e.a, a); e.b = Math.max(e.b, b); } else H.set(k, { line: "h", at: z, a, b }); };
+  addH(0, 0, W); addH(D, 0, W);
+  for (const row of plan.rows) { addH(row.z, 0, RX); addH(row.z + row.d, 0, RX); }
+  V.push({ line: "v", at: 0, a: 0, b: D }, { line: "v", at: W, a: 0, b: D }, { line: "v", at: RX, a: 0, b: D });
+  for (const r of ROOMS) if (r.x > 0.01) V.push({ line: "v", at: r.x, a: r.z, b: r.z + r.d });
+  return [...H.values(), ...V];
+}
+const doorMats = new Map();
+const doorMat = (c) => { if (!doorMats.has(c)) doorMats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); return doorMats.get(c); };
+function buildWalls(g) {
+  boxBins = new Map();
+  WALLS = [];
+  for (const L of wallLines()) {
+    const fixed = L.at === 0; // the north (z = 0) and west (x = 0) outer walls stay full height
+    const outer = fixed || (L.line === "h" && Math.abs(L.at - D) < 1e-3) || (L.line === "v" && Math.abs(L.at - W) < 1e-3);
+    const doors = DOORS.filter((d) => d.line === L.line && Math.abs(d.at - L.at) < 1e-3 && d.b > L.a && d.a < L.b).sort((p, q) => p.a - q.a);
+    // Wall pieces between the doors.
+    const pieces = [];
+    let a = L.a;
+    for (const d of doors) { if (d.a > a) pieces.push([a, d.a]); a = Math.max(a, d.b); }
+    if (L.b > a) pieces.push([a, L.b]);
+    for (let [p0, p1] of pieces) {
+      if (Math.abs(p0 - L.a) < 1e-3) p0 -= WALL_T / 2;
+      if (Math.abs(p1 - L.b) < 1e-3) p1 += WALL_T / 2;
+      WALLS.push(L.line === "h" ? [p0, L.at - WALL_T / 2, p1, L.at + WALL_T / 2] : [L.at - WALL_T / 2, p0, L.at + WALL_T / 2, p1]);
+      lineBox(WALL_MAT, "all", L.line, L.at, p0, p1, 0, CUT_H);
+      lineBox(fixed ? CAP_MAT : CAP_MAT, fixed ? "all" : "home", L.line, L.at, p0, p1, fixed ? WALL_H : CUT_H, (fixed ? WALL_H : CUT_H) + 0.035, WALL_T + 0.04);
+      // Windows on the outer walls, about every 4 meters.
+      const len = p1 - p0, wins = [];
+      if (outer && len > 3) { const n = Math.max(1, Math.floor((len - 1.2) / 4.2)); for (let i = 0; i < n; i++) wins.push(p0 + (len * (i + 0.5)) / n); }
+      let x = p0;
+      for (const c of wins) {
+        wallPart(WALL_MAT, L.line, L.at, x, c - 0.8, CUT_H, WALL_H, fixed);
+        lineBox(windowMat, fixed ? "all" : "walk", L.line, L.at, c - 0.8, c + 0.8, CUT_H, 2.15, 0.05);
+        wallPart(WALL_MAT, L.line, L.at, c - 0.8, c + 0.8, 2.15, WALL_H, fixed);
+        lineBox(SILL_MAT, "all", L.line, L.at, c - 0.85, c + 0.85, CUT_H - 0.04, CUT_H + 0.02, WALL_T + 0.12);
+        wallPart(SILL_MAT, L.line, L.at, c - 0.02, c + 0.02, CUT_H, 2.15, fixed, 0.07); // the mullion
+        x = c + 0.8;
+      }
+      wallPart(WALL_MAT, L.line, L.at, x, p1, CUT_H, WALL_H, fixed);
+    }
+    for (const d of doors) {
+      // Lintel over the opening, and a frame in the room color (the founder's department colors as accents).
+      wallPart(WALL_MAT, L.line, L.at, d.a, d.b, 2.2, WALL_H, fixed);
+      if (d.open) continue;
+      const m = d.glass ? CAP_MAT : doorMat(d.color || "#a8a29e");
+      for (const e of [d.a, d.b]) wallPart(m, L.line, L.at, e - 0.05, e + 0.05, 0, 2.2, fixed, WALL_T + 0.08);
+      wallPart(m, L.line, L.at, d.a - 0.05, d.b + 0.05, 2.12, 2.22, fixed, WALL_T + 0.08);
+      lineBox(m, "all", L.line, L.at, d.a, d.b, 0, 0.018, WALL_T + 0.2); // threshold
     }
   }
+  // Roof edge over the full outer walls: the house reads as a house from above.
+  addBox(ROOF_MAT, "all", W / 2, WALL_H + 0.09, -0.3, W + 1.2, 0.14, 0.8);
+  addBox(ROOF_MAT, "all", -0.3, WALL_H + 0.09, D / 2, 0.8, 0.14, D + 1.2);
+  for (const k of Object.keys(LAYERS)) { LAYERS[k] = new THREE.Group(); g.add(LAYERS[k]); }
+  for (const { mat, layer, list } of boxBins.values()) {
+    const mesh = new THREE.Mesh(mergeBoxes(list), mat);
+    mesh.castShadow = mat !== windowMat; mesh.receiveShadow = true;
+    if (mat === windowMat) mesh.renderOrder = 2;
+    LAYERS[layer].add(mesh);
+  }
+  applyCut();
 }
-const doorX = (r) => r.x + 1.1;
+// The bird's eye view shows the cut, the walk view the full walls.
+function applyCut() {
+  if (LAYERS.walk) LAYERS.walk.visible = !!walk.on;
+  if (LAYERS.home) LAYERS.home.visible = !walk.on;
+  if (meetSignObj) meetSignObj.position.y = walk.on ? 2.45 : 1.55;
+  if (meetSignObj?.userData.posts) for (const p of meetSignObj.userData.posts) p.visible = !walk.on;
+}
+
+function planeUV(w, d, rep) {
+  const geo = new THREE.PlaneGeometry(w, d);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / rep, (uv.getY(i) * d) / rep);
+  return geo;
+}
+function floorPlane(g, w, d, x, z, mat, rep = 3, y = 0.002) {
+  const m = new THREE.Mesh(planeUV(w, d, rep), mat);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true;
+  g.add(m);
+  return m;
+}
+let FLOOR = null;
+function floorMats() {
+  if (FLOOR) return FLOOR;
+  const tile = canvasTex(256, 256, (ctx) => {
+    ctx.fillStyle = "#efe9df"; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#e2dace"; ctx.fillRect(0, 0, 128, 128); ctx.fillRect(128, 128, 128, 128);
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, 256, 256); ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.moveTo(0, 128); ctx.lineTo(256, 128); ctx.stroke();
+  });
+  tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
+  const stone = canvasTex(256, 256, (ctx) => {
+    ctx.fillStyle = "#e9e4da"; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "rgba(160,150,135,.35)"; ctx.lineWidth = 2;
+    for (let i = 0; i <= 256; i += 128) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke(); }
+  });
+  stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
+  FLOOR = {
+    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.8 }),
+    tile: new THREE.MeshStandardMaterial({ map: tile, roughness: 0.5 }),
+    stone: new THREE.MeshStandardMaterial({ map: stone, roughness: 0.85 }),
+  };
+  return FLOOR;
+}
+function floors(g) {
+  const F = floorMats();
+  box(g, W + 0.6, 0.34, D + 0.6, 0xcfc8bc, W / 2, -0.17, D / 2, { shadow: false }); // the house base
+  for (const r of ROOMS) floorPlane(g, r.w, r.d, r.x + r.w / 2, r.z + r.d / 2, r.place === "mutfak" ? F.tile : F.wood, r.place === "mutfak" ? 1.2 : 3);
+  for (const h of plan.halls) {
+    floorPlane(g, RX, h.z1 - h.z0, RX / 2, (h.z0 + h.z1) / 2, F.stone, 1.6);
+    flat(g, RX - 1.2, 1.0, 0x9a7b62, RX / 2, (h.z0 + h.z1) / 2, 0.006); // hall runner
+    flat(g, RX - 1.4, 0.8, 0xb8977a, RX / 2, (h.z0 + h.z1) / 2, 0.008);
+  }
+  floorPlane(g, FOYER, D, RX + FOYER / 2, D / 2, F.stone, 1.6);
+  flat(g, 1.8, 1.0, 0x1e293b, RX + FOYER / 2, D - 0.8, 0.008); // door mat inside
+}
+
+// Furniture with a footprint: people and the walking camera go round it.
+function sprop(parent, name, size, x, z, rotY = 0, y = 0, pad = 0) {
+  const o = prop(parent, name, size, x, z, rotY, y);
+  if (o && y < 0.3) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); solid(b.min.x - pad, b.min.z - pad, b.max.x + pad, b.max.z + pad); }
+  return o;
+}
 function buildRoom(g, r) {
+  if (r.place === "salon") return furnishSalon(g, r);
+  if (r.place === "mutfak") return furnishKitchen(g, r);
+  if (r.place === "toplanti") return furnishMeeting(g, r);
   const filled = slots.filter((s) => s.room === r);
-  const used = filled.some((s) => s.agent);
   // Rug under the desks in the department color.
   if (filled.length) {
     const xs = filled.map((s) => s.x), zs = filled.map((s) => s.z);
-    const minX = Math.min(...xs) - 1.15, maxX = Math.max(...xs) + 1.15, minZ = Math.min(...zs) - 1.35, maxZ = Math.max(...zs) + 0.9;
-    flat(g, maxX - minX, maxZ - minZ, new THREE.Color(r.color).lerp(new THREE.Color(0xffffff), r.spare && !used ? 0.75 : 0.45), (minX + maxX) / 2, (minZ + maxZ) / 2, 0.015);
+    const minX = Math.min(...xs) - 1.15, maxX = Math.max(...xs) + 1.15, minZ = Math.min(...zs) - 1.0, maxZ = Math.max(...zs) + 1.25;
+    flat(g, maxX - minX, maxZ - minZ, new THREE.Color(r.color).lerp(new THREE.Color(0xffffff), 0.5), (minX + maxX) / 2, (minZ + maxZ) / 2, 0.015);
+    flat(g, maxX - minX - 0.3, maxZ - minZ - 0.3, new THREE.Color(r.color).lerp(new THREE.Color(0xffffff), 0.68), (minX + maxX) / 2, (minZ + maxZ) / 2, 0.017);
   }
-  const front = r.z + r.d, back = r.z;
-  const dg = [doorX(r) - r.x - 0.6, doorX(r) - r.x + 0.6];
-  glassWall(g, r.x, back, r.x + r.w, back, r.door === "n" ? dg : null);
-  glassWall(g, r.x, front, r.x + r.w, front, r.door === "s" ? dg : null);
-  glassWall(g, r.x, back, r.x, front, null);
-  glassWall(g, r.x + r.w, back, r.x + r.w, front, null);
-  // Desks.
-  // The person sits on the viewer's side of the desk, back to the camera, facing the screen. The monitor, keyboard,
-  // mug, papers and plants on the desks are instanced in deskKits (2026-11-17).
+  // Desks. The person sits on the south side of the desk, facing the screen.
   for (const s of filled) {
-    prop(g, "table", { w: 1.5 }, s.x, s.z, 0);
+    sprop(g, "table", { w: 1.5 }, s.x, s.z, 0);
     s.chair = prop(g, "chaircushioned", { h: 0.95 }, s.x, s.z + 0.75, 0);
     s.lamp = hash(r.key + s.x + ":" + s.z) % 2 ? prop(g, "light_desk", { h: 0.38 }, s.x + 0.6, s.z - 0.26, 0, DESK_Y) : null;
   }
   roomKit(g, r);
-  // Room furniture: a plant in a corner and a shelf or cabinet against the side glass.
-  prop(g, ["houseplant_1", "houseplant_3", "houseplant_6"][hash(r.key) % 3], { h: 1.0 }, r.x + r.w - 0.55, r.door === "s" ? r.z + 0.55 : r.z + r.d - 0.55);
+  sprop(g, ["houseplant_1", "houseplant_3", "houseplant_6"][hash(r.key) % 3], { h: 1.0 }, r.x + r.w - 0.55, back(r, 0.55));
   if (r.ceo) {
-    prop(g, "table_roundlarge", { w: 1.5 }, r.x + 2.0, r.z + 4.2);
-    for (let k = 0; k < 3; k++) { const an = k * (Math.PI * 2 / 3) + 0.4; prop(g, "chair_1", { h: 0.9 }, r.x + 2.0 + Math.sin(an) * 1.05, r.z + 4.2 + Math.cos(an) * 1.05, an + Math.PI); }
-    prop(g, "bookcasebooks", { h: 1.7 }, r.x + 1.0, r.z + 0.45, 0);
-  } else {
-    prop(g, hash(r.key) % 2 ? "drawer_1" : "shelf_large", { h: 0.9 }, r.x + 0.45, r.door === "s" ? r.z + 3.4 : r.z + 3.0, Math.PI / 2);
+    const tx = r.x + 2.1, tz = back(r, 3.7);
+    sprop(g, "table_roundlarge", { w: 1.4 }, tx, tz);
+    for (let k = 0; k < 3; k++) { const an = k * (Math.PI * 2 / 3) + 0.4; prop(g, "chair_1", { h: 0.9 }, tx + Math.sin(an) * 1.0, tz + Math.cos(an) * 1.0, an + Math.PI); }
+    sprop(g, "bookcasebooks", { h: 1.7 }, r.x + 1.0, back(r, 0.35), faceDoor(r));
+    flat(g, 3.2, 3.2, 0xfde68a, tx, tz, 0.012, { circle: true });
+  } else if (r.d > 5.5) {
+    sprop(g, hash(r.key) % 2 ? "drawer_1" : "shelf_large", { h: 0.9 }, r.x + 0.45, back(r, 3.4), Math.PI / 2);
   }
 }
 
@@ -799,19 +926,19 @@ function whiteboardTex(seed, title) {
 }
 let blinkers = []; // LED materials that blink
 function roomKit(g, r) {
-  if (r.ceo) return;
-  const front = r.z + r.d;
-  // Whiteboard on a stand against the left glass, facing the room.
+  if (r.ceo || r.place) return;
+  const fz = (t) => back(r, r.d - t); // t meters from the door wall
+  // Whiteboard on a stand against the west wall, facing the room.
   const wb = new THREE.Group();
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.78, 1.25), [MAT.white, MAT.white, MAT.white, MAT.white, MAT.white, MAT.white]);
   board.position.set(0, 1.12, 0);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.72), new THREE.MeshBasicMaterial({ map: whiteboardTex(hash(r.key), r.spare ? "" : r.name), toneMapped: false }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.72), new THREE.MeshBasicMaterial({ map: whiteboardTex(hash(r.key), r.name), toneMapped: false }));
   face.rotation.y = Math.PI / 2; face.position.set(0.025, 1.12, 0);
   wb.add(board, face);
   for (const dz of [-0.55, 0.55]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.75, 0.04), MAT.steel); leg.position.set(0, 0.37, dz); wb.add(leg); }
-  wb.position.set(r.x + 0.3, 0, r.z + 1.55);
+  wb.position.set(r.x + 0.3, 0, back(r, 1.55));
+  solid(r.x + 0.2, back(r, 0.9), r.x + 0.4, back(r, 2.2));
   g.add(wb);
-  if (r.spare) return;
   // Team corners.
   if (r.key === "ortak" || r.key === "dropolis") {
     // A server rack with blinking lights in the back corner.
@@ -823,112 +950,155 @@ function roomKit(g, r) {
       const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), leds[(i + k) % 2]);
       l.position.set(-0.18 + k * 0.08, 0.3 + i * 0.2, 0.305); rack.add(l);
     }
-    rack.position.set(r.x + r.w - 0.55, 0, front - 0.55);
+    rack.position.set(r.x + r.w - 0.55, 0, fz(0.55));
+    solid(r.x + r.w - 0.85, fz(0.25), r.x + r.w - 0.25, fz(0.85));
     rack.rotation.y = 0;
     g.add(rack);
   }
   if (r.key === "panel" || /qa|test/.test(r.key)) {
     // A small table with test phones on stands.
-    prop(g, "drawer_1", { h: 0.75 }, r.x + r.w - 0.6, front - 0.6, -Math.PI / 2);
+    sprop(g, "drawer_1", { h: 0.75 }, r.x + r.w - 0.6, fz(0.6), -Math.PI / 2);
     for (let i = 0; i < 4; i++) {
       const ph = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.012), [MAT.black, MAT.black, MAT.black, MAT.black, SCREEN.idle, MAT.black]);
-      ph.position.set(r.x + r.w - 0.85 + (i % 2) * 0.22, 0.85, front - 0.75 + Math.floor(i / 2) * 0.25); ph.rotation.x = -0.35;
+      ph.position.set(r.x + r.w - 0.85 + (i % 2) * 0.22, 0.85, fz(0.75 - Math.floor(i / 2) * 0.25)); ph.rotation.x = -0.35;
       g.add(ph);
     }
   }
   if (r.key === "social") {
     // A ring light and a camera on a tripod.
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 28), MAT.ring);
-    ring.position.set(r.x + r.w - 0.7, 1.45, front - 0.7); ring.rotation.y = -Math.PI / 4;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), MAT.dark); pole.position.set(r.x + r.w - 0.7, 0.6, front - 0.7);
-    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.1), MAT.black); cam.position.set(r.x + r.w - 1.4, 1.1, front - 0.55);
-    const tri = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.05, 3, 1, true), MAT.dark); tri.position.set(r.x + r.w - 1.4, 0.52, front - 0.55);
+    ring.position.set(r.x + r.w - 0.7, 1.45, fz(0.7)); ring.rotation.y = -Math.PI / 4;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), MAT.dark); pole.position.set(r.x + r.w - 0.7, 0.6, fz(0.7));
+    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.1), MAT.black); cam.position.set(r.x + r.w - 1.4, 1.1, fz(0.55));
+    const tri = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.05, 3, 1, true), MAT.dark); tri.position.set(r.x + r.w - 1.4, 0.52, fz(0.55));
     g.add(ring, pole, cam, tri);
+    solid(r.x + r.w - 1.6, fz(0.35), r.x + r.w - 0.5, fz(0.9));
   }
   if (r.key === "store" || r.key === "promovote") {
-    // A big screen with live numbers on the front right corner.
+    // A big screen with live numbers in the corner by the door.
     const tv = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.05), [MAT.black, MAT.black, MAT.black, MAT.black, SCREEN.chart, MAT.black]);
-    tv.position.set(r.x + r.w - 0.9, 1.25, front - 0.45); tv.rotation.y = Math.PI / 5;
-    const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), MAT.dark); st2.position.set(r.x + r.w - 0.9, 0.47, front - 0.45);
+    tv.position.set(r.x + r.w - 0.9, 1.25, fz(0.45)); tv.rotation.y = Math.PI / 5;
+    const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), MAT.dark); st2.position.set(r.x + r.w - 0.9, 0.47, fz(0.45));
     g.add(tv, st2);
+    solid(r.x + r.w - 1.2, fz(0.25), r.x + r.w - 0.6, fz(0.65));
   }
 }
 
-// The break area in the right column: coffee bar, sofas and a game corner. Spots are places people go to.
+// The rooms of the home: kitchen (coffee, water, a dining table), living room (sofas, TV with a console, foosball)
+// and the meeting room. Spots are places people go to on a break.
 let SPOTS = [];
-function lounge(g) {
-  const ceo = ROOMS.find((r) => r.ceo);
-  const top = ceo.z + ceo.d + 2; // just under the first corridor
-  const x0 = RIGHT_X + 0.3, x1 = W - 0.3;
-  SPOTS = [];
-  const spot = (kind, x, z, rot, via, extra = {}) => SPOTS.push({ kind, x, z, rot, via, used: null, ...extra });
-  // Floor tiles under the coffee bar and the game corner.
-  flat(g, x1 - x0, 2.2, 0xe5e7eb, (x0 + x1) / 2, top + 1.0, 0.012);
-  // Coffee bar: a counter with a coffee machine, cups and a water cooler.
-  const cbz = top + 0.45;
-  box(g, 3.4, 0.92, 0.6, 0, x0 + 1.9, 0.46, cbz, { mat: MAT.wood });
-  box(g, 3.5, 0.05, 0.66, 0, x0 + 1.9, 0.945, cbz, { mat: MAT.white });
-  box(g, 0.42, 0.5, 0.36, 0, x0 + 0.9, 1.22, cbz - 0.05, { mat: MAT.black });
-  box(g, 0.05, 0.05, 0.02, 0, x0 + 0.78, 1.36, cbz + 0.14, { mat: MAT.red, shadow: false });
-  box(g, 0.36, 0.42, 0.32, 0, x0 + 1.5, 1.18, cbz - 0.05, { mat: MAT.steel });
-  for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 10), std(MUGS[i])); c.position.set(x0 + 2.2 + i * 0.13, 1.02, cbz + 0.05); c.castShadow = true; g.add(c); }
+let meetSignObj = null;
+function meetSign(g, x, z, rot) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#0b1b3a"; ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = "#ffd60a"; ctx.fillRect(0, 112, 512, 16);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 58px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("Toplantı Odası", 256, 58);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const sign = new THREE.Group();
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.06), [MAT.black, MAT.black, MAT.black, MAT.black, new THREE.MeshBasicMaterial({ map: tex }), MAT.black]);
+  board.castShadow = true; sign.add(board);
+  sign.position.set(x, 1.55, z); sign.rotation.y = rot;
+  const posts = [];
+  for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), MAT.black); p.position.set(sx * 0.95, -0.9, 0); sign.add(p); posts.push(p); }
+  sign.userData.posts = posts;
+  g.add(sign);
+  return sign;
+}
+const spot = (kind, x, z, rot, extra = {}) => SPOTS.push({ kind, x, z, rot, used: null, ...extra });
+function furnishKitchen(g, r) {
+  const X = (u) => r.x + u, Z = (t) => back(r, t), fb = faceBack(r);
+  // Counter along the back wall: coffee machine, kettle, cups and fruit.
+  box(g, 3.6, 0.92, 0.62, 0, X(2.4), 0.46, Z(0.4), { mat: MAT.wood }); box(g, 3.7, 0.05, 0.68, 0, X(2.4), 0.945, Z(0.4), { mat: MAT.white });
+  solid(X(0.6), Z(0.08), X(4.2), Z(0.72));
+  box(g, 0.42, 0.5, 0.36, 0, X(1.2), 1.22, Z(0.35), { mat: MAT.black });
+  box(g, 0.05, 0.05, 0.02, 0, X(1.08), 1.36, Z(0.55), { mat: MAT.red, shadow: false });
+  box(g, 0.36, 0.42, 0.32, 0, X(1.8), 1.18, Z(0.35), { mat: MAT.steel });
+  for (let i = 0; i < 5; i++) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 10), std(i === 1 ? 0xffd60a : i % 2 ? 0x0b1b3a : 0xffffff)); cup.position.set(X(2.5 + i * 0.13), 1.02, Z(0.45)); cup.castShadow = true; g.add(cup); }
   const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.white);
-  bowl.position.set(x0 + 3.2, 1.12, cbz); bowl.rotation.x = Math.PI; g.add(bowl);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), std([0xef4444, 0xfacc15, 0x22c55e, 0xf97316][i])); f.position.set(x0 + 3.15 + (i % 2) * 0.1, 1.08, cbz - 0.04 + Math.floor(i / 2) * 0.08); g.add(f); }
-  box(g, 0.38, 0.9, 0.38, 0, x0 + 4.2, 0.45, cbz, { mat: MAT.white });
+  bowl.position.set(X(3.6), 1.12, Z(0.4)); bowl.rotation.x = Math.PI; g.add(bowl);
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), std([0xef4444, 0xfacc15, 0x22c55e, 0xf97316][i])); f.position.set(X(3.55 + (i % 2) * 0.1), 1.08, Z(0.36 + Math.floor(i / 2) * 0.08)); g.add(f); }
+  // Upper cabinets (walk view only, they would hide the counter from above).
+  const cab = box(g, 3.6, 0.6, 0.36, 0, X(2.4), 1.9, Z(0.2), { mat: std(0xf1ede6) }); LAYERS.walk?.add(cab);
+  // Fridge and water cooler.
+  box(g, 0.8, 1.9, 0.7, 0, X(r.w - 0.6), 0.95, Z(0.45), { mat: MAT.steel }); solid(X(r.w - 1.0), Z(0.08), X(r.w - 0.2), Z(0.8));
+  box(g, 0.38, 0.9, 0.38, 0, X(4.8), 0.45, Z(0.35), { mat: MAT.white }); solid(X(4.6), Z(0.15), X(5.0), Z(0.55));
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.75, roughness: 0.1 }));
-  bottle.position.set(x0 + 4.2, 1.13, cbz); g.add(bottle);
-  const lane1 = top + 1.75;
-  spot("coffee", x0 + 0.9, cbz + 0.75, Math.PI, [[x0 + 0.9, lane1]]);
-  spot("coffee", x0 + 1.9, cbz + 0.75, Math.PI, [[x0 + 1.9, lane1]]);
-  spot("water", x0 + 4.2, cbz + 0.75, Math.PI, [[x0 + 4.2, lane1]]);
-  // Sofas around a round rug.
-  const cx = RIGHT_X + 3.9, cz = top + 4.6;
-  flat(g, 4.6, 4.6, 0xd9cfe8, cx, cz, 0.014, { circle: true });
-  flat(g, 3.6, 3.6, 0xc6b9dd, cx, cz, 0.016, { circle: true });
-  prop(g, "couch_medium1", { w: 2.4 }, cx, cz - 1.7, 0);
-  prop(g, "couch_medium1", { w: 2.4 }, cx - 1.75, cz + 0.5, Math.PI / 2);
-  prop(g, "table_roundlarge", { w: 1.0 }, cx + 0.3, cz + 0.3, 0);
-  prop(g, "light_floor1", { h: 1.7 }, cx + 1.9, cz - 1.9);
-  prop(g, "houseplant_6", { h: 1.3 }, cx + 2.3, cz + 2.0);
-  const lane2 = cz - 0.85;
-  spot("sofa", cx - 0.55, cz - 1.55, 0, [[cx - 0.55, lane2]], { y: 0.12 });
-  spot("sofa", cx + 0.55, cz - 1.55, 0, [[cx + 0.55, lane2]], { y: 0.12 });
-  spot("sofa", cx - 1.6, cz + 0.05, Math.PI / 2, [[cx - 0.95, lane2], [cx - 0.95, cz + 0.05]], { y: 0.12 });
-  spot("sofa", cx - 1.6, cz + 0.95, Math.PI / 2, [[cx - 0.95, lane2], [cx - 0.95, cz + 0.95]], { y: 0.12 });
-  // Game corner: a foosball table, and a TV with a console and two bean bags.
-  const gz = cz + 5.4, fx = x0 + 2.2;
-  flat(g, x1 - x0, 4.6, 0xdbeafe, (x0 + x1) / 2, gz + 0.4, 0.012);
-  box(g, 1.3, 0.55, 0.75, 0, fx, 0.55, gz, { mat: std(0x7c3f12) });
-  box(g, 1.22, 0.02, 0.67, 0, fx, 0.835, gz, { mat: MAT.green, shadow: false });
-  for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0, fx + dx, 0.15, gz + dz, { mat: std(0x5b2c0a) });
+  bottle.position.set(X(4.8), 1.13, Z(0.35)); g.add(bottle);
+  // Dining table with four chairs.
+  const tx = X(2.6), tz = Z(3.7);
+  box(g, 1.7, 0.06, 0.95, 0, tx, 0.75, tz, { mat: MAT.wood });
+  for (const dx of [-0.75, 0.75]) for (const dz of [-0.38, 0.38]) box(g, 0.06, 0.72, 0.06, 0, tx + dx, 0.36, tz + dz, { mat: MAT.wood });
+  solid(tx - 0.9, tz - 0.52, tx + 0.9, tz + 0.52);
+  for (const [dx, dz, ro] of [[-0.45, -0.75, 0], [0.45, -0.75, 0], [-0.45, 0.75, Math.PI], [0.45, 0.75, Math.PI]]) prop(g, "chair_1", { h: 0.85 }, tx + dx, tz + dz, ro);
+  sprop(g, "houseplant_3", { h: 1.1 }, X(r.w - 0.5), Z(r.d - 0.6));
+  spot("coffee", X(1.2), Z(1.25), fb);
+  spot("coffee", X(2.4), Z(1.25), fb);
+  spot("water", X(4.8), Z(1.1), fb);
+}
+function furnishSalon(g, r) {
+  const X = (u) => r.x + u, Z = (t) => back(r, t), w = r.w;
+  // TV corner on the east wall: TV, sofa facing it, two bean bags with a console.
+  const tc = 3.4;
+  flat(g, 4.8, 4.8, 0xd8d2c6, X(w - 2.9), Z(tc), 0.012, { circle: true });
+  flat(g, 3.9, 3.9, 0x0b1b3a, X(w - 2.9), Z(tc), 0.014, { circle: true, opacity: 0.18 });
+  box(g, 0.45, 0.45, 1.8, 0, X(w - 0.35), 0.225, Z(tc), { mat: MAT.wood }); solid(X(w - 0.6), Z(tc - 0.95), X(w - 0.1), Z(tc + 0.95));
+  box(g, 0.05, 0.75, 1.35, 0, X(w - 0.3), 0.95, Z(tc), { mat: MAT.black });
+  const game = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.68), SCREEN.game); game.rotation.y = -Math.PI / 2; game.position.set(X(w - 0.33), 0.95, Z(tc)); g.add(game);
+  box(g, 0.3, 0.06, 0.2, 0, X(w - 0.35), 0.48, Z(tc - 0.55), { mat: MAT.black });
+  sprop(g, "couch_medium1", { w: 2.4 }, X(w - 4.7), Z(tc), Math.PI / 2);
+  spot("sofa", X(w - 4.55), Z(tc - 0.55), Math.PI / 2, { y: 0.12 });
+  spot("sofa", X(w - 4.55), Z(tc + 0.55), Math.PI / 2, { y: 0.12 });
+  for (const [dt, col] of [[-0.6, 0x0b1b3a], [0.6, 0xffd60a]]) {
+    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), std(col, { roughness: 0.95 }));
+    bag.scale.set(1, 0.55, 1); bag.position.set(X(w - 2.4), 0.2, Z(tc + dt)); bag.castShadow = true; g.add(bag);
+    spot("console", X(w - 2.4), Z(tc + dt), Math.PI / 2, { y: 0.12, pair: 2 });
+  }
+  // A second sofa by the hall wall, facing the room.
+  sprop(g, "couch_medium1", { w: 2.4 }, X(w - 2.9), Z(r.d - 0.6), faceBack(r));
+  spot("sofa", X(w - 3.45), Z(r.d - 0.75), faceBack(r), { y: 0.12 });
+  spot("sofa", X(w - 2.35), Z(r.d - 0.75), faceBack(r), { y: 0.12 });
+  // Foosball in the west part.
+  const fx = X(2.6), fz = Z(3.7);
+  box(g, 1.3, 0.55, 0.75, 0, fx, 0.55, fz, { mat: std(0x7c3f12) });
+  box(g, 1.22, 0.02, 0.67, 0, fx, 0.835, fz, { mat: MAT.green, shadow: false });
+  for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0, fx + dx, 0.15, fz + dz, { mat: std(0x5b2c0a) });
   for (let i = 0; i < 6; i++) {
-    const zz = gz - 0.25 + i * 0.1;
+    const zz = fz - 0.25 + i * 0.1;
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 6), MAT.steel);
     rod.rotation.z = Math.PI / 2; rod.position.set(fx, 0.95, zz); g.add(rod);
-    for (const px of [-0.3, 0, 0.3]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.03), std(i % 2 ? 0xef4444 : 0x2563eb)); pl.position.set(fx + px + (i % 2 ? 0.08 : -0.08), 0.92, zz); g.add(pl); }
+    for (const px of [-0.3, 0, 0.3]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.03), std(i % 2 ? 0xffffff : 0x0b1b3a)); pl.position.set(fx + px + (i % 2 ? 0.08 : -0.08), 0.92, zz); g.add(pl); }
   }
-  const lane3 = gz - 1.6;
-  flat(g, 0.1, 0.1, 0xffffff, fx, gz, 0.84); // the ball
-  spot("foosball", fx - 0.95, gz, Math.PI / 2, [[fx - 0.95, lane3]], { pair: 1 });
-  spot("foosball", fx + 0.95, gz, -Math.PI / 2, [[fx + 0.95, lane3]], { pair: 1 });
-  const tvx = x1 - 0.35, tvz = gz + 0.9;
-  box(g, 0.45, 0.45, 1.6, 0, tvx, 0.225, tvz, { mat: MAT.wood });
-  box(g, 0.05, 0.75, 1.3, 0, tvx, 0.9, tvz, { mat: MAT.black });
-  const game = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.66), SCREEN.game); game.rotation.y = -Math.PI / 2; game.position.set(tvx - 0.03, 0.9, tvz); g.add(game);
-  box(g, 0.3, 0.06, 0.2, 0, tvx, 0.48, tvz - 0.5, { mat: MAT.black });
-  for (const [dz, col] of [[-0.45, 0xf97316], [0.45, 0x8b5cf6]]) {
-    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), std(col, { roughness: 0.95 }));
-    bag.scale.set(1, 0.55, 1); bag.position.set(tvx - 1.7, 0.2, tvz + dz); bag.castShadow = true; g.add(bag);
-    spot("console", tvx - 1.7, tvz + dz, Math.PI / 2, [[tvx - 1.7, lane3]], { y: 0.12, pair: 2 });
-  }
-  // Plants and shelves along the edge.
-  prop(g, "houseplant_3", { h: 1.1 }, RIGHT_X + 0.4, top + 2.4);
-  prop(g, "bookshelf", { h: 1.9 }, x0 + 0.6, Math.min(D - 0.7, gz + 3.0), 0);
-  prop(g, "bookcasebooks", { h: 1.9 }, x0 + 1.9, Math.min(D - 0.7, gz + 3.0), 0);
-  prop(g, "houseplant_1", { h: 1.2 }, x1 - 0.4, Math.min(D - 0.6, gz + 3.0));
-  prop(g, "trashcan_small1", { h: 0.4 }, x0 + 4.9, cbz + 0.1);
-  for (const z of plan.corridorsZ) prop(g, "houseplant_6", { h: 1.2 }, 0.6, z + 1.0);
+  flat(g, 0.1, 0.1, 0xffffff, fx, fz, 0.84);
+  solid(fx - 0.7, fz - 0.42, fx + 0.7, fz + 0.42);
+  spot("foosball", fx - 0.95, fz, Math.PI / 2, { pair: 1 });
+  spot("foosball", fx + 0.95, fz, -Math.PI / 2, { pair: 1 });
+  // Shelves, plants and a floor lamp.
+  sprop(g, "bookcasebooks", { h: 1.9 }, X(1.3), Z(0.32), faceDoor(r));
+  sprop(g, "houseplant_6", { h: 1.3 }, X(0.5), Z(0.5));
+  sprop(g, "houseplant_1", { h: 1.2 }, X(w - 0.5), Z(0.5));
+  sprop(g, "light_floor1", { h: 1.7 }, X(w - 5.4), Z(tc + 1.6));
+}
+const MEET = { x: null, z: null }; // meeting table, set by furnishMeeting()
+function furnishMeeting(g, r) {
+  const cx = r.x + r.w / 2, cz = r.z + r.d / 2 + (r.door === "s" ? -0.2 : 0.2);
+  MEET.x = cx; MEET.z = cz;
+  flat(g, 4.6, 3.0, 0x2c3a5e, cx, cz, 0.012);
+  flat(g, 4.3, 2.7, 0x3b4b72, cx, cz, 0.014);
+  box(g, 2.5, 0.07, 1.1, 0, cx, 0.75, cz, { mat: std(0xf1ede6, { roughness: 0.5 }) });
+  for (const dx of [-1.1, 1.1]) box(g, 0.12, 0.72, 0.7, 0, cx + dx, 0.36, cz, { mat: MAT.dark });
+  solid(cx - 1.3, cz - 0.6, cx + 1.3, cz + 0.6);
+  for (const dx of [-0.65, 0.65]) { prop(g, "chair_1", { h: 0.9 }, cx + dx, cz - 0.85, 0); prop(g, "chair_1", { h: 0.9 }, cx + dx, cz + 0.85, Math.PI); }
+  // A screen with numbers on the back wall, plants in the corners.
+  const tv = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.95, 0.05), [MAT.black, MAT.black, MAT.black, MAT.black, SCREEN.chart, MAT.black]);
+  tv.position.set(cx, 1.45, back(r, 0.16)); tv.rotation.y = faceDoor(r); g.add(tv);
+  LAYERS.walk?.add(tv);
+  sprop(g, "houseplant_6", { h: 1.3 }, r.x + 0.55, back(r, 0.55));
+  sprop(g, "houseplant_1", { h: 1.1 }, r.x + r.w - 0.55, back(r, 0.55));
+  // The sign over the door, on the hall side ("Toplantı Odası").
+  const out = r.door === "s" ? 0.16 : -0.16;
+  meetSignObj = meetSign(g, doorX(r), doorZ(r) + out, r.door === "s" ? 0 : Math.PI);
 }
 
 // Day and night by New York time.
@@ -953,6 +1123,13 @@ function applyDaylight() {
   scene.background = NIGHT_BG.clone().lerp(DAY_BG, k);
   windowMat.emissive.set(k > 0.5 ? 0x9fd0ea : 0x1e3a5f); windowMat.emissiveIntensity = 0.25 + (1 - k) * 0.35;
   if (nightGlow) nightGlow.visible = k < 0.6;
+  // Pool light and terrace lamps at night (founder 2026-12-09; ?saat=22 previews).
+  const night = k < 0.6;
+  for (const l of NIGHT.lights) l.intensity = night ? l.userData.on * (1 - k) : 0;
+  if (NIGHT.group) NIGHT.group.visible = night;
+  NIGHT.bulbs.color.setHex(night ? 0xffe6a8 : 0x9ca3af);
+  if (NIGHT.water) { NIGHT.water.material.emissive.setHex(night ? 0x22d3ee : 0x0e7490); NIGHT.water.material.emissiveIntensity = night ? 0.95 : 0.25; }
+  if (stage) stage.dataset.night = night ? "1" : "0";
   if (stage) stage.dataset.daylight = k > 0.6 ? "day" : k > 0 ? "evening" : "night";
   if (clockEl) {
     const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
@@ -964,18 +1141,31 @@ function applyDaylight() {
 // The CC0 characters share one color atlas: 8 columns of swatches, a colored band (v 0.5 to 0.75) and a band of
 // neutrals and skin tones (v 0.75 to 1). Moving a vertex's UV to another column changes that part's color, so every
 // person gets their own skin, clothes and hair from a hash of their id, with no new texture.
-const MODEL_TONE = { Opus: 0xf59e0b, Sonnet: 0x3b82f6, Haiku: 0x22c55e };
+// Villa 2 characters (Design Studio style note, 2026-12-09): the same proportions for everyone, navy and white as the
+// base colors, the brand yellow only as one small pin per person, calm skin and hair tones, and ONE mark that tells
+// people apart (the hair of the base model, or one accessory). Atlas column 10 is repainted navy at load (navyAtlas).
+const NAVY = 10, WHITE_COL = 12, CALM = new Set([0, 1, 5, 6, 9, 11]);
 function look(a) {
   const h = hash("look:" + a.id);
-  const shirt = (h >>> 3) % 8;
-  return {
-    h, skin: [5, 6, 7][h % 3], shirt, second: (shirt + 1 + ((h >>> 6) % 7)) % 8,
-    hair: ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6],
-    glasses: (h >>> 12) % 10 < 3 || a.id === "ceo",
-    hat: (h >>> 15) % 10 === 0,
-    phones: /qa|test|tester|panel/i.test(a.id + " " + a.role) ? "phone" : /ui|tasar|design/i.test(a.id + " " + a.role) ? "tablet" : null,
-    headphones: (h >>> 18) % 10 < 4 && /dev|geliştirici|backend|unity|derleme|desktop/i.test(a.id + " " + a.role),
-  };
+  // KARAKTER (2026-12-09): a session that chose its own look (personas.json "look") keeps its hair and accessory; the
+  // clothes follow the style note (navy or white, a calm second color).
+  const own = PERSONAS[a.id]?.look;
+  const ownMain = Number.isInteger(own?.shirt) ? own.shirt : null;
+  const light = ownMain !== null ? [11, 12].includes(ownMain) : (h >>> 3) % 3 === 0;
+  // The persona's own main garment color when it is not navy (blue counts as navy) and not yellow (yellow stays the
+  // one small accent); otherwise navy or white.
+  const shirt = ownMain !== null && ![2, 5, 10, 11, 12].includes(ownMain) ? ownMain : light ? WHITE_COL : NAVY;
+  const sec = Number.isInteger(own?.second) ? own.second : null;
+  const second = sec !== null && CALM.has(sec) ? sec : light ? NAVY : WHITE_COL;
+  const role = a.id + " " + a.role;
+  let acc = null;
+  if (own) acc = own.headphones ? "headphones" : own.hat ? "hat" : own.glasses ? "glasses" : own.phones || null;
+  else if (/qa|test|tester|panel/i.test(role)) acc = "phone";
+  else if (/ui|tasar|design/i.test(role)) acc = "tablet";
+  else acc = [null, "glasses", "headphones", null, "hat", "glasses"][(h >>> 12) % 6];
+  if (a.id === "ceo" && !acc) acc = "glasses";
+  const hairShape = own?.hairShape || ["short", "topbun", "sidebun", "lowbun", "bob", "short"][(h >>> 21) % 6];
+  return { h, skin: [5, 6, 7][h % 3], shirt, second, hair: own?.hair || ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6], acc, hairShape };
 }
 function recolor(body, L) {
   body.traverse((m) => {
@@ -986,14 +1176,15 @@ function recolor(body, L) {
     const count = new Map();
     for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v >= 0.5 && v < 0.75) { const c = Math.min(7, Math.floor(uv.getX(i) * 8)); count.set(c, (count.get(c) || 0) + 1); } }
     const order = [...count.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
-    const map = new Map(order.map((c, i) => [c, i === 0 ? L.shirt : i === 1 ? L.second : (L.shirt + 3 + i) % 8]));
+    // Columns 0..7 are the colored band; 8..12 are the neutrals one band lower (black, slate, navy gray, light gray, white).
+    const map = new Map(order.map((c, i) => [c, i === 0 ? L.shirt : i === 1 ? L.second : [9, 11, 12][i % 3]]));
     let midY = 0;
     if (isHead) { for (let i = 0; i < pos.count; i++) midY += pos.getY(i); midY /= pos.count || 1; }
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i), v = uv.getY(i), col = Math.min(7, Math.floor(u * 8));
       let nc = col, nv = v;
       if (v >= 0.75 && col >= 5) nc = L.skin; // skin tones
-      else if (v >= 0.5 && v < 0.75) nc = map.get(col) ?? col; // clothes
+      else if (v >= 0.5 && v < 0.75) { nc = map.get(col) ?? col; if (nc >= 8) { nc -= 8; nv = v + 0.25; } } // clothes
       else if (isHead && v >= 0.75 && col === 0 && pos.getY(i) > midY && L.hair !== "keep") {
         // Dark hair on the top half of the head gets the person's hair color.
         if (L.hair === "brown") { nc = L.skin === 6 ? 7 : 6; }
@@ -1036,52 +1227,92 @@ function rigOf(name, body) {
   };
   return (RIG[name] = { head: hb, handR: handOf(armR), handL: armL ? handOf(armL) : null });
 }
-const ACC = { glass: std(0x111111, { roughness: 0.3 }), phone: std(0x111111), cup: std(0xffffff) };
-function accessories(body, name, L, a) {
+const HAIR_HEX = { keep: 0x2a1d17, brown: 0x5b3a24, blonde: 0xd9b26a, ginger: 0xa4532d, gray: 0xa1a1aa };
+const ACC = { glass: std(0x111111, { roughness: 0.3 }), phone: std(0x111111), cup: std(0xffffff), pin: new THREE.MeshBasicMaterial({ color: 0xffd60a }) };
+function accessories(body, name, L) {
   const rig = rigOf(name, body);
   if (!rig) return;
   const headBone = body.getObjectByName("head");
   const sz = rig.head.getSize(new THREE.Vector3()), c = rig.head.getCenter(new THREE.Vector3());
   const add = (bone, mesh) => { bone.add(mesh); mesh.castShadow = true; return mesh; };
-  if (L.glasses) {
+  // One accessory per person.
+  if (L.acc === "glasses") {
     const gw = sz.x * 0.2, gh = sz.y * 0.11, z = rig.head.max.z + sz.z * 0.005, y = c.y + sz.y * 0.02;
     for (const sx of [-1, 1]) { const lens = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, sz.z * 0.03), ACC.glass); lens.position.set(sx * sz.x * 0.19, y, z); add(headBone, lens); }
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.2, gh * 0.25, sz.z * 0.02), ACC.glass); bridge.position.set(0, y + gh * 0.2, z); add(headBone, bridge);
-  }
-  if (L.headphones) {
-    const col = std([0x111827, 0xef4444, 0x2563eb, 0xffd60a][L.h % 4], { roughness: 0.4 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(sz.x * 0.54, sz.x * 0.05, 6, 18, Math.PI), col);
+  } else if (L.acc === "headphones") {
+    const col = std([0x0b1b3a, 0xf8fafc, 0x111827][L.h % 3], { roughness: 0.4 });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(sz.x * 0.6, sz.x * 0.09, 6, 18, Math.PI), col);
     band.position.set(0, c.y + sz.y * 0.05, c.z); add(headBone, band);
-    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.y * 0.17, sz.y * 0.17, sz.x * 0.1, 12), col); cup.rotation.z = Math.PI / 2; cup.position.set(sx * sz.x * 0.54, c.y + sz.y * 0.02, c.z); add(headBone, cup); }
-  } else if (L.hat) {
-    const col = std(MUGS[(L.h >>> 4) % MUGS.length], { roughness: 0.8 });
+    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.y * 0.24, sz.y * 0.24, sz.x * 0.16, 12), col); cup.rotation.z = Math.PI / 2; cup.position.set(sx * sz.x * 0.6, c.y + sz.y * 0.02, c.z); add(headBone, cup); }
+  } else if (L.acc === "hat") {
+    const col = std([0x0b1b3a, 0xf8fafc, 0x475569][(L.h >>> 4) % 3], { roughness: 0.8 });
     const cap = new THREE.Mesh(new THREE.SphereGeometry(sz.x * 0.54, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), col);
     cap.scale.y = 0.55; cap.position.set(0, rig.head.max.y - sz.y * 0.22, c.z); add(headBone, cap);
     const brim = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.7, sz.y * 0.04, sz.z * 0.4), col);
     brim.position.set(0, rig.head.max.y - sz.y * 0.2, rig.head.max.z + sz.z * 0.1); add(headBone, brim);
   }
-  // Model badge: a small colored gem on the chest (Opus amber, Sonnet blue, Haiku green).
-  const model = agentModel(a);
-  const torso = body.getObjectByName("torso");
-  if (model && torso && MODEL_TONE[model]) {
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(sz.x * 0.09), new THREE.MeshBasicMaterial({ color: MODEL_TONE[model] }));
-    gem.position.set(sz.x * 0.16, -sz.y * 0.05, rig.head.max.z * 0.62); add(torso, gem);
+  // Hair shape: the silhouette mark (Design Studio sketches): top bun, side bun, low bun at the neck, bob, moustache.
+  const hm = std(HAIR_HEX[L.hair] ?? HAIR_HEX.keep, { roughness: 0.9 }), hr = sz.x * 0.27; // big enough to read from above
+  const ball = (x, y, z, r = hr) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), hm); m.position.set(x, y, z); add(headBone, m); };
+  const slab = (w, h2, d, x, y, z, mat = hm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h2, d), mat); m.position.set(x, y, z); add(headBone, m); };
+  if (L.hairShape === "topbun") ball(0, rig.head.max.y + hr * 0.45, c.z);
+  else if (L.hairShape === "sidebun") ball(sz.x * 0.46, rig.head.max.y - sz.y * 0.12, c.z - sz.z * 0.08);
+  else if (L.hairShape === "lowbun") ball(0, c.y - sz.y * 0.12, rig.head.min.z - hr * 0.35);
+  else if (L.hairShape === "bob") {
+    for (const sx of [-1, 1]) slab(sz.x * 0.16, sz.y * 0.72, sz.z * 0.95, sx * sz.x * 0.55, c.y - sz.y * 0.05, c.z - sz.z * 0.05);
+    slab(sz.x * 1.26, sz.y * 0.75, sz.z * 0.16, 0, c.y - sz.y * 0.02, rig.head.min.z - sz.z * 0.04);
+    slab(sz.x * 1.2, sz.y * 0.1, sz.z * 1.0, 0, rig.head.max.y + sz.y * 0.02, c.z - sz.z * 0.05);
+  } else if (L.hairShape === "moustache") slab(sz.x * 0.34, sz.y * 0.07, sz.z * 0.05, 0, c.y - sz.y * 0.16, rig.head.max.z + sz.z * 0.01, std(L.hair === "gray" ? 0x9ca3af : 0x2a1d17));
+  // Shoulder color: seen from above and behind, a calm per-person tone on both shoulders (Design Studio review).
+  const torsoB = body.getObjectByName("torso");
+  if (torsoB) {
+    const sc = std([0xf8fafc, 0x94a3b8, 0x7dd3fc, 0xd6c3a3, 0x9fbf9a, 0xe7b8c4][(L.h >>> 5) % 6], { roughness: 0.8 });
+    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.34, sz.y * 0.1, sz.z * 0.62), sc); sh.position.set(sx * sz.x * 0.3, -sz.y * 0.02, 0); add(torsoB, sh); }
   }
-  // A tester holds a phone, a designer a tablet.
+  // The one small yellow accent: a pin on the chest.
+  const torso = body.getObjectByName("torso");
+  if (torso) {
+    const pin = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.13, sz.x * 0.13, sz.x * 0.05), ACC.pin);
+    pin.position.set(sz.x * 0.16, -sz.y * 0.05, rig.head.max.z * 0.62); add(torso, pin);
+  }
+  // A tester holds a phone, a designer a tablet (that is their accessory).
   const armR = body.getObjectByName("arm-right"), armL = body.getObjectByName("arm-left");
-  if (L.phones === "phone" && armR) {
+  if (L.acc === "phone" && armR) {
     const ph = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.16, sz.y * 0.3, sz.z * 0.03), [ACC.phone, ACC.phone, ACC.phone, ACC.phone, SCREEN.idle, ACC.phone]);
     ph.position.copy(rig.handR).add(new THREE.Vector3(0, 0, sz.z * 0.12)); add(armR, ph);
   }
-  if (L.phones === "tablet" && armL && rig.handL) {
+  if (L.acc === "tablet" && armL && rig.handL) {
     const tb = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.45, sz.y * 0.34, sz.z * 0.03), [ACC.phone, ACC.phone, ACC.phone, ACC.phone, SCREEN.design, ACC.phone]);
     tb.position.copy(rig.handL).add(new THREE.Vector3(0, sz.y * 0.05, sz.z * 0.14)); tb.rotation.x = -0.4; add(armL, tb);
   }
   // A cup in the right hand, shown only at the coffee bar.
   if (armR) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.x * 0.09, sz.x * 0.08, sz.y * 0.2, 10), std(MUGS[L.h % MUGS.length]));
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.x * 0.09, sz.x * 0.08, sz.y * 0.2, 10), std(L.h % 2 ? 0xffffff : 0x0b1b3a));
     cup.position.copy(rig.handR).add(new THREE.Vector3(0, sz.y * 0.04, sz.z * 0.1)); cup.visible = false; cup.name = "cup"; add(armR, cup);
   }
+}
+// Navy instead of the slate column of the shared atlas (style note: navy #0B1B3A as the base color).
+function navyAtlas(gltf) {
+  gltf.scene.traverse((m) => {
+    const map = m.material?.map;
+    if (!m.isMesh || !map?.image || map.userData.navy) return;
+    try {
+      const img = map.image, w = img.width, h = img.height;
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const x0 = Math.round((2 / 8) * w), x1 = Math.round((3 / 8) * w), y0 = Math.round(0.75 * h);
+      const d = ctx.getImageData(x0, y0, x1 - x0, h - y0), px = d.data;
+      let avg = 0; for (let i = 0; i < px.length; i += 4) avg += px[i] + px[i + 1] + px[i + 2]; avg /= px.length / 4 || 1;
+      for (let i = 0; i < px.length; i += 4) { const k = (px[i] + px[i + 1] + px[i + 2]) / (avg || 1); px[i] = Math.min(255, 22 * k); px[i + 1] = Math.min(255, 40 * k); px[i + 2] = Math.min(255, 84 * k); }
+      ctx.putImageData(d, x0, y0);
+      const tex = new THREE.CanvasTexture(c);
+      for (const k of ["flipY", "colorSpace", "wrapS", "wrapT", "magFilter", "minFilter", "generateMipmaps"]) tex[k] = map[k];
+      tex.userData.navy = true;
+      m.material.map = tex; m.material.needsUpdate = true;
+    } catch { /* keep the original colors */ }
+  });
 }
 
 // ---------- life: idle people take breaks, chat and play (founder 2026-11-17) ----------
@@ -1096,35 +1327,15 @@ const CHAT = [
   ["Bu hafta video var mı?", "İki tane, pazar."], ["Harika iş!", "Teşekkürler!"], ["Toplantı kaçta?", "Saat üçte."],
 ];
 const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
-const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor" };
+const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor", mtg: "Toplantı odasında" };
 const SPEED = 1.9; // meters per second
 const outMax = () => (reduce ? 0 : stage.clientWidth < 600 ? 3 : 8);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 const outCount = () => people.filter((p) => p.life && p.life.state !== "desk" && p.life.state !== "host").length;
-function aisleZ(s) { return Math.min(s.z + 1.45, s.room.z + s.room.d - 0.35); }
-function deskExit(s) {
-  const r = s.room, a = aisleZ(s), dx = doorX(r);
-  return [[s.x, s.z + 0.72], [s.x, a], [dx, a], [dx, r.z + r.d + 0.3], [dx, corrZ(r)]];
-}
 function pathTo(s, target) {
-  const pts = deskExit(s);
-  const [, cz] = pts.at(-1);
-  if (target.slot) {
-    // To a colleague's desk: along the corridors, in at the door, to the side of the desk.
-    const t = target.slot, back = deskExit(t).reverse(); // corridor ... chair
-    const tz = corrZ(t.room);
-    if (Math.abs(cz - tz) > 0.01) pts.push([CROSS_X, cz], [CROSS_X, tz]);
-    const [ex, ez] = target.end || [t.x + 0.95, t.z + 0.45];
-    pts.push(...back.slice(0, 3), [ex, aisleZ(t)], [ex, ez]);
-  } else {
-    // To the break area: the vertical corridor, then the spot's own lane.
-    const first = target.via[0];
-    pts.push([CROSS_X, cz], [CROSS_X, first[1]], ...target.via, [target.x, target.z]);
-  }
-  // Drop points that repeat.
-  const out = [];
-  for (const p of pts) { const last = out.at(-1); if (!last || Math.hypot(last[0] - p[0], last[1] - p[1]) > 0.01) out.push(p); }
-  return out.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  // Villa 2: the way through the doors comes from the walk grid (A*), from the chair to the target.
+  const [ex, ez] = target.slot ? target.end || [target.slot.x + 0.95, target.slot.z + 0.45] : [target.x, target.z];
+  return navPath(s.x, s.z + 0.72, ex, ez).map(([x, z]) => new THREE.Vector3(x, 0, z));
 }
 function lens(path) { const segs = []; let len = 0; for (let i = 1; i < path.length; i++) { const l = path[i].distanceTo(path[i - 1]); segs.push(l); len += l; } return { segs, len }; }
 function act(p, name, ts = 1, w = 1) { p.mx.stopAllAction(); return p.play(name, w, ts); }
@@ -1144,7 +1355,8 @@ function sitAtDesk(p) {
   p.life.doing = null;
 }
 function startOuting(p, budget = 1) {
-  if (Math.random() < 0.55 && startMeeting(p, budget)) return;
+  // Real office_messages replace the made up desk meetings (founder 2026-12-08); with no messages the old talks stay.
+  if (!messages.length && Math.random() < 0.55 && startMeeting(p, budget)) return;
   const options = [];
   const free = (k) => SPOTS.filter((x) => x.kind === k && !x.used);
   for (const k of ["coffee", "coffee", "water", "sofa", "sofa", "foosball", "console"]) if (free(k).length) options.push(k);
@@ -1154,7 +1366,7 @@ function startOuting(p, budget = 1) {
   const kind = pickOne(options);
   let target;
   if (kind === "chat") {
-    const near = hosts.filter((q) => q.slot.room === p.slot.room || corrZ(q.slot.room) === corrZ(p.slot.room));
+    const near = hosts.filter((q) => q.slot.room === p.slot.room || q.slot.room.row === p.slot.room.row);
     const host = pickOne(near.length && Math.random() < 0.7 ? near : hosts);
     target = { slot: host.slot, host };
     host.life.state = "host";
@@ -1190,7 +1402,13 @@ function arrive(p) {
   const L = p.life;
   L.state = "do"; L.t = 0;
   p.walking = false;
-  if (L.kind === "meeting") {
+  if (L.kind === "mtg") {
+    p.actor.position.set(L.target.x, 0, L.target.z);
+    p.actor.rotation.y = L.target.rot; // face the table
+    act(p, "idle");
+    L.dur = Infinity; // the meeting room ends it
+    L.lines = [];
+  } else if (L.kind === "meeting") {
     p.actor.rotation.y = L.target.rot; // face the colleague at the desk
     act(p, "idle");
     L.dur = Infinity; // the meeting ends it
@@ -1241,6 +1459,7 @@ function placeSay() {
     if (now > r.until || !r.p.actor) { r.e.remove(); sayEls.delete(r); continue; }
     sayHead.set(r.p.actor.position.x, r.p.actor.position.y + 1.75, r.p.actor.position.z);
     place(r.e, sayHead);
+    if (!seen(sayHead)) r.e.style.display = "none";
   }
 }
 function stepLife(dt) {
@@ -1256,11 +1475,11 @@ function stepLife(dt) {
     }
     if (L.state === "host") continue;
     if (L.state === "go" || L.state === "back") {
-      L.d += SPEED * dt;
+      L.d += SPEED * dt * (L.kind === "mtg" ? 2.2 : 1); // people hurry to the meeting room
       const { p: at, dir } = pointOn(L, Math.min(L.d, L.len));
       p.actor.position.copy(at);
       if (dir.lengthSq() > 1e-6) p.actor.rotation.y = Math.atan2(dir.x, dir.z);
-      if (L.d >= L.len) { if (L.state === "go") arrive(p); else sitAtDesk(p); }
+      if (L.d >= L.len) { if (L.state === "go") arrive(p); else if (L.kind === "mtg") backFromMtg(p); else sitAtDesk(p); }
       continue;
     }
     // Doing the activity.
@@ -1275,6 +1494,7 @@ function stepLife(dt) {
 function doingText(p) {
   const a = p?.agent;
   if (!a) return "-";
+  if (p.mtg) return "Toplantı odasında";
   if (a.status === "offline") return "Masası boş, oturum kapalı";
   if (a.status === "working") return "Masasında çalışıyor";
   if (a.status === "waiting_owner") return "Masasının yanında, senden evet bekliyor";
@@ -1420,6 +1640,9 @@ function stepMeetings(dt) {
 let people = []; // { agent, slot, actor, mixer, body, bubble }
 let peopleGroup = null;
 let deptTags = [];
+const CHAR_H = 1.9;
+const SHADOW_GEO = new THREE.CircleGeometry(0.42, 24).scale(1, 0.78, 1);
+const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.2, depthWrite: false });
 function makeActor(name, agent) {
   const src = M[name];
   if (!src) return null;
@@ -1427,8 +1650,10 @@ function makeActor(name, agent) {
   body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
   const L = agent ? look(agent) : null;
   if (L) recolor(body, L);
-  const actor = fit(body, { h: 1.35 });
-  if (L) { try { accessories(body, name, L, agent); } catch { /* a missing bone only drops the extras */ } }
+  const actor = fit(body, { h: CHAR_H }); // founder 2026-12-09: characters first, text second (1.4x bigger)
+  if (L) { try { accessories(body, name, L); } catch { /* a missing bone only drops the extras */ } }
+  // A soft one tone shadow under every character (style note 9).
+  const sh = new THREE.Mesh(SHADOW_GEO, SHADOW_MAT); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.renderOrder = 1; actor.add(sh);
   const mixer = new THREE.AnimationMixer(body);
   const play = (n, wgt = 1, ts = 1) => { const c = THREE.AnimationClip.findByName(src.animations, n); if (!c) return null; const ac = mixer.clipAction(c); ac.setEffectiveWeight(wgt); ac.timeScale = ts; ac.reset().play(); return ac; };
   return { actor, body, mixer, play };
@@ -1483,7 +1708,7 @@ function buildPeople() {
       if (a.status === "blocked") {
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
         bulb.position.set(s.x - 0.55, 0.85, s.z); peopleGroup.add(bulb);
-        const lamp = new THREE.PointLight(0xff3030, 3, 3, 1.6); lamp.position.set(s.x, 1.4, s.z); peopleGroup.add(lamp);
+        if (!SIMPLE) { const lamp = new THREE.PointLight(0xff3030, 3, 3, 1.6); lamp.position.set(s.x, 1.4, s.z); peopleGroup.add(lamp); }
       }
     }
     // Hit box over the desk and chair, so a tap anywhere there opens the panel.
@@ -1492,13 +1717,11 @@ function buildPeople() {
     peopleGroup.add(hit);
     const ss = st(a.status);
     const quiet = a.status === "idle" || a.status === "offline";
-    const model = agentModel(a);
     const bubble = el("div", { class: "of-name" + (a.status === "offline" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${ss.label}` },
-      el("i"), el("span", {}, bubbleName(a.role, s.room.key)),
-      model ? el("small", { class: "of-mdl " + model.toLowerCase(), title: model }, model[0]) : null,
+      el("i"), el("span", {}, personaOf(a).name), // Design Studio review: the persona name; the model is in the side panel
       a.status === "blocked" ? el("em", {}, "takıldı") : null,
       a.status === "waiting_owner" ? el("b", {}, "!") : null);
-    bubble.addEventListener("click", () => openPanel(a.id));
+    bubble.addEventListener("click", () => { openPanel(a.id); flyToPerson(a.id); });
     tagsEl.append(bubble);
     rec.bubble = bubble;
     rec.lastTopic = lastTopics.get(a.id) || null;
@@ -1508,22 +1731,44 @@ function buildPeople() {
   // Department labels: rebuilt with the people, because DİĞER and the empty rooms change names.
   for (const t of deptTags) t.el.remove();
   deptTags = ROOMS.map((r) => {
-    const main = deptSkills(r.key).slice(0, 5);
-    const e = el("div", { class: "of-dept", style: `--c:${r.color}`, title: main.length ? "Ana beceriler: " + main.join(", ") : "Beceri yazılmamış", role: "button", tabindex: "0" }, el("i"), roomLabel(r));
-    e.addEventListener("click", () => openDeptPanel(r));
-    e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openDeptPanel(r); } });
+    // The name board of a room sits by its door on the hall side. Rooms of the home (living room, kitchen, meeting
+    // room) get a plain board; a tap on it moves the camera into the room.
+    const main = r.place ? [] : deptSkills(r.key).slice(0, 5);
+    const e = el("div", { class: "of-dept" + (r.place ? " of-place" : ""), style: `--c:${r.color}`, title: r.place ? r.name : main.length ? "Ana beceriler: " + main.join(", ") : "Beceri yazılmamış", role: "button", tabindex: "0", "data-room": r.key }, el("i"), roomLabel(r) + (r.place ? "" : roomState(r)));
+    const go = () => { if (r.place) closePanel(); else openDeptPanel(r); flyToRoom(r); };
+    e.addEventListener("click", go);
+    e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
     tagsEl.prepend(e);
-    return { el: e, pos: new THREE.Vector3(r.x + 0.2, GLASS_H + 0.1, r.z + r.d) };
+    // Bird's eye: on the south edge of the room (the side toward the viewer). Walk view: over the door, hall side.
+    const out = r.door === "s" ? 0.35 : -0.35;
+    return { el: e, pos: new THREE.Vector3(), home: new THREE.Vector3(r.x + Math.min(r.w / 2, 3.2), 1.05, r.z + r.d), walk: new THREE.Vector3(doorX(r), 2.45, doorZ(r) + out) };
   });
   syncBubbles();
   tagsKey = "";
+  // Check for the tests: nobody stands or sits inside a wall.
+  if (stage && NAV.wall) stage.dataset.badSpots = String(people.filter((p) => p.actor && !freeAt(p.actor.position.x, p.actor.position.z, NAV.wall)).length);
+}
+// "HAULING EMPIRE · 11 · 2 takıldı": the head count and the one status that matters most in the room.
+function roomState(r) {
+  const list = slots.filter((s) => s.room === r && s.agent).map((s) => s.agent);
+  const n = (st2) => list.filter((a) => a.status === st2).length;
+  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : "boşta";
+  return ` · ${list.length} · ${top}`;
 }
 function syncBubbles() { for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }
 
 const tmp = new THREE.Vector3();
 function project(v) {
-  tmp.copy(v).project(camera);
+  tmp.copy(v).project(activeCam);
+  // Behind the walking camera: far off screen, so it is hidden.
+  if (tmp.z > 1) return [-9999, -9999];
   return [(tmp.x * 0.5 + 0.5) * stage.clientWidth, (-tmp.y * 0.5 + 0.5) * stage.clientHeight];
+}
+// In the walk view a label shows only when no wall is between the camera and its place, and not too far away.
+function seen(v) {
+  if (!walk.on) return true;
+  if (Math.hypot(v.x - walk.x, v.z - walk.z) > 16) return false;
+  return !NAV.wall || losFree(NAV.wall, walk.x, walk.z, v.x, v.z);
 }
 function place(elm, v) {
   const [x, y] = project(v);
@@ -1553,7 +1798,7 @@ function trySpot(it, taken) {
   const sy = h + GAP + 2, sx = w / 2 + GAP + 2;
   const tries = kind === "dept"
     ? [[0, 0], [0, sy], [0, -sy], [sx, 0], [-sx, 0], [0, 2 * sy], [sx, sy], [-sx, sy], [0, -2 * sy]]
-    : [[0, 0], [0, -sy], [sx, 0], [-sx, 0], [sx, -sy], [-sx, -sy], [0, -2 * sy], [0, sy], [sx, -2 * sy], [-sx, -2 * sy], [0, -3 * sy]];
+    : [[0, 0], [0, -sy], [sx, 0], [-sx, 0], [sx, -sy], [-sx, -sy], [0, -2 * sy], [sx, -2 * sy], [-sx, -2 * sy], [0, -3 * sy]]; // never below the head
   // Idle and offline names only take a spot right next to the person; otherwise they become a dot, so no name
   // floats far from its owner.
   // On a big stage (full screen, the full page) idle and offline people may take any free spot, so names show for
@@ -1561,7 +1806,7 @@ function trySpot(it, taken) {
   if (kind === "name" && elm.classList.contains("quiet") && !elm.classList.contains("mini") && stage.clientWidth < 1400) tries.splice(4);
   if (kind === "name" && elm.classList.contains("mini")) {
     // A status dot may move a little further: a ring of spots around the person.
-    for (let k = 1, kMax = stage.clientWidth < 600 ? 3 : 7; k <= kMax; k++) for (let i = 0; i < 12; i++) { const an = (i / 12) * Math.PI * 2 - Math.PI / 2; tries.push([Math.cos(an) * k * (w + GAP + 1), Math.sin(an) * k * (h + GAP + 1)]); }
+    for (let k = 1, kMax = stage.clientWidth < 600 ? 3 : 10; k <= kMax; k++) for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2 - Math.PI / 2; tries.push([Math.cos(an) * k * (w + GAP + 1), Math.sin(an) * k * (h + GAP + 1)]); }
   }
   for (const [dx, dy] of tries) {
     const c = rect(dx, dy);
@@ -1569,12 +1814,17 @@ function trySpot(it, taken) {
   }
   return null;
 }
+// Villa 2 (founder 2026-12-09, "karakterleri büyüt yazıları küçült"): idle and offline people show only a status dot
+// unless selected or hovered, and no label may cover a head (heads are in the taken list; a dot that finds no free
+// place may sit over a head as the last resort).
 function settle(items, taken) {
   for (const it of items) {
     const { elm } = it;
     elm.classList.remove("mini", "nospot");
+    if (it.kind === "name" && !it.full) elm.classList.add("mini"); // hover shows the name (CSS)
     let spot = trySpot(it, taken);
-    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken); }
+    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)); }
+    if (!spot && it.kind === "dept") spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // a room label always shows
     if (!spot) { elm.classList.add("nospot"); elm.style.display = "none"; continue; }
     elm.style.display = "";
     taken.push(spot.r);
@@ -1586,28 +1836,51 @@ let tagsKey = "";
 const head = new THREE.Vector3();
 function placeTags() {
   const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const key = [W0, H0, camera.zoom, ...camera.position.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + (p.life ? p.life.state + (p.life.kind || "") : "")), selected].join("|");
+  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + (p.life ? p.life.state + (p.life.kind || "") : "")), selected].join("|");
   if (key === tagsKey) return;
   tagsKey = key;
   const visible = ([x, y]) => x > -60 && x < W0 + 60 && y > -40 && y < H0 + 40;
-  const depts = [], names = [];
+  const depts = [], names = [], heads = [];
   for (const t of deptTags) {
-    const xy = project(t.pos);
-    t.el.style.display = visible(xy) ? "" : "none";
-    if (visible(xy)) depts.push({ elm: t.el, x: xy[0], y: xy[1], kind: "dept" });
+    t.pos.copy(walk.on ? t.walk : t.home);
+    const xy = project(t.pos), ok = visible(xy) && seen(t.pos);
+    t.el.style.display = ok ? "" : "none";
+    if (ok) depts.push({ elm: t.el, x: xy[0], y: xy[1], kind: "dept" });
   }
   for (const p of people) {
     p.bubble.classList.toggle("walk", !!p.walking);
     if (p.walking) { p.bubble.style.display = "none"; continue; }
     const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
-    head.set(base.x, (p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console") ? 1.6 : 1.45) + (base.y || 0), base.z);
-    const xy = project(head);
-    p.bubble.style.display = visible(xy) ? "" : "none";
-    if (visible(xy)) names.push({ elm: p.bubble, x: xy[0], y: xy[1], kind: "name", rank: p.agent.id === selected ? -1 : p.rank });
+    const standing = p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console");
+    head.set(base.x, (standing ? 2.02 : 1.55) + (base.y || 0), base.z);
+    const xy = project(head), far = !(walk.on || camera.zoom >= 1.7);
+    // From far away idle and offline people have no dot at all (Design Studio review), unless selected.
+    const ok = visible(xy) && seen(head) && !(far && p.rank > 0 && p.agent.id !== selected);
+    p.bubble.style.display = ok ? "" : "none";
+    if (!ok) continue;
+    const badge = p.agent.status === "blocked" || p.agent.status === "waiting_owner";
+    names.push({ elm: p.bubble, x: xy[0], y: xy[1], kind: "name", p, badge, rank: p.agent.id === selected ? -1 : badge ? 0 : p.rank + 1 });
+    if (p.actor) {
+      // The head on screen: from just under the anchor down about half a meter.
+      head.y -= 0.55;
+      const lo = project(head), hh = Math.max(6, lo[1] - xy[1]), hw = hh * 0.55;
+      heads.push({ l: xy[0] - hw, r: xy[0] + hw, t: xy[1] + 4, b: xy[1] + hh, head: true });
+    }
   }
-  names.sort((a, b) => a.rank - b.rank || b.y - a.y);
+  // Design Studio review (2026-12-09): from far away only room labels, the selected person and small badges for blocked
+  // and waiting people. Close up (zoomed in, a tapped room, or the walk view) names for at most 8 people: those in the
+  // tapped room first, then the ones nearest the middle of the screen. Everyone else is a status dot.
+  const close = walk.on || camera.zoom >= 1.7;
+  const cx0 = W0 / 2, cy0 = H0 / 2;
+  const pool = names.filter((n) => !n.badge && n.rank !== -1)
+    .sort((a, b) => (b.p.slot?.room === focusRoom) - (a.p.slot?.room === focusRoom) || Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b.x - cx0, b.y - cy0));
+  const named = new Set(close ? pool.slice(0, 8) : []);
+  for (const n of names) n.full = n.rank === -1 || n.badge || named.has(n);
+  names.sort((a, b) => a.rank - b.rank || b.full - a.full || b.y - a.y);
+  // Room labels win over everything (Design Studio review): placed first, and never hidden.
   const taken = [];
   settle(depts, taken);
+  taken.push(...heads);
   settle(names, taken);
 }
 
@@ -1622,22 +1895,9 @@ let pendingRebuild = false; // agents changed while a mail was walking
 function enqueueMail(rows) {
   for (const m of rows) if (m && m.id && !shown.includes(m.id) && !queue.some((q) => q.id === m.id) && current?.id !== m.id) queue.push(m);
 }
-const corrZ = (r) => (r.door === "s" ? r.z + r.d + 1 : r.z - 1);
-function routeTo(s) {
-  // From the corridor in front of the room's door to the front of the desk.
-  // The visitor drops the mail from the far side of the desk, so it walks around the other chairs.
-  const r = s.room, dx = doorX(r), cz = corrZ(r), dz = r.door === "s" ? r.z + r.d : r.z, fz = s.z - 0.95;
-  return [[dx, cz], [dx, dz], [dx, fz], [s.x, fz]];
-}
 function route(from, to) {
-  // Stand up, step aside, walk round the desk, then out of the door.
-  const out = [[from.x, from.z + 0.72], [from.x - 1.15, from.z + 0.72], [from.x - 1.15, from.z - 0.95]];
-  const a = routeTo(from).reverse(); // far side of the desk ... corridor
-  out.push(...a.slice(1));
-  const za = corrZ(from.room), zb = corrZ(to.room);
-  if (Math.abs(za - zb) > 0.01) out.push([CROSS_X, za], [CROSS_X, zb]);
-  out.push(...routeTo(to));
-  return out.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  // From the sender's chair, through the doors, to the far side of the receiver's desk.
+  return navPath(from.x, from.z + 0.72, to.x, to.z - 0.95).map(([x, z]) => new THREE.Vector3(x, 0, z));
 }
 function envelopeSprite(label) {
   const tex = canvasTex(320, 220, (ctx) => {
@@ -1737,6 +1997,100 @@ function stepMail(dt) {
   }
 }
 
+// ---------- walk grid (villa 2): walls with door gaps and the furniture ----------
+// A grid of 25 cm cells over the house, the terrace and the garden. Walls (with a margin) and furniture are blocked;
+// door gaps stay free. People find their way with A* on it (so they always go through doors), and the walking camera
+// slides along walls instead of going through them.
+const CELL = 0.25, TD = 7.5; // TD: terrace depth
+const NAV = { x0: -4, z0: -4, nx: 0, nz: 0, wall: null, block: null };
+function buildNav() {
+  NAV.nx = Math.ceil((W + 8) / CELL); NAV.nz = Math.ceil((D + TD + 8) / CELL);
+  NAV.wall = new Uint8Array(NAV.nx * NAV.nz); NAV.block = new Uint8Array(NAV.nx * NAV.nz);
+  const mark = (arr, [x0, z0, x1, z1], pad) => {
+    const i0 = Math.max(0, Math.floor((x0 - pad - NAV.x0) / CELL)), i1 = Math.min(NAV.nx - 1, Math.ceil((x1 + pad - NAV.x0) / CELL));
+    const k0 = Math.max(0, Math.floor((z0 - pad - NAV.z0) / CELL)), k1 = Math.min(NAV.nz - 1, Math.ceil((z1 + pad - NAV.z0) / CELL));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      const cx = NAV.x0 + (i + 0.5) * CELL, cz = NAV.z0 + (k + 0.5) * CELL;
+      if (cx > x0 - pad && cx < x1 + pad && cz > z0 - pad && cz < z1 + pad) arr[k * NAV.nx + i] = 1;
+    }
+  };
+  for (const w of WALLS) mark(NAV.wall, w, 0.2);
+  NAV.block.set(NAV.wall);
+  for (const o of OBST) mark(NAV.block, o, 0.2);
+}
+const navIJ = (x, z) => [Math.floor((x - NAV.x0) / CELL), Math.floor((z - NAV.z0) / CELL)];
+const inNav = (i, k) => i >= 0 && k >= 0 && i < NAV.nx && k < NAV.nz;
+const freeIJ = (arr, i, k) => inNav(i, k) && !arr[k * NAV.nx + i];
+const freeAt = (x, z, arr = NAV.block) => !!arr && freeIJ(arr, ...navIJ(x, z));
+function nearestFree(arr, i, k, max = 16) {
+  if (freeIJ(arr, i, k)) return [i, k];
+  for (let r = 1; r <= max; r++) {
+    let best = null, bd = Infinity;
+    for (let di = -r; di <= r; di++) for (let dk = -r; dk <= r; dk++) {
+      if (Math.max(Math.abs(di), Math.abs(dk)) !== r || !freeIJ(arr, i + di, k + dk)) continue;
+      const d = di * di + dk * dk;
+      if (d < bd) { bd = d; best = [i + di, k + dk]; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+// Is the straight line from a to b free (samples every 10 cm)?
+function losFree(arr, ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1);
+  for (let s = 1; s < n; s++) { const t = s / n; if (!freeAt(ax + (bx - ax) * t, az + (bz - az) * t, arr)) return false; }
+  return true;
+}
+function astar(arr, s, e) {
+  const nx = NAV.nx, N = nx * NAV.nz, start = s[1] * nx + s[0], goal = e[1] * nx + e[0];
+  if (start === goal) return [s];
+  const g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+  const heap = [], push = (f, n) => { heap.push([f, n]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const hx = (n) => { const dx = Math.abs((n % nx) - e[0]), dz = Math.abs(Math.floor(n / nx) - e[1]); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+  g[start] = 0; push(hx(start), start);
+  let steps = 0;
+  while (heap.length && steps++ < 60000) {
+    const [, n] = pop();
+    if (n === goal) break;
+    if (closed[n]) continue;
+    closed[n] = 1;
+    const i = n % nx, k = Math.floor(n / nx);
+    for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dk) continue;
+      const a = i + di, b = k + dk;
+      if (!freeIJ(arr, a, b)) continue;
+      if (di && dk && (!freeIJ(arr, i + di, k) || !freeIJ(arr, i, k + dk))) continue; // no corner cutting
+      const m = b * nx + a, ng = g[n] + (di && dk ? 1.414 : 1);
+      if (ng < g[m]) { g[m] = ng; from[m] = n; push(ng + hx(m), m); }
+    }
+  }
+  if (from[goal] < 0) return null;
+  const out = [];
+  for (let n = goal; n >= 0; n = n === start ? -1 : from[n]) out.push([n % nx, Math.floor(n / nx)]);
+  return out.reverse();
+}
+// A walking path from (ax, az) to (bx, bz) as points, through door gaps, smoothed where the line is free.
+function navPath(ax, az, bx, bz) {
+  if (!NAV.block) return [[ax, az], [bx, bz]];
+  const s = nearestFree(NAV.block, ...navIJ(ax, az)), e = nearestFree(NAV.block, ...navIJ(bx, bz));
+  const cells = s && e ? astar(NAV.block, s, e) : null;
+  if (!cells) return [[ax, az], [bx, bz]];
+  const pts = [[ax, az], ...cells.map(([i, k]) => [NAV.x0 + (i + 0.5) * CELL, NAV.z0 + (k + 0.5) * CELL]), [bx, bz]];
+  const out = [pts[0]];
+  let i = 0;
+  while (i < pts.length - 1) {
+    let j = i + 1;
+    while (j + 1 < pts.length - 1 && losFree(NAV.block, pts[i][0], pts[i][1], pts[j + 1][0], pts[j + 1][1])) j++;
+    if (j === pts.length - 2 && losFree(NAV.block, pts[i][0], pts[i][1], pts[j + 1][0], pts[j + 1][1])) j++;
+    out.push(pts[j]);
+    i = j;
+  }
+  const clean = [];
+  for (const p of out) { const l = clean.at(-1); if (!l || Math.hypot(l[0] - p[0], l[1] - p[1]) > 0.01) clean.push(p); }
+  return clean;
+}
+
 // ---------- camera ----------
 const VIEW_DIR = new THREE.Vector3(1, 1.05, 1.15).normalize();
 const center = new THREE.Vector3();
@@ -1750,68 +2104,321 @@ function frame() {
   camera.lookAt(center);
   camera.updateMatrixWorld();
   const pts = [];
-  // On a phone frame the department rooms only (the empty rooms at the front stay a pan away).
+  // A phone starts on the first two rooms of the north row (pan and pinch for the rest); a big screen sees the whole
+  // house and the terrace with the pool.
   const small = w < 600;
-  // On a phone frame the first two room rows on the left (pan and pinch for the rest).
-  // A phone starts on the first two rooms of the front row (Hauling, Dropolis) and pans to the rest.
-  const firstRow = plan.rows[0] || [];
-  const phoneX = firstRow[1] ? firstRow[1].x + firstRow[1].w + 0.5 : W;
-  for (const x of [0, small ? phoneX : W]) for (const z of [0, small ? (plan.corridorsZ[0] ?? D) + 2 : D]) for (const y of [0, WALL_H + 1.2]) pts.push(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
+  const first = plan.rows[0]?.list || [];
+  const phoneX = first[1] ? first[1].x + first[1].w + 0.3 : W;
+  const r1 = plan.rows[1];
+  const x1 = small ? Math.max(phoneX, 12) : W + 0.5, z1 = small ? (r1 ? r1.z + r1.d : D) : D + TD - 1.5;
+  for (const x of [-0.4, x1]) for (const z of [-0.4, z1]) for (const y of [0, WALL_H + 0.6]) pts.push(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const hw = (Math.max(...xs) - Math.min(...xs)) / 2, hh = (Math.max(...ys) - Math.min(...ys)) / 2;
-  // Shift the view so the plan is centered.
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
   const shift = right.multiplyScalar(cx).add(up.multiplyScalar(cy));
   const target = center.clone().add(shift);
   camera.position.copy(target).addScaledVector(VIEW_DIR, 60);
   camera.lookAt(target);
-  const half = Math.max(hh, hw / aspect) * 1.08; // room for the bubbles over the back row
+  const half = Math.max(hh, hw / aspect) * (small ? 0.78 : 1.06); // a phone starts closer, so people read first
   camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
   camera.zoom = 1;
   camera.updateProjectionMatrix();
+  focusRoom = null;
   if (controls) { controls.target.copy(target); controls.update(); }
 }
+// ?basit=1 or ?basit=0 forces the simple look on or off (for checking).
+const BASIT = new URLSearchParams(location.search).get("basit");
+const SIMPLE = BASIT === "1" || (BASIT !== "0" && ((navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width || 9999, screen.height || 9999) < 500 || (stage?.clientWidth || 9999) < 600));
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  // A weak device or a phone draws at a lower pixel ratio (founder 2026-12-09: smooth at 390 px).
+  renderer.setPixelRatio(SIMPLE ? Math.min(1.25, devicePixelRatio || 1) : Math.min(2, devicePixelRatio || 1));
   renderer.setSize(w, h, false);
+  pcam.aspect = w / h; pcam.fov = w < 600 ? 72 : 62; pcam.updateProjectionMatrix();
   frame();
+  tagsKey = "";
 }
 
+// ---------- walk inside (villa 2, founder 2026-12-09) ----------
+// "360° gez" switches to a person's eye view (a perspective camera at 1.6 m): drag to look around, WASD or the arrow
+// keys to walk (left and right arrows turn), the on-screen arrows, on a phone the stick or a tap on the floor to walk
+// there. Walls stop the camera (it slides along them) and only door gaps let it through. A tap on a person or a room
+// moves the camera there smoothly (0.8 s). "Ev görünümü" goes back to the bird's eye view.
+const pcam = new THREE.PerspectiveCamera(62, 1, 0.05, 400);
+pcam.rotation.order = "YXZ";
+let activeCam = camera;
+const EYE = 1.6;
+const walk = { on: false, keys: new Set(), x: 0, z: 0, yaw: Math.PI / 2, pitch: -0.08, path: null, stick: [0, 0], placed: false, drag: null };
+let fly = null;
+let focusRoom = null; // the room the camera went to (names show there first)
+const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+let padEl = null;
+function setWalk(on) {
+  walk.on = on; walk.keys.clear(); walk.path = null; walk.stick = [0, 0]; fly = null;
+  activeCam = on ? pcam : camera;
+  if (controls) controls.enabled = !on;
+  if (on && !walk.placed) {
+    // Start in the foyer, looking down the first hall.
+    const h = plan.halls[0];
+    walk.x = RX + FOYER / 2; walk.z = h ? (h.z0 + h.z1) / 2 : D - 1.5; walk.yaw = Math.PI / 2; walk.pitch = -0.08; walk.placed = true;
+  }
+  applyCut();
+  const b = document.getElementById("of-walk"); if (b) { b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "Gezinti açık" : "360° gez"; }
+  if (stage) { stage.dataset.walk = on ? "1" : "0"; stage.classList.toggle("walking", on); }
+  if (!on) frame();
+  updatePcam();
+  tagsKey = "";
+}
+function updatePcam() {
+  pcam.position.set(walk.x, EYE, walk.z);
+  pcam.rotation.set(walk.pitch, walk.yaw, 0);
+  pcam.updateMatrixWorld();
+}
+function walkTo(x, z) {
+  if (freeAt(x, z)) { walk.x = x; walk.z = z; return true; }
+  return false;
+}
+function tryMove(dx, dz) {
+  if (walkTo(walk.x + dx, walk.z + dz)) return;
+  if (Math.abs(dx) > 1e-4 && walkTo(walk.x + dx, walk.z)) return; // slide along the wall
+  if (Math.abs(dz) > 1e-4) walkTo(walk.x, walk.z + dz);
+}
+function stepWalk(dt, real = dt) {
+  if (fly) {
+    fly.t += real; // real time, so the move takes 0.8 s even on a slow device
+    const k = fly.dur ? ease(Math.min(1, fly.t / fly.dur)) : 1;
+    if (fly.mode === "home") {
+      const t = fly.from.clone().lerp(fly.to, k);
+      camera.position.copy(t).add(fly.off);
+      controls.target.copy(t);
+      camera.zoom = fly.z0 + (fly.z1 - fly.z0) * k; camera.updateProjectionMatrix();
+    } else {
+      walk.x = fly.x0 + (fly.x1 - fly.x0) * k; walk.z = fly.z0 + (fly.z1 - fly.z0) * k;
+      walk.yaw = fly.y0 + fly.dy * k; walk.pitch = fly.p0 + (fly.p1 - fly.p0) * k;
+    }
+    if (k >= 1) fly = null;
+  }
+  if (!walk.on) return;
+  const K = walk.keys;
+  let f = walk.stick[1], s = 0, turn = -walk.stick[0];
+  if (K.has("KeyW") || K.has("ArrowUp")) f += 1;
+  if (K.has("KeyS") || K.has("ArrowDown")) f -= 1;
+  if (K.has("KeyA")) s -= 1;
+  if (K.has("KeyD")) s += 1;
+  if (K.has("ArrowLeft")) turn += 1;
+  if (K.has("ArrowRight")) turn -= 1;
+  if (f || s || turn) { walk.path = null; fly = fly?.mode === "walk" ? null : fly; }
+  walk.yaw += turn * dt * 1.9;
+  const sp = 2.8 * dt;
+  if (f || s) tryMove((-Math.sin(walk.yaw) * f + Math.cos(walk.yaw) * s) * sp, (-Math.cos(walk.yaw) * f - Math.sin(walk.yaw) * s) * sp);
+  if (walk.path?.length) {
+    // Tap to go: follow the path, turning smoothly toward the next point.
+    const [tx, tz] = walk.path[0], dx = tx - walk.x, dz = tz - walk.z, d = Math.hypot(dx, dz);
+    if (d < 0.08) walk.path.shift();
+    else {
+      const st = Math.min(d, 2.6 * dt);
+      walk.x += (dx / d) * st; walk.z += (dz / d) * st;
+      const want = Math.atan2(-dx, -dz);
+      let dy = ((want - walk.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      walk.yaw += dy * Math.min(1, dt * 4);
+    }
+  }
+  if (stage) { stage.dataset.cam = walk.x.toFixed(2) + "," + walk.z.toFixed(2); stage.dataset.camCell = freeAt(walk.x, walk.z, NAV.wall) ? "free" : "wall"; }
+}
+// Smooth camera moves: in the bird's eye view to a point, in the walk view to a standing place.
+function flyHome(x, z, zoom) {
+  if (!controls) return;
+  const to = new THREE.Vector3(x, 0, z);
+  fly = { mode: "home", t: 0, dur: reduce ? 0 : 0.8, from: controls.target.clone(), to, off: camera.position.clone().sub(controls.target), z0: camera.zoom, z1: Math.max(camera.zoom, zoom) };
+}
+function flyWalk(x, z, lookX, lookZ, pitch = -0.12) {
+  const want = Math.atan2(-(lookX - x), -(lookZ - z));
+  const dy = ((want - walk.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  walk.path = null;
+  fly = { mode: "walk", t: 0, dur: reduce ? 0 : 0.8, x0: walk.x, z0: walk.z, x1: x, z1: z, y0: walk.yaw, dy, p0: walk.pitch, p1: pitch };
+}
+// A free standing place near (x, z) that sees it (no wall between), the closest one to where the camera is.
+function standNear(x, z, r0 = 1.7, front = null) {
+  let best = null, bd = Infinity;
+  for (const r of [r0, r0 + 0.6, r0 + 1.2]) for (let i = 0; i < 16; i++) {
+    const an = (i / 16) * Math.PI * 2, cx = x + Math.cos(an) * r, cz = z + Math.sin(an) * r;
+    if (!freeAt(cx, cz) || !losFree(NAV.wall, cx, cz, x, z)) continue;
+    // With a facing direction, places in front of the person win by a lot.
+    const d = Math.hypot(cx - walk.x, cz - walk.z) - (front ? (front[0] * Math.cos(an) + front[1] * Math.sin(an)) * 40 : 0);
+    if (d < bd) { bd = d; best = [cx, cz]; }
+  }
+  return best;
+}
+function flyToPoint(x, z, zoom = 2.2) {
+  if (!walk.on) { flyHome(x, z, zoom); return; }
+  const at = standNear(x, z);
+  if (at) flyWalk(at[0], at[1], x, z);
+}
+function flyToRoom(r) {
+  if (!r) return;
+  focusRoom = r; tagsKey = "";
+  if (!walk.on) { flyHome(r.x + r.w / 2, r.z + r.d / 2, stage.clientWidth < 600 ? 1.6 : 1.9); return; }
+  // Stand in a free corner on the door side (or a back corner) and look over the room.
+  const inX = [r.x + r.w - 0.75, r.x + 0.75], doorT = [r.d - 0.75, 0.75];
+  let p = null;
+  for (const t of doorT) for (const x of inX) if (!p && freeAt(x, back(r, t))) p = [x, back(r, t)];
+  if (!p) p = standNear(r.x + r.w / 2, r.z + r.d / 2, 1.5) || [doorX(r), doorZ(r)];
+  flyWalk(p[0], p[1], r.x + r.w / 2, r.z + r.d / 2, -0.32);
+}
+function flyToPerson(id) {
+  const p = people.find((q) => q.agent.id === id);
+  if (!p) return;
+  focusRoom = p.slot?.room || null; tagsKey = "";
+  const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
+  if (walk.on && p.actor) {
+    // Stand in front of the person, so the face shows.
+    const ry = p.actor.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry);
+    const at = standNear(pos.x, pos.z, 2.6, [fx, fz]);
+    if (at) flyWalk(at[0], at[1], pos.x, pos.z, -0.22);
+  } else flyToPoint(pos.x, pos.z);
+  react(p);
+}
+// A short reaction (0.3 s) when a person is tapped or a message comes in; none with reduced motion.
+function react(p) { if (p?.actor && !reduce) p.react = 0.3; }
+function makePad() {
+  padEl = el("div", { class: "of-pad", "aria-label": "Yürüme düğmeleri" });
+  const btn = (code, label, txt) => {
+    const b = el("button", { type: "button", "aria-label": label, "data-key": code }, txt);
+    const on = (e) => { e.preventDefault(); walk.keys.add(code); b.setPointerCapture?.(e.pointerId); };
+    const off = () => walk.keys.delete(code);
+    b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off);
+    return b;
+  };
+  padEl.append(btn("ArrowUp", "İleri", "▲"), btn("ArrowLeft", "Sola dön", "◀"), btn("ArrowDown", "Geri", "▼"), btn("ArrowRight", "Sağa dön", "▶"));
+  // A stick for thumbs (phones and tablets).
+  const stick = el("div", { class: "of-stick", "aria-label": "Yürüme çubuğu" }, el("i"));
+  const knob = stick.firstChild;
+  let sid = null;
+  const move = (e) => {
+    const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    walk.stick = [dx, -dy];
+    knob.style.transform = `translate(${(dx * R * 0.6).toFixed(1)}px, ${(dy * R * 0.6).toFixed(1)}px)`;
+  };
+  stick.addEventListener("pointerdown", (e) => { e.preventDefault(); sid = e.pointerId; stick.setPointerCapture?.(e.pointerId); move(e); });
+  stick.addEventListener("pointermove", (e) => { if (e.pointerId === sid) move(e); });
+  const end = () => { sid = null; walk.stick = [0, 0]; knob.style.transform = ""; };
+  stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
+  stage.append(padEl, stick);
+}
+function setupWalk() {
+  stage.tabIndex = 0;
+  makePad();
+  document.getElementById("of-walk")?.addEventListener("click", () => { setWalk(!walk.on); if (walk.on) stage.focus({ preventScroll: true }); });
+  document.getElementById("of-home")?.addEventListener("click", () => setWalk(false));
+  stage.addEventListener("keydown", (e) => { if (walk.on && /^(Arrow|Key[WASD])/.test(e.code)) { walk.keys.add(e.code); e.preventDefault(); } });
+  stage.addEventListener("keyup", (e) => walk.keys.delete(e.code));
+  stage.addEventListener("blur", () => walk.keys.clear(), true);
+  const cv = renderer.domElement;
+  cv.addEventListener("pointermove", (e) => {
+    if (!walk.on || !walk.drag || walk.drag.id !== e.pointerId) return;
+    const dx = e.clientX - walk.drag.x, dy = e.clientY - walk.drag.y;
+    walk.drag.x = e.clientX; walk.drag.y = e.clientY;
+    walk.yaw += dx * 0.0055; walk.pitch = THREE.MathUtils.clamp(walk.pitch + dy * 0.0045, -0.95, 0.6); // grab and turn, like a 360 photo
+    fly = null;
+  });
+  cv.addEventListener("pointerdown", (e) => { if (walk.on) walk.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  const stop = () => { walk.drag = null; };
+  cv.addEventListener("pointerup", stop); cv.addEventListener("pointercancel", stop);
+  cv.addEventListener("wheel", (e) => {
+    if (!walk.on) return;
+    e.preventDefault();
+    const st = THREE.MathUtils.clamp(-e.deltaY * 0.004, -1.2, 1.2);
+    tryMove(-Math.sin(walk.yaw) * st, -Math.cos(walk.yaw) * st);
+  }, { passive: false });
+}
 const ray = new THREE.Raycaster();
 let down = null;
+const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function pick(ev) {
   const r = renderer.domElement.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
+  ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), activeCam);
   const hit = ray.intersectObjects(peopleGroup ? peopleGroup.children : [], true)[0];
   let o = hit?.object;
   while (o && !o.userData.agentId) o = o.parent;
-  if (o) openPanel(o.userData.agentId); else closePanel();
+  if (o) { openPanel(o.userData.agentId); flyToPerson(o.userData.agentId); return; }
+  if (walk.on) {
+    // Tap on the floor: walk there through the doors.
+    const p = new THREE.Vector3();
+    if (ray.ray.intersectPlane(FLOOR_PLANE, p) && Math.hypot(p.x - walk.x, p.z - walk.z) < 40) {
+      const path = navPath(walk.x, walk.z, p.x, p.z);
+      const last = path.at(-1);
+      if (!freeAt(last[0], last[1])) path.pop();
+      walk.path = path.slice(1);
+    }
+    closePanel();
+    return;
+  }
+  const room = roomPick ? ray.intersectObjects(roomPick.children, false)[0]?.object.userData.room : null;
+  closePanel();
+  if (room) flyToRoom(room);
 }
 
 function animate() {
   requestAnimationFrame(animate);
   if (document.hidden) return;
   const raw = clock.getDelta(), dt = Math.min(0.05, raw);
-  if (!reduce) for (const p of people) p.mixer?.update(dt);
+  if (!reduce) for (const p of people) {
+    p.mixer?.update(dt);
+    if (p.react > 0 && p.actor) { p.react = Math.max(0, p.react - dt); const s = 1 + 0.08 * Math.sin(Math.PI * (1 - p.react / 0.3)); p.actor.scale.set(1, s, 1); }
+  }
   stepMail(Math.min(0.25, raw)); // real time, so a mail takes 5 to 6 s even on a slow device
   stepLife(Math.min(0.25, raw)); // real time too, so breaks last as long on a slow device
+  window.__stepMtg?.(Math.min(0.25, raw)); // the meeting room plays real office_messages
   if (!reduce && SCREEN.code) {
     // Code and designs scroll up, charts slide on, the game moves, and the server lights blink.
     SCREEN.code.map.offset.y -= dt * 0.05; SCREEN.design.map.offset.y -= dt * 0.02; SCREEN.chart.map.offset.x += dt * 0.04; SCREEN.game.map.offset.x += dt * 0.08;
     const blink = Math.sin(performance.now() / 260) > 0;
     MAT.led.color.setHex(blink ? 0x4ade80 : 0x14532d); MAT.led2.color.setHex(blink ? 0x0c4a6e : 0x38bdf8);
   }
-  controls?.update();
-  renderer.render(scene, camera);
+  stepWalk(Math.min(0.1, raw), Math.min(0.25, raw));
+  if (walk.on) updatePcam();
+  else { controls?.update(); if (camera.position.y < 2) camera.position.y = 2; }
+  renderer.render(scene, activeCam);
+  window.__placeMeet?.();
   placeTags();
   placeSay();
 }
 
-// Static office (floor, walls, corridors, lounge, rooms). Built again when the room plan changes.
-let officeGroup = null, sunLight = null;
+// Home touches for the walk view: a framed picture by every room door on the hall side, plants at the hall ends and
+// in the foyer. Pictures sit high on the wall, so they show only with the full walls.
+const artCache = new Map();
+function artMat(color) {
+  if (!artCache.has(color)) {
+    const tex = canvasTex(128, 96, (ctx) => {
+      ctx.fillStyle = "#f8f5ef"; ctx.fillRect(0, 0, 128, 96);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(46, 52, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0b1b3a"; ctx.fillRect(70, 22, 36, 52);
+      ctx.fillStyle = "#ffd60a"; ctx.fillRect(70, 66, 36, 8);
+    });
+    artCache.set(color, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  }
+  return artCache.get(color);
+}
+function homeTouches(g) {
+  for (const r of ROOMS) {
+    const x = doorX(r) + 1.7;
+    if (x > r.x + r.w - 0.9) continue;
+    const out = r.door === "s" ? WALL_T / 2 + 0.03 : -(WALL_T / 2 + 0.03);
+    const pic = new THREE.Group();
+    const frameM = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.04), MAT.dark); pic.add(frameM);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), artMat(r.color)); art.position.z = 0.025; pic.add(art);
+    pic.position.set(x, 1.65, doorZ(r) + out); pic.rotation.y = r.door === "s" ? 0 : Math.PI;
+    LAYERS.walk.add(pic);
+  }
+  for (const h of plan.halls) sprop(g, "houseplant_6", { h: 1.2 }, 0.55, (h.z0 + h.z1) / 2);
+  sprop(g, "houseplant_3", { h: 1.2 }, RX + FOYER / 2, 0.6);
+}
+
+// Static house (floors, walls, rooms, garden). Built again when the room plan changes.
+let officeGroup = null, sunLight = null, roomPick = null;
 function buildOffice() {
   if (officeGroup) {
     scene.remove(officeGroup);
@@ -1820,38 +2427,115 @@ function buildOffice() {
   const office = new THREE.Group();
   officeGroup = office;
   scene.add(office);
-  const tex = woodTexture(); tex.repeat.set(W / 3, D / 3);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, D / 2); floor.receiveShadow = true;
-  office.add(floor);
-  // A thin base under the floor so the plan reads as a model.
-  box(office, W + 0.25, 0.3, D + 0.25, 0xcbbfae, W / 2 - 0.125, -0.151, D / 2 - 0.125 + 0.125, { shadow: false });
-  outerWalls(office);
-  corridors(office);
-  lounge(office);
+  OBST = []; SPOTS = []; NIGHT.lights = []; meetSignObj = null; MEET.x = null;
+  floors(office);
+  buildWalls(office);
+  villaOutside(office);
   for (const r of ROOMS) buildRoom(office, r);
   deskKits(office);
+  homeTouches(office);
+  buildNav();
+  // Invisible room floors: a tap on a room moves the camera into it.
+  roomPick = new THREE.Group();
+  for (const r of ROOMS) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshBasicMaterial({ visible: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(r.x + r.w / 2, 0.03, r.z + r.d / 2); m.userData.room = r;
+    roomPick.add(m);
+  }
+  office.add(roomPick);
+  applyCut();
   applyDaylight();
-
+  if (stage) stage.dataset.rooms = ROOMS.map((r) => r.key).join(",");
   if (sunLight) {
-    sunLight.position.set(W / 2 + 14, 30, D / 2 + 10);
-    sunLight.target.position.set(W / 2, 0, D / 2);
-    const r = Math.max(W, D) * 0.75;
-    Object.assign(sunLight.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 120 });
+    sunLight.position.set(W / 2 + 14, 30, D / 2 + 12);
+    sunLight.target.position.set(W / 2, 0, (D + TD) / 2);
+    const r = Math.max(W, D + TD) * 0.7;
+    Object.assign(sunLight.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 140 });
     sunLight.shadow.camera.updateProjectionMatrix();
   }
   if (stage.clientWidth) frame();
+}
+
+// Outside the house (founder 2026-12-08 and 2026-12-09): a lawn, a wooden terrace along the south side that the living
+// room and the entrance open onto, a pool in front of the living room, loungers, lamps that light up at night, and low
+// poly trees. Plain shapes only (no downloaded models), few draw calls for phones.
+const NIGHT = { lights: [], group: null, bulbs: new THREE.MeshBasicMaterial({ color: 0x9ca3af }), water: null };
+function villaOutside(g) {
+  flat(g, W + 400, D + TD + 400, 0x8fbf6a, W / 2, (D + TD) / 2, -0.34);
+  // Terrace deck (level with the floor) and two steps down to the lawn.
+  const deck = canvasTex(256, 256, (ctx) => {
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = ["#a77b4f", "#9c7148", "#ad8155", "#a17550"][i % 4]; ctx.fillRect(0, i * 32, 256, 32); ctx.fillStyle = "rgba(60,40,20,.35)"; ctx.fillRect(0, i * 32, 256, 2); }
+  });
+  deck.wrapS = deck.wrapT = THREE.RepeatWrapping;
+  box(g, W + 0.6, 0.32, TD, 0x8a6a48, W / 2, -0.17, D + 0.3 + TD / 2, { shadow: false });
+  floorPlane(g, W + 0.6, TD, W / 2, D + 0.3 + TD / 2, new THREE.MeshStandardMaterial({ map: deck, roughness: 0.9 }), 2.2, 0.004);
+  box(g, W + 0.6, 0.16, 0.5, 0x8a6a48, W / 2, -0.25, D + 0.3 + TD + 0.25, { shadow: false });
+  // Pool in front of the living room.
+  const sal = ROOMS.find((r) => r.place === "salon");
+  const px = sal ? sal.x + sal.w / 2 : W / 2, pw = Math.min(11, (sal?.w || 10) + 0.5), pd = 3.4, pz = D + 0.3 + TD / 2 + 0.5;
+  const coping = std(0xf8fafc, { roughness: 0.6 });
+  box(g, pw + 0.6, 0.07, 0.3, 0, px, 0.03, pz - pd / 2 - 0.15, { mat: coping }); box(g, pw + 0.6, 0.07, 0.3, 0, px, 0.03, pz + pd / 2 + 0.15, { mat: coping });
+  box(g, 0.3, 0.07, pd, 0, px - pw / 2 - 0.15, 0.03, pz, { mat: coping }); box(g, 0.3, 0.07, pd, 0, px + pw / 2 + 0.15, 0.03, pz, { mat: coping });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.1, emissive: 0x0e7490, emissiveIntensity: 0.25 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(px, 0.012, pz); water.receiveShadow = true; g.add(water);
+  NIGHT.water = water;
+  solid(px - pw / 2 - 0.3, pz - pd / 2 - 0.3, px + pw / 2 + 0.3, pz + pd / 2 + 0.3);
+  // Loungers and an umbrella west of the pool.
+  for (let i = 0; i < 3; i++) {
+    const lx = px - pw / 2 - 1.6, lz = pz - 1.6 + i * 1.6;
+    if (lx < 0.8) break;
+    box(g, 1.8, 0.28, 0.7, 0, lx, 0.16, lz, { mat: MAT.white });
+    box(g, 0.5, 0.35, 0.7, 0, lx - 0.75, 0.42, lz, { mat: MAT.white });
+    solid(lx - 0.95, lz - 0.4, lx + 0.95, lz + 0.4);
+  }
+  // Lamps on the terrace edge, and a light in the pool (on at night).
+  NIGHT.group = new THREE.Group(); g.add(NIGHT.group);
+  const lampXs = [];
+  for (let x = 1.5; x < W - 1; x += 6.5) lampXs.push(x);
+  for (const lx of lampXs) {
+    const lz = D + 0.3 + TD - 0.35;
+    box(g, 0.08, 2.1, 0.08, 0, lx, 1.05, lz, { mat: MAT.dark });
+    box(g, 0.26, 0.2, 0.26, 0, lx, 2.15, lz, { mat: MAT.dark });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), NIGHT.bulbs); bulb.position.set(lx, 1.98, lz); g.add(bulb);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), MAT.glow); glow.rotation.x = -Math.PI / 2; glow.position.set(lx, 0.02, lz - 0.4); NIGHT.group.add(glow);
+  }
+  if (!SIMPLE) {
+    for (const lx of [lampXs[0], lampXs.at(-1)]) { const l = new THREE.PointLight(0xffc979, 0, 12, 1.6); l.position.set(lx, 2.0, D + TD - 0.4); l.userData.on = 6; g.add(l); NIGHT.lights.push(l); }
+    const pl = new THREE.PointLight(0x38d5f8, 0, 9, 1.4); pl.position.set(px, 0.6, pz); pl.userData.on = 8; g.add(pl); NIGHT.lights.push(pl);
+  }
+  // Entrance: a mat, a canopy (walk view) and the house sign by the door.
+  flat(g, 2.0, 1.0, 0x1e293b, RX + FOYER / 2, D + 0.9, 0.01);
+  const can = box(g, FOYER + 0.8, 0.12, 1.6, 0, RX + FOYER / 2, 2.85, D + 0.6, { mat: ROOF_MAT }); LAYERS.walk?.add(can);
+  const sign = canvasTex(1024, 256, (ctx) => {
+    ctx.fillStyle = "#0b1b3a"; ctx.beginPath(); ctx.roundRect(8, 8, 1008, 240, 40); ctx.fill();
+    ctx.fillStyle = "#ffd60a"; ctx.beginPath(); ctx.arc(130, 128, 46, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 120px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillText("Mevlüt HQ", 210, 134);
+  });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: sign, transparent: true }));
+  board.position.set(W + 1.3, 1.25, D + 1.0); g.add(board);
+  box(g, 0.08, 1.0, 0.08, 0, W + 1.3, 0.3, D + 0.98, { mat: MAT.dark });
+  // Trees around the garden (fewer on a weak device).
+  const trunk = new THREE.CylinderGeometry(0.12, 0.16, 1.2, 6), crown = new THREE.IcosahedronGeometry(0.9, 0);
+  const tm = new THREE.MeshStandardMaterial({ color: 0x7c5a3a, roughness: 1 }), cm = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1, flatShading: true });
+  const step = SIMPLE ? 11 : 5.5, spots = [];
+  for (let x = -5; x <= W + 5; x += step) { spots.push([x, -4.5]); spots.push([x + 2.5, D + TD + 4.5]); }
+  for (let z = 0; z <= D + TD; z += step + 0.5) { spots.push([-4.5, z]); spots.push([W + 4.5, z + 2]); }
+  const tI = new THREE.InstancedMesh(trunk, tm, spots.length), cI = new THREE.InstancedMesh(crown, cm, spots.length), mtx = new THREE.Matrix4();
+  spots.forEach(([x, z], i) => { mtx.makeTranslation(x, 0.3, z); tI.setMatrixAt(i, mtx); mtx.makeTranslation(x, 1.3 + (i % 3) * 0.2, z); cI.setMatrixAt(i, mtx); });
+  tI.castShadow = cI.castShadow = !SIMPLE; g.add(tI, cI);
 }
 
 async function start() {
   stage.classList.add("on");
   stage.prepend(renderer.domElement);
   renderer.domElement.setAttribute("role", "img");
-  renderer.domElement.setAttribute("aria-label", "Ofis: her cam oda bir birim, masadaki karakter bir Claude oturumu. Liste aşağıda.");
+  renderer.domElement.setAttribute("aria-label", "Ofis villası: her oda bir birim, masadaki karakter bir Claude oturumu. Liste aşağıda.");
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  const small = stage.clientWidth < 600;
+  // A phone or a weak device gets the simple look: no shadows, fewer trees, a lower pixel ratio (founder 2026-12-09).
+  const small = SIMPLE;
+  stage.dataset.simple = small ? "1" : "0";
   renderer.shadowMap.enabled = !small;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.background = new THREE.Color(0xe9e4dc);
@@ -1861,6 +2545,7 @@ async function start() {
   scene.add(sun.target);
   sun.castShadow = !small;
   sun.shadow.mapSize.set(2048, 2048);
+  renderer.shadowMap.autoUpdate = true;
   sunLight = sun;
   sun.shadow.bias = -0.0005;
   scene.add(sun);
@@ -1868,6 +2553,7 @@ async function start() {
   const loader = new GLTFLoader();
   await Promise.all(MODEL_FILES.map((n) => loader.loadAsync(`/office/models/${n}.glb`).then((g) => { M[n] = g; }).catch(() => { /* a missing model only drops that item */ })));
   if (!M.table || !PEOPLE.some((p) => M[p])) throw new Error("models");
+  for (const n of PEOPLE) if (M[n]) navyAtlas(M[n]);
   try { const r = await fetch(PERSONA_URL, { cache: "no-store" }); if (r.ok) Object.assign(PERSONAS, (await r.json()).personas || {}); } catch { /* the page makes personas from the role */ }
   DESK_Y = new THREE.Box3().setFromObject(fit(M.table.scene.clone(true), { w: 1.5 })).max.y;
   makeScreens();
@@ -1891,6 +2577,7 @@ async function start() {
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
   controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.zoomToCursor = true;
+  setupWalk();
   new ResizeObserver(resize).observe(stage);
   resize();
   renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
@@ -1984,3 +2671,266 @@ async function refresh() {
 }
 setInterval(refresh, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---------- "Toplantı Odası" (founder 2026-12-08): the sessions and the founder write to each other; live every 10 s ----------
+// Messages come from office_messages (newest first from the API). Text always goes in through textContent (el()).
+let messages = [];
+try { const j = JSON.parse(document.getElementById("of-data").textContent || "{}"); messages = Array.isArray(j.messages) ? j.messages : []; } catch { messages = []; }
+const roomList = document.getElementById("of-room-list");
+const roomMine = document.getElementById("of-room-mine");
+let replyTo = null;
+const KIND_TR = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
+const who = (id) => (id === "owner" ? "Sen" : id === "all" ? "herkes" : (agents.find((a) => a.id === id)?.role || id).split(/[([]/)[0].trim());
+function renderRoom() {
+  if (!roomList) return;
+  const mine = roomMine?.checked;
+  const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
+  if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
+  // Oldest at the top of each thread: a reply sits under the message it answers (only when that message is shown).
+  const byId = new Map(list.map((m) => [m.id, m]));
+  const roots = list.filter((m) => !m.reply_to || !byId.has(m.reply_to));
+  const kids = (id) => list.filter((m) => m.reply_to === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const row = (m, isReply) => {
+    const btn = el("button", { type: "button" }, "Cevapla");
+    btn.addEventListener("click", () => { replyTo = m.id; const t = document.getElementById("of-room-text"); t.placeholder = `${who(m.from_id)} kişisine cevap`; t.focus(); });
+    return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
+      el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
+      el("p", {}, m.text), btn);
+  };
+  const out = [];
+  for (const m of roots) { out.push(row(m, false)); for (const k of kids(m.id)) out.push(row(k, true)); }
+  roomList.replaceChildren(...out);
+}
+roomMine?.addEventListener("change", renderRoom);
+document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg");
+  const text = t.value.trim();
+  if (!text) return;
+  try {
+    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo }) });
+    if (!r.ok) throw new Error(String(r.status));
+    t.value = ""; replyTo = null; t.placeholder = "Herkese yaz (bir mesaja cevap için satırdaki Cevapla)";
+    msg.textContent = "Gönderildi."; pollRoom();
+  } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
+});
+async function pollRoom() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Array.isArray(j.messages)) { messages = j.messages; renderRoom(); mtgTake(); }
+  } catch { /* keep the last list */ }
+}
+renderRoom();
+setInterval(pollRoom, 10000);
+
+// ---------- the meeting room comes alive (founder 2026-12-08: "odaya birisi yazdı mı ... oraya gitsin, sen de git") ----------
+// A new office_messages row: the writer gets up and walks to the meeting table, the reader comes too (to 'ceo' the CEO,
+// to 'all' the CEO and up to two people who are free, to an id that person). They stand face to face, the writer's
+// bubble shows the text (first 120 characters, a tap opens all of it in the side panel), replies (reply_to) follow as
+// the reader's bubbles, and after 20 to 30 s everyone goes back to the desk. One meeting at a time, the rest wait in a
+// queue. On the first open the messages of the last 10 minutes play once per browser; older ones stay in the list.
+// KARAKTER lines are data only and never start a meeting. Text always goes in through textContent (el()), and
+// anything that looks like a link, an email, a key or a long number is hidden in the bubble.
+// Villa 2: the meeting room is its own room with a long table. The writer stands at the west end, the reader at the
+// east end, face to face; more readers take the long sides. Paths come from the walk grid, so everyone uses the doors.
+const MTG_SEATS = [
+  { dx: -1.65, dz: 0, rot: Math.PI / 2 }, // the writer
+  { dx: 1.65, dz: 0, rot: -Math.PI / 2 }, // the reader
+  { dx: 0, dz: -1.05, rot: 0 },
+  { dx: 0, dz: 1.05, rot: Math.PI },
+];
+const MTG_KIND = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
+const MTG_SEEN_KEY = "of-mtg-seen";
+const mtgEl = el("div", { class: "of-mtg" });
+const mtgStrip = el("button", { type: "button", class: "of-mstrip", hidden: "" });
+stage.append(mtgEl, mtgStrip);
+let mtgSeen = new Set();
+try { mtgSeen = new Set(JSON.parse(localStorage.getItem(MTG_SEEN_KEY) || "[]")); } catch { /* private window: play again next time */ }
+const mtgQueue = [];
+let mtgNow = null;
+let mtgFirst = true;
+let mtgWait = 0;
+// KARAKTER lines and the KARAKTER STİL NOTU (Design Studio style note) are data only.
+const isKarakter = (m) => /^\s*KARAKTER(\s*:|\s+ST)/i.test(m.text || "");
+function mtgSave() { try { localStorage.setItem(MTG_SEEN_KEY, JSON.stringify([...mtgSeen].slice(-400))); } catch { /* fine */ } }
+function maskText(t) { return String(t || "").replace(/\S+@\S+|https?:\/\/\S+|\b[A-Za-z0-9_-]{28,}\b|\d{7,}/g, "…"); }
+function shortText(t) { const s = maskText(t).replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 120).trimEnd() + "..." : s; }
+// Put new messages in the queue (oldest first). Called on load and after every poll.
+function mtgTake() {
+  const now = Date.now();
+  const fresh = messages.filter((m) => !mtgSeen.has(m.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || (a.reply_to ? 1 : 0) - (b.reply_to ? 1 : 0));
+  const freshIds = new Set(fresh.filter((m) => !isKarakter(m)).map((m) => m.id));
+  for (const m of fresh) {
+    mtgSeen.add(m.id);
+    if (isKarakter(m)) continue;
+    if (m.reply_to && freshIds.has(m.reply_to)) continue; // its message opens the meeting and plays the replies
+    if (mtgFirst && !(now - Date.parse(m.created_at) < 10 * 60 * 1000)) continue; // older: only in the list
+    // A reply to a message that is still waiting or playing joins that meeting instead of opening its own.
+    const parent = m.reply_to && (mtgQueue.find((q) => q.id === m.reply_to) || (mtgNow?.msg.id === m.reply_to ? mtgNow.msg : null));
+    if (parent) { if (mtgNow?.msg === parent) mtgAddLine(mtgNow, m); continue; } // a waiting parent picks it up when it starts
+    mtgQueue.push(m);
+  }
+  mtgFirst = false;
+  mtgSave();
+  if (stage) stage.dataset.mtgQueue = String(mtgQueue.length);
+}
+const personOf = (id) => people.find((q) => q.agent.id === id);
+const mtgFree = (q) => q && q.actor && !q.walking && !q.meeting && !q.mtg && (!q.life || q.life.state === "desk");
+function mtgReaders(m) {
+  const out = [];
+  const add = (q) => { if (q && !out.includes(q) && q.agent.id !== m.from_id) out.push(q); };
+  if (m.to_id === "all") {
+    add(personOf("ceo"));
+    for (const q of people.filter((x) => x.agent.status === "idle" && mtgFree(x) && x.agent.id !== m.from_id && x.agent.id !== "ceo").sort(() => Math.random() - 0.5).slice(0, 2)) add(q);
+  } else if (m.to_id !== "owner") add(personOf(m.to_id));
+  return out;
+}
+function mtgStart(m) {
+  const writer = personOf(m.from_id);
+  const readers = mtgReaders(m).slice(0, 3);
+  const members = [writer, ...readers];
+  const mt = { msg: m, members: [], lines: [], t: 0, started: false, shown: 0, ids: [m.from_id, m.to_id] };
+  members.forEach((p, i) => {
+    const seat = MTG_SEATS[i];
+    const at = [MEET.x + seat.dx, MEET.z + seat.dz];
+    const rec = { p, id: i === 0 ? m.from_id : p?.agent.id, at, rot: seat.rot };
+    rec.seat = seat;
+    mt.members.push(rec);
+    mtgSend(mt, rec);
+  });
+  mtgAddLine(mt, m);
+  for (const r of messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(0, 3)) { mtgSeen.add(r.id); mtgAddLine(mt, r); }
+  mtgSave();
+  mtgNow = mt;
+  mtgStrip.replaceChildren("Toplantıda: ", el("b", {}, who(m.from_id)), " ile ", el("b", {}, m.to_id === "all" ? "herkes" : who(m.to_id)));
+  mtgStrip.className = "of-mstrip k-" + m.kind;
+  mtgStrip.hidden = false;
+  if (stage) { stage.dataset.mtg = m.id; stage.dataset.mtgWho = mt.members.map((r) => (r.id || "?") + (r.walks ? "*" : "")).join(","); }
+}
+function mtgSend(mt, rec) {
+  const p = rec.p;
+  if (!p || rec.walks || reduce || !mtgFree(p)) return;
+  p.mtg = mt;
+  goTo(p, { x: rec.at[0], z: rec.at[1], rot: rec.seat.rot }, "mtg");
+  react(p);
+  rec.walks = true;
+}
+// One bubble per line: the writer's message first, then each reply from its own writer (or the reader's seat).
+function mtgAddLine(mt, m) {
+  let spot = mt.members.find((r) => r.id === m.from_id);
+  if (!spot) {
+    // A reply from someone who is not at the table yet: they speak from the next free seat.
+    const i = Math.min(mt.members.length, MTG_SEATS.length - 1), seat = MTG_SEATS[i];
+    spot = { p: null, id: m.from_id, at: [MEET.x + seat.dx, MEET.z + seat.dz], rot: seat.rot };
+    mt.members.push(spot);
+  }
+  const b = el("button", { type: "button", class: "of-mb k-" + m.kind, hidden: "" }, el("b", {}, who(m.from_id) + ": "), shortText(m.text));
+  b.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m.reply_to ? messages.find((x) => x.id === m.reply_to) || m : m); });
+  mtgEl.append(b);
+  mt.lines.push({ m, spot, b });
+}
+function openMsgPanel(m) {
+  if (!panel || !m) return;
+  selected = null;
+  const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
+  const replies = messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  pTitle.replaceChildren("Toplantı Odası");
+  pBody.replaceChildren(...row("Kimden", who(m.from_id)), ...row("Kime", m.to_id === "all" ? "herkes" : who(m.to_id)),
+    ...row("Tür", MTG_KIND[m.kind] || m.kind), ...row("Saat", ny(m.created_at)), ...row("Mesaj", el("span", { class: "of-mfull" }, m.text)),
+    ...replies.flatMap((r) => row("Cevap: " + who(r.from_id), el("span", { class: "of-mfull" }, r.text))));
+  panel.classList.add("on");
+  syncBubbles();
+}
+function mtgEnd(mt) {
+  for (const r of mt.members) {
+    const p = r.p;
+    if (!p || p.mtg !== mt) continue;
+    if (p.life?.kind === "mtg" && (p.life.state === "do" || p.life.state === "go")) leave(p);
+    p.mtg = null;
+  }
+  for (const l of mt.lines) l.b.remove();
+  mtgNow = null;
+  mtgStrip.hidden = true;
+  if (stage) { delete stage.dataset.mtg; stage.dataset.mtgDone = String((Number(stage.dataset.mtgDone) || 0) + 1); }
+}
+// Back at the desk after a meeting: the pose of the person's own status (an idle person sits back, as after a break).
+function backFromMtg(p) {
+  const a = p.agent;
+  if (a.status === "idle") { sitAtDesk(p); return; }
+  const s = p.slot;
+  p.walking = false; p.life = null; p.body.rotation.x = 0;
+  p.mx.stopAllAction();
+  if (a.status === "waiting_owner") { p.actor.position.set(s.x + 0.95, 0, s.z + 0.2); p.actor.rotation.y = -0.6; p.play("idle"); }
+  else {
+    p.actor.position.set(s.x, 0.02, s.z + 0.72); p.actor.rotation.y = Math.PI; p.play("sit");
+    if (a.status === "working") p.play("interact-right", 0.65, 1.7);
+    if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
+  }
+  p.mx.update(0.5);
+  p.mixer = a.status === "working" || a.status === "waiting_owner" || a.status === "blocked" ? p.mx : null;
+}
+const LINE_S = 5; // seconds per bubble
+function stepMtg(dt) {
+  if (MEET.x === null) return;
+  // The next meeting waits until everyone from the last one is back at the desk (at most 25 s).
+  const returning = people.some((q) => q.life?.kind === "mtg" && (q.life.state === "back" || q.life.state === "go"));
+  mtgWait = returning ? mtgWait + dt : 0;
+  if (!mtgNow && mtgQueue.length && people.length && (!returning || mtgWait > 25)) mtgStart(mtgQueue.shift());
+  const mt = mtgNow;
+  if (!mt) return;
+  // A rebuild of the people (new data) drops the old actors: end the meeting cleanly.
+  if (mt.members.some((r) => r.p && !people.includes(r.p))) { mtgEnd(mt); return; }
+  mt.t += dt;
+  // Someone who was busy (carrying mail, on a break) at the start joins as soon as they are free.
+  if (!mt.started || mt.t - mt.t0 < 10) for (const r of mt.members) if (r.p && !r.walks && r.seat) mtgSend(mt, r);
+  const walkers = mt.members.filter((r) => r.walks);
+  if (!mt.started && (walkers.every((r) => r.p.life?.state === "do") || mt.t > 30)) { mt.started = true; mt.t0 = mt.t; if (stage) stage.dataset.mtgStarted = mt.msg.id; }
+  if (!mt.started) return;
+  const k = Math.floor((mt.t - mt.t0) / LINE_S);
+  for (let i = 0; i < mt.lines.length; i++) mt.lines[i].b.hidden = i > k;
+  const len = Math.min(30, Math.max(20, mt.lines.length * LINE_S + 6));
+  if (mt.t - mt.t0 > len) mtgEnd(mt);
+}
+const mtgV = new THREE.Vector3();
+window.__placeMeet = () => {
+  const mt = mtgNow;
+  if (!mt) return;
+  const W0 = stage.clientWidth, H0 = stage.clientHeight;
+  const shown = mt.lines.filter((l) => !l.b.hidden);
+  // Only the newest bubble (Design Studio review), so the room stays readable; the side panel has all of it.
+  const keep = shown.slice(-1);
+  const taken = [];
+  for (const l of mt.lines) if (!keep.includes(l)) l.b.style.display = "none";
+  for (const l of [...keep].reverse()) {
+    // The bubble sits over the speaker once they are at the table; before that over their seat.
+    const a = l.spot.p?.mtg === mt && l.spot.p.life?.state === "do" ? l.spot.p.actor : null;
+    // Over the name bubble, so both stay readable.
+    if (a) mtgV.set(a.position.x, a.position.y + 2.15, a.position.z); else mtgV.set(l.spot.at[0], 2.15, l.spot.at[1]);
+    mtgV.project(activeCam);
+    if (mtgV.z > 1) { l.b.style.display = "none"; continue; }
+    l.b.style.display = "";
+    let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
+    // Keep the bubble inside the stage (it is about 240 px wide, 160 on a phone) and above the ones already placed.
+    const bw = W0 < 600 ? 160 : 220, bh = l.b.offsetHeight || 48;
+    x = Math.max(bw / 2 + 6, Math.min(W0 - bw / 2 - 6, x)); y = Math.max(bh + 50, y);
+    for (let n = 0; n < 6; n++) {
+      const hit = taken.find((t) => Math.abs(t.x - x) < bw && y > t.y - t.h - 6 && y - bh < t.y + 6);
+      if (!hit) break;
+      y = hit.y - hit.h - 8;
+    }
+    taken.push({ x, y, h: bh });
+    l.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+  }
+};
+window.__stepMtg = stepMtg;
+// The strip: a tap moves the camera to the meeting room (smoothly, in both views).
+mtgStrip.addEventListener("click", () => {
+  if (MEET.x === null) return;
+  focusRoom = ROOMS.find((r) => r.place === "toplanti") || null;
+  if (walk.on) { const at = standNear(MEET.x, MEET.z, 2.4); if (at) flyWalk(at[0], at[1], MEET.x, MEET.z, -0.2); }
+  else flyHome(MEET.x, MEET.z, stage.clientWidth < 600 ? 2.0 : 2.4);
+});
+mtgTake();

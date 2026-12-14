@@ -9,8 +9,13 @@
   // Language: saved choice, else browser language, else English
   // =====================================================================
   const I18N = window.PV_I18N || { ui: { en: {} }, promos: {}, creators: {} };
-  const LANGS = Object.keys(I18N.ui);
+  // pt, de and fr carry only the home page texts so far ("_partial"): other pages keep en, es and tr.
+  const HOME = !!document.querySelector("[data-home]");
+  const LANGS = Object.keys(I18N.ui).filter((l) => HOME || !I18N.ui[l]._partial);
   const detect = () => {
+    // ?lang=xx (the footer language links) wins and is remembered.
+    const asked = String(new URLSearchParams(location.search).get("lang") || "").slice(0, 2).toLowerCase();
+    if (LANGS.includes(asked)) { store.set("pv_lang", asked); return asked; }
     const saved = store.get("pv_lang");
     if (saved && LANGS.includes(saved)) return saved;
     for (const l of navigator.languages || [navigator.language || "en"]) {
@@ -52,7 +57,9 @@
     if (window.PV_onLang) window.PV_onLang();
     if (soundBtn) renderSound();
   }
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  window.PV_T = T;
+  window.PV_LANG = lang;
   document.querySelectorAll(".lang-select").forEach((s) => {
     s.value = lang;
     s.addEventListener("change", () => setLang(s.value));
@@ -164,7 +171,9 @@
     // opens the same join sheet, and stays away for 3 days once dismissed or after joining.
     const NUDGE_KEY = "pv_nudge_off";
     const nudgeOff = () => store.get("pv_joined") === "1" || Date.now() < Number(store.get(NUDGE_KEY) || 0);
-    if (!nudgeOff()) {
+    // The waitlist is closed since the app is live (2026-12-14): the early access bar no longer shows.
+    const WAITLIST_NUDGE = false;
+    if (WAITLIST_NUDGE && !nudgeOff()) {
       setTimeout(() => {
         if (nudgeOff() || document.querySelector(".sheet:not([hidden])")) return;
         const bar = document.createElement("div");
@@ -211,7 +220,7 @@
           if (nv && nv.preload === "none") nv.preload = "metadata";
           if (i >= list.length - 3) appendRound(); // endless
           const id = current.dataset.id;
-          if (id) history.replaceState(null, "", `/?v=${id}`);
+          if (id) history.replaceState(null, "", `${location.pathname}?v=${id}`); // /izle keeps its own address
         } else if (e.target === current && e.intersectionRatio < 0.6) {
           stop(e.target);
         }
