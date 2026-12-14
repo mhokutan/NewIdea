@@ -8,7 +8,8 @@ import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
@@ -22,7 +23,7 @@ import { useMe } from '@/lib/use-me';
 // Race rules in the app language (the page picks ?lang= first; in app browsers may not send the phone language).
 const RULES_URL = `https://promovote.com/zincir-kurallar?lang=${lang}`;
 import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
-import { theme } from '@/lib/theme';
+import { theme, TYPE } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
 import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Z } from '@/ui/chain/ChainArt';
@@ -286,7 +287,7 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: Z.page },
   fill: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
-  brand: { fontFamily: FONT.d7, fontSize: 26, lineHeight: 32, color: Z.white, flexShrink: 1 },
+  brand: { fontFamily: FONT.d7, ...TYPE.title, color: Z.white, flexShrink: 1 },
   rulesBtn: { marginLeft: 'auto', minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, flexShrink: 0 },
   offline: { fontFamily: FONT.b7, fontSize: 13, color: Z.accent },
   rules: { fontFamily: FONT.b6, fontSize: 14, color: Z.muted },

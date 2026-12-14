@@ -4,7 +4,6 @@
   "version": "1.1.0",
   "dependencies": {
     "@better-auth/expo": "^1.7.7",
-    "@expo-google-fonts/big-shoulders-display": "^0.2.3",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo/ui": "~57.0.22",
     "@react-native-community/datetimepicker": "9.1.0",

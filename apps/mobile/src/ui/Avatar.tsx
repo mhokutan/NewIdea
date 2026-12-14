@@ -1,7 +1,8 @@
 // Logo or profile photo. Falls back to the first letter when there is no photo or it fails to load.
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/ui/Text';
 import { upper } from '@/lib/chain-text';
 import { lang } from '@/lib/i18n';
 import { C, themed } from '@/lib/theme';

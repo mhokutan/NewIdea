@@ -3,7 +3,8 @@
 // and the main button. One request creates the whole profile (POST /v1/onboarding).
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 
 import { api, ApiError } from '@/lib/api';
 import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '@/lib/date-pick';

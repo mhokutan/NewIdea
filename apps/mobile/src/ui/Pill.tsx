@@ -1,5 +1,9 @@
-import { Pressable, Text } from 'react-native';
+import { Dimensions, Pressable } from 'react-native';
 import { C, D, themed } from '@/lib/theme';
+import { Text } from '@/ui/Text';
+
+// Button height from the design (UI 1.2): 50, 46 on a narrow phone (under 360 points wide).
+export const BUTTON_H = Dimensions.get('window').width < 360 ? 46 : 50;
 
 export function Pill({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
   return (
@@ -26,7 +30,7 @@ const styles = themed(() => ({
   on: { backgroundColor: C.text, borderColor: C.text },
   text: { color: C.text2, fontWeight: '600', fontSize: 13 },
   textOn: { color: C.bg },
-  btn: { overflow: 'hidden', minHeight: 44, justifyContent: 'center', backgroundColor: C.text, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 16, alignItems: 'center' },
+  btn: { overflow: 'hidden', minHeight: BUTTON_H, justifyContent: 'center', backgroundColor: C.text, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 16, alignItems: 'center' },
   ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line },
   btnText: { color: C.bg, fontWeight: '700', fontSize: 15 },
 }));

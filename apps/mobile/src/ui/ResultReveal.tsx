@@ -3,7 +3,8 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, Share, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, Share, View } from 'react-native';
+import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type ScoutSummary } from '@/lib/api';

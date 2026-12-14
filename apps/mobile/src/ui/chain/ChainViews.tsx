@@ -1,7 +1,8 @@
 // Chain race screens (direction 1 "Scoreboard"): chain, seats, branch, race, climb, and the state screens.
 // Data from api.myChain / chainTree / chainBoard. Every text is plain React Native Text, never HTML.
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Text } from '@/ui/Text';
 
 import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode } from '@/lib/chain-draw';

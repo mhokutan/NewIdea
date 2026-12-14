@@ -10,7 +10,8 @@ import { Link, router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/Text';
 
 import { openExternal } from '@/lib/links';
 import { api, ApiError, type Call, type Promo } from '@/lib/api';
@@ -22,6 +23,7 @@ import { fillText } from '@/lib/chain-text';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
+import { FONT_600 } from '@/lib/fonts';
 import { D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
@@ -444,7 +446,7 @@ const styles = StyleSheet.create({
   desc: { color: D.text2, fontSize: 13, lineHeight: 20 },
   more: { color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 2, opacity: 0.85 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
-  hashtag: { color: '#fff', fontWeight: '600', fontSize: 13, paddingVertical: 11, paddingRight: 4 },
+  hashtag: { color: '#fff', fontFamily: FONT_600, fontSize: 13, paddingVertical: 11, paddingRight: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   chip: { color: '#fff', fontSize: 12, fontWeight: '600', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' },
   cta: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 12, backgroundColor: '#fff', minHeight: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -1,7 +1,8 @@
 // One error view for a request that failed (no connection, server error, an answer the app cannot read). UI review
 // 1.1.2, PV-16: an error never looks like an empty list. Empty texts ("Nothing matches yet.") show only when the
 // server answered with an empty list. The chain screen uses the same texts in its own look (ui/chain StateView).
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/Text';
 
 import { t } from '@/lib/i18n';
 import { C, D } from '@/lib/theme';

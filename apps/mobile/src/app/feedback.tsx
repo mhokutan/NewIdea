@@ -5,7 +5,8 @@
 // All text from people and from the team is shown as plain Text.
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { diagnostics, failCode, failStatus, feedbackApi } from '@/lib/feedback-api';

@@ -2,7 +2,8 @@
 // iOS cannot present a new modal (sign in, edit profile) while this one is still closing, so navigation
 // after a sheet goes through onDismissed, which fires once the sheet is fully gone.
 import { useEffect, useRef } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';

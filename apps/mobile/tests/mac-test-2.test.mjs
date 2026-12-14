@@ -136,7 +136,8 @@ test("bug 2: font gate waits for load or failure", () => {
 });
 test("bug 2: the root layout loads the chain fonts before the splash hides; chain routes gate on them", () => {
   const l = src("app/_layout.tsx");
-  assert.match(l, /\.\.\.CHAIN_FONTS/);
+  // UI 1.2: one family; the chain screens gate on the same files (CHAIN_FONTS = APP_FONTS).
+  assert.match(l, /useFonts\(\{ \.\.\.APP_FONTS \}\)/);
   assert.match(l, /const ready = fontGate\(fontsLoaded, fontError\)/);
   assert.match(l, /if \(ready\) SplashScreen\.hideAsync\(\)/);
   for (const f of ["app/(tabs)/chain.tsx", "app/z/[code].tsx"]) {

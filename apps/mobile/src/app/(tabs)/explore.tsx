@@ -5,13 +5,14 @@
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type Creator, type Promo } from '@/lib/api';
 import { EXPLORE_CATEGORIES } from '@/lib/categories';
 import { t } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, themed, TYPE } from '@/lib/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
@@ -177,7 +178,7 @@ export default function Explore() {
 const styles = themed(() => ({
   pad: { paddingHorizontal: 16 },
   segment: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  h1: { color: C.text, fontSize: 32, lineHeight: 36, ...F.display, marginBottom: 12 },
+  h1: { color: C.text, ...F.display, ...TYPE.title, marginBottom: 12 },
   segBtn: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 8, paddingVertical: 4 },
   segOn: { backgroundColor: C.text, borderColor: C.text },
   segText: { color: C.text2, fontWeight: '700', fontSize: 13, textAlign: 'center' },

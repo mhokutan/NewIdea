@@ -1,5 +1,6 @@
 // Help and legal block (Apple 1.2 contact info, 5.1.1 privacy policy link). Visible to guests too.
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/Text';
 import { upper } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
 import { openMail } from '@/lib/mail';

@@ -2,7 +2,8 @@
 // arrived and was not opened yet; opening the feedback screen marks it seen.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/ui/Text';
 
 import { feedbackApi } from '@/lib/feedback-api';
 import { fbText, unseenCount } from '@/lib/feedback-text';
