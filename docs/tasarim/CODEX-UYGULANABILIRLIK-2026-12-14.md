@@ -4,7 +4,7 @@
 
 ## Genel uyumsuzluklar (bütün ekranlar)
 * **Logo:** tasarımlar eski logoyu çiziyor (çembersiz sarı çift ok). Canlı marka B: lacivert daire, üstte sarı, altta beyaz ok (8 Aralık sahip kararı). Kodda B kalır.
-* **Yazı tipi:** öneri Instrument Sans; görseller Segoe UI ile çizilmiş. Uygulama bugün sistem yazı tipini kullanıyor, marka belgesinde Geist geçiyor. Yazı tipi değişimi ayrı karar (paket boyutu, 6 dil karakterleri).
+* **Yazı tipi:** öneri Instrument Sans; görseller Segoe UI ile çizilmiş. Uygulama bugün başlık ve düğmelerde Geist (Bold, SemiBold), zincir ekranlarında kendi yazı tiplerini (Big Shoulders Display ve Instrument Sans), gövdede sistem yazı tipini kullanıyor. Yazı tipi değişimi ayrı karar (paket boyutu, 6 dil karakterleri).
 * **Tema:** tasarım hep lacivert. Uygulamada açık ve koyu tema var (`theme.ts`, sistem tercihi); video ekranları zaten hep koyu. Bütün uygulamanın laciverte geçmesi karar listesinde.
 * **Örnek veri:** tasarımdaki tarih, oran, saat ve takım adları örnek. Kodda hepsi API'den; yoksa satır gizlenir.
 
@@ -27,7 +27,7 @@
 3. **Tema:** bütün uygulama lacivert mi olsun? Açık tema ne olacak: (a) kalksın, hep lacivert; (b) kalsın, lacivert yalnız koyu temada; (c) ayarlarda seçenek, varsayılan lacivert. Öneri (b): bugünkü sistem tercihine saygı, koyu tema laciverte çekilir.
 4. **Web ana sayfanın yeniden kurulması:** üreticinin videosu yerine "Sence hangisi patlayacak?" başlığı, bugünün seçkisinden ilk video ve iki seçim. Keşfet, Düello, üretici ve yasal bağlantıları menüde kalır.
 5. **Akışta tam ekran yerine kart video**, üretici adı ve Takip, Kaydet, Paylaş'ın akıştan kalkıp menüye girmesi; Takip, Yeni, Ekip seçimi sekmelerinin kalkması. (Kaydet ve Takip sayıları profilde gösteriliyor; kalkarsa bu sayılar düşer.)
-6. **Yazı tipi:** Instrument Sans'a geçiş.
+6. **Yazı tipi:** bütün uygulamada tek aile (Instrument Sans) mı, yoksa bugünkü Geist başlıklar mı kalsın.
 
 ## Güvenli olarak bağlananlar (dallar)
 * Uygulama: `feat/ui-1.2-codex` (1.1.2 dalının üstünde): akış katmanlarının azaltılması (tam ekran kalır), tahmin sonrası kart, drop sonu kartı görünümü, Keşfet kontrastı.
