@@ -1,10 +1,11 @@
 // Explore in app style (docs/04 section 2.1): search, creator circles, hashtags and a two column masonry grid.
 // Tapping a tile opens it in the feed. Route A (2026-10-29, after the 3.2.2(i) review): creators lead; the charts
-// and the category pills live in a second segment, not at the top.
+// and the category pills live in a second segment, not at the top. UI 1.2 (design PV-18/23): a page title, and the
+// title and creator of each tile on an opaque surface under the image, never on top of the picture.
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type Creator, type Promo } from '@/lib/api';
@@ -15,10 +16,14 @@ import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Pill } from '@/ui/Pill';
-import { Fade } from '@/ui/Fade';
 import { ErrorView } from '@/ui/ErrorView';
 
 const CATS = [{ id: 'all', label: 'all' as const }, ...EXPLORE_CATEGORIES];
+// On web, NativeTabs draws the app menu as a floating bar at the top (same offset as the feed); the search field sat
+// under it before.
+const WEB_MENU = Platform.OS === 'web' ? 64 : 0;
+// Room the text block under each image takes when the columns are balanced (two title lines and the creator line).
+const TEXT_H = 62;
 
 export default function Explore() {
   const params = useLocalSearchParams<{ tag?: string; cat?: string }>();
@@ -59,23 +64,25 @@ export default function Explore() {
     return () => { alive = false; clearTimeout(id); };
   }, [q, cat, tag, attempt]);
 
-  // Two columns, every third tile in a column is tall, so the grid feels like Instagram Explore.
+  // Two columns, every third image in a column is tall, so the grid feels like Instagram Explore. The text sits under
+  // the image, so a column's height is the image plus the text block.
   const colW = (width - 16 * 2 - 8) / 2;
   const columns = useMemo(() => {
     const cols: { p: Promo; h: number }[][] = [[], []];
     const heights = [0, 0];
     (promos || []).forEach((p, i) => {
       const c = heights[0] <= heights[1] ? 0 : 1;
-      const h = (i % 3 === 0 ? 1.78 : 1.25) * colW;
+      const h = (i % 3 === 0 ? 1.5 : 1.05) * colW;
       cols[c].push({ p, h });
-      heights[c] += h + 8;
+      heights[c] += h + TEXT_H + 8;
     });
     return cols;
   }, [promos, colW]);
 
   return (
-    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 40 }}>
+    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12 + WEB_MENU, paddingBottom: 40 }}>
       <View style={styles.pad}>
+        <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t('tab_explore')}</Text>
         <View style={styles.search}>
           <Icon name="search" size={18} color={C.muted} />
           <TextInput value={q} onChangeText={setQ} placeholder={t('search')} placeholderTextColor={C.muted} style={styles.input}
@@ -105,7 +112,7 @@ export default function Explore() {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, { paddingTop: 0 }]}>
         {tags.map((k) => (
-          <Pressable key={k} onPress={() => setTag(tag === k ? '' : k)} style={[styles.tag, tag === k && styles.tagOn]} accessibilityRole="button" accessibilityState={{ selected: tag === k }}>
+          <Pressable key={k} onPress={() => setTag(tag === k ? '' : k)} style={[styles.tag, tag === k && styles.tagOn]} accessibilityRole="button" accessibilityState={{ selected: tag === k }} hitSlop={5}>
             <Text style={[styles.tagText, tag === k && { color: C.bg }]}>#{k}</Text>
           </Pressable>
         ))}
@@ -148,11 +155,15 @@ export default function Explore() {
         ) : columns.map((col, ci) => (
           <View key={ci} style={{ width: colW, gap: 8 }}>
             {col.map(({ p, h }) => (
-              <Pressable key={p.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: p.creator.handle, start: p.slug } })} style={[styles.tile, { height: h }]} accessibilityRole="button" accessibilityLabel={p.title}>
-                {p.video.poster ? <Image source={{ uri: p.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
-                <Fade colors={['rgba(6,6,10,0)', 'rgba(6,6,10,0)', 'rgba(6,6,10,0.92)']} locations={[0, 0.45, 1]} style={styles.tileShade} />
-                <Text style={styles.tileWho} numberOfLines={1}>{p.creator.name}</Text>
-                <Text style={styles.tileTitle} numberOfLines={2}>{p.title}</Text>
+              <Pressable key={p.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: p.creator.handle, start: p.slug } })}
+                style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.creator.name}`}>
+                <View style={[styles.tileImg, { height: h }]}>
+                  {p.video.poster ? <Image source={{ uri: p.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+                </View>
+                <View style={styles.tileText}>
+                  <Text style={styles.tileTitle} numberOfLines={2} maxFontSizeMultiplier={1.5}>{p.title}</Text>
+                  <Text style={styles.tileWho} numberOfLines={1} maxFontSizeMultiplier={1.5}>{p.creator.name}</Text>
+                </View>
               </Pressable>
             ))}
           </View>
@@ -166,7 +177,8 @@ export default function Explore() {
 const styles = themed(() => ({
   pad: { paddingHorizontal: 16 },
   segment: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  segBtn: { flex: 1, minHeight: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 8 },
+  h1: { color: C.text, fontSize: 32, lineHeight: 36, ...F.display, marginBottom: 12 },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 8 },
   segOn: { backgroundColor: C.text, borderColor: C.text },
   segText: { color: C.text2, fontWeight: '700', fontSize: 13 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: C.line },
@@ -174,15 +186,17 @@ const styles = themed(() => ({
   row: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4, gap: 8 },
   story: { width: 76, alignItems: 'center', gap: 6 },
   storyName: { color: C.text2, fontSize: 12, fontWeight: '600' },
-  tag: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  tag: { minHeight: 34, justifyContent: 'center', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   tagOn: { backgroundColor: C.text, borderColor: C.text },
   tagText: { color: C.text2, fontWeight: '600', fontSize: 13 },
   grid: { flexDirection: 'row', gap: 8, marginTop: 14 },
   empty: { color: C.text2, paddingVertical: 28 },
-  tile: { borderRadius: 14, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'flex-end', padding: 10 },
-  tileShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  tileWho: { color: C.text2, fontSize: 12, fontWeight: '600' },
-  tileTitle: { color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 2 },
+  // Opaque surface under the image: the text never sits on the picture, in the light and the dark theme.
+  tile: { borderRadius: 14, overflow: 'hidden', backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  tileImg: { backgroundColor: C.surface2 },
+  tileText: { paddingHorizontal: 10, paddingTop: 8, paddingBottom: 10, gap: 2 },
+  tileTitle: { color: C.text, fontSize: 14, lineHeight: 19, fontWeight: '700' },
+  tileWho: { color: C.text2, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   charts: { padding: 16, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   bar: { height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 10, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3, backgroundColor: C.lime },
