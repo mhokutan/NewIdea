@@ -189,9 +189,10 @@ def topbar(gid, nav_feed=False, links=None):
     <nav class="topnav" aria-label="Main">
       {left}
       {LANG_SELECT}
-      <button type="button" class="btn btn-small" data-sheet="join" data-i18n="nav_join">{t('nav_join')}</button>
+      <a class="btn btn-small" data-store-link href="https://apps.apple.com/app/id6819894584" data-i18n="nav_get_app">{t('nav_get_app')}</a>
     </nav>
-  </header>"""
+  </header>
+  <script src="/store-link.js" defer></script>"""
 
 
 ARROW_UR = '<svg class="hm-ext" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l6-6M4 3h5v5"/></svg>'

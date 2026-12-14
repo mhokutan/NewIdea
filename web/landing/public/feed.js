@@ -171,7 +171,9 @@
     // opens the same join sheet, and stays away for 3 days once dismissed or after joining.
     const NUDGE_KEY = "pv_nudge_off";
     const nudgeOff = () => store.get("pv_joined") === "1" || Date.now() < Number(store.get(NUDGE_KEY) || 0);
-    if (!nudgeOff()) {
+    // The waitlist is closed since the app is live (2026-12-14): the early access bar no longer shows.
+    const WAITLIST_NUDGE = false;
+    if (WAITLIST_NUDGE && !nudgeOff()) {
       setTimeout(() => {
         if (nudgeOff() || document.querySelector(".sheet:not([hidden])")) return;
         const bar = document.createElement("div");

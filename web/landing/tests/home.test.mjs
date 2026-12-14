@@ -112,3 +112,17 @@ test("home has a clear Watch all link to /izle in 6 languages", () => {
   assert.equal(ui.tr.h_all, "Hepsini izle");
   for (const l of LANGS) assert.ok(ui[l].h_all, l);
 });
+
+// 2026-12-14: the waitlist is closed; the header "Join" became "Get the app" (store per device) and the early access bar is off.
+test("header has no waitlist Join on /izle, Explore and Duel; store link per device; nudge off", () => {
+  for (const f of ["izle.html", "explore.html", "duel.html"]) {
+    const h = readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
+    assert.ok(!/<nav[^>]*class="topnav"[\s\S]*?data-sheet="join"[\s\S]*?<\/nav>/.test(h), `${f} still has Join in the header`);
+    assert.match(h, /data-store-link href="https:\/\/apps\.apple\.com\/app\/id6819894584"/);
+    assert.match(h, /<script src="\/store-link\.js" defer><\/script>/);
+  }
+  const js = readFileSync(new URL("../public/store-link.js", import.meta.url), "utf8");
+  assert.match(js, /Android/);
+  assert.match(js, /play\.google\.com\/store\/apps\/details\?id=com\.miapera\.promovote/);
+  assert.match(readFileSync(new URL("../public/feed.js", import.meta.url), "utf8"), /const WAITLIST_NUDGE = false;\n\s*if \(WAITLIST_NUDGE && !nudgeOff\(\)\)/);
+});
