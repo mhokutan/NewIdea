@@ -1456,9 +1456,10 @@ async function livePromo(db, id) {
 // Votes ("calls"): scouts only, one per promo, skip is free and not stored. A call resolves 7 days after it
 // is made (per call, so late joiners can still be right). The crowd split is returned only after voting.
 const CALL_DAYS = 7;
+const SPLIT_MIN = 5; // the crowd split is shown only from 5 valid calls (privacy, PV-3 2026-12-15)
 async function callInfo(db, promoId, profileId) {
   const [mine, split] = await db.batch([
-    db.prepare("select choice, voter_ordinal, created_at, outcome from calls where promo_id = ? and scout_profile_id = ?").bind(promoId, profileId),
+    db.prepare("select choice, voter_ordinal, created_at, outcome, (select count(*) from calls c2 where c2.promo_id = calls.promo_id and c2.is_valid = 1 and c2.voter_ordinal > calls.voter_ordinal) as after from calls where promo_id = ? and scout_profile_id = ?").bind(promoId, profileId),
     db.prepare("select sum(choice = 'will_blow_up') as up, count(*) as n from calls where promo_id = ? and is_valid = 1").bind(promoId),
   ]);
   const m = mine.results[0];
@@ -1470,6 +1471,8 @@ async function callInfo(db, promoId, profileId) {
     resolvesAt: new Date(new Date(m.created_at).getTime() + CALL_DAYS * 864e5).toISOString(),
     outcome: m.outcome,
     split: { total: s.n || 0, blowUpPct: s.n ? Math.round((100 * (s.up || 0)) / s.n) : 0 },
+    // PV-3 (2026-12-15): how many valid calls came after mine; a count only, never their direction.
+    after: m.after || 0,
   };
 }
 
@@ -1498,7 +1501,13 @@ app.get("/v1/me/state", async (c) => {
   if (!v?.profile) return c.json({ calls: {}, saves: [], following: [], blocked: [] });
   const db = c.env.DB;
   const [calls, saves, follows, blocks] = await db.batch([
-    db.prepare("select promo_id, choice, voter_ordinal, created_at, outcome, score_delta from calls where scout_profile_id = ? order by created_at desc limit 500").bind(v.profile.id),
+    // PV-3 (2026-12-15): per call, the valid calls that came after it (count only) and the crowd split once 5 or more
+    // valid calls exist (shown after voting only, as on POST /v1/calls; below 5 one person's call could be read).
+    db.prepare(`select c.promo_id, c.choice, c.voter_ordinal, c.created_at, c.outcome, c.score_delta,
+      (select count(*) from calls c2 where c2.promo_id = c.promo_id and c2.is_valid = 1 and c2.voter_ordinal > c.voter_ordinal) as after,
+      (select count(*) from calls c3 where c3.promo_id = c.promo_id and c3.is_valid = 1) as n,
+      (select count(*) from calls c4 where c4.promo_id = c.promo_id and c4.is_valid = 1 and c4.choice = 'will_blow_up') as up
+      from calls c where c.scout_profile_id = ? order by c.created_at desc limit 500`).bind(v.profile.id),
     db.prepare("select promo_id from saves where scout_profile_id = ? order by created_at desc limit 500").bind(v.profile.id),
     db.prepare("select p.handle from follows f join profiles p on p.id = f.creator_profile_id where f.follower_profile_id = ? limit 500").bind(v.profile.id),
     db.prepare("select p.handle from blocks b join profiles p on p.id = b.blocked_profile_id where b.blocker_profile_id = ? limit 500").bind(v.profile.id),
@@ -1509,6 +1518,8 @@ app.get("/v1/me/state", async (c) => {
       choice: r.choice, rank: r.voter_ordinal, outcome: r.outcome, points: r.score_delta || 0,
       resolvesAt: new Date(new Date(r.created_at).getTime() + CALL_DAYS * 864e5).toISOString(),
       finalBy: new Date(new Date(r.created_at).getTime() + RESOLVE_MAX_DAYS * 864e5).toISOString(),
+      after: r.after || 0,
+      ...(r.n >= SPLIT_MIN ? { split: { total: r.n, blowUpPct: Math.round((100 * (r.up || 0)) / r.n) } } : {}),
     }])),
     saves: saves.results.map((r) => r.promo_id),
     following: follows.results.map((r) => r.handle),
