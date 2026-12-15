@@ -150,6 +150,8 @@ export function call(v: unknown): Call | null {
     outcome: oneOfN(o.outcome, ['pending', 'correct', 'incorrect', 'void'] as const) ?? undefined,
     split: isObj(o.split) ? { total: num(o.split.total), blowUpPct: num(o.split.blowUpPct) } : undefined,
     points: numU(o.points), finalBy: strU(o.finalBy),
+    // PV-3: valid calls on the same promo made after this one. Older API answers have none: unknown, nothing shown.
+    after: typeof o.after === 'number' && Number.isInteger(o.after) && o.after >= 0 ? o.after : undefined,
   });
 }
 

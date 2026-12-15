@@ -31,3 +31,26 @@ export function barMode(p: { hasCall: boolean; saving: boolean; failed: boolean;
   if (!p.hasCall) return 'choose';
   return p.justCalled && !p.resolved ? 'card' : 'ticket';
 }
+
+/** PV-3 (owner decision 2026-12-14, threshold 5 stays): the call time is resolvesAt minus 7 days (server CALL_DAYS),
+ * and "N scouts called after you" waits until 24 hours after it. */
+export const CALL_DAYS_MS = 7 * 864e5;
+export const AFTER_WAIT_MS = 864e5;
+
+type TicketCall = SplitCall & { rank: number | null; resolvesAt: string; outcome?: string; after?: number };
+
+/**
+ * The honest extra lines of the ticket while the result is open: the viewer's scout number on this promo (the main
+ * line), and from the next day, only while the split is still hidden (under 5 calls), how many scouts called after
+ * them. Never a direction, never a share below 5. Unknown values give null (no line).
+ */
+export function ticketLines(call: TicketCall | null | undefined, nowMs: number): { scout: number | null; after: number | null } {
+  if (!call) return { scout: null, after: null };
+  const scout = typeof call.rank === 'number' && Number.isInteger(call.rank) && call.rank > 0 ? call.rank : null;
+  const open = !call.outcome || call.outcome === 'pending';
+  const madeAt = Date.parse(call.resolvesAt) - CALL_DAYS_MS;
+  const splitShown = sameCallPct(call) !== null;
+  const after = open && !splitShown && typeof call.after === 'number' && Number.isInteger(call.after) && call.after > 0
+    && Number.isFinite(madeAt) && nowMs >= madeAt + AFTER_WAIT_MS ? call.after : null;
+  return { scout: open ? scout : null, after };
+}

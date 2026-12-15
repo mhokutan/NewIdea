@@ -19,10 +19,10 @@ import { call as readCall } from '@/lib/api-parse';
 import { askToKeepCalls, asMember, asScout, isGuestNow } from '@/lib/gate';
 import { markKeepPending } from '@/lib/chain-intro';
 import { addGuestCall, guestCallCount, GUEST_FREE_CALLS } from '@/lib/guest-calls';
-import { barMode, sameCallPct } from '@/lib/call-card';
+import { barMode, sameCallPct, ticketLines } from '@/lib/call-card';
 import { fillText } from '@/lib/chain-text';
 import { compact } from '@/lib/format';
-import { lang, outcomeText, t } from '@/lib/i18n';
+import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
 import { D, F } from '@/lib/theme';
@@ -200,7 +200,13 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
   const late = call ? outcomeText(call.outcome, call.points, call.resolvesAt, call.finalBy) : null;
   const sub = !call ? '' : late
     ? late
-    : `${t('result_on')} ${shortDate(call.resolvesAt)}${call.rank ? `  ·  ${t('scout_n')}${call.rank}` : ''}${call.split && call.split.total >= 5 ? `  ·  ${call.split.blowUpPct}% ${t('say_blow_up')}` : ''}`;
+    : `${t('result_on')} ${shortDate(call.resolvesAt)}${call.split && call.split.total >= 5 ? `  ·  ${call.split.blowUpPct}% ${t('say_blow_up')}` : ''}`;
+  // PV-3: "You are scout #N on this promo" as the main line, and from the next day, while the split is hidden, "N
+  // scouts called after you" (lib/call-card ticketLines, tested). Read at render: the day changes, the call stays.
+  const [now] = useState(() => Date.now());
+  const extra = ticketLines(call, now);
+  const scoutLine = extra.scout !== null ? fillText(t('call_scout_n'), { n: extra.scout }, lang) : '';
+  const afterLine = extra.after !== null ? fillText(tn('call_after', extra.after), { n: extra.after }, lang) : '';
   const mode = barMode({ hasCall: !!call, saving: !!saving, failed: !!failed, justCalled: !!just, resolved: done || !!late });
   const same = just === 'saved' ? sameCallPct(call) : null;
   // Short screens (iPhone SE): a tighter card, and the description waits until the card folds, so the creator block
@@ -342,12 +348,13 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
       <View style={[styles.callBar, { bottom }]} onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))}>
         {mode === 'card' && call ? (
           <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.card, short && styles.cardShort]} accessibilityLiveRegion="polite">
-            <View accessible accessibilityLabel={`${t(just === 'kept' ? 'call_kept_t' : 'call_saved_t')}. ${cardLine}${same !== null ? ` ${t('call_same')}: ${pctText(same)}` : ''}`}>
+            <View accessible accessibilityLabel={`${t(just === 'kept' ? 'call_kept_t' : 'call_saved_t')}. ${cardLine}${just === 'saved' && scoutLine ? ` ${scoutLine}` : ''}${same !== null ? ` ${t('call_same')}: ${pctText(same)}` : ''}`}>
               <View style={styles.cardHead}>
                 <Icon name="done" size={18} color={D.lime} />
                 <Text maxFontSizeMultiplier={1.35} style={styles.cardTitle}>{t(just === 'kept' ? 'call_kept_t' : 'call_saved_t')}</Text>
               </View>
               <Text maxFontSizeMultiplier={1.35} style={styles.cardSub}>{cardLine}</Text>
+              {just === 'saved' && scoutLine ? <Text maxFontSizeMultiplier={1.35} style={styles.cardScout}>{scoutLine}</Text> : null}
               {/* The crowd split only from 5 calls; below that the whole line is left out, never an empty bar. */}
               {same !== null ? (
                 <View style={[styles.split, short && styles.splitShort]}>
@@ -367,13 +374,15 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
             ) : null}
           </Animated.View>
         ) : mode === 'ticket' && call ? (
-          <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.ticket, done && call.outcome === 'correct' && styles.ticketWin]} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${sub}`}>
+          <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.ticket, done && call.outcome === 'correct' && styles.ticketWin]} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${sub}${scoutLine ? `. ${scoutLine}` : ''}${afterLine ? ` ${afterLine}` : ''}`}>
             <View style={[styles.ticketIcon, call.choice === 'will_blow_up' ? styles.ticketUp : styles.ticketDown]}>
               <Icon name={call.choice === 'will_blow_up' ? 'chevrons' : 'down'} size={18} color={call.choice === 'will_blow_up' ? D.ink : '#fff'} />
             </View>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={1.35} style={styles.ticketTitle} numberOfLines={1}>{t('called')}: {t(call.choice)}</Text>
               <Text maxFontSizeMultiplier={1.35} style={[styles.ticketSub, done && call.outcome === 'correct' && { color: D.lime, fontWeight: '700' }]} numberOfLines={1}>{sub}</Text>
+              {scoutLine ? <Text maxFontSizeMultiplier={1.35} style={styles.ticketScout} numberOfLines={2}>{scoutLine}</Text> : null}
+              {afterLine ? <Text maxFontSizeMultiplier={1.35} style={styles.ticketSub} numberOfLines={2}>{afterLine}</Text> : null}
             </View>
           </Animated.View>
         ) : mode === 'failed' && failed ? (
@@ -472,6 +481,8 @@ const styles = StyleSheet.create({
   ticketDown: { backgroundColor: 'rgba(255,255,255,0.15)' },
   ticketTitle: { color: '#fff', ...F.display, fontSize: 13 },
   ticketSub: { color: '#c7c7cc', fontSize: 12, marginTop: 1 },
+  ticketScout: { color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 2 },
+  cardScout: { color: '#fff', fontSize: 14, lineHeight: 19, fontWeight: '700', marginTop: 4 },
   dimmed: { opacity: 0.45 },
   card: { flex: 1, borderRadius: 18, backgroundColor: 'rgba(11,27,58,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', padding: 14, gap: 12 },
   cardShort: { padding: 12, gap: 8 },

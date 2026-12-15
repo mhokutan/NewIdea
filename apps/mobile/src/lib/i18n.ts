@@ -121,6 +121,8 @@ const en = {
   tab_chain: "Chain",
   // UI 1.2 chain segments (owner 2026-12-14)
   z_seg_mine: "My chain", z_seg_invites: "Invites", z_seg_race: "Race", z_season_goal: "Season goal", z_badge_left: "{n} more live links to the next badge.", z_badge_left_one: "{n} more live link to the next badge.", z_race_scale: "Bars follow the leader's live links.", z_race_empty: "No chain is in the race yet. Start one and be the first.",
+  // PV-3 ticket lines (owner decision 2026-12-14)
+  call_scout_n: "You are scout #{n} on this promo.", call_after: "{n} scouts called after you.", call_after_one: "{n} scout called after you.",
 };
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
@@ -241,6 +243,8 @@ const es: Partial<Record<Key, string>> = {
   tab_chain: "Cadena",
   // UI 1.2 chain segments (owner 2026-12-14)
   z_seg_mine: "Mi cadena", z_seg_invites: "Invitaciones", z_seg_race: "Carrera", z_season_goal: "Meta de la temporada", z_badge_left: "Faltan {n} eslabones activos para la próxima insignia.", z_badge_left_one: "Falta {n} eslabón activo para la próxima insignia.", z_race_scale: "Las barras siguen los eslabones activos del líder.", z_race_empty: "Todavía no hay cadenas en la carrera. Empieza una y sé la primera.",
+  // PV-3 ticket lines (owner decision 2026-12-14)
+  call_scout_n: "Eres el explorador n.º {n} en esta promo.", call_after: "{n} exploradores predijeron después de ti.", call_after_one: "{n} explorador predijo después de ti.",
 };
 const tr: Partial<Record<Key, string>> = {
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
@@ -360,6 +364,8 @@ const tr: Partial<Record<Key, string>> = {
   tab_chain: "Zincir",
   // UI 1.2 chain segments (owner 2026-12-14)
   z_seg_mine: "Zincirim", z_seg_invites: "Davetler", z_seg_race: "Yarış", z_season_goal: "Sezon hedefi", z_badge_left: "Bir sonraki rozet için {n} canlı halka kaldı.", z_race_scale: "Çubuklar liderin canlı halka sayısına göre.", z_race_empty: "Yarışta henüz zincir yok. Bir zincir başlat, ilk sen ol.",
+  // PV-3 ticket lines (owner decision 2026-12-14)
+  call_scout_n: "Bu tanıtımda {n}. kaşifsin.", call_after: "Senden sonra {n} kaşif tahmin yaptı.",
 };
 
 // Brazilian Portuguese (2026-11-17, translated from en with the es choices for game terms).
@@ -530,6 +536,8 @@ const pt: Partial<Record<Key, string>> = {
   tab_chain: "Corrente",
   // UI 1.2 chain segments (owner 2026-12-14)
   z_seg_mine: "Minha corrente", z_seg_invites: "Convites", z_seg_race: "Corrida", z_season_goal: "Meta da temporada", z_badge_left: "Faltam {n} elos ativos para o próximo selo.", z_badge_left_one: "Falta {n} elo ativo para o próximo selo.", z_race_scale: "As barras seguem os elos ativos do líder.", z_race_empty: "Ainda não há correntes na corrida. Comece uma e seja a primeira.",
+  // PV-3 ticket lines (owner decision 2026-12-14)
+  call_scout_n: "Você é o scout nº {n} nesta promo.", call_after: "{n} scouts deram palpite depois de você.", call_after_one: "{n} scout deu palpite depois de você.",
 };
 
 // German (2026-11-17, translated from en with the es choices for game terms).
@@ -706,6 +714,8 @@ const de: Partial<Record<Key, string>> = {
   tab_chain: "Kette",
   // UI 1.2 chain segments (owner 2026-12-14)
   z_seg_mine: "Meine Kette", z_seg_invites: "Einladungen", z_seg_race: "Rennen", z_season_goal: "Saisonziel", z_badge_left: "Noch {n} aktive Glieder bis zum nächsten Abzeichen.", z_badge_left_one: "Noch {n} aktives Glied bis zum nächsten Abzeichen.", z_race_scale: "Die Balken richten sich nach den aktiven Gliedern der Spitze.", z_race_empty: "Noch keine Kette im Rennen. Starte eine und sei die erste.",
+  // PV-3 ticket lines (owner decision 2026-12-14)
+  call_scout_n: "Du bist Scout Nr. {n} bei dieser Promo.", call_after: "{n} Scouts haben nach dir getippt.", call_after_one: "{n} Scout hat nach dir getippt.",
 };
 
 // French (2026-11-17, translated from en with the es choices for game terms).
@@ -887,6 +897,8 @@ const fr: Partial<Record<Key, string>> = {
   tab_chain: "Chaîne",
   // UI 1.2 chain segments (owner 2026-12-14)
   z_seg_mine: "Ma chaîne", z_seg_invites: "Invitations", z_seg_race: "Course", z_season_goal: "Objectif de la saison", z_badge_left: "Encore {n} maillons actifs avant le prochain badge.", z_badge_left_one: "Encore {n} maillon actif avant le prochain badge.", z_race_scale: "Les barres suivent les maillons actifs du leader.", z_race_empty: "Aucune chaîne dans la course pour le moment. Lance la tienne et sois la première.",
+  // PV-3 ticket lines (owner decision 2026-12-14)
+  call_scout_n: "Tu es le scout n° {n} sur cette promo.", call_after: "{n} scouts ont fait une prédiction après toi.", call_after_one: "{n} scout a fait une prédiction après toi.",
 };
 
 const DICTS = { en, es, tr, pt, de, fr } as const;

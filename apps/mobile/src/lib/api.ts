@@ -39,6 +39,8 @@ export type Call = {
   choice: 'will_blow_up' | 'not_for_me'; rank: number | null; resolvesAt: string;
   outcome?: 'pending' | 'correct' | 'incorrect' | 'void'; split?: { total: number; blowUpPct: number };
   points?: number; finalBy?: string;
+  /** PV-3: valid calls on this promo made after mine (missing on older API answers: unknown). */
+  after?: number;
 };
 export type ViewerState = { calls: Record<string, Call>; saves: string[]; following: string[]; blocked: string[] };
 
