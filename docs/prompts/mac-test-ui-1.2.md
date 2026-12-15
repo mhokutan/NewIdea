@@ -1,8 +1,8 @@
 **YALNIZ MAC MINI. Windows'ta emülatör ya da simülatör ASLA başlatma. Windows masaüstü oturumu Mac mini'ye SSH ile bağlanır. Bağlanamazsan DUR ve rapora yaz.** (Kurucu kuralı, kalıcı.)
 
-# Masaüstü kutusu: PromoVote 1.2 (Codex yeniden tasarımı) Mac mini testi
+# Masaüstü kutusu: PromoVote 1.2.0 (1.1.2 düzeltmeleri + Codex yeniden tasarımı) Mac mini testi
 
-Hazırlandı 2026-12-14. **Önce 1.1.2 turu** (`docs/prompts/mac-test-ui-1.1.2.md`) geçmeli; bu kutu ondan sonra.
+Hazırlandı 2026-12-14. 1.1.2 turu 2026-12-15'te geçti ama 1.1.2 ayrı gönderilmedi; onun satırları aşağıda 1b bölümünde, 1.2.0 ile tekrar denenir.
 Sadece sahip ya da CEO iletince başla. Sadece yerel: mağaza yok, dağıtım yok, canlı veritabanı yok, commit mesajında `[build ...]` ya da `[play ...]` yok, raporda anahtar, kod ya da e-posta yok. **Sahip kendi telefonunda test YAPMAZ.**
 Süre: yaklaşık 2,5 saat deneme (derleme hariç). **Kural: bir satır bile GEÇMEDİ ise 1.2 build'i alınmaz.**
 
@@ -25,6 +25,21 @@ Süre: yaklaşık 2,5 saat deneme (derleme hariç). **Kural: bir satır bile GE�
 | Y3 | Tanıtım videosu + poster, yerel yöneticiyle onay | Video oynar, poster ilk kare (gri değil), ikinci hesaptan görünür |
 | Y4 | API kapalıyken fotoğraf | 25 sn içinde ekranın üstünde anlaşılır hata, simge durur; API açılınca tekrar dene geçer |
 | Y5 | `grep upload_rejected ~/mactest/u12-api.log` | Satır yok |
+
+## 1b. 1.1.2 turundan devralınanlar (1.1.2 ayrı gönderilmedi, sahip 2026-12-15; satırlar 1.2'de tekrar)
+Kaynak: `docs/review/2026-12-mac-test-ui-1.1.2/REPORT.md` (1.1.2 turu iki platformda geçti). 1.2 bu kodun üstünde, yeni gezinme ve zincir ekranıyla tekrar denenir.
+| Adım | Ne | Beklenen |
+|---|---|---|
+| E1 | Temiz kurulum, misafir, aç | Yarış penceresi ilk açılışta yok |
+| E2 | Misafir 3 tahmin | Önce yalnız "See your results" (Keep your calls); "Not now" sonrası en az 20 sn, akış oynarken yarış penceresi; iki pencere üst üste yok |
+| E3 | Temiz kurulum, 1 tahmin, 30 dk sonra aç | Pencere 2. oturumda |
+| E4 | Davet bağlantısı | Pencere ve koltuk hemen; misafir "Take the seat" girişe gider |
+| E5 | Zinciri OLAN hesap, temiz kurulum, 3 tahmin | Pencere hiç çıkmaz |
+| E6 | Yarış penceresi açıkken `promovote://chain` | Pencere kapanır, Zincir sekmesi görünür |
+| E7 | Misafir Zincir sekmesi | Çizim + cümle + giriş düğmesi ortada, düğme alt güvenli alanın üstünde; "Sign in" ortak giriş penceresini açar |
+| E8 | Drop sonu 6 dil (pt, de, fr dahil) | Tek nokta, doğru tarih ve yerel saat; pt'de sıfır "0 elos ativos" |
+| E9 | Apple ve Google giriş iptali | Sade çeviri metni |
+| E10 | `https://promovote.com/zincir` (Android app link) | Zincir sekmesi açılır |
 
 ## 2. Gezinme ve derin bağlantılar
 | Adım | Ne | Beklenen |
