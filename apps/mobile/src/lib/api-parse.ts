@@ -137,7 +137,7 @@ export function parseMe(b: unknown): Me {
   const a = isObj(o.account) ? { type: oneOf(o.account.type, ['scout', 'creator'] as const, 'scout'), language: str(o.account.language, 'en') } : null;
   const p = isObj(o.profile) && typeof o.profile.handle === 'string' && o.profile.handle
     ? clean({ handle: o.profile.handle, name: str(o.profile.name, o.profile.handle), type: oneOf(o.profile.type, ['scout', 'creator'] as const, 'scout'),
-      status: str(o.profile.status, 'active'), interests: Array.isArray(o.profile.interests) ? strs(o.profile.interests) : undefined })
+      status: str(o.profile.status, 'active'), interests: Array.isArray(o.profile.interests) ? strs(o.profile.interests) : undefined, avatar: strN(o.profile.avatar) })
     : null;
   return { user: { id, email: str(u.email), name: strN(u.name) }, account: a, profile: p, needsOnboarding: bool(o.needsOnboarding) };
 }

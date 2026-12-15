@@ -63,6 +63,8 @@ export default function EditProfile() {
       const out = await manipulateAsync(r.assets[0].uri, [{ resize: size }], { compress: 0.82, format: SaveFormat.JPEG });
       const up = await api.uploadMedia(kind, out.uri);
       if (kind === 'avatar') setAvatar(up.url); else setBanner(up.url);
+      // The new photo is stored at once; refresh the account so the Profile tab shows it even without Save.
+      refreshMe().catch(() => {});
     } catch (e) {
       setPhotoErr(t(uploadErrorKey(e, 'photo')));
     } finally { setBusy(''); }

@@ -280,7 +280,8 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const tileW = (width - 32 - 16) / 3;
   return (
     <View style={{ gap: 16 }}>
-      <Header name={p.name} handle={p.handle} avatar={null} sub={t('scout')} onSettings={onSettings} />
+      {/* Mac test 1.2.0, Y1: the scout's own photo (from /v1/me) was never passed, so the tab kept the letter. */}
+      <Header name={p.name} handle={p.handle} avatar={p.avatar ?? null} sub={t('scout')} onSettings={onSettings} />
       <View style={styles.scoreCard}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View>

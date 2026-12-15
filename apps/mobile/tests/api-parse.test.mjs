@@ -169,3 +169,14 @@ test("PV-16: a broken list answer is an error, a real empty list is empty", () =
   assert.equal(P.parseMyChain({ chain: null, seats: { total: 5 } }).chain, null);
   assert.equal(P.parseMyChain({ chain: { id: "c1", name: "Fox" } }).chain.id, "c1");
 });
+
+// Mac test 1.2.0, Y1: the scout's own avatar comes from /v1/me and must reach the Profile tab.
+test("parseMe keeps the profile avatar (null when missing)", async () => {
+  const { parseMe } = await import("../src/lib/api-parse.ts");
+  const base = { user: { id: "u1", email: "a@b.test" }, profile: { handle: "scouty", name: "Scouty", type: "scout", status: "active" } };
+  assert.equal(parseMe({ ...base, profile: { ...base.profile, avatar: "https://api.promovote.com/media/profiles/p/avatar-x.jpg" } }).profile.avatar, "https://api.promovote.com/media/profiles/p/avatar-x.jpg");
+  assert.ok(!parseMe(base).profile.avatar);
+  const src = (await import("node:fs")).readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
+  assert.match(src, /<Header name=\{p\.name\} handle=\{p\.handle\} avatar=\{p\.avatar \?\? null\} sub=\{t\('scout'\)\}/);
+  assert.match((await import("node:fs")).readFileSync(new URL("../src/app/edit-profile.tsx", import.meta.url), "utf8"), /setBanner\(up\.url\);\n\s*\/\/[^\n]*\n\s*refreshMe\(\)\.catch/);
+});
