@@ -341,9 +341,15 @@ function EndCard({ height, day, guest, drop, top, bottom, onMore, onExplore }: {
   const label = `${date(now)} / ${t('home_drop')}`.toLocaleUpperCase(lang);
   // Large text: the card scrolls instead of cutting text (only then, so the feed swipe stays as it is).
   const [overflow, setOverflow] = useState(false);
+  // Mac test 1.2.0 (iPhone SE): when the card is taller than the screen, iOS started the inner scroll lower (the outer
+  // feed swipe carried into it), so the date line slid under the tabs. The card always starts at its top, and iOS adds
+  // no automatic insets of its own (top and bottom are set here).
+  const scroller = useRef<ScrollView>(null);
+  useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [overflow, height]);
   return (
     <View style={{ height, backgroundColor: D.bg }}>
-      <ScrollView scrollEnabled={overflow} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
+      <ScrollView ref={scroller} scrollEnabled={overflow} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
+        contentOffset={{ x: 0, y: 0 }} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" bounces={false}
         onContentSizeChange={(_, h) => setOverflow(h > height + 1)}
         contentContainerStyle={[styles.end, { minHeight: height, paddingTop: top, paddingBottom: bottom }]}>
         <View accessible accessibilityLabel={`${t('home_drop')}: ${card.done} / ${card.size}`}>
