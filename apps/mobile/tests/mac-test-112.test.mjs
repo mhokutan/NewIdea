@@ -61,3 +61,10 @@ test("U7: no double dot after a short month in pt, de, fr", () => {
   }
   assert.match(src("app/(tabs)/index.tsx"), /return oneDot\(fillText\(/);
 });
+
+test("Android note 2: a member of a chain never gets the start your chain popup", () => {
+  const c = src("ui/chain/ChainIntro.tsx");
+  assert.match(c, /let member: boolean \| undefined = who && !pendingInvite\.code \? undefined : false;/);
+  assert.match(c, /member = !!r\.chain; if \(member\) \{ decided\.current = true; setLocal\(INTRO_KEY/);
+  assert.match(c, /seen === undefined \|\| member === undefined\) return;/);
+});
