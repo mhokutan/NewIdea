@@ -243,3 +243,12 @@ test("largest text: chain header and guest profile title capped", () => {
   const e = readFileSync(new URL("../src/app/(tabs)/explore.tsx", import.meta.url), "utf8");
   assert.match(e, /styles\.storyName\} numberOfLines=\{1\} maxFontSizeMultiplier=\{1\.4\}/);
 });
+
+// Mac test 1.2.0 T3 (iPhone SE, accessibility XXXL): chain display titles and numbers are capped.
+test("largest text: chain display titles capped", () => {
+  const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(v, /<Text style=\{st\.h1\}>/);
+  assert.match(v, /<Animated\.Text allowFontScaling=\{false\} style=\{\[st\.big,/);
+  const i = readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8");
+  assert.match(i, /<Text style=\{s\.title\} maxFontSizeMultiplier=\{1\.3\}>/);
+});

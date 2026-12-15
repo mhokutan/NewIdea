@@ -64,7 +64,7 @@ export function ChainIntroCard({ onGo, onLater, invite, guest = false, shown = t
       </View>
       {/* Title and sentence are one screen reader element, the title read first (lib/chain-intro introA11y, Mac mini test 3). */}
       <View ref={title} style={s.top} accessible accessibilityRole={a11y.role} accessibilityLabel={a11y.label} onLayout={() => setLaid(true)}>
-        <Text style={s.title}>{heading}</Text>
+        <Text style={s.title} maxFontSizeMultiplier={1.3}>{heading}</Text>
         <Text style={s.p}>{sentence}</Text>
       </View>
       <ArrowButton label={t(action.label)} onPress={onGo} />

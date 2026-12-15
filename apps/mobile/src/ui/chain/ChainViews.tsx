@@ -116,14 +116,14 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
           </Animated.View>
         ) : null}
         <View style={st.score} pointerEvents="none" onLayout={onText}>
-          <Text style={st.name} numberOfLines={2}>{up(c.name)}</Text>
-          <Animated.Text style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
+          <Text style={st.name} numberOfLines={2} maxFontSizeMultiplier={1.3}>{up(c.name)}</Text>
+          <Animated.Text allowFontScaling={false} style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
           <Text style={[st.sub, st.plate, { color: Z.white, fontFamily: FONT.b7 }]}>{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
           {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
       <View style={st.foot} onLayout={onFoot}>
-        <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
+        <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum} maxFontSizeMultiplier={1.2}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
         <View style={st.legend}>
           <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
         </View>
@@ -188,7 +188,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
   let no = 0;
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1 }} refreshControl={pull(refresh)}>
-      <View style={st.h}><Text style={st.h1}>{up(t('z_seats_t'))}</Text><Text style={st.sub}>{fill(t('z_seats_p'), { n: used })}</Text></View>
+      <View style={st.h}><Text style={st.h1} maxFontSizeMultiplier={1.3}>{up(t('z_seats_t'))}</Text><Text style={st.sub}>{fill(t('z_seats_p'), { n: used })}</Text></View>
       <View style={[st.sheet, { backgroundColor: K.bg }]}>
         {S.people.map((p) => {
           no++;
@@ -253,7 +253,7 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
   const seatsLine = fill(tn('z_seats_filled', taken), { n: taken });
   return (
     <View style={st.fill}>
-      <View style={st.h}><Text style={st.h1}>{up(fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
+      <View style={st.h}><Text style={st.h1} maxFontSizeMultiplier={1.3}>{up(fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) }))}</Text><Text style={st.sub}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
       <Pressable style={st.fill} onLayout={onLayout} onPress={reset} accessible={false}>
         {nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSelId(branchSelect(n))} onBackground={reset} /> : null}
       </Pressable>
@@ -289,7 +289,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }} refreshControl={pull(refresh)}>
       <View style={st.h}>
         <Text style={st.kicker}>{t('z_race_p')}</Text>
-        <Text style={st.h1} accessibilityRole="header">{fill(t('z_race_t'), {})}</Text>
+        <Text style={st.h1} maxFontSizeMultiplier={1.3} accessibilityRole="header">{fill(t('z_race_t'), {})}</Text>
         {gapLine && rows.length ? <Text style={[st.sub, { marginTop: 4 }]}>{gapLine}</Text> : null}
       </View>
       {rows.length ? (
@@ -329,7 +329,7 @@ export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh 
   const live = data.chain!.live, tr = tierOf(live), text = [t('z_tier_1'), t('z_tier_2'), t('z_tier_3'), t('z_tier_4'), t('z_tier_5')];
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }} refreshControl={pull(refresh)}>
-      <View style={st.h}><Text style={st.h1}>{up(t('z_climb_t'))}</Text><Text style={st.sub}>{t('z_climb_p')}</Text></View>
+      <View style={st.h}><Text style={st.h1} maxFontSizeMultiplier={1.3}>{up(t('z_climb_t'))}</Text><Text style={st.sub}>{t('z_climb_p')}</Text></View>
       <View style={st.ladder}>
         <View style={st.ladderLine} />
         {[...TIERS].reverse().map((n, ri) => {
@@ -337,15 +337,15 @@ export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh 
           return (
             <View key={n} style={st.rung}>
               <View style={st.rungMark}><TierMark level={i + 1} color={done || i === 4 ? Z.accent : Z.white} /></View>
-              <Text style={[st.rungNum, { color: done ? Z.white : Z.fadeText }]}>{fmt(n)}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[st.rungNum, { color: done ? Z.white : Z.fadeText }]}>{fmt(n)}</Text>
               <Text style={[st.sub, { flex: 1 }]}>{done ? `${t('z_reached')} ${text[i]}` : text[i]}</Text>
             </View>
           );
         })}
-        <View style={st.rung}><View style={st.rungMark}><View style={st.here} /></View><Text style={[st.rungNum, { fontSize: 20, color: Z.muted }]}>{fmt(live)}</Text><Text style={st.sub}>{fill(t('z_here'), { name: data.chain!.name })}</Text></View>
+        <View style={st.rung}><View style={st.rungMark}><View style={st.here} /></View><Text maxFontSizeMultiplier={1.2} style={[st.rungNum, { fontSize: 20, color: Z.muted }]}>{fmt(live)}</Text><Text style={st.sub}>{fill(t('z_here'), { name: data.chain!.name })}</Text></View>
       </View>
       {tr.next ? (
-        <View style={st.gapRow}><Text style={st.gapNum}>{fmt(tr.next - live)}</Text><Text style={[st.sub, st.gapText]}>{fill(tn('z_links_to', tr.next - live), { n: fmt(tr.next) })}</Text></View>
+        <View style={st.gapRow}><Text style={st.gapNum} maxFontSizeMultiplier={1.2}>{fmt(tr.next - live)}</Text><Text style={[st.sub, st.gapText]}>{fill(tn('z_links_to', tr.next - live), { n: fmt(tr.next) })}</Text></View>
       ) : <Text style={[st.sub, st.gap]}>{t('z_all_marks')}</Text>}
       <Text style={[st.sub, { marginHorizontal: 16, marginBottom: 12, fontSize: 12 }]}>{t('z_sponsor')}</Text>
     </ScrollView>
@@ -368,7 +368,7 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
       <View style={[st.fill, { justifyContent: 'center', paddingBottom: insets.bottom + 16 }]} onLayout={onLayout}>
         <View style={{ paddingHorizontal: 16, alignItems: 'center' }}><WaveChain width={Math.min(Math.max(size.w - 32, 0), 420)} idPrefix={kind === 'guest' ? 'zg' : 'zn'} /></View>
         <View style={st.state} accessibilityLiveRegion="polite">
-          <Text style={st.h1}>{up(T[0])}</Text>
+          <Text style={st.h1} maxFontSizeMultiplier={1.3}>{up(T[0])}</Text>
           <Text style={st.sub}>{T[1]}</Text>
           {children}
         </View>
@@ -380,7 +380,7 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
       {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View>
         : <View style={{ flex: 1 }} />}
       <View style={[st.state, { paddingBottom: 16 + insets.bottom }]} accessibilityLiveRegion="polite">
-        <Text style={st.h1}>{up(T[0])}</Text>
+        <Text style={st.h1} maxFontSizeMultiplier={1.3}>{up(T[0])}</Text>
         <Text style={st.sub}>{T[1]}</Text>
         {children}
         {onRetry ? <ArrowButton label={t('retry')} onPress={onRetry} /> : null}
@@ -393,6 +393,8 @@ export async function shareInvite(url: string) {
   await Share.share({ message: fill(t('z_share_msg'), { url }), url }).catch(() => {});
 }
 
+// Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): display titles and big numbers have a growth cap so they
+// never break inside a word; the live number is already sized to the screen width.
 const st = StyleSheet.create({
   fill: { flex: 1 },
   hero: { minHeight: 250 },
