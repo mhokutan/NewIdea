@@ -1,0 +1,42 @@
+// Run: node --test apps/mobile/tests/mac-test-112.test.mjs
+// Mac test 1.1.2 (docs/review/2026-12-mac-test-ui-1.1.2/REPORT.md): U2 the chain intro popup opened in the gap before
+// the guest "keep your calls" sheet (iOS then never showed the sheet), U6 the guest chain screen sat at the bottom.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { introDue, introSignals, keepPending, KEEP_PENDING_MS, markKeepPending, setSheetOpen, INTRO_QUIET_MS } from "../src/lib/chain-intro.ts";
+
+const ON = { chainIntro: true, chainRace: true, seasonEndsAt: null };
+const base = { flags: ON, seen: null, invite: null, calls: 3, sessions: 1, feedVisible: true, sheetOpen: false, sinceSheetMs: Infinity };
+const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
+
+test("U2: the popup waits while the keep sheet is pending, open, and for the quiet time after it", () => {
+  introSignals.keepAt = 0; introSignals.sheetOpen = false; introSignals.sheetClosedAt = 0;
+  const t0 = 1_000_000;
+  markKeepPending(t0);
+  assert.equal(keepPending(t0 + 100), true);
+  assert.equal(introDue({ ...base, keepPending: keepPending(t0 + 100) }), false, "3rd call made, sheet not yet open");
+  setSheetOpen(true, t0 + 900);
+  assert.equal(introDue({ ...base, sheetOpen: true, keepPending: keepPending(t0 + 1000) }), false, "sheet open");
+  setSheetOpen(false, t0 + 5000);
+  assert.equal(keepPending(t0 + 5001), false, "closing the sheet clears pending");
+  assert.equal(introDue({ ...base, sinceSheetMs: 1000 }), false, "quiet time after the sheet");
+  assert.equal(introDue({ ...base, sinceSheetMs: INTRO_QUIET_MS }), true, "then it may open");
+  markKeepPending(t0);
+  assert.equal(keepPending(t0 + KEEP_PENDING_MS), false, "pending never blocks forever");
+  introSignals.keepAt = 0;
+});
+
+test("U2: the guest's last free call marks pending before the delay; the keep sheet waits for an open popup", () => {
+  assert.match(src("ui/PromoReel.tsx"), /if \(n >= GUEST_FREE_CALLS\) \{ markKeepPending\(Date\.now\(\)\); setTimeout\(\(\) => askToKeepCalls\(\), 900\); \}/);
+  assert.match(src("lib/gate.tsx"), /if \(introSignals\.introOpen && waited < 120e3\) \{ setTimeout\(\(\) => askToKeepCalls\(waited \+ 500\), 500\); return; \}/);
+  assert.match(src("ui/chain/ChainIntro.tsx"), /useEffect\(\(\) => \{ introSignals\.introOpen = open; \}, \[open\]\);/);
+  assert.match(src("ui/chain/ChainIntro.tsx"), /keepPending: keepPending\(now\)/);
+});
+
+test("U6: guest chain view is centered with the bottom inset, and Sign in opens the shared sign in sheet", () => {
+  const v = src("ui/chain/ChainViews.tsx");
+  assert.match(v, /if \(kind === 'guest'\) \{[\s\S]*?justifyContent: 'center', paddingBottom: insets\.bottom \+ 16/);
+  assert.doesNotMatch(v, /justifyContent: 'flex-end', paddingHorizontal: 16 \}\]\} onLayout=\{onLayout\}><WaveChain/);
+  assert.match(src("app/chain.tsx"), /asScout\(\(\) => \{ load\(\); \}\)/);
+});

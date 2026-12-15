@@ -28,6 +28,7 @@ import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Z } from '@/ui/chain/ChainArt';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
+import { asScout } from '@/lib/gate';
 import { ago, ArrowButton, BranchView, ChainView, ClimbView, FONT, RaceView, SeatsView, shareInvite, StateView, up } from '@/ui/chain/ChainViews';
 
 // Last good answer for the offline view: in memory for this run and in a file for a start without network
@@ -199,7 +200,7 @@ export default function ChainScreen() {
         </StateView>
       </KeyboardSafeScroll>
     );
-    if (mode === 'signin') return <StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : router.push('/sign-in'))} /></StateView>;
+    if (mode === 'signin') return <StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : asScout(() => { load(); }))} /></StateView>;
     if (mode === 'closed') return <StateView kind="none"><Text style={s.small}>{t('soon')}</Text></StateView>;
     return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => load() : undefined} />;
   };

@@ -11,7 +11,7 @@ import { AccessibilityInfo, AppState, findNodeHandle, Modal, Platform, Pressable
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introDue, introFocusDelays, introSignals, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -80,6 +80,8 @@ export function ChainIntroHost() {
   const flags = useFlags();
   const { me, loading, offline } = useMe();
   const [open, setOpen] = useState(false);
+  // The keep your calls sheet waits while this popup is up (lib/gate askToKeepCalls).
+  useEffect(() => { introSignals.introOpen = open; }, [open]);
   const [shown, setShown] = useState(false);
   const [calm, setCalm] = useState(false);
   const decided = useRef(false);
@@ -131,7 +133,7 @@ export function ChainIntroHost() {
       const now = Date.now();
       const due = introDue({
         flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,
-        feedVisible: introSignals.feedVisible, sheetOpen: introSignals.sheetOpen, sinceSheetMs: now - introSignals.sheetClosedAt,
+        feedVisible: introSignals.feedVisible, sheetOpen: introSignals.sheetOpen, sinceSheetMs: now - introSignals.sheetClosedAt, keepPending: keepPending(now),
       });
       if (!due) return;
       decided.current = true;

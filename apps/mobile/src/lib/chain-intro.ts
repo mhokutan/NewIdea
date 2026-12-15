@@ -90,22 +90,32 @@ export type IntroMoment = {
   sheetOpen: boolean;
   /** ms since such a sheet closed (Infinity when none did). */
   sinceSheetMs: number;
+  /** A guest's last free call was made and the "keep your calls" sheet is about to open (Mac test 1.1.2, U2). */
+  keepPending?: boolean;
 };
 /** May the popup open now? The server switch is the gate, then once per install, then the moment. */
 export function introDue(m: IntroMoment): boolean {
   if (!shouldShowIntro(m.flags, m.seen)) return false;
   if (isInvite(m.invite)) return true;
-  if (!m.feedVisible || m.sheetOpen || m.sinceSheetMs < INTRO_QUIET_MS) return false;
+  if (!m.feedVisible || m.sheetOpen || m.keepPending || m.sinceSheetMs < INTRO_QUIET_MS) return false;
   return m.calls >= INTRO_AFTER_CALLS || m.sessions >= INTRO_AFTER_SESSIONS;
 }
 
 /** What the screens tell the popup (memory only, this app run). The feed sets `visible`; lib/gate sets the sheet. */
-export const introSignals: { feedVisible: boolean; sheetOpen: boolean; sheetClosedAt: number } = { feedVisible: false, sheetOpen: false, sheetClosedAt: 0 };
+// keepAt: when a guest made the last free call; the "keep your calls" sheet comes 0.9 s later, and until it has opened
+// and closed the popup waits (Mac test 1.1.2, U2: the popup won that gap, and on iOS the sheet then never showed).
+// introOpen: the popup is up; the keep sheet waits for it to close (iOS shows one modal at a time).
+export const introSignals: { feedVisible: boolean; sheetOpen: boolean; sheetClosedAt: number; keepAt: number; introOpen: boolean } = { feedVisible: false, sheetOpen: false, sheetClosedAt: 0, keepAt: 0, introOpen: false };
+/** The keep sheet counts as pending for at most this long (if it never opens, the popup is not blocked forever). */
+export const KEEP_PENDING_MS = 10e3;
 export function setFeedVisible(on: boolean) { introSignals.feedVisible = on; }
 export function setSheetOpen(on: boolean, nowMs: number) {
-  if (introSignals.sheetOpen && !on) introSignals.sheetClosedAt = nowMs;
+  if (introSignals.sheetOpen && !on) { introSignals.sheetClosedAt = nowMs; introSignals.keepAt = 0; }
   introSignals.sheetOpen = on;
 }
+/** Called right at the guest's last free call, before the keep sheet's delay. */
+export function markKeepPending(nowMs: number) { introSignals.keepAt = nowMs; }
+export function keepPending(nowMs: number): boolean { return introSignals.keepAt > 0 && nowMs - introSignals.keepAt < KEEP_PENDING_MS; }
 
 /** Feed strip: at most once a week, only while the race is on, only for a signed in scout without a chain.
  * Creators never see it; guests get the popup and the chain screen asks them to sign in. */
