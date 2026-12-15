@@ -351,10 +351,13 @@ function EndCard({ height, day, guest, drop, top, bottom, onMore, onExplore }: {
       <ScrollView ref={scroller} scrollEnabled={overflow} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
         contentOffset={{ x: 0, y: 0 }} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" bounces={false}
         onContentSizeChange={(_, h) => setOverflow(h > height + 1)}
-        contentContainerStyle={[styles.end, { minHeight: height, paddingTop: top, paddingBottom: bottom }]}>
+        contentContainerStyle={[styles.end, { minHeight: height, paddingBottom: bottom }]}>
+        {/* Mac test 1.2.0 (iPhone SE, Android large text): the top space is a real block under the tabs, not padding,
+            so the date line and the counter never slide under the tabs, whatever the content height. */}
+        <View style={{ height: top }} />
         <View accessible accessibilityLabel={`${t('home_drop')}: ${card.done} / ${card.size}`}>
           <Text style={styles.endLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
-          <Text style={[styles.endCount, small && styles.endCountSmall]} maxFontSizeMultiplier={1.2}>
+          <Text style={[styles.endCount, small && styles.endCountSmall]} allowFontScaling={false}>
             {card.done}<Text style={styles.endSlash}> / </Text>{card.size}
           </Text>
         </View>
@@ -363,7 +366,7 @@ function EndCard({ height, day, guest, drop, top, bottom, onMore, onExplore }: {
             {Array.from({ length: card.size }, (_, i) => <View key={i} style={[styles.endBar, i < card.done && styles.endBarOn]} />)}
           </View>
         ) : null}
-        <Text style={[styles.endTitle, small && styles.endTitleSmall]} accessibilityRole="header">{t(card.title)}</Text>
+        <Text style={[styles.endTitle, small && styles.endTitleSmall]} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t(card.title)}</Text>
         <Text style={styles.endText}>{sub}</Text>
         {card.next || card.first !== null ? (
           <View style={styles.endRows}>

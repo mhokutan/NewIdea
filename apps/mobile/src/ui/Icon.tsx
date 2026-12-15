@@ -1,5 +1,6 @@
 // Cross platform icons: SF Symbols on iOS, Material Symbols on Android and web.
 import { SymbolView } from 'expo-symbols';
+import { Platform, useWindowDimensions } from 'react-native';
 
 const MAP = {
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
@@ -25,6 +26,16 @@ const MAP = {
 } as const;
 export type IconName = keyof typeof MAP;
 
+/** On Android and web expo-symbols draws the icon as a font glyph in a box of `size`; the system text size scales the
+ * glyph but not the box, so large text cut icons in half (Mac test 1.2.0, T3). Icons keep their size: divide by it. */
+export function iconGlyphSize(size: number, os: string, fontScale: number): number {
+  return os === 'ios' || !(fontScale > 0) ? size : size / fontScale;
+}
+
 export function Icon({ name, size = 22, color = '#fff' }: { name: IconName; size?: number; color?: string }) {
-  return <SymbolView name={MAP[name] as any} tintColor={color} size={size} />;
+  const { fontScale } = useWindowDimensions();
+  const glyph = iconGlyphSize(size, Platform.OS, fontScale);
+  if (glyph === size) return <SymbolView name={MAP[name] as any} tintColor={color} size={size} />;
+  // Same outer box as before, the glyph drawn smaller so the scaled font fills exactly that box.
+  return <SymbolView name={MAP[name] as any} tintColor={color} size={glyph} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} />;
 }

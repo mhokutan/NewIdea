@@ -86,7 +86,7 @@ export default function Explore() {
         <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t('tab_explore')}</Text>
         <View style={styles.search}>
           <Icon name="search" size={18} color={C.muted} />
-          <TextInput value={q} onChangeText={setQ} placeholder={t('search')} placeholderTextColor={C.muted} style={styles.input}
+          <TextInput value={q} onChangeText={setQ} placeholder={t('search')} placeholderTextColor={C.muted} style={styles.input} numberOfLines={1} multiline={false} maxFontSizeMultiplier={1.6}
             returnKeyType="search" autoCorrect={false} autoCapitalize="none" accessibilityLabel={t('search')} />
         </View>
       </View>

@@ -207,3 +207,21 @@ test("drop end card scroll starts at its top on iOS", () => {
   assert.match(s, /scroller\.current\?\.scrollTo\(\{ y: 0, animated: false \}\); \}, \[overflow, height\]\);/);
   assert.match(s, /contentOffset=\{\{ x: 0, y: 0 \}\} automaticallyAdjustContentInsets=\{false\} contentInsetAdjustmentBehavior="never" bounces=\{false\}/);
 });
+
+// Mac test 1.2.0 T3 (Android font scale 2.0): drop end card, Explore search, icons.
+test("large text: end card top block, counter not scaled, one line search, icons keep their box", async () => {
+  const s = readFileSync(new URL("../src/app/(tabs)/index.tsx", import.meta.url), "utf8");
+  assert.match(s, /<View style=\{\{ height: top \}\} \/>/);
+  assert.doesNotMatch(s, /paddingTop: top, paddingBottom: bottom/);
+  assert.match(s, /styles\.endCount, small && styles\.endCountSmall\]\} allowFontScaling=\{false\}/);
+  const ex = readFileSync(new URL("../src/app/(tabs)/explore.tsx", import.meta.url), "utf8");
+  assert.match(ex, /style=\{styles\.input\} numberOfLines=\{1\} multiline=\{false\}/);
+  const { iconGlyphSize } = await import("../src/ui/Icon.tsx").catch(() => ({}));
+  if (iconGlyphSize) {
+    assert.equal(iconGlyphSize(22, "android", 2), 11);
+    assert.equal(iconGlyphSize(22, "ios", 2), 22);
+    assert.equal(iconGlyphSize(22, "web", 1), 22);
+  } else {
+    assert.match(readFileSync(new URL("../src/ui/Icon.tsx", import.meta.url), "utf8"), /return os === 'ios' \|\| !\(fontScale > 0\) \? size : size \/ fontScale;/);
+  }
+});
