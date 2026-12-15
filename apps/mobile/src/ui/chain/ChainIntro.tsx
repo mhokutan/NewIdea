@@ -5,7 +5,7 @@
 // any way (Later, the main button, Android back) means it never opens by itself again: the seen flag is written the
 // moment it opens. Rules: docs/zincir/duyuru-ve-hatirlatma.md.
 import { useFonts } from 'expo-font';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, findNodeHandle, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -149,6 +149,15 @@ export function ChainIntroHost() {
   // onShow is the signal; the timer only covers a platform that never sends it.
   useEffect(() => { if (!open) return; const id = setTimeout(() => setShown(true), 600); return () => clearTimeout(id); }, [open]);
   const close = () => { setOpen(false); setShown(false); };
+  // A deep link or notification that moves to another screen while the popup is up closes it, so it never sits over
+  // the new screen (Mac test 1.1.2, note 2). It was already marked seen when it opened.
+  const pathname = usePathname();
+  const openedAt = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { openedAt.current = null; return; }
+    if (openedAt.current === null) { openedAt.current = pathname; return; }
+    if (pathname !== openedAt.current) close();
+  }, [open, pathname]);
   const go = () => {
     const a = introAction(invite, guest);
     setOpen(false); setShown(false);

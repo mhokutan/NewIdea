@@ -40,3 +40,9 @@ test("U6: guest chain view is centered with the bottom inset, and Sign in opens 
   assert.doesNotMatch(v, /justifyContent: 'flex-end', paddingHorizontal: 16 \}\]\} onLayout=\{onLayout\}><WaveChain/);
   assert.match(src("app/chain.tsx"), /asScout\(\(\) => \{ load\(\); \}\)/);
 });
+
+test("note 2: the intro popup closes when a deep link moves to another screen", () => {
+  const c = src("ui/chain/ChainIntro.tsx");
+  assert.match(c, /const pathname = usePathname\(\);/);
+  assert.match(c, /if \(pathname !== openedAt\.current\) close\(\);/);
+});
