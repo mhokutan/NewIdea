@@ -20,7 +20,9 @@ export function groupNum(n: number, lang: string): string {
 export function pluralCat(n: number, lang: string): 'one' | 'other' {
   const v = Math.abs(Number(n));
   if (!Number.isInteger(v)) return 'other';
-  if (lang === 'fr' || lang === 'pt') return v === 0 || v === 1 ? 'one' : 'other';
+  // French counts 0 as one ("0 maillon actif"). Brazilian Portuguese says "0 elos ativos" (CEO 2026-12-15, after
+  // the 1.1.2 Mac test), so pt treats only 1 as one, like the other app languages.
+  if (lang === 'fr') return v === 0 || v === 1 ? 'one' : 'other';
   return v === 1 ? 'one' : 'other';
 }
 // The text key for a count: `<key>_one` when the language says "one" and has that text, else the key itself.

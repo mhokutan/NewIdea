@@ -129,8 +129,12 @@ export function ChainIntroHost() {
     // The seen flag is read once; only this popup writes it.
     let seen: string | null | undefined;
     getLocal(INTRO_KEY).then((v) => { seen = v; if (v && v.trim()) decided.current = true; });
+    // Someone already in a chain does not need the "start your chain" popup (Mac test 1.1.2, Android note 2): a signed
+    // in account asks once; in a chain means never for this install. A guest or an error answer keeps the old rule.
+    let member: boolean | undefined = who && !pendingInvite.code ? undefined : false;
+    if (member === undefined) api.myChain().then((r) => { member = !!r.chain; if (member) { decided.current = true; setLocal(INTRO_KEY, new Date().toISOString()); } }).catch(() => { member = false; });
     const check = () => {
-      if (!alive || decided.current || seen === undefined) return;
+      if (!alive || decided.current || seen === undefined || member === undefined) return;
       const now = Date.now();
       const due = introDue({
         flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,
@@ -146,7 +150,7 @@ export function ChainIntroHost() {
     check();
     const id = setInterval(check, 1000);
     return () => { alive = false; clearInterval(id); };
-  }, [flags, mayOpen]);
+  }, [flags, mayOpen, who]);
   // onShow is the signal; the timer only covers a platform that never sends it.
   useEffect(() => { if (!open) return; const id = setTimeout(() => setShown(true), 600); return () => clearTimeout(id); }, [open]);
   const close = () => { setOpen(false); setShown(false); };

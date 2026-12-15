@@ -1,6 +1,6 @@
 # 1.1.2 arayüz testi, Mac mini: GEÇTİ, 2026-12-14
 
-Özet: son uç `0611110` ile U1 ile U11 arasındaki tüm satırlar ve yükleme işleri GEÇTİ; açık GEÇMEDİ satırı yok. İlk turdaki U2 ve U6 hataları `cfdc153` ile, U7 çift noktası ve açık pencere notu `0611110` ile düzeldi ve yeniden denendi.
+Özet: son uç `0611110` ile U1 ile U11 arasındaki tüm satırlar iki platformda (U7 Android dahil) ve yükleme işleri GEÇTİ; açık GEÇMEDİ satırı yok. İlk turdaki U2 ve U6 hataları `cfdc153` ile, U7 çift noktası ve açık pencere notu `0611110` ile düzeldi ve yeniden denendi.
 
 Kutu `docs/prompts/mac-test-ui-1.1.2.md`, dal `feat/ui-1.1.2`. Yalnız Mac mini, yalnız yerel API (wrangler dev --local, port 8788, CHAINS_ON, CHAIN_INTRO_ON, sezon 2026-12-13). Mağaza, dağıtım, canlı veri yok.
 
@@ -27,18 +27,28 @@ Kutu `docs/prompts/mac-test-ui-1.1.2.md`, dal `feat/ui-1.1.2`. Yalnız Mac mini,
 | U11 Duman | iOS Pro Max | cfdc153 | Tahmin, kaydet (`POST /v1/saves 200`), takip (`POST /v1/follows 200`), Düello seçimi (`POST /v1/duel 200`), profil fotoğrafı (`POST /v1/me/media 201`, `PATCH /v1/me 200`). `u11-ios-duel.jpg`, `u11-ios-profile-photo.jpg` |
 | Açık pencerede zincir bağlantısı | iOS SE, Android | 0611110 | Yarış penceresi açıkken `promovote://chain`: pencere kapandı, zincir ekranı göründü. `z-ios-popup-before.jpg`, `z-ios-chain-after.jpg`, `z-android-popup-before.jpg`, `z-android-chain-after.jpg` |
 
+| U7 Drop sonu, girişli kaşif, 6 dil | Android | 0611110 (15 Ara 00:00 sonrası) | NY gece yarısını geçtiği için bugünkü tahmin 0: "You watched the whole drop. Make a call next time... First result Dec 21. New drop today at 7:00 PM." 6 dilde doğru, tarihlerde tek nokta, tek zincir satırı, üstte şerit yok. `u7-android-en.jpg`, `u7-android-tr.jpg`, `u7-android-es.jpg`, `u7-android-pt.jpg`, `u7-android-de.jpg`, `u7-android-fr.jpg` |
+| U9 bad-api | Android | 0611110 | html500, empty, garbage modlarında akış, Düello, Keşfet, zincir "We could not connect" ve "Try again"; çökme yok. API geri gelince dört ekranda "Try again" çalıştı. `u9-android-chain-html500.jpg`, `u9-android-chain-recovered.jpg`, `u9-android-explore-recovered.jpg`, `u9-android-duel-recovered.jpg`, `u9-android-feed-recovered.jpg` |
+| U11 Duman: kaydet, takip, Düello | Android | 0611110 | `POST /v1/saves 200`, `POST /v1/follows 200`, `POST /v1/duel 200` (Düello 2/7'ye geçti). `u11-android-save-follow.jpg`, `u11-android-duel.jpg` |
+
 ## GEÇMEDİ
 Yok. İlk turdaki GEÇMEDİ satırları (U2 iOS ve Android, U6 iOS ve Android, `cae43cd`) yukarıda yeni derlemeyle GEÇTİ; eski görüntüler `u2-ios-keep.jpg`, `u2-ios-after-later.jpg`, `u2-android-keep.jpg`, `u6-ios-guest-chain.jpg`, `u6-android-guest-chain.jpg`.
 
 ## DENENMEDİ
-* U9 Android (bozuk API yalnız iOS'ta; Android'de ilk açılıştaki bağlantı hatası ekranı ve "Try again" ile dönüş bir kez görüldü, Notlar).
-* U11 Android'de kaydet, takip ve Düello (tahmin ve profil fotoğrafı Android'de GEÇTİ).
-* U7 Android ve SE (yalnız Pro Max).
+* U7 iPhone SE (Pro Max ve Android'de denendi).
+* U7 Android'de "Bugün N tahmin" satırı: Android turu NY gece yarısından sonra yapıldı, bugünkü tahmin 0 olduğu için sıfır satırı görüldü (iOS'ta 4 tahmin satırı denendi).
 
 ## Notlar
 * Android temiz kurulumun ilk açılışında bir kez "We could not connect" çıktı, "Try again" ile akış geldi; tekrar etmedi, adb yönlendirme zamanlaması sayıldı. `u2-android-start-2.jpg`
-* Android emülatörde `adb shell input swipe 540 1600 540 400 150` bazen ilerliyor bazen ilerlemiyor (3 denemede 2). iOS'ta kaydırma her seferinde çalıştı.
+* Android emülatörde `adb shell input swipe 540 1600 540 400 150` bazen ilerliyor bazen ilerlemiyor (3 denemede 2); son tanıtımdan drop sonuna hiç geçmedi. Hızlı ve uzun kaydırma `input swipe 540 2000 540 200 80` her seferinde çalıştı. iOS'ta kaydırma her seferinde çalıştı.
+* Android'de `promovote:///?v=<slug>` bağlantısı akışı 1 / 7'de açtı, istenen tanıtıma gitmedi (bu turda; ilk turda çalışmıştı).
+* Zinciri olan kaşife (y2) Android'de girişten sonra yarış penceresi "Start your chain" düğmesiyle çıktı; kullanıcının zaten zinciri var.
+* Android U7, U9, U11 ek turu `0611110` ile 23:43 ile 00:25 NY arasında yapıldı.
 * U2 Android'de pencere süresi ölçülemedi: pencere açıkken `uiautomator dump` takılıyor. Pencere yalnız sayfa kapandıktan sonra, akışın üstünde geldi; iOS'ta aynı kodla 23 sn ölçüldü.
 * Küçük gözlem: girişli kaşifin "No chain yet" ekranında üst yarı boş lacivert (U6 yalnız misafir ekranını kapsıyor). Zincir satırında sıfır için pt "0 elo ativo" ve fr "0 maillon actif" tekil; de "0 aktive Glieder" çoğul.
 * iOS'ta uygulamayı silmek anahtar zincirini silmiyor; temiz kurulum için `simctl keychain reset` gerekiyor.
 * Derleme sırasında Mac yükü çok yükseldi (Spotlight); zamana bağlı adımlar yük 20'nin altına inince yapıldı.
+
+## 2669ec9 kontrolü (Android, 2026-12-15 00:27 ile 01:04 NY)
+Yarış penceresi dört senaryoda GEÇTİ: zincirli hesap (y2) 3 tahminde pencere yok; misafir 3 tahminde önce "See your results", kapatınca 12 ile 20 sn sonra pencere; zincirsiz yeni kaşif (y4) 3. tahminde pencere var; davet bağlantısında koltuk ve pencere hemen. Profil fotoğrafı `POST /v1/me/media 201`. iOS ve ikinci oturum DENENMEDİ.
+* y4 akışı: temiz kurulum, misafirken 0 tahmin; e-postayla giriş; profil yokken 1/7'deki (Hauling Empire) "Will blow up" düğmesine 3 kez dokunuldu, her seferinde "Finish your profile" açıldı; profil tamamlandı (`POST /v1/onboarding 201`); sonra 3/7 ve 4/7'de 2 tahmin (`POST /v1/calls 201` iki kez; bu iki isteği izlemeye profil sonrasında başladım). Profilde 3 açık tahmin göründü; üçüncüsü büyük ihtimalle profil bitince yapılan saklı Hauling Empire dokunuşu, onun isteği izleme başlamadan gitmiş olabilir. Pencere 3. tahminden sonra görüldü.

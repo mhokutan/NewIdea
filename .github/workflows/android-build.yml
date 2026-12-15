@@ -86,5 +86,5 @@ jobs:
       - name: Upload to Google Play (closed testing, alpha)
         env:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}
-          RELEASE_NOTES: "1.1.1: profile photo and banner uploads work again, video covers on iPhone, clear messages when you are offline, and chain invite links open the app."
+          RELEASE_NOTES: "1.1.2: a calmer first visit, a clearer end of Today's Drop with your calls and the next drop time, clearer errors with Try again, all tab labels on Android, and fixes."
         run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" alpha
