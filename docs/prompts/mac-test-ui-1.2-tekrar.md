@@ -1,0 +1,42 @@
+# 1.2.0 kısa tekrar turu (Mac mini, iOS ve Android)
+
+Dal: `feat/ui-1.2-codex`, en son commit (bu dosyanın commit'i ya da sonrası). Sıra: Dropolis 1.2 ölçümünden sonra (CEO 2026-12-15).
+Kurallar: emülatör ve simülatör yalnız Mac mini'de. Tur boyunca dal donuk. Build yok, gönderim yok, mağazaya yükleme yok.
+Sonuçları `docs/review/2026-12-mac-test-ui-1.2/REPORT.md` sonuna "Tekrar turu" başlığıyla yaz: her satır GEÇTİ / GEÇMEDİ / DENENMEDİ, ekran görüntüsü `shots/` altına.
+
+Cihazlar: iPhone SE (3. nesil) ve iPhone 16 Pro Max simülatörü, Android Pixel 6 ve Pixel 9 Pro XL emülatörü. Dil en, ayrıca R5 için 6 dil.
+
+## R1. Yarışta berabere satırı (1f4fcc8)
+Yerel API'de iki zinciri aynı canlı halka sayısına getir (örnek: ikisi de 0 ya da ikisi de 2). Zincir > Benim zincirim, yarış satırı.
+Beklenen: "Level with {ad}." (tr: "{ad} ile berabersin."). "0 links behind" hiç görünmez. Bir zincir öndeyse eski metin aynen ("2 links behind ...").
+iOS SE ve Android Pixel 6, en ve tr.
+
+## R2. Üretici sayfasında ad kapağa binmiyor
+Kapaklı (banner) bir üretici sayfası aç; hem yeni üretici etiketi ("New creator") olanı hem olmayanı. iOS SE, Pro Max, Android Pixel 6; ayrıca Android font_scale 1.5.
+Beklenen: ad, @kullanıcı adı ve etiketler kapağın alt kenarının ALTINDA başlar; profil resmi kapağa biner (eskisi gibi). Ad, kapak görüntüsünün üstünde değil.
+
+## R3. Profil tamamlamada klavye (iPhone SE)
+Yeni hesap, kaşif profil tamamlama ilk adımı (ad, kullanıcı adı, doğum tarihi).
+Ada yaz, klavyede "next"e bas: imleç kullanıcı adına geçer. Kullanıcı adında "done"a bas: klavye kapanır, doğum tarihi ve "Next" düğmesi görünür.
+Doğum tarihi seçilince "Next" etkin olur (doğum tarihi yokken pasif kalması doğru). Android Pixel 6'da da aynısı.
+
+## R4. Aynı gün yeni drop gelince drop sonu metni
+Girişli kaşif bugün 2 ya da daha fazla tahmin yapsın. Sonra aynı gün tahmin yapılmamış yeni 7'li drop görünsün (yeniden kurulum ya da havuz yenileme, önceki turdaki y5 durumu). Yeni drop'u tahmin yapmadan sonuna kadar izle.
+Beklenen: sayaç dürüstçe "0 / 7", alt satır "You made N calls earlier today. These promos are new for you." (tr: "Bugün N tahmin yaptın. Bu tanıtımlar senin için yeni."). "Make a call next time" çıkmaz.
+Bugün hiç tahmin yoksa eski satır ("You watched the whole drop. Next time, make a call ...") aynen kalır. iOS SE ve Android Pixel 6.
+
+## R5. Mağaza görüntüsü 05 (Benim zincirim) yeniden çekim
+Önceki çekimde veri yarımdı (counted ve live yapılan iki üyede counted_at ve member_no boştu) ve zincir yalnız 3 kişiydi.
+Not: o çekimde 3 halka çizilmişti; zincir halkaları sırayla yüzden ve yandan görünür, ortadaki ince beyaz parça yandan görülen halkadır. Ama 3 halka mağazada boş ve "2 halka" gibi okunuyor.
+Yeniden çekim için yerel D1'de geçici bir mağaza zinciri kur:
+* 10 ile 14 üye; kurucu görüntüdeki kaşif.
+* Üyelerin çoğu counted ve live: `status = 'counted'`, `live = 1`, `counted_at` dolu, `member_no` sırayla 1, 2, 3 ... dolu.
+* 2 üye bekliyor: `status = 'pending'`, `live = 0`, `member_no` boş. 1 üye counted ama sessiz: `live = 0`.
+* Kurucunun altında en az 3 davetli olsun (dal sayısı için).
+* Zincir adı mağaza için geçici ("North Star"); çekimden sonra veriyi eski hâline getir.
+Beklenen: büyük sayı, "joined / counted / live through you" sayıları ve çizimdeki halkalar aynı veriyle tutarlı; çizimde canlı, bekleyen ve sönük halkalar ayrı görünür.
+Çekim: iOS iPhone 16 Pro Max 1320x2868 ve Android Pixel 9 Pro XL 1344x2992, 6 dil (en, es, tr, pt, de, fr). Dosyalar eski yerlerinin üstüne: `store/assets/1.2.0/<dil>/05-zincirim.png` ve `store/assets/1.2.0/android/<dil>/05-zincirim.png`. Ham çekim, çerçeve yok.
+Bitince CEO'ya ve promovote-dev'e yolları yaz; Codex çerçevelemesi bu çekimden sonra başlar.
+
+## Sonuç
+Hepsi GEÇTİ ise raporda "Tekrar turu: açık satır yok" yaz, kilidi kaldır.

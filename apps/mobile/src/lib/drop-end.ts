@@ -81,7 +81,7 @@ export type DropEndCard = {
   done: number;
   size: number;
   title: 'drop_end_all_t' | 'drop_done_t';
-  line: EndLine | { key: 'drop_end_all_p' | 'drop_done_calls'; n: number; size?: number };
+  line: EndLine | { key: 'drop_end_all_p' | 'drop_done_calls' | 'drop_done_new'; n: number; size?: number };
   next: { at: number; day: 'today' | 'tomorrow' } | null;
   first: number | null;
   /** The optional chain invite line: signed in, and only after the 3rd call ever (design: never before). */
@@ -100,7 +100,13 @@ export function dropEndCard(p: {
   if (p.guest) line = p.guestCalls > 0 ? { key: 'drop_done_guest_kept', n: p.guestCalls } : { key: 'drop_done_guest' };
   else if (all) line = { key: 'drop_end_all_p', n: size };
   else if (done > 0) line = { key: 'drop_done_calls', n: done, size };
-  else line = { key: 'drop_done_zero' };
+  else {
+    // Mac test 1.2.0 note: a scout who called earlier today and then got new promos (a reinstall, a new pool) read
+    // "make a call next time". Calls made today (a call resolves CALL_DAYS after it is made) get their own line.
+    const today = localDay(p.nowMs);
+    const madeToday = Object.values(p.calls).filter((c) => !!c && Number.isFinite(Date.parse(c.resolvesAt)) && localDay(Date.parse(c.resolvesAt) - CALL_DAYS * 864e5) === today).length;
+    line = madeToday > 0 ? { key: 'drop_done_new', n: madeToday } : { key: 'drop_done_zero' };
+  }
   let next: DropEndCard['next'] = null;
   if (p.nextDropMs !== null && p.nextDropMs > p.nowMs) {
     const d = localDay(p.nextDropMs);

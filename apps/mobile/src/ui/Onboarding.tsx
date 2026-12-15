@@ -2,7 +2,7 @@
 // empty profile. Scouts: basics, then what they like to discover. Creators: basics, about the business, then links
 // and the main button. One request creates the whole profile (POST /v1/onboarding).
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 
@@ -43,6 +43,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>('type');
   const [name, setName] = useState(given);
   const [handle, setHandle] = useState(() => handleFrom(given));
+  // Mac test 1.2.0 note (iPhone SE): the keyboard covered Next. Return on the name goes to the handle, return on the
+  // handle closes the keyboard so Next and the birth date are in view.
+  const handleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [handleState, setHandleState] = useState<'idle' | 'ok' | 'bad'>('idle');
   const [handleEdited, setHandleEdited] = useState(false);
   const [dob, setDob] = useState<Date | null>(null);
@@ -156,10 +159,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {header(kind === 'creator' ? t('onb_basics_creator_t') : t('onb_basics_t'), kind === 'creator' ? t('onb_basics_creator_p') : t('onb_basics_p'))}
           <Field label={kind === 'creator' ? t('onb_business_name') : t('name')}>
             <TextInput value={name} onChangeText={onName} style={styles.input} maxLength={80} accessibilityLabel={t('name')}
+              returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => handleRef.current?.focus()}
               placeholder={kind === 'creator' ? t('onb_business_ph') : t('onb_name_ph')} placeholderTextColor={C.muted} />
           </Field>
           <Field label={t('handle')}>
-            <TextInput value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
+            <TextInput ref={handleRef} returnKeyType="done" submitBehavior="blurAndSubmit" value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
               autoCapitalize="none" autoCorrect={false} placeholder="yourname" placeholderTextColor={C.muted} accessibilityLabel={t('handle')} />
             <Text style={{ color: handleStatus === 'ok' ? C.lime : handleStatus === 'bad' ? C.danger : C.muted }}>
               {handleStatus === 'bad' ? t('handle_taken') : `${t('handle_hint')}${handle || 'yourname'}`}

@@ -78,7 +78,9 @@ export default function CreatorScreen() {
       <View style={styles.pad}>
         <View style={styles.head}>
           <View style={styles.avatarWrap}><Avatar uri={p.avatar} mono={p.mono || p.name} size={96} radius={26} /></View>
-          <View style={{ flex: 1, paddingBottom: 6 }}>
+          {/* Mac test 1.2.0 note: with the chips under the handle the bottom aligned name rose onto the cover; the text
+              now starts at the cover's lower edge and grows down. */}
+          <View style={styles.identity}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.name} numberOfLines={1}>{p.name}</Text>
               {p.verified ? <Icon name="check" size={18} color={C.accent} /> : null}
@@ -174,7 +176,8 @@ const styles = themed(() => ({
   actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   newChip: { alignSelf: 'flex-start', marginTop: 6, color: C.text2, fontSize: 12, fontWeight: '700', borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
   back: { position: 'absolute', left: 12, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(28,28,30,0.72)', alignItems: 'center', justifyContent: 'center' },
-  head: { flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginTop: -48 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: -48 },
+  identity: { flex: 1, paddingTop: 56 },
   avatarWrap: { borderWidth: 4, borderColor: C.bg, borderRadius: 30 },
   name: { color: C.text, fontSize: 24, ...F.display, flexShrink: 1 },
   handle: { color: C.text2, fontSize: 13, marginTop: 2 },

@@ -269,3 +269,26 @@ test("race line: a tie says level, never 0 links behind", () => {
   const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   assert.equal((i.match(/z_tied: "/g) || []).length, 6);
 });
+
+// Mac test 1.2.0 notes, fixed before the store package (CEO 2026-12-15).
+test("drop end: calls made earlier today get their own line, not 'make a call next time'", async () => {
+  const { dropEndCard, CALL_DAYS } = await import("../src/lib/drop-end.ts");
+  const now = new Date(2026, 11, 15, 15, 0).getTime();
+  const madeAt = new Date(2026, 11, 15, 9, 0).getTime();
+  const calls = { a: { resolvesAt: new Date(madeAt + CALL_DAYS * 864e5).toISOString() }, b: { resolvesAt: new Date(madeAt + CALL_DAYS * 864e5).toISOString() } };
+  const base = { guest: false, guestCalls: 0, dropIds: ["x", "y"], totalCalls: 2, firstResultMs: null, nextDropMs: null, nowMs: now };
+  assert.deepEqual(dropEndCard({ ...base, calls }).line, { key: "drop_done_new", n: 2 });
+  const old = { a: { resolvesAt: new Date(madeAt - 3 * 864e5 + CALL_DAYS * 864e5).toISOString() } };
+  assert.deepEqual(dropEndCard({ ...base, calls: old }).line, { key: "drop_done_zero" });
+  const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  assert.equal((i.match(/drop_done_new: "/g) || []).length, 6);
+});
+
+test("creator page: the name starts under the cover; onboarding return keys close the keyboard", () => {
+  const c = readFileSync(new URL("../src/app/creator/[handle].tsx", import.meta.url), "utf8");
+  assert.match(c, /head: \{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: -48 \}/);
+  assert.match(c, /identity: \{ flex: 1, paddingTop: 56 \}/);
+  const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
+  assert.match(o, /returnKeyType="next" submitBehavior="submit" onSubmitEditing=\{\(\) => handleRef\.current\?\.focus\(\)\}/);
+  assert.match(o, /ref=\{handleRef\} returnKeyType="done" submitBehavior="blurAndSubmit"/);
+});
