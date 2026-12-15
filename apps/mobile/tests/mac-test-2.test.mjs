@@ -26,14 +26,17 @@ test("bug 4: plural rule matches CLDR (Intl.PluralRules) for the six languages",
   for (const l of LANGS) {
     const pr = new Intl.PluralRules(l);
     for (let n = 0; n <= 1200; n++) {
-      const want = pr.select(n) === "one" ? "one" : "other";
+      // One chosen exception: Brazilian Portuguese plural for 0 ("0 elos ativos"), CEO 2026-12-15; CLDR pt says one.
+      const want = l === "pt" && n === 0 ? "other" : pr.select(n) === "one" ? "one" : "other";
       assert.equal(pluralCat(n, l), want, `${l} ${n}`);
     }
     assert.equal(pluralCat(1000000, l), "other", l);
   }
   assert.equal(pluralCat(1, "en"), "one");
   assert.equal(pluralCat(0, "fr"), "one");
-  assert.equal(pluralCat(0, "pt"), "one");
+  assert.equal(pluralCat(0, "pt"), "other", "Brazilian: 0 elos ativos (2026-12-15)");
+  assert.equal(pluralCat(1, "pt"), "one");
+  assert.equal(pluralCat(0, "fr"), "one", "French: 0 maillon actif");
   assert.equal(pluralCat(0, "en"), "other");
   assert.equal(pluralCat(1.5, "en"), "other");
 });
