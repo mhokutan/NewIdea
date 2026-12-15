@@ -205,7 +205,11 @@ test("320 wide: the counter stays on one line, the card is tighter, labels wrap 
 test("drop end card scroll starts at its top on iOS", () => {
   const s = readFileSync(new URL("../src/app/(tabs)/index.tsx", import.meta.url), "utf8");
   assert.match(s, /\}, \[active, overflow, height\]\);/);
-  assert.match(s, /scrollEnabled=\{overflow && touched && active\} onTouchStart=\{\(\) => \{ if \(active && overflow\) setTouched\(true\); \}\}/);
+  // Scroll turns on once the card has settled (not on touch: Android lost the first swipe), and the area clips below the tabs.
+  assert.match(s, /scrollEnabled=\{overflow && settled && active\}/);
+  assert.doesNotMatch(s, /onTouchStart=\{\(\) => \{ if \(active && overflow\)/);
+  assert.match(s, /setSettled\(true\); \}, 400\)/);
+  assert.match(s, /style=\{\{ height: inner, overflow: 'hidden' \}\}/);
   assert.match(s, /<EndCard active=\{focused && index === active\}/);
   assert.match(s, /contentOffset=\{\{ x: 0, y: 0 \}\} automaticallyAdjustContentInsets=\{false\} contentInsetAdjustmentBehavior="never" bounces=\{false\}/);
 });

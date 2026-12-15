@@ -342,26 +342,28 @@ function EndCard({ active, height, day, guest, drop, top, bottom, onMore, onExpl
   // Large text: the card scrolls instead of cutting text (only then, so the feed swipe stays as it is).
   const [overflow, setOverflow] = useState(false);
   // Mac test 1.2.0 (iPhone SE, Android large text): a fast swipe in the feed carried its momentum into this card's own
-  // scroll and pushed it to the end, so the date and counter sat under the tabs. The card's scroll stays off until the
-  // viewer touches the card, and every time the card becomes the active page it starts at its top again.
+  // scroll and pushed it to the end, so the date and counter sat under the tabs. The card's scroll stays off while the
+  // feed is still moving and turns on once the card has settled as the active page (turning it on at touch lost the
+  // first swipe on Android). Every time the card becomes the active page it starts at its top again.
   const scroller = useRef<ScrollView>(null);
-  const [touched, setTouched] = useState(false);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    if (!active) { const off = setTimeout(() => setTouched(false), 0); return () => clearTimeout(off); }
+    if (!active) { const off = setTimeout(() => setSettled(false), 0); return () => clearTimeout(off); }
     scroller.current?.scrollTo({ y: 0, animated: false });
-    // Once more after the feed has settled on this page (a late momentum frame).
-    const id = setTimeout(() => scroller.current?.scrollTo({ y: 0, animated: false }), 400);
+    // Once more after the feed has settled on this page (a late momentum frame), then the card may scroll.
+    const id = setTimeout(() => { scroller.current?.scrollTo({ y: 0, animated: false }); setSettled(true); }, 400);
     return () => clearTimeout(id);
   }, [active, overflow, height]);
+  const inner = height - top;
   return (
     <View style={{ height, backgroundColor: D.bg }}>
-      <ScrollView ref={scroller} scrollEnabled={overflow && touched && active} onTouchStart={() => { if (active && overflow) setTouched(true); }} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
+      {/* Mac test 1.2.0 (iPhone SE, Android large text): the space under the tabs is outside the scroll area and the
+          area clips, so scrolled text never slides under the tabs or the status bar. */}
+      <View style={{ height: top }} />
+      <ScrollView ref={scroller} style={{ height: inner, overflow: 'hidden' }} scrollEnabled={overflow && settled && active} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
         contentOffset={{ x: 0, y: 0 }} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" bounces={false}
-        onContentSizeChange={(_, h) => setOverflow(h > height + 1)}
-        contentContainerStyle={[styles.end, { minHeight: height, paddingBottom: bottom }]}>
-        {/* Mac test 1.2.0 (iPhone SE, Android large text): the top space is a real block under the tabs, not padding,
-            so the date line and the counter never slide under the tabs, whatever the content height. */}
-        <View style={{ height: top }} />
+        onContentSizeChange={(_, h) => setOverflow(h > inner + 1)}
+        contentContainerStyle={[styles.end, { minHeight: inner, paddingBottom: bottom }]}>
         <View accessible accessibilityLabel={`${t('home_drop')}: ${card.done} / ${card.size}`}>
           <Text style={styles.endLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
           <Text style={[styles.endCount, small && styles.endCountSmall]} allowFontScaling={false}>
