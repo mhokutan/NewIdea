@@ -284,7 +284,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
     api.report('chain', r.id, reason).then(() => Alert.alert(t('report_thanks_t'), t('report_thanks_p'))).catch(() => Alert.alert(t('error')));
   };
   const gapLine = early ? fill(tn('z_counting_starts', B.chains.reduce((x, c) => x + c.members, 0)), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })
-    : R ? `${R.ahead ? `${fmt(R.ahead.gap)} ${fill(tn('z_behind', R.ahead.gap), { name: R.ahead.name })}` : t('z_lead')}${R.behind ? ` ${fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}` : ''}` : '';
+    : R ? `${R.ahead ? (R.ahead.gap > 0 ? `${fmt(R.ahead.gap)} ${fill(tn('z_behind', R.ahead.gap), { name: R.ahead.name })}` : fill(t('z_tied'), { name: R.ahead.name })) : t('z_lead')}${R.behind ? ` ${fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}` : ''}` : '';
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }} refreshControl={pull(refresh)}>
       <View style={st.h}>

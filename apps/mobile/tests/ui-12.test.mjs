@@ -261,3 +261,11 @@ test("largest text: guest chain view scrolls", () => {
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
   assert.match(v, /<View style=\{\{ flexGrow: 1, justifyContent: 'center', paddingBottom: insets\.bottom \+ 16 \}\} onLayout=\{onLayout\}>/);
 });
+
+// Mac test 1.2.0 note: a tie at 0 read "0 links behind X".
+test("race line: a tie says level, never 0 links behind", () => {
+  const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
+  assert.match(v, /R\.ahead\.gap > 0 \?/); assert.match(v, /: fill\(t\('z_tied'\), \{ name: R\.ahead\.name \}\)\)/);
+  const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  assert.equal((i.match(/z_tied: "/g) || []).length, 6);
+});
