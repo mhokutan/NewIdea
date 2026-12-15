@@ -67,8 +67,9 @@ export default function MeScreen() {
   if (loading) body = <ActivityIndicator color={C.accent} style={{ marginTop: 80 }} />;
   else if (!me) body = (
     <View style={styles.card}>
-      <Text style={styles.h1}>{t('guest_t')}</Text>
-      <Text style={styles.text}>{t('guest_p')}</Text>
+      {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke inside a word. */}
+      <Text style={styles.h1} maxFontSizeMultiplier={1.6}>{t('guest_t')}</Text>
+      <Text style={styles.text} maxFontSizeMultiplier={2}>{t('guest_p')}</Text>
       <Button label={t('sign_in')} onPress={() => router.push('/sign-in')} />
     </View>
   );

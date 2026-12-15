@@ -236,9 +236,10 @@ export default function ChainScreen() {
   return (
     <View style={[s.root, { paddingTop: insets.top + WEB_MENU, paddingBottom: TAB_BAR ? TAB_BAR + insets.bottom : 0 }]}>
       <View style={s.top}>
-        <Text style={s.brand} accessibilityRole="header">{t('tab_chain')}</Text>
+        {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke letter by letter next to Race rules. */}
+        <Text style={s.brand} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.6}>{t('tab_chain')}</Text>
         <Pressable onPress={() => WebBrowser.openBrowserAsync(RULES_URL).catch(() => Linking.openURL(RULES_URL))} accessibilityRole="link" style={s.rulesBtn}>
-          <Text style={s.rules} numberOfLines={1}>{t('z_rules')}</Text>
+          <Text style={s.rules} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('z_rules')}</Text>
           <Icon name="link" size={14} color={Z.muted} />
         </Pressable>
       </View>
@@ -288,8 +289,8 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: Z.page },
   fill: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
-  brand: { fontFamily: FONT.d7, ...TYPE.title, color: Z.white, flexShrink: 1 },
-  rulesBtn: { marginLeft: 'auto', minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, flexShrink: 0 },
+  brand: { fontFamily: FONT.d7, ...TYPE.title, color: Z.white, flexShrink: 0 },
+  rulesBtn: { marginLeft: 'auto', minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, flexShrink: 1 },
   offline: { fontFamily: FONT.b7, fontSize: 13, color: Z.accent },
   rules: { fontFamily: FONT.b6, fontSize: 14, color: Z.muted },
   small: { fontFamily: FONT.b4, fontSize: 13, color: Z.muted, lineHeight: 18 },

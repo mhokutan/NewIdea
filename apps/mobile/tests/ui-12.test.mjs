@@ -232,3 +232,14 @@ test("large text: end card top block, counter not scaled, one line search, icons
     assert.match(readFileSync(new URL("../src/ui/Icon.tsx", import.meta.url), "utf8"), /return os === 'ios' \|\| !\(fontScale > 0\) \? size : size \/ fontScale;/);
   }
 });
+
+// Mac test 1.2.0 T3 (iPhone SE, accessibility XXXL): chain title and profile guest title never break inside a word.
+test("largest text: chain header and guest profile title capped", () => {
+  const c = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
+  assert.match(c, /accessibilityRole="header" numberOfLines=\{1\} maxFontSizeMultiplier=\{1\.6\}>\{t\('tab_chain'\)\}/);
+  assert.match(c, /numberOfLines=\{1\} maxFontSizeMultiplier=\{1\.3\}>\{t\('z_rules'\)\}/);
+  const m = readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
+  assert.match(m, /styles\.h1\} maxFontSizeMultiplier=\{1\.6\}>\{t\('guest_t'\)\}/);
+  const e = readFileSync(new URL("../src/app/(tabs)/explore.tsx", import.meta.url), "utf8");
+  assert.match(e, /styles\.storyName\} numberOfLines=\{1\} maxFontSizeMultiplier=\{1\.4\}/);
+});

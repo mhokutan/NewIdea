@@ -105,7 +105,7 @@ export default function Explore() {
           <Link key={c.handle} href={`/creator/${c.handle}`} asChild>
             <Pressable style={styles.story} accessibilityRole="link" accessibilityLabel={c.name}>
               <Avatar uri={c.avatar} mono={c.mono} size={64} radius={18} />
-              <Text style={styles.storyName} numberOfLines={1}>{c.name}</Text>
+              <Text style={styles.storyName} numberOfLines={1} maxFontSizeMultiplier={1.4}>{c.name}</Text>
             </Pressable>
           </Link>
         ))}
