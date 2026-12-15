@@ -84,5 +84,17 @@ Kaynak: `docs/review/2026-12-mac-test-ui-1.1.2/REPORT.md` (1.1.2 turu iki platfo
 | P2 | Keşfet ızgarasında 60 öğe kaydır | Akıcı; aynı ölçüm |
 | P3 | Uygulama açılış süresi (soğuk) | 1.1.1 ile karşılaştır, fark rapora |
 
+## 7. 1.2.0 paketine eklenenler (2026-12-15)
+| Adım | Ne | Beklenen |
+|---|---|---|
+| X1 | PV-3: bir tanıtıma tahmin yap (yerel API) | Bilette seçim, sonuç tarihi ve "Scout #N" (6 dil) |
+| X2 | PV-3: aynı tanıtıma 2 ve 3 başka hesapla tahmin ekle; ilk hesabın tahmin zamanını yerel veritabanında 25 saat geriye al (`npx wrangler d1 execute promovote-db --local --command "update calls set created_at = datetime('now','-25 hours') where ..."`), uygulamayı kapat aç | Bilette "2 scouts called after you" (oran yok); 5 tahmine ulaşınca oran görünür, sayı satırı kalkar |
+| X3 | Zinciri olmayan girişli kaşif, Zincir sekmesi | Çizim, başlık, ad kutusu ve düğme ortada; klavye açılınca kutu ve düğme klavyenin üstünde (iPhone SE ve Pro Max, Android) |
+| X4 | Android `adb shell am start -a android.intent.action.VIEW -d "promovote:///?v=<slug>"` ve `promovote://?v=<slug>` | O tanıtım ilk sırada |
+| X5 | Android bellek: 10 dk akış kaydır, sonra `adb shell dumpsys meminfo com.miapera.promovote` (TOTAL PSS) | 1.1.1 ile aynı akışla karşılaştır, fark rapora; sürekli artış yok |
+| X6 | iOS UIScene: Xcode derleme günlüğünde ve çalışırken konsolda "UIScene lifecycle" uyarısı (`xcrun simctl spawn <UDID> log stream --predicate 'eventMessage CONTAINS "UIScene"'`) | Uyarı varsa aynen rapora (Xcode 27 ile zorunlu olacak); yoksa "yok" |
+| X7 | Metin anahtarı temizliği sonrası 6 dilde her ana ekran | Hiçbir yerde ham anahtar adı (ör. `drop_end_t`) görünmez |
+| X8 | Mağaza görüntüleri: `docs/store/1.2.0-gonderim.md` çekim listesi (iPhone 16 Pro Max 1320x2868, Pixel 9 Pro XL 1344x2992; 6 dil; ham, çerçevesiz; durum çubuğu 9:41) | `store/assets/1.2.0/` altında 6 dil x 6 ekran x 2 mağaza; kişisel bilgi yok |
+
 ## Rapor
 `docs/review/2026-12-mac-test-ui-1.2/REPORT.md`: önce özet (GEÇTİ / GEÇMEDİ sayıları), sonra iki liste: **Geçti** ve **Denenmedi** (sebebiyle), sonra GEÇMEDİ satırlar (metin, ekran görüntüsü, adım). Dal `feat/ui-1.2-codex`'e yalnız rapor ve görüntüler. CEO'ya tek satır. Bitince süreçleri kapat, `~/hq/BUILD.lock` bırak.
