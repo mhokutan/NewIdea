@@ -5,14 +5,14 @@
 // any way (Later, the main button, Android back) means it never opens by itself again: the seen flag is written the
 // moment it opens. Rules: docs/zincir/duyuru-ve-hatirlatma.md.
 import { useFonts } from 'expo-font';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, findNodeHandle, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/ui/Text';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introDue, introFocusDelays, introSignals, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -81,6 +81,8 @@ export function ChainIntroHost() {
   const flags = useFlags();
   const { me, loading, offline } = useMe();
   const [open, setOpen] = useState(false);
+  // The keep your calls sheet waits while this popup is up (lib/gate askToKeepCalls).
+  useEffect(() => { introSignals.introOpen = open; }, [open]);
   const [shown, setShown] = useState(false);
   const [calm, setCalm] = useState(false);
   const decided = useRef(false);
@@ -132,7 +134,7 @@ export function ChainIntroHost() {
       const now = Date.now();
       const due = introDue({
         flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,
-        feedVisible: introSignals.feedVisible, sheetOpen: introSignals.sheetOpen, sinceSheetMs: now - introSignals.sheetClosedAt,
+        feedVisible: introSignals.feedVisible, sheetOpen: introSignals.sheetOpen, sinceSheetMs: now - introSignals.sheetClosedAt, keepPending: keepPending(now),
       });
       if (!due) return;
       decided.current = true;
@@ -148,6 +150,15 @@ export function ChainIntroHost() {
   // onShow is the signal; the timer only covers a platform that never sends it.
   useEffect(() => { if (!open) return; const id = setTimeout(() => setShown(true), 600); return () => clearTimeout(id); }, [open]);
   const close = () => { setOpen(false); setShown(false); };
+  // A deep link or notification that moves to another screen while the popup is up closes it, so it never sits over
+  // the new screen (Mac test 1.1.2, note 2). It was already marked seen when it opened.
+  const pathname = usePathname();
+  const openedAt = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { openedAt.current = null; return; }
+    if (openedAt.current === null) { openedAt.current = pathname; return; }
+    if (pathname !== openedAt.current) close();
+  }, [open, pathname]);
   const go = () => {
     const a = introAction(invite, guest);
     setOpen(false); setShown(false);

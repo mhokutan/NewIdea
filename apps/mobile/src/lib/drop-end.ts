@@ -111,3 +111,9 @@ export function dropEndCard(p: {
   const first = !p.guest && p.firstResultMs !== null && p.firstResultMs > p.nowMs ? p.firstResultMs : null;
   return { done, size, title: all ? 'drop_end_all_t' : 'drop_done_t', line, next, first, chain: !p.guest && p.totalCalls >= 3 };
 }
+
+/** A short month like "dez." (pt), "Dez." (de) or "déc." (fr) ends with its own dot; at the end of a sentence that
+ * gave "21 de dez.." (Mac test 1.1.2, U7). Two dots before a space or the end become one; an ellipsis stays. */
+export function oneDot(text: string): string {
+  return text.replace(/\.+(?=\s|$)/g, (dots) => (dots.length === 2 ? '.' : dots));
+}

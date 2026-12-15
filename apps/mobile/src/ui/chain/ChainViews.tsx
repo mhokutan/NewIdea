@@ -13,6 +13,7 @@ import { theme, TYPE } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Sheet';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
 
 import { ChainDrawing, chainEnd, Link, Skeleton, TierMark, Tree, WaveChain, Z } from './ChainArt';
@@ -356,13 +357,27 @@ export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh 
 // works, then the caller's sign in button (PV-2: a guest used to see an empty navy page).
 export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loading' | 'error' | 'offline' | 'none' | 'guest'; onRetry?: () => void; children?: React.ReactNode; ago?: string }) {
   const [size, onLayout] = useSize();
+  const insets = useSafeAreaInsets();
   const T = kind === 'loading' ? [t('z_loading_t'), t('z_loading_p')] : kind === 'error' ? [t('net_err_t'), t('net_err_p')] : kind === 'offline' ? [t('z_offline_t'), fill(t('z_offline_p'), { ago: when || '' })] : kind === 'guest' ? [t('z_guest_t'), t('z_guest_p')] : [t('z_none_t'), t('z_none_p')];
+  // Guest (Mac test 1.1.2, U6): drawing, text and button sit together in the middle, not at the bottom under an empty
+  // navy area, and the button keeps clear of the home indicator or Android gesture bar.
+  if (kind === 'guest') {
+    return (
+      <View style={[st.fill, { justifyContent: 'center', paddingBottom: insets.bottom + 16 }]} onLayout={onLayout}>
+        <View style={{ paddingHorizontal: 16, alignItems: 'center' }}><WaveChain width={Math.min(Math.max(size.w - 32, 0), 420)} idPrefix="zg" /></View>
+        <View style={st.state} accessibilityLiveRegion="polite">
+          <Text style={st.h1}>{up(T[0])}</Text>
+          <Text style={st.sub}>{T[1]}</Text>
+          {children}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={st.fill}>
       {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View>
-        : kind === 'guest' ? <View style={[st.fill, { justifyContent: 'flex-end', paddingHorizontal: 16 }]} onLayout={onLayout}><WaveChain width={Math.min(size.w - 32, 420)} idPrefix="zg" /></View>
         : <View style={{ flex: 1 }} />}
-      <View style={st.state} accessibilityLiveRegion="polite">
+      <View style={[st.state, { paddingBottom: 16 + insets.bottom }]} accessibilityLiveRegion="polite">
         <Text style={st.h1}>{up(T[0])}</Text>
         <Text style={st.sub}>{T[1]}</Text>
         {children}

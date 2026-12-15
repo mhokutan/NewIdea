@@ -4,7 +4,7 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { setSheetOpen } from './chain-intro';
+import { introSignals, setSheetOpen } from './chain-intro';
 import { t } from './i18n';
 import { useMe } from './use-me';
 import { showGuestCalls, syncGuestCalls } from './guest-calls';
@@ -32,7 +32,9 @@ export function isGuestNow() {
 }
 
 /** After the last free guest call: a soft sheet that says sign in keeps the calls. Nothing is queued. */
-export function askToKeepCalls() {
+export function askToKeepCalls(waited = 0) {
+  // iOS shows one modal at a time: if the chain intro popup is up, open after it closes (checked twice a second, 2 min max).
+  if (introSignals.introOpen && waited < 120e3) { setTimeout(() => askToKeepCalls(waited + 500), 500); return; }
   queue.action = null;
   host.open?.('keep');
 }

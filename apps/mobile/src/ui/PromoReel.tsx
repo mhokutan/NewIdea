@@ -17,6 +17,7 @@ import { openExternal } from '@/lib/links';
 import { api, ApiError, type Call, type Promo } from '@/lib/api';
 import { call as readCall } from '@/lib/api-parse';
 import { askToKeepCalls, asMember, asScout, isGuestNow } from '@/lib/gate';
+import { markKeepPending } from '@/lib/chain-intro';
 import { addGuestCall, guestCallCount, GUEST_FREE_CALLS } from '@/lib/guest-calls';
 import { barMode, sameCallPct } from '@/lib/call-card';
 import { fillText } from '@/lib/chain-text';
@@ -146,7 +147,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     AccessibilityInfo.announceForAccessibility(t('called'));
     setJust('kept');
-    if (n >= GUEST_FREE_CALLS) setTimeout(askToKeepCalls, 900);
+    if (n >= GUEST_FREE_CALLS) { markKeepPending(Date.now()); setTimeout(() => askToKeepCalls(), 900); }
   };
   const vote = (choice: Call['choice']) => {
     tap();
