@@ -263,11 +263,14 @@ test("largest text: guest chain view scrolls", () => {
 });
 
 // Mac test 1.2.0 note: a tie at 0 read "0 links behind X".
-test("race line: a tie says level, never 0 links behind", () => {
+test("race line: a tie says level, never 0 links behind or 0 ahead", () => {
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
-  assert.match(v, /R\.ahead\.gap > 0 \?/); assert.match(v, /: fill\(t\('z_tied'\), \{ name: R\.ahead\.name \}\)\)/);
+  assert.match(v, /: R \? raceGapLine\(R\) : '';/);
+  assert.match(v, /if \(a && b && tiedA && tiedB\) return fill\(t\('z_tied_two'\)/);
+  assert.match(v, /tiedB \? fill\(t\('z_tied'\), \{ name: b\.name \}\) : fill\(t\('z_ahead'\)/);
   const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   assert.equal((i.match(/z_tied: "/g) || []).length, 6);
+  assert.equal((i.match(/z_tied_two: "/g) || []).length, 6);
 });
 
 // Mac test 1.2.0 notes, fixed before the store package (CEO 2026-12-15).

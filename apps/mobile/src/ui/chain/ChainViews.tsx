@@ -284,7 +284,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
     api.report('chain', r.id, reason).then(() => Alert.alert(t('report_thanks_t'), t('report_thanks_p'))).catch(() => Alert.alert(t('error')));
   };
   const gapLine = early ? fill(tn('z_counting_starts', B.chains.reduce((x, c) => x + c.members, 0)), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })
-    : R ? `${R.ahead ? (R.ahead.gap > 0 ? `${fmt(R.ahead.gap)} ${fill(tn('z_behind', R.ahead.gap), { name: R.ahead.name })}` : fill(t('z_tied'), { name: R.ahead.name })) : t('z_lead')}${R.behind ? ` ${fill(t('z_ahead'), { n: fmt(R.behind.gap), name: R.behind.name })}` : ''}` : '';
+    : R ? raceGapLine(R) : '';
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }} refreshControl={pull(refresh)}>
       <View style={st.h}>
@@ -387,6 +387,19 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
       </View>
     </View>
   );
+}
+
+// The race line under my chain. A tie (gap 0) says "Level with X", never "0 links behind" or "0 ahead" (Mac test 1.2.0,
+// R1); a tie on both sides names both, and a shared first place does not say "You lead".
+type Near = { name: string; gap: number } | null;
+function raceGapLine(R: { ahead: Near; behind: Near }): string {
+  const { ahead: a, behind: b } = R;
+  const tiedA = !!a && a.gap === 0, tiedB = !!b && b.gap === 0;
+  if (a && b && tiedA && tiedB) return fill(t('z_tied_two'), { a: a.name, b: b.name });
+  const first = a ? (tiedA ? fill(t('z_tied'), { name: a.name }) : `${fmt(a.gap)} ${fill(tn('z_behind', a.gap), { name: a.name })}`)
+    : b && tiedB ? fill(t('z_tied'), { name: b.name }) : t('z_lead');
+  const second = !b || (!a && tiedB) ? '' : tiedB ? fill(t('z_tied'), { name: b.name }) : fill(t('z_ahead'), { n: fmt(b.gap), name: b.name });
+  return second ? `${first} ${second}` : first;
 }
 
 export async function shareInvite(url: string) {
