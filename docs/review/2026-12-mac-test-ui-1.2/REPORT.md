@@ -1,15 +1,15 @@
 # PromoVote 1.2.0 Mac mini testi (feat/ui-1.2-codex)
 
-Tarih 2026-12-15, New York saatiyle 06:52 ile 13:15 arası. Yalnız Mac mini, yalnız yerel API (wrangler dev --local, port 8788). Mağaza, dağıtım, canlı veritabanı, sır yok.
+Tarih 2026-12-15, New York saatiyle 06:52 ile 13:35 arası. Yalnız Mac mini, yalnız yerel API (wrangler dev --local, port 8788). Mağaza, dağıtım, canlı veritabanı, sır yok.
 
 Kurulum adımı 2, `git log --oneline -3` (son derleme):
 ```
+eaa6819 Largest accessibility text: guest and closed chain views scroll (iOS son derleme)
+0f9a554 1.2.0 Mac test report: 1 open row (T3 iOS largest accessibility text, chain guest view), 72 raw store shots
 bbf974e Largest accessibility text: chain display titles and big numbers capped
-8903a77 Largest accessibility text: chain header, guest profile title and Explore story names capped
-4dd2dd6 Drop end card: scroll turns on once the card settles, scroll area clipped below the tabs
 ```
 
-Uçlar sırayla: cbe6ce7 (başlangıç), cb58c4d (Y1), f1cb580 (SE drop sonu), 638feed (üst boşluk, Keşfet arama, Android simgeleri), 879a57a (iç kaydırma ivmesi), 4dd2dd6 (ilk kaydırma, kırpma), 8903a77 ve bbf974e (iOS erişilebilir en büyük yazı). Android APK son olarak 8903a77, iOS son olarak bbf974e ile derlendi. Her derlemede paket kontrolü: `localhost:8788` 1, `api.promovote.com` 0.
+Uçlar sırayla: cbe6ce7 (başlangıç), cb58c4d (Y1), f1cb580 (SE drop sonu), 638feed (üst boşluk, Keşfet arama, Android simgeleri), 879a57a (iç kaydırma ivmesi), 4dd2dd6 (ilk kaydırma, kırpma), 8903a77, bbf974e ve eaa6819 (iOS erişilebilir en büyük yazı). Android APK son olarak 8903a77, iOS son olarak eaa6819 ile derlendi. Her derlemede paket kontrolü: `localhost:8788` 1, `api.promovote.com` 0.
 
 Cihazlar: iOS iPhone SE 3 (375 pt), iPhone 17 (402 pt), iPhone 18 Pro Max (440 pt, 1320x2868). Android küçük 720x1280 (z5small), orta Pixel 6 boyu 1080x2400 (p34), büyük Pixel 9 Pro XL boyu 1344x2992 (z5big). Hepsi emülatör ya da simülatör, yazılım çizimi.
 
@@ -18,7 +18,7 @@ Test hesapları yerel. Bu turda yerel veride yapılanlar: y5 açıldı ve Test Z
 Yük: Mac mini tur boyunca çoğunlukla yük altındaydı (yük ortalaması 20 ile 440 arası; Spotlight dizinleme ve derlemeler). Zamana bağlı satırlar yük altında tekrar denendi. Akıcılık ve bellek sayıları bu yüzden "yük altında" notludur.
 
 ## Özet
-bbf974e ile 1 satır GEÇMEDİ (T3 iOS erişilebilir en büyük yazıda Zincir sekmesinin misafir görünümü ortalanıp taşıyor, düğmeye ulaşılamıyor); kutu kuralına göre 1.2 derlemesi bu hâliyle alınmaz. Turda bulunan diğer 5 GEÇMEDİ geliştiriciye anında gitti ve tekrar testte geçti. Ana iş (Y1 ile Y5) geçti. Mağaza ham görüntüleri 72 adet hazır.
+GEÇMEDİ kalmadı. Turda bulunan 6 GEÇMEDİ geliştiriciye anında gitti, düzeltildi ve tekrar testte geçti (son düzeltme eaa6819). Ana iş (Y1 ile Y5) geçti. Birkaç satır DENENMEDİ (aşağıda, sebepleriyle). Mağaza ham görüntüleri 72 adet hazır.
 
 ## GEÇTİ
 
@@ -66,7 +66,7 @@ Akış, tahmin, drop sonu, Keşfet
 Tema ve yazı
 * T1 koyu tema lacivert ve okunaklı, 4 sekme x 6 dil; açık tema en.
 * T2 Instrument Sans her yerde; tr, es, pt, de, fr özel harflerinde kutu ya da eksik karakter yok (72 mağaza görüntüsü ve 6 dil sekme turunda bakıldı).
-* T3 Android font_scale 2.0 (Pixel 6 boyu, 4dd2dd6): drop sonu doğru, ilk parmak hareketi kartı kaydırır, kayan içerik sekmelerin altında kırpılır, aşağı kaydırma önceki tanıtıma döner; Keşfet arama tek satır "Search"; simgeler tam. iOS SE "extra-extra-extra-large": 5 ana ekran temiz. iOS erişilebilir en büyük boyut: 8903a77 ile Zincir sekme başlığı tek satır, Race rules yanında; Profil misafir başlığı kelime ortasından kırılmıyor; Keşfet üretici adları okunaklı. Kalan sorun GEÇMEDİ bölümünde.
+* T3 Android font_scale 2.0 (Pixel 6 boyu, 4dd2dd6): drop sonu doğru, ilk parmak hareketi kartı kaydırır, kayan içerik sekmelerin altında kırpılır, aşağı kaydırma önceki tanıtıma döner; Keşfet arama tek satır "Search"; simgeler tam. iOS SE "extra-extra-extra-large": 5 ana ekran temiz. iOS erişilebilir en büyük boyut (eaa6819): Zincir sekme başlığı tek satır, Race rules yanında; Profil misafir başlığı kelime ortasından kırılmıyor; Keşfet üretici adları okunaklı; Zincir misafir görünümü üstten başlıyor, kayıyor, "Sign in" kaydırınca görünür; zincirsiz girişli "NO CHAIN YET" kırılmıyor, ad kutusu ve "Start a chain" kaydırınca tam; normal boyutta misafir görünümü yerinde.
 * T4 iPhone SE: drop sonu düğmeleri yaklaşık 48 ile 50 pt; başlıklar kesilmiyor; uzun test adları bilinçli olarak üç noktayla kısalıyor.
 
 Yenilikler
@@ -88,21 +88,20 @@ Akıcılık (yük altında, emülatör yazılım çizimi; gerçek cihaz değerin
 * N3 iOS `https://promovote.com/z/<kod>` evrensel bağlantı: yerel imzasız simülatör derlemesi alan adını doğrulayamıyor, Safari açıldı. İmzalı derlemede denenmeli. `/zincir` iOS'ta tarayıcıda açılır, kutuya göre doğru.
 * P3 ve 1.1.1 karşılaştırmaları (P1, P2, X5): Mac'te 1.1.1 derlemesi yoktu.
 * X3 iOS Pro Max: SE'de geçti; Pro Max'te zincirsiz hesapla ayrıca bakılmadı.
+* T3 iOS erişilebilir en büyük boyutta zinciri olan kaşif (Zincirim, Tırmanış): test hesabıyla giriş bu turda tutmadı.
 * Drop sonu kartı içinde iOS'ta parmakla kaydırma: AXe kaydırması son noktada dokunma sayıp düğmeye bastı, güvenilir ölçülemedi. Android'de geçti.
 
 ## GEÇMEDİ
-1. T3 iOS, iPhone SE, Metin Boyutu erişilebilir en büyük (accessibility-extra-extra-extra-large), bbf974e, en. Zincir sekmesinin misafir (ve profili tamamlanmamış) görünümünde içerik dikey ortalanıyor ve ekrana sığmayınca iki yana taşıyor: başlık bloğu y=43 pt, sekme başlığı "Chain" y=24 ile 82 arasında; çizim ve "BUILD A CHAIN" satırı başlığın altında kalıyor, alttaki "Sign in" / "Finish profile" düğmesi ekran dışında. AX "Vertical scroll bar, 1 page, 0%": alan kaydırılamıyor, düğmeye ulaşılamıyor. Normal boyutta aynı ekran doğru (başlık y=188).
-   Görüntü: `shots/t3z-guest-axxxl.jpg`, karşılaştırma `shots/t3z-guest-large.jpg`.
-   Adımlar: `xcrun simctl ui <SE> content_size accessibility-extra-extra-extra-large`, uygulamayı bu boyutta yeniden aç, misafir kal, Zincir sekmesine dokun.
-   Geliştiriciye 13:13'te gönderildi.
-   Bu satırda denenmeyen: zinciri olan kaşifte (Zincirim, Tırmanış) erişilebilir en büyük boyut, giriş tutmadı. Zincirsiz girişli kaşifte "NO CHAIN YET" kırılmadan görünür, ad kutusu alt kenarda yarım (kaydırma bakılmadı).
+Yok.
 
 ## Bulunup düzeltilen GEÇMEDİ'ler (geliştiriciye anında gitti, tekrar testte geçti)
 1. Y1 kaşif profil fotoğrafı Profil sekmesinde yoktu (`me.tsx:283` `avatar={null}`). cb58c4d ile düzeldi.
 2. A4/T4 iOS SE drop sonu kartı: "DECEMBER 15 / TODAY'S DROP" ve büyük "0 / 7" sekme satırının altında kalıyordu. Kök neden: akışın hızlı kaydırma ivmesi kartın iç kaydırmasına geçip onu sona itiyordu. 879a57a ve 4dd2dd6 ile düzeldi.
 3. T3 Android font_scale 2.0: drop sonu aynı sorun; Keşfet arama yer tutucusu iki satıra taşıp kesiliyordu; zil, "...", Düello, Google Play ve Race rules simgeleri yarımdı. 638feed, 879a57a, 4dd2dd6 ile düzeldi.
 4. Android büyük yazıda kart içi ilk parmak hareketi kaymıyordu ve kayan içerik sekmelerin altına giriyordu. 4dd2dd6 ile düzeldi.
-5. T3 iOS erişilebilir en büyük boyut: Zincir başlığı harf harf bölünüyordu, Profil misafir başlığı kelime ortasından kırılıyordu. 8903a77 ile ikisi de düzeldi. Ardından Zincir kahraman başlığı ""CHAI / N"" diye kırıldı, bbf974e ile kırılma düzeldi; taşma sorunu açık (GEÇMEDİ).
+5. T3 iOS erişilebilir en büyük boyut: Zincir başlığı harf harf bölünüyordu, Profil misafir başlığı kelime ortasından kırılıyordu. 8903a77 ile ikisi de düzeldi.
+
+6. T3 iOS erişilebilir en büyük boyut: Zincir kahraman başlığı "CHAI / N" diye kırılıyordu (bbf974e ile düzeldi), sonra misafir görünümü ortalanıp taşıyor ve kaydırılamıyordu, düğmeye ulaşılamıyordu (eaa6819 ile düzeldi). Görüntü: `shots/t3z-guest-axxxl.jpg` önce, `shots/e-guest-ax.jpg` ve `shots/e-guest-ax-down.jpg` sonra.
 
 ## Gözlemler (satırı düşürmüyor)
 * Android emülatörde test düzeneğinin dil değiştirmesi sırasında bir kez `ConfigurationController.updateLocaleListFromAppContext` içinde NPE ile açılışta çökme; uygulama kodu değil, düzenek kaynaklı.
