@@ -365,7 +365,7 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
   // caller keeps the keyboard container around it (app/(tabs)/chain.tsx, KeyboardSafeScroll).
   if (kind === 'guest' || kind === 'none') {
     return (
-      <View style={[st.fill, { justifyContent: 'center', paddingBottom: insets.bottom + 16 }]} onLayout={onLayout}>
+      <View style={{ flexGrow: 1, justifyContent: 'center', paddingBottom: insets.bottom + 16 }} onLayout={onLayout}>
         <View style={{ paddingHorizontal: 16, alignItems: 'center' }}><WaveChain width={Math.min(Math.max(size.w - 32, 0), 420)} idPrefix={kind === 'guest' ? 'zg' : 'zn'} /></View>
         <View style={st.state} accessibilityLiveRegion="polite">
           <Text style={st.h1} maxFontSizeMultiplier={1.3}>{up(T[0])}</Text>

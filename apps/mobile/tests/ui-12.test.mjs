@@ -252,3 +252,12 @@ test("largest text: chain display titles capped", () => {
   const i = readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8");
   assert.match(i, /<Text style=\{s\.title\} maxFontSizeMultiplier=\{1\.3\}>/);
 });
+
+// Mac test 1.2.0 T3 (iPhone SE, accessibility XXXL): the centered guest and closed chain views scroll when they overflow.
+test("largest text: guest chain view scrolls", () => {
+  const c = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
+  assert.match(c, /<ScrollView style=\{s\.fill\} contentContainerStyle=\{\{ flexGrow: 1 \}\}><StateView kind="guest">/);
+  assert.match(c, /<ScrollView style=\{s\.fill\} contentContainerStyle=\{\{ flexGrow: 1 \}\}><StateView kind="none"><Text style=\{s\.small\}>/);
+  const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
+  assert.match(v, /<View style=\{\{ flexGrow: 1, justifyContent: 'center', paddingBottom: insets\.bottom \+ 16 \}\} onLayout=\{onLayout\}>/);
+});
