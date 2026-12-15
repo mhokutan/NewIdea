@@ -204,7 +204,9 @@ test("320 wide: the counter stays on one line, the card is tighter, labels wrap 
 // Mac test 1.2.0 (iPhone SE): the end card's inner scroll must start at the top, with no automatic iOS insets.
 test("drop end card scroll starts at its top on iOS", () => {
   const s = readFileSync(new URL("../src/app/(tabs)/index.tsx", import.meta.url), "utf8");
-  assert.match(s, /scroller\.current\?\.scrollTo\(\{ y: 0, animated: false \}\); \}, \[overflow, height\]\);/);
+  assert.match(s, /\}, \[active, overflow, height\]\);/);
+  assert.match(s, /scrollEnabled=\{overflow && touched && active\} onTouchStart=\{\(\) => \{ if \(active && overflow\) setTouched\(true\); \}\}/);
+  assert.match(s, /<EndCard active=\{focused && index === active\}/);
   assert.match(s, /contentOffset=\{\{ x: 0, y: 0 \}\} automaticallyAdjustContentInsets=\{false\} contentInsetAdjustmentBehavior="never" bounces=\{false\}/);
 });
 
@@ -216,6 +218,7 @@ test("large text: end card top block, counter not scaled, one line search, icons
   assert.match(s, /styles\.endCount, small && styles\.endCountSmall\]\} allowFontScaling=\{false\}/);
   const ex = readFileSync(new URL("../src/app/(tabs)/explore.tsx", import.meta.url), "utf8");
   assert.match(ex, /style=\{styles\.input\} numberOfLines=\{1\} multiline=\{false\}/);
+  assert.match(ex, /placeholder=\{fontScale > 1\.3 \? t\('search_short'\) : t\('search'\)\}/);
   const { iconGlyphSize } = await import("../src/ui/Icon.tsx").catch(() => ({}));
   if (iconGlyphSize) {
     assert.equal(iconGlyphSize(22, "android", 2), 11);

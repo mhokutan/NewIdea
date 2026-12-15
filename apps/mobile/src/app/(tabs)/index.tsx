@@ -229,7 +229,7 @@ export default function Feed() {
           data={shownItems}
           keyExtractor={(i) => i.key}
           renderItem={({ item, index }) => item.end ? (
-            <EndCard height={height} day={dropDay} guest={!me} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
+            <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
               top={insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
           ) : (
             <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} onNext={() => next(index)} />
@@ -312,8 +312,8 @@ export default function Feed() {
 // back (UI review 1.1.2, PV-9; look from UI 1.2, design PV-9/16): a big N of 7 counter, the new drop time and the first
 // result date as rows (lib/drop-end dropEndCard, tested); a value the app does not know is left out, never guessed.
 // It only follows a loaded drop: a failed request shows the error view instead (PV-16).
-function EndCard({ height, day, guest, drop, top, bottom, onMore, onExplore }: {
-  height: number; day: string; guest: boolean; drop: string[]; top: number; bottom: number; onMore: () => void; onExplore: () => void;
+function EndCard({ active, height, day, guest, drop, top, bottom, onMore, onExplore }: {
+  active: boolean; height: number; day: string; guest: boolean; drop: string[]; top: number; bottom: number; onMore: () => void; onExplore: () => void;
 }) {
   useEffect(() => { api.event('drop_complete'); }, []);
   const vs = useViewerState();
@@ -341,14 +341,21 @@ function EndCard({ height, day, guest, drop, top, bottom, onMore, onExplore }: {
   const label = `${date(now)} / ${t('home_drop')}`.toLocaleUpperCase(lang);
   // Large text: the card scrolls instead of cutting text (only then, so the feed swipe stays as it is).
   const [overflow, setOverflow] = useState(false);
-  // Mac test 1.2.0 (iPhone SE): when the card is taller than the screen, iOS started the inner scroll lower (the outer
-  // feed swipe carried into it), so the date line slid under the tabs. The card always starts at its top, and iOS adds
-  // no automatic insets of its own (top and bottom are set here).
+  // Mac test 1.2.0 (iPhone SE, Android large text): a fast swipe in the feed carried its momentum into this card's own
+  // scroll and pushed it to the end, so the date and counter sat under the tabs. The card's scroll stays off until the
+  // viewer touches the card, and every time the card becomes the active page it starts at its top again.
   const scroller = useRef<ScrollView>(null);
-  useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [overflow, height]);
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (!active) { const off = setTimeout(() => setTouched(false), 0); return () => clearTimeout(off); }
+    scroller.current?.scrollTo({ y: 0, animated: false });
+    // Once more after the feed has settled on this page (a late momentum frame).
+    const id = setTimeout(() => scroller.current?.scrollTo({ y: 0, animated: false }), 400);
+    return () => clearTimeout(id);
+  }, [active, overflow, height]);
   return (
     <View style={{ height, backgroundColor: D.bg }}>
-      <ScrollView ref={scroller} scrollEnabled={overflow} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
+      <ScrollView ref={scroller} scrollEnabled={overflow && touched && active} onTouchStart={() => { if (active && overflow) setTouched(true); }} nestedScrollEnabled showsVerticalScrollIndicator={overflow}
         contentOffset={{ x: 0, y: 0 }} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" bounces={false}
         onContentSizeChange={(_, h) => setOverflow(h > height + 1)}
         contentContainerStyle={[styles.end, { minHeight: height, paddingBottom: bottom }]}>

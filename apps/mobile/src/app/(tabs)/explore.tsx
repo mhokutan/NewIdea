@@ -29,7 +29,7 @@ const TEXT_H = 62;
 export default function Explore() {
   const params = useLocalSearchParams<{ tag?: string; cat?: string }>();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>(params.cat || 'all');
   const [mode, setMode] = useState<'creators' | 'charts'>(params.cat ? 'charts' : 'creators');
@@ -86,7 +86,7 @@ export default function Explore() {
         <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t('tab_explore')}</Text>
         <View style={styles.search}>
           <Icon name="search" size={18} color={C.muted} />
-          <TextInput value={q} onChangeText={setQ} placeholder={t('search')} placeholderTextColor={C.muted} style={styles.input} numberOfLines={1} multiline={false} maxFontSizeMultiplier={1.6}
+          <TextInput value={q} onChangeText={setQ} placeholder={fontScale > 1.3 ? t('search_short') : t('search')} placeholderTextColor={C.muted} style={styles.input} numberOfLines={1} multiline={false} maxFontSizeMultiplier={1.6}
             returnKeyType="search" autoCorrect={false} autoCapitalize="none" accessibilityLabel={t('search')} />
         </View>
       </View>
