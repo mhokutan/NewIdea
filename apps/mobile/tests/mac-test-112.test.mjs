@@ -36,7 +36,8 @@ test("U2: the guest's last free call marks pending before the delay; the keep sh
 
 test("U6: guest chain view is centered with the bottom inset, and Sign in opens the shared sign in sheet", () => {
   const v = src("ui/chain/ChainViews.tsx");
-  assert.match(v, /if \(kind === 'guest'\) \{[\s\S]*?justifyContent: 'center', paddingBottom: insets\.bottom \+ 16/);
+  // UI 1.2: "No chain yet" shares the centered layout (kind === 'guest' || kind === 'none').
+  assert.match(v, /if \(kind === 'guest'( \|\| kind === 'none')?\) \{[\s\S]*?justifyContent: 'center', paddingBottom: insets\.bottom \+ 16/);
   assert.doesNotMatch(v, /justifyContent: 'flex-end', paddingHorizontal: 16 \}\]\} onLayout=\{onLayout\}><WaveChain/);
   assert.match(src("app/(tabs)/chain.tsx"), /asScout\(\(\) => \{ load\(\); \}\)/);
 });

@@ -360,11 +360,13 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
   const insets = useSafeAreaInsets();
   const T = kind === 'loading' ? [t('z_loading_t'), t('z_loading_p')] : kind === 'error' ? [t('net_err_t'), t('net_err_p')] : kind === 'offline' ? [t('z_offline_t'), fill(t('z_offline_p'), { ago: when || '' })] : kind === 'guest' ? [t('z_guest_t'), t('z_guest_p')] : [t('z_none_t'), t('z_none_p')];
   // Guest (Mac test 1.1.2, U6): drawing, text and button sit together in the middle, not at the bottom under an empty
-  // navy area, and the button keeps clear of the home indicator or Android gesture bar.
-  if (kind === 'guest') {
+  // navy area, and the button keeps clear of the home indicator or Android gesture bar. A signed in scout without a
+  // chain ("No chain yet", with the name field and start button) and the closed race use the same layout (UI 1.2); the
+  // caller keeps the keyboard container around it (app/(tabs)/chain.tsx, KeyboardSafeScroll).
+  if (kind === 'guest' || kind === 'none') {
     return (
       <View style={[st.fill, { justifyContent: 'center', paddingBottom: insets.bottom + 16 }]} onLayout={onLayout}>
-        <View style={{ paddingHorizontal: 16, alignItems: 'center' }}><WaveChain width={Math.min(Math.max(size.w - 32, 0), 420)} idPrefix="zg" /></View>
+        <View style={{ paddingHorizontal: 16, alignItems: 'center' }}><WaveChain width={Math.min(Math.max(size.w - 32, 0), 420)} idPrefix={kind === 'guest' ? 'zg' : 'zn'} /></View>
         <View style={st.state} accessibilityLiveRegion="polite">
           <Text style={st.h1}>{up(T[0])}</Text>
           <Text style={st.sub}>{T[1]}</Text>

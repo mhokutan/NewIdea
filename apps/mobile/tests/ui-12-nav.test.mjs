@@ -117,3 +117,12 @@ test("new navigation and chain texts exist in all 6 languages with their placeho
   assert.equal(val(blocks[2], "z_seg_mine"), "Zincirim");
   assert.equal(val(blocks[2], "z_seg_invites"), "Davetler");
 });
+
+test("no chain yet: the same centered layout as the guest view, inside the unchanged keyboard container", () => {
+  const v = src("ui/chain/ChainViews.tsx");
+  assert.match(v, /if \(kind === 'guest' \|\| kind === 'none'\) \{/);
+  assert.match(v, /justifyContent: 'center', paddingBottom: insets\.bottom \+ 16/, "bottom safe area");
+  const c = src("app/(tabs)/chain.tsx");
+  assert.match(c, /if \(mode === 'none'\) return \(\n\s*<KeyboardSafeScroll style=\{s\.fill\} contentContainerStyle=\{\{ flexGrow: 1 \}\}>\n\s*<StateView kind="none">\n\s*<KeyboardGroup style=\{\{ gap: 12 \}\}>/,
+    "field and button stay together in the keyboard group");
+});
