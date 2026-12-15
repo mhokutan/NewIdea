@@ -48,3 +48,7 @@ Yok. İlk turdaki GEÇMEDİ satırları (U2 iOS ve Android, U6 iOS ve Android, `
 * Küçük gözlem: girişli kaşifin "No chain yet" ekranında üst yarı boş lacivert (U6 yalnız misafir ekranını kapsıyor). Zincir satırında sıfır için pt "0 elo ativo" ve fr "0 maillon actif" tekil; de "0 aktive Glieder" çoğul.
 * iOS'ta uygulamayı silmek anahtar zincirini silmiyor; temiz kurulum için `simctl keychain reset` gerekiyor.
 * Derleme sırasında Mac yükü çok yükseldi (Spotlight); zamana bağlı adımlar yük 20'nin altına inince yapıldı.
+
+## 2669ec9 kontrolü (Android, 2026-12-15 00:27 ile 01:04 NY)
+Yarış penceresi dört senaryoda GEÇTİ: zincirli hesap (y2) 3 tahminde pencere yok; misafir 3 tahminde önce "See your results", kapatınca 12 ile 20 sn sonra pencere; zincirsiz yeni kaşif (y4) 3. tahminde pencere var; davet bağlantısında koltuk ve pencere hemen. Profil fotoğrafı `POST /v1/me/media 201`. iOS ve ikinci oturum DENENMEDİ.
+* y4 akışı: temiz kurulum, misafirken 0 tahmin; e-postayla giriş; profil yokken 1/7'deki (Hauling Empire) "Will blow up" düğmesine 3 kez dokunuldu, her seferinde "Finish your profile" açıldı; profil tamamlandı (`POST /v1/onboarding 201`); sonra 3/7 ve 4/7'de 2 tahmin (`POST /v1/calls 201` iki kez; bu iki isteği izlemeye profil sonrasında başladım). Profilde 3 açık tahmin göründü; üçüncüsü büyük ihtimalle profil bitince yapılan saklı Hauling Empire dokunuşu, onun isteği izleme başlamadan gitmiş olabilir. Pencere 3. tahminden sonra görüldü.
