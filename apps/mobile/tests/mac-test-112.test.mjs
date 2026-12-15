@@ -46,3 +46,18 @@ test("note 2: the intro popup closes when a deep link moves to another screen", 
   assert.match(c, /const pathname = usePathname\(\);/);
   assert.match(c, /if \(pathname !== openedAt\.current\) close\(\);/);
 });
+
+import { oneDot } from "../src/lib/drop-end.ts";
+test("U7: no double dot after a short month in pt, de, fr", () => {
+  assert.equal(oneDot("Primeiro resultado: 21 de dez.."), "Primeiro resultado: 21 de dez.");
+  assert.equal(oneDot("Erstes Ergebnis: 21. Dez.. Neuer Drop morgen um 19:00."), "Erstes Ergebnis: 21. Dez. Neuer Drop morgen um 19:00.");
+  assert.equal(oneDot("Premier résultat : 21 déc.."), "Premier résultat : 21 déc.");
+  assert.equal(oneDot("First result Dec 21."), "First result Dec 21.");
+  assert.equal(oneDot("Wait..."), "Wait...", "an ellipsis stays");
+  for (const [l, want] of [["pt-BR", /dez\.$/], ["de", /Dez\.$/], ["fr", /déc\.$/]]) {
+    const d = new Date(Date.UTC(2026, 11, 21, 15)).toLocaleDateString(l, { day: "numeric", month: "short" });
+    assert.match(d, want, `${l} short month really ends with a dot (${d})`);
+    assert.doesNotMatch(oneDot(`X ${d}.`), /\.\.$/);
+  }
+  assert.match(src("app/(tabs)/index.tsx"), /return oneDot\(fillText\(/);
+});

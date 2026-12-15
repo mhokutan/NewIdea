@@ -14,7 +14,7 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import { api, type Promo, type ScoutSummary } from '@/lib/api';
 import { nextRound } from '@/lib/fair-queue';
 import { chainHref, setFeedVisible, STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
-import { callsMadeToday, dropEndLines, firstResultAt, nextDropAt, type EndLine } from '@/lib/drop-end';
+import { callsMadeToday, dropEndLines, firstResultAt, nextDropAt, oneDot, type EndLine } from '@/lib/drop-end';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
@@ -332,11 +332,11 @@ function EndCard({ height, day, guest, onMore, onExplore }: {
 
 function endText(l: EndLine): string {
   const at = l.at ?? 0;
-  return fillText(l.n !== undefined ? tn(l.key, l.n) : t(l.key), {
+  return oneDot(fillText(l.n !== undefined ? tn(l.key, l.n) : t(l.key), {
     n: l.n ?? 0,
     date: new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'short' }),
     time: new Date(at).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }),
-  }, lang);
+  }, lang));
 }
 
 // Chain race line on the drop end card (expert review 2026-12-08): only the viewer's own state, never a friend's
