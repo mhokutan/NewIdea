@@ -9,6 +9,10 @@ export async function liveConfig(db) {
   try {
     const { results } = await db.prepare("select key, value from live_config").all();
     for (const r of results) if (Object.hasOwn(LIVE_CONFIG, r.key)) out[r.key] = r.value === 1;
-  } catch { /* table missing or D1 down: the defaults */ }
+  } catch {
+    // D1 down or the table missing: null, and GET /v1/config answers 503 (sixth audit M2: fail closed, never send the
+    // "open" defaults when the switches could not be read). The game then keeps the values it already has.
+    return null;
+  }
   return out;
 }

@@ -14,7 +14,13 @@
   ],
   "durable_objects": { "bindings": [{ "name": "PRESENCE", "class_name": "Presence" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Presence"] }],
-  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    // purchase checks per player (sixth audit L6)
+    { "name": "VERIFY_LIMIT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // hourly retry of failed Android acknowledges (sixth audit L5)
+  "triggers": { "crons": ["23 * * * *"] },
   "vars": {
     // Public audience values for ID token checks (not secrets). Google (Cloud project "dropolis"): web, Play App
     // Signing, Android upload key, Android debug key; the token aud is the web id.

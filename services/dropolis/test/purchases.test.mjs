@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync } from "n
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
-  verifyPurchase, listPurchases, purchaseDeleteStatements, resetGoogleTokenCache, verifyAppleJWS,
+  verifyPurchase, listPurchases, purchaseDeleteStatements, resetGoogleTokenCache, verifyAppleJWS, retryAcknowledgements,
   BUNDLE_ID, PRODUCTS,
 } from "../src/purchases.js";
 
@@ -112,11 +112,15 @@ function googleHandler(purchase, { status = 200 } = {}) {
   return (url) => {
     if (url === TOKEN_URI) return json({ access_token: "fake-access-token", expires_in: 3600 });
     if (url.includes("androidpublisher")) {
-      return typeof purchase === "function" ? purchase(url) : json(purchase, status);
+      if (typeof purchase === "function") return purchase(url);
+      if (url.endsWith(":acknowledge")) return new Response(null, { status: 204 });
+      // Google names the bought product in its answer; a test can override it (or remove it with productId: undefined).
+      return json(status === 200 && !("productId" in purchase) ? { ...purchase, productId: productOfUrl(url) } : purchase, status);
     }
     throw new Error(`unexpected fetch ${url}`);
   };
 }
+const productOfUrl = (url) => decodeURIComponent(url.split("/products/")[1].split("/")[0]);
 const goodPurchase = (over = {}) => ({ purchaseState: 0, orderId: "GPA.1234-5678", ...over });
 
 let SA_JSON;
@@ -165,8 +169,9 @@ test("android: valid purchase grants gems and writes the ledger", async () => {
   assert.equal(all[0].price_usd, 4.99); // catalog list price (owner approved 2026-11-21)
   // The Play API was called with the Bearer token from the token endpoint.
   const pc = playCalls();
-  assert.equal(pc.length, 1, "a gem pack is never acknowledged by the server (re-audit A1): the game consumes it");
+  assert.equal(pc.length, 2, "get, then the server acknowledges the gem pack too (sixth audit M1)");
   assert.equal(pc[0].url, playUrl("dropolis.gems_m", "tok-1"));
+  assert.equal(pc[1].url, playUrl("dropolis.gems_m", "tok-1") + ":acknowledge");
   assert.equal(pc[0].init.headers.Authorization, "Bearer fake-access-token");
   const tokenCall = calls.find((c) => c.url === TOKEN_URI);
   assert.equal(tokenCall.init.method, "POST");
@@ -364,8 +369,9 @@ test("non object JSON body answers 400 bad_request", async () => {
 test("one time item: a second token for starter_pack is stored without gems and answered again", async () => {
   stubFetch((url) => {
     if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) return new Response(null, { status: 204 });
     const tok = decodeURIComponent(url.split("/tokens/")[1]);
-    return json({ purchaseState: 0, orderId: `GPA.${tok}` });
+    return json({ purchaseState: 0, orderId: `GPA.${tok}`, productId: productOfUrl(url) });
   });
   const me = makeUser(db);
   const body = (t) => ({ platform: "android", productId: "dropolis.starter_pack", transactionId: `GPA.${t}`, purchaseToken: t });
@@ -391,8 +397,9 @@ test("one time item: a second token for starter_pack is stored without gems and 
 test("listPurchases: items, gemsBought and transaction ids", async () => {
   stubFetch((url) => {
     if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) return new Response(null, { status: 204 });
     const tok = decodeURIComponent(url.split("/tokens/")[1]);
-    return json({ purchaseState: 0, orderId: `GPA.${tok}` });
+    return json({ purchaseState: 0, orderId: `GPA.${tok}`, productId: productOfUrl(url) });
   });
   const me = makeUser(db);
   const other = makeUser(db);
@@ -409,19 +416,22 @@ test("listPurchases: items, gemsBought and transaction ids", async () => {
     items: { starterPack: false, cityCard: true },
     gemsBought: 530,
     transactions: ["GPA.t1", "GPA.t2", "GPA.t3"],
+    // N4 / L9: only one time items, always without gems (gem packs never come back to another city)
+    purchases: [{ transactionId: "GPA.t3", productId: "dropolis.city_card", accountGems: 0 }],
     accountToken: me.id,
   });
   const fresh = makeUser(db);
   const empty = await list(env, fresh);
-  assert.deepEqual(empty.body, { items: { starterPack: false, cityCard: false }, gemsBought: 0, transactions: [], accountToken: fresh.id });
+  assert.deepEqual(empty.body, { items: { starterPack: false, cityCard: false }, gemsBought: 0, transactions: [], purchases: [], accountToken: fresh.id });
 });
 
 // ---------- account deletion ----------
 test("account deletion keeps anonymous totals and tombstones; a new account restores without gems", async () => {
   stubFetch((url) => {
     if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) return new Response(null, { status: 204 });
     const tok = decodeURIComponent(url.split("/tokens/")[1]);
-    return json({ purchaseState: 0, orderId: `GPA.${tok}` });
+    return json({ purchaseState: 0, orderId: `GPA.${tok}`, productId: productOfUrl(url) });
   });
   const me = makeUser(db);
   const buy = (u, product, t) => verify(env, u, { platform: "android", productId: product, transactionId: `GPA.${t}`, purchaseToken: t });
@@ -1056,7 +1066,7 @@ test("N6: no acknowledge call when Google says it is acknowledged; an acknowledg
   stubFetch((url) => {
     if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
     if (url.endsWith(":acknowledge")) return json({ error: "boom" }, 500);
-    return json(goodPurchase());
+    return json({ ...goodPurchase(), productId: productOfUrl(url) });
   });
   const r = await verify(env, makeUser(db), android({ purchaseToken: "ackfail" }));
   assert.equal(r.status, 200);
@@ -1073,11 +1083,13 @@ test("limits: an Android transactionId equal to a long token (no order id) is ac
 // ---------- fifth audit (2026-12-16): acknowledge only one time items, retry on repeats ----------
 const ackCalls = () => playCalls().filter((c) => c.url.endsWith(":acknowledge"));
 
-test("A1/N6: one time items are acknowledged and recorded; gem packs never", async () => {
+test("M1/N6: every granted Android purchase is acknowledged and recorded, gem packs too", async () => {
   stubFetch(googleHandler(goodPurchase()));
   const me = makeUser(db);
   await verify(env, me, android({ purchaseToken: "pack" }));
-  assert.equal(ackCalls().length, 0);
+  assert.equal(ackCalls().length, 1);
+  assert.equal(rows(db, "select count(*) as n from purchase_acks where transaction_id = 'pack'")[0].n, 1);
+  stubFetch(googleHandler(goodPurchase()));
   await verify(env, me, android({ productId: "dropolis.city_card", purchaseToken: "card" }));
   assert.equal(ackCalls().length, 1);
   assert.equal(ackCalls()[0].url, playUrl("dropolis.city_card", "card") + ":acknowledge");
@@ -1094,7 +1106,7 @@ test("retry: a repeat of a one time item whose acknowledge failed tries again; s
   const handler = (url, init) => {
     if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
     if (url.endsWith(":acknowledge")) return ackOk ? new Response(null, { status: 204 }) : json({ error: "down" }, 503);
-    return json(goodPurchase());
+    return json({ ...goodPurchase(), productId: productOfUrl(url) });
   };
   stubFetch(handler);
   const me = makeUser(db);
@@ -1115,4 +1127,42 @@ test("retry: a repeat of a one time item whose acknowledge failed tries again; s
   db.raw.exec("delete from purchase_acks");
   stubFetch(() => { throw new Error("network"); });
   assert.equal((await verify(env, me, body)).status, 200);
+});
+
+// ---------- sixth audit (2026-12-16) ----------
+test("L4: Google answer without productId is refused (402 product_missing), nothing granted", async () => {
+  stubFetch(googleHandler(goodPurchase({ productId: undefined })));
+  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_xl", purchaseToken: "noprod" }));
+  assert.equal(r.status, 402);
+  assert.deepEqual(r.body, { error: "not_valid", reason: "product_missing" });
+  assert.equal(rows(db).length, 0);
+});
+
+test("L7: account deletion removes the raw purchase tokens kept in purchase_acks", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const me = makeUser(db), other = makeUser(db);
+  await verify(env, me, android({ purchaseToken: "mine-ack" }));
+  await verify(env, other, android({ purchaseToken: "other-ack" }));
+  assert.equal(rows(db, "select count(*) as n from purchase_acks")[0].n, 2);
+  await db.batch([...await purchaseDeleteStatements(db, me), db.prepare("delete from users where id = ?").bind(me.id)]);
+  assert.deepEqual(rows(db, "select transaction_id from purchase_acks").map((r) => r.transaction_id), ["other-ack"]);
+});
+
+test("L5: the hourly job acknowledges recent Android purchases with no acknowledge on record, and skips the rest", async () => {
+  let ackOk = false;
+  stubFetch((url) => {
+    if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) return ackOk ? new Response(null, { status: 204 }) : json({}, 503);
+    return json({ ...goodPurchase(), productId: productOfUrl(url) });
+  });
+  const me = makeUser(db);
+  await verify(env, me, android({ purchaseToken: "job-1" }));
+  await verify(env, me, android({ productId: "dropolis.city_card", purchaseToken: "job-2" }));
+  db.raw.exec("update purchases set created_at = '2020-01-01T00:00:00Z' where transaction_id = 'job-2'"); // too old
+  assert.equal(rows(db, "select count(*) as n from purchase_acks")[0].n, 0);
+  ackOk = true;
+  assert.equal(await retryAcknowledgements(env), 1);
+  assert.deepEqual(rows(db, "select transaction_id from purchase_acks").map((r) => r.transaction_id), ["job-1"]);
+  assert.equal(await retryAcknowledgements(env), 0, "nothing left");
+  assert.equal(await retryAcknowledgements({ ...env, GOOGLE_PLAY_SERVICE_ACCOUNT: "" }), 0, "no key, no job");
 });

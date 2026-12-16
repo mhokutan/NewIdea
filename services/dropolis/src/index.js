@@ -1,6 +1,6 @@
 // Dropolis game API (Cloudflare Worker + D1 + one Durable Object). No framework, no dependencies.
 import APP_ADS from "./app-ads.txt"; // copied as is from mhokutan/NewRoboticGame docs/store/app-ads.txt
-import { verifyPurchase, listPurchases, purchaseDeleteStatements } from "./purchases.js";
+import { verifyPurchase, listPurchases, purchaseDeleteStatements, retryAcknowledgements } from "./purchases.js";
 import { appleNotification, googleNotification } from "./notifications.js";
 import { liveConfig } from "./config.js";
 import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
@@ -219,7 +219,10 @@ async function route(req, env, url) {
 
   // Remote config for the game (GET /v1/config, no token; the game merges only known, sane keys and keeps its own
   // defaults for the rest). See LIVE_CONFIG.
-  if (p === "/v1/config" && m === "GET") return json(await liveConfig(env.DB));
+  if (p === "/v1/config" && m === "GET") {
+    const cfg = await liveConfig(env.DB);
+    return cfg ? json(cfg) : fail(503, "config_unavailable", "Config could not be read, keep the last values.");
+  }
 
   // Public: players online now (seen in the last 6 minutes). Used by the PromoVote admin panel.
   if (p === "/v1/online" && m === "GET") {
@@ -431,7 +434,12 @@ async function route(req, env, url) {
   }
 
   // ---------- in-app purchases (Dropolis 1.1, see purchases.js) ----------
-  if (p === "/v1/purchases/verify" && m === "POST") return verifyPurchase(req, env, me, { json, readBody: body });
+  if (p === "/v1/purchases/verify" && m === "POST") {
+    // Per player limit (sixth audit L6): free guest tokens must not burn the Google quota. 10 a minute is far above a
+    // real restore (one call per owned purchase).
+    if (env.VERIFY_LIMIT && !(await env.VERIFY_LIMIT.limit({ key: `verify:${me.id}` })).success) return json({ error: "rate_limited" }, 429);
+    return verifyPurchase(req, env, me, { json, readBody: body });
+  }
   if (p === "/v1/purchases" && m === "GET") return listPurchases(env, me, { json });
 
   // ---------- in-game feedback (Dropolis 1.1, see feedback.js) ----------
@@ -450,6 +458,10 @@ async function route(req, env, url) {
 }
 
 export default {
+  // Hourly: acknowledge Android purchases whose acknowledge failed (sixth audit L5).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(retryAcknowledgements(env).catch((e) => console.error("ack_job", e?.message)));
+  },
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url);

@@ -52,7 +52,8 @@ function pemToDer(pem) {
   const body = String(pem).replace(/\\n/g, "\n").replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
   return fromB64(body, false);
 }
-async function fetchWithTimeout(url, init = {}, ms = 8000) {
+// Timeouts stay well inside the game's 15 s (audit L5): worst verify path is token 4 + get 5 + acknowledge 3 = 12 s.
+async function fetchWithTimeout(url, init = {}, ms = 5000) {
   try { return await fetch(url, { ...init, signal: AbortSignal.timeout(ms) }); }
   catch (e) { throw unreachable(`network: ${e?.name || "error"}`); }
 }
@@ -258,7 +259,7 @@ async function googleAccessToken(env) {
   const r = await fetchWithTimeout(tokenUri, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${head}.${claims}.${b64urlBytes(sig)}`,
-  });
+  }, 4000);
   const j = r.ok ? await r.json().catch(() => null) : null;
   if (!j || !j.access_token) throw unreachable(`google_token_http_${r.status}`);
   googleToken = { token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000, email: sa.client_email };
@@ -278,7 +279,11 @@ export async function checkGoogle(env, b) {
   if (p.purchaseState !== 0) throw invalid(p.purchaseState === 2 ? "pending" : "not_purchased");
   // The grant must come from what Google says was bought, never from what the phone claims (audit N1): a token of
   // a cheap pack sent as an expensive one is refused. Google puts productId and quantity in the answer when known.
-  if (p.productId != null && p.productId !== b.productId) throw invalid("product_id");
+  // productId must be present and equal (sixth audit L4): without it the grant would rest on the phone's claim.
+  // If Google ever leaves it out for real purchases, the owner's proof test (a real test purchase) shows 402
+  // product_missing before any release; the fix then is the v2 purchase call, not trusting the claim.
+  if (p.productId == null) throw invalid("product_missing");
+  if (p.productId !== b.productId) throw invalid("product_id");
   const quantity = p.quantity == null ? 1 : Number(p.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw invalid("quantity");
   const orderId = p.orderId ? String(p.orderId) : null;
@@ -343,8 +348,8 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   // on a new phone), but only after the store confirms it again (below). Everything else answers from the ledger.
   const restoreCandidate = !!known && known.user_id !== me.id && product.oneTime && known.product_id === b.productId && known.status === "granted";
   if (known && !restoreCandidate) {
-    // A repeat of an Android one time item whose acknowledge did not go through yet: try it again (best effort).
-    if (platform === "android" && known.user_id === me.id && known.status === "granted" && product.oneTime && known.product_id === b.productId) {
+    // A repeat of an Android purchase whose acknowledge did not go through yet: try it again (best effort).
+    if (platform === "android" && known.user_id === me.id && known.status === "granted" && known.product_id === b.productId) {
       await retryAcknowledge(env, db, known, purchaseToken);
     }
     return ledgerAnswer(json, known, me, b.productId);
@@ -430,11 +435,12 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   const row = await db.prepare("select * from purchases where platform = ? and transaction_id = ?").bind(platform, v.key).first();
   if (row.user_id !== me.id) return ERR(json, 409, "owned_by_other");
   const won = ins.meta.changes === 1;
-  // Android one time items: acknowledge from the server too (audit N6), so Google never auto refunds them after 3 days
-  // when the phone could not finish them. Gem packs are NOT acknowledged here (re-audit A1, 2026-12-16): Play Billing
-  // drops an acknowledged purchase from the phone's unfinished list, and that list is how a game that lost our answer
-  // asks again; the game consumes packs itself. Best effort, never blocks the grant; recorded in purchase_acks.
-  if (platform === "android" && product.oneTime && won) {
+  // Android: acknowledge every granted purchase from the server too (audit N6, sixth audit M1), so Google never auto
+  // refunds it after 3 days when the phone could not finish it (gems already given would stay). Gem packs are safe to
+  // acknowledge since the 1.2 game lists owned gem packs as unfinished whatever their acknowledge state (A1 closed
+  // on the game side, listUnfinishedPurchases); the game still consumes them. Best effort, never blocks the grant;
+  // recorded in purchase_acks; repeats and the hourly job retry a failed one.
+  if (platform === "android" && won) {
     if (v.acknowledged === false) { if (await acknowledgeGoogle(env, v)) await markAcked(db, v.key); }
     else if (v.acknowledged === true) await markAcked(db, v.key);
   }
@@ -445,7 +451,7 @@ async function acknowledgeGoogle(env, v) {
   try {
     const token = await googleAccessToken(env);
     const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(v.productId)}/tokens/${encodeURIComponent(v.purchaseToken)}:acknowledge`;
-    const r = await fetchWithTimeout(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: "{}" }, 5000);
+    const r = await fetchWithTimeout(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: "{}" }, 3000);
     if (!r.ok) console.error("iap_google_ack", r.status);
     return r.ok;
   } catch (e) { console.error("iap_google_ack", e?.reason || e?.message); return false; }
@@ -529,8 +535,13 @@ export async function listPurchases(env, me, { json }) {
     if (p && p.item) items[p.item] = true;
     gemsBought += r.gems;
   }
+  // purchases (sixth audit N4 with rule L9): the one time items this account holds, each with accountGems 0, so the game
+  // can give back an item to a city that lacks it (another phone, an older cloud copy). Rule: a one time item's gems
+  // come once per account, on the verify that granted them; a restore or a give back brings the item only; gem packs
+  // never come back to another city, so they are not in this list.
+  const purchases = results.filter((r) => PRODUCTS[r.product_id]?.oneTime).map((r) => ({ transactionId: r.client_transaction_id, productId: r.product_id, accountGems: 0 }));
   // accountToken: what the game passes to the store as appAccountToken / obfuscatedAccountId (the player id).
-  return json({ items, gemsBought, transactions: results.map((r) => r.client_transaction_id), accountToken: me.id });
+  return json({ items, gemsBought, transactions: results.map((r) => r.client_transaction_id), purchases, accountToken: me.id });
 }
 
 const tombstoneHash = (platform, key) => sha256hex(enc.encode(`dropolis-purchase:${platform}:${key}`));
@@ -552,6 +563,21 @@ export async function purchaseDeleteStatements(db, me) {
   stmts.push(db.prepare("insert or ignore into purchase_tombstones (tx_hash, created_at) select tx_hash, ? from purchases where user_id = ?").bind(t, me.id));
   stmts.push(db.prepare("insert or ignore into purchase_tombstones (tx_hash, created_at) select orig_hash, ? from purchases where user_id = ? and orig_hash is not null").bind(t, me.id));
   stmts.push(db.prepare("delete from purchase_restores where user_id = ?").bind(me.id));
+  // purchase_acks keeps the raw purchase token: it goes with the account (sixth audit L7).
+  stmts.push(db.prepare("delete from purchase_acks where platform = 'android' and transaction_id in (select transaction_id from purchases where user_id = ? and platform = 'android')").bind(me.id));
   stmts.push(db.prepare("delete from purchases where user_id = ?").bind(me.id));
   return stmts;
+}
+
+// Hourly job (sixth audit L5): acknowledge Android purchases granted in the last 3 days that have no acknowledge on
+// record (Google auto refunds unacknowledged purchases after 3 days). At most `limit` a run; best effort.
+export async function retryAcknowledgements(env, limit = 25) {
+  if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT) return 0;
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  const { results } = await env.DB.prepare(`select p.transaction_id, p.product_id from purchases p
+    where p.platform = 'android' and p.status = 'granted' and p.created_at > ?
+      and not exists (select 1 from purchase_acks a where a.platform = 'android' and a.transaction_id = p.transaction_id)
+    order by p.created_at limit ?`).bind(since, limit).all();
+  for (const r of results) await retryAcknowledge(env, env.DB, r, r.transaction_id);
+  return results.length;
 }

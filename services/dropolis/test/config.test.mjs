@@ -25,6 +25,6 @@ test("a live_config row turns a switch without a deploy; only known keys", async
   assert.deepEqual(await liveConfig(db), { ...DEFAULTS, shopAndroid: false, feedback: false });
   assert.throws(() => db.raw.exec("insert into live_config (key, value, updated_at) values ('adsPerDay', 1, 'now')"));
 });
-test("table missing or D1 failing: the defaults", async () => {
-  assert.deepEqual(await liveConfig({ prepare: () => ({ all: async () => { throw new Error("no such table: live_config"); } }) }), LIVE_CONFIG);
+test("table missing or D1 failing: null, so the endpoint answers 503 (fail closed, sixth audit M2)", async () => {
+  assert.equal(await liveConfig({ prepare: () => ({ all: async () => { throw new Error("no such table: live_config"); } }) }), null);
 });

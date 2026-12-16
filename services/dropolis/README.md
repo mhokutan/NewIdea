@@ -50,7 +50,8 @@ Boards: `city_level`, `deliveries`, `colonists`. Send scores when they change or
 ## Remote config
 `GET /v1/config` (no token): `{ community: false, shop: true, shopIos: true, shopAndroid: true, feedback: true }`
 (1.2: off switches; the game sells on a platform only when `shop` and that platform's switch are both true, and hides
-the feedback form when `feedback` is false). A row in table `live_config` (migration 0006) overrides a default
+the feedback form when `feedback` is false). When the switches can not be read (D1 down) the answer is 503
+`config_unavailable` (fail closed, sixth audit M2); the game then keeps the values it has. A row in table `live_config` (migration 0006) overrides a default
 without a deploy; see `deploy/1.2-live-package.md`. The game applies only known keys with sane values and keeps its
 own defaults for every key not sent (see `applyTuning` in the game). `community` stays false until `/v1/community`
 exists on the server (owner decision 2026-12-10). The game also reads the server time from the `Date` header.
@@ -110,7 +111,7 @@ game's contract: errors are `{ "error": "<code>" }` (a string, not the object ab
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | POST | `/v1/purchases/verify` | `{ platform: "ios"\|"android", productId, transactionId, jws?, receipt?, purchaseToken?, installId? }` | `{ ok, transactionId, productId, again, grant: { gems, skin, cityCard }, sandbox, accountGems, gemsGrantedNow, gemsAlreadyGranted, restored }` |
-| GET | `/v1/purchases` | | `{ items: { starterPack, cityCard }, gemsBought, transactions: [...] }` (restore on a new phone) |
+| GET | `/v1/purchases` | | `{ items: { starterPack, cityCard }, gemsBought, transactions: [...], purchases: [{ transactionId, productId, accountGems: 0 }], accountToken }` (restore on a new phone; `purchases` holds only one time items, always without gems: rule L9) |
 
 Gem fields (Dropolis 1.2, 2026-12-16; `grant` stays the product table, `again` keeps its 1.1 meaning):
 * `accountGems`: gems THIS game account gets from this store transaction: the pack's gems for its first owner, 0 for
@@ -131,6 +132,9 @@ Google) for a Starter Pack or City Card another account holds gets the item with
 per purchase, then 409 `restore_limit`. Never for refunded purchases (402), gem packs or the receipt only path (409
 `owned_by_other`). A purchase the store signed for another existing account that never checked it gives a restore
 only, so that account still gets the gems when it verifies. `GET /v1/purchases` lists restored items (no gems).
+
+Limit: 10 verify calls a minute per player (`VERIFY_LIMIT`, answer 429 `{ "error": "rate_limited" }`), on top of
+the 120 a minute per IP.
 
 Verify errors: 400 `bad_request`, 402 `not_valid` (store says no: the game drops it; `reason` says why, for example
 `revoked`, `pending`, `bundle_id`, `jws_signature`), 409 `owned_by_other`, 503 `store_unreachable` (the game keeps it
@@ -155,14 +159,15 @@ How a purchase is checked:
 * Android: Google Play Developer API `purchases.products.get` for `com.promovote.dropolis` with the service account.
   `purchaseState` must be 0. The grant comes from Google's answer: a `productId` in it that differs from the claimed
   one is 402 `product_id` (audit N1); `quantity` (default 1) multiplies the gems of a pack (one time items stay one).
-  `productId` is optional in Google's answer. When it is missing, the guard is the URL itself: the server asks Google
-  for the CLAIMED product with the token, and Google answers 400 for a token of another product, which the server
-  turns into 402 `not_valid` reason `google_http_400`. Prove it once with a real test purchase (owner page, step 4).
-  One time items only: after a grant the server acknowledges the purchase (`:acknowledge`, audit N6) when Google says
-  it is not yet, so Google never auto refunds it after 3 days; a repeat verify retries a failed acknowledge until
-  `purchase_acks` has the row. Gem packs are never acknowledged by the server (re-audit A1): Play Billing drops an
-  acknowledged purchase from the phone's unfinished list, and that list is how a game that lost our answer asks
-  again; the game consumes packs. Needs the "Manage orders" permission.
+  `productId` must be in Google's answer (sixth audit L4): without it the answer is 402 `product_missing`, never a
+  grant on the phone's claim. Google documents the field as optional; the owner's real test purchase (owner page,
+  step 4) proves it is there. If it is not, the fix is the v2 purchase call.
+  Every granted Android purchase (gem packs too, sixth audit M1) is acknowledged by the server (`:acknowledge`) when
+  Google says it is not yet, so Google never auto refunds it after 3 days while its gems stay. Safe since the 1.2
+  game lists owned gem packs as unfinished whatever their acknowledge state (`listUnfinishedPurchases`); the game
+  still consumes them. A failed acknowledge is retried on repeats and by the hourly job (cron `23 * * * *`, purchases
+  of the last 3 days without a `purchase_acks` row). Needs the "Manage orders" permission. Google timeouts: token 4 s,
+  get 5 s, acknowledge 3 s (inside the game's 15 s).
   Field names from Google's ProductPurchase resource as known to this session; the docs host was not reachable from
   here, so check once against developers.google.com before release. `purchaseType` 0 (test) is stored with `sandbox = 1`, 1 (promo code) with price 0. The
   ledger key is `purchaseToken`; the order id is kept in `order_id`; the answer echoes the `transactionId` the game sent.
