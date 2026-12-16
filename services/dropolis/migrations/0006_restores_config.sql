@@ -22,9 +22,19 @@ create index if not exists purchase_restores_user on purchase_restores(user_id);
 create index if not exists purchase_restores_tx on purchase_restores(platform, transaction_id);
 
 -- live_config: remote switches for GET /v1/config without a deploy (one SQL line). Only known keys are read:
--- shop, feedback, community (booleans stored as 0 / 1). A missing row uses the Worker's default.
+-- shop (both stores), shopIos, shopAndroid, feedback, community (booleans stored as 0 / 1). A missing row uses the
+-- Worker's default.
 create table if not exists live_config (
-  key text primary key check (key in ('shop', 'feedback', 'community')),
+  key text primary key check (key in ('shop', 'shopIos', 'shopAndroid', 'feedback', 'community')),
   value integer not null check (value in (0, 1)),
   updated_at text not null
+);
+
+-- purchase_acks: Android one time items the server acknowledged with Google (or found acknowledged). A repeat verify
+-- without a row here tries the acknowledge again. Gem packs are never acknowledged by the server (the game consumes).
+create table if not exists purchase_acks (
+  platform text not null,
+  transaction_id text not null,
+  acked_at text not null,
+  primary key (platform, transaction_id)
 );

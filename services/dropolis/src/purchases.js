@@ -342,7 +342,13 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   // A one time item another game account holds may be restored to this caller (same store buyer after a reinstall or
   // on a new phone), but only after the store confirms it again (below). Everything else answers from the ledger.
   const restoreCandidate = !!known && known.user_id !== me.id && product.oneTime && known.product_id === b.productId && known.status === "granted";
-  if (known && !restoreCandidate) return ledgerAnswer(json, known, me, b.productId);
+  if (known && !restoreCandidate) {
+    // A repeat of an Android one time item whose acknowledge did not go through yet: try it again (best effort).
+    if (platform === "android" && known.user_id === me.id && known.status === "granted" && product.oneTime && known.product_id === b.productId) {
+      await retryAcknowledge(env, db, known, purchaseToken);
+    }
+    return ledgerAnswer(json, known, me, b.productId);
+  }
   if (restoreCandidate) {
     // Already restored to this account before: answer from the ledger, no store call (works while the store is down).
     const mine = await db.prepare("select 1 as x from purchase_restores where platform = ? and transaction_id = ? and user_id = ?").bind(platform, key0, me.id).first();
@@ -424,10 +430,14 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   const row = await db.prepare("select * from purchases where platform = ? and transaction_id = ?").bind(platform, v.key).first();
   if (row.user_id !== me.id) return ERR(json, 409, "owned_by_other");
   const won = ins.meta.changes === 1;
-  // Android: acknowledge from the server too (audit N6), so a purchase is never auto refunded by Google after 3 days
-  // when the phone could not finish it. Acknowledge (not consume): a consumable stays in the phone's unfinished list
-  // until the game consumes it, so a lost answer can still be asked again. Best effort, never blocks the grant.
-  if (platform === "android" && v.acknowledged === false) await acknowledgeGoogle(env, v);
+  // Android one time items: acknowledge from the server too (audit N6), so Google never auto refunds them after 3 days
+  // when the phone could not finish them. Gem packs are NOT acknowledged here (re-audit A1, 2026-12-16): Play Billing
+  // drops an acknowledged purchase from the phone's unfinished list, and that list is how a game that lost our answer
+  // asks again; the game consumes packs itself. Best effort, never blocks the grant; recorded in purchase_acks.
+  if (platform === "android" && product.oneTime && won) {
+    if (v.acknowledged === false) { if (await acknowledgeGoogle(env, v)) await markAcked(db, v.key); }
+    else if (v.acknowledged === true) await markAcked(db, v.key);
+  }
   return answer(json, row, product, restored === 1 || !won, { firstTime: won });
 }
 
@@ -437,7 +447,24 @@ async function acknowledgeGoogle(env, v) {
     const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(v.productId)}/tokens/${encodeURIComponent(v.purchaseToken)}:acknowledge`;
     const r = await fetchWithTimeout(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: "{}" }, 5000);
     if (!r.ok) console.error("iap_google_ack", r.status);
-  } catch (e) { console.error("iap_google_ack", e?.reason || e?.message); }
+    return r.ok;
+  } catch (e) { console.error("iap_google_ack", e?.reason || e?.message); return false; }
+}
+const markAcked = (db, key) => db.prepare("insert or ignore into purchase_acks (platform, transaction_id, acked_at) values ('android', ?, ?)").bind(key, new Date().toISOString()).run();
+
+// Repeat of a one time item with no acknowledge on record: ask Google once more (short timeouts) and acknowledge if it
+// is still not acknowledged. Any failure is ignored: the answer comes from the ledger as before.
+async function retryAcknowledge(env, db, row, purchaseToken) {
+  try {
+    if (await db.prepare("select 1 as x from purchase_acks where platform = 'android' and transaction_id = ?").bind(row.transaction_id).first()) return;
+    const token = await googleAccessToken(env);
+    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(row.product_id)}/tokens/${encodeURIComponent(purchaseToken)}`;
+    const r = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${token}` } }, 3000);
+    if (!r.ok) return;
+    const p = await r.json().catch(() => null);
+    if (!p || p.purchaseState !== 0) return;
+    if (p.acknowledgementState === 1 || await acknowledgeGoogle(env, { productId: row.product_id, purchaseToken })) await markAcked(db, row.transaction_id);
+  } catch (e) { console.error("iap_google_ack_retry", e?.reason || e?.message); }
 }
 
 // How many different game accounts one store purchase may reach: its first owner plus restores (audit X5).

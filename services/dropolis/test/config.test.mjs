@@ -14,14 +14,15 @@ function d1() {
   return { raw, prepare: (sql) => ({ all: async () => ({ results: raw.prepare(sql).all() }) }) };
 }
 
-test("defaults: shop and feedback on, community off", async () => {
-  assert.deepEqual(LIVE_CONFIG, { community: false, shop: true, feedback: true });
-  assert.deepEqual(await liveConfig(d1()), { community: false, shop: true, feedback: true });
+const DEFAULTS = { community: false, shop: true, shopIos: true, shopAndroid: true, feedback: true };
+test("defaults: shop (both stores) and feedback on, community off", async () => {
+  assert.deepEqual(LIVE_CONFIG, DEFAULTS);
+  assert.deepEqual(await liveConfig(d1()), DEFAULTS);
 });
 test("a live_config row turns a switch without a deploy; only known keys", async () => {
   const db = d1();
-  db.raw.exec("insert into live_config (key, value, updated_at) values ('shop', 0, 'now'), ('feedback', 0, 'now')");
-  assert.deepEqual(await liveConfig(db), { community: false, shop: false, feedback: false });
+  db.raw.exec("insert into live_config (key, value, updated_at) values ('shopAndroid', 0, 'now'), ('feedback', 0, 'now')");
+  assert.deepEqual(await liveConfig(db), { ...DEFAULTS, shopAndroid: false, feedback: false });
   assert.throws(() => db.raw.exec("insert into live_config (key, value, updated_at) values ('adsPerDay', 1, 'now')"));
 });
 test("table missing or D1 failing: the defaults", async () => {

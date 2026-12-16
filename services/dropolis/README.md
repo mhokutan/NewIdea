@@ -48,8 +48,9 @@ Send the `version` you last got. On 409 show "use cloud or this phone?" and rese
 Boards: `city_level`, `deliveries`, `colonists`. Send scores when they change or at session end, not every frame.
 
 ## Remote config
-`GET /v1/config` (no token): `{ community: false, shop: true, feedback: true }` (shop and feedback added in 1.2: off
-switches for selling and for the feedback form). A row in table `live_config` (migration 0006) overrides a default
+`GET /v1/config` (no token): `{ community: false, shop: true, shopIos: true, shopAndroid: true, feedback: true }`
+(1.2: off switches; the game sells on a platform only when `shop` and that platform's switch are both true, and hides
+the feedback form when `feedback` is false). A row in table `live_config` (migration 0006) overrides a default
 without a deploy; see `deploy/1.2-live-package.md`. The game applies only known keys with sane values and keeps its
 own defaults for every key not sent (see `applyTuning` in the game). `community` stays false until `/v1/community`
 exists on the server (owner decision 2026-12-10). The game also reads the server time from the `Date` header.
@@ -154,8 +155,14 @@ How a purchase is checked:
 * Android: Google Play Developer API `purchases.products.get` for `com.promovote.dropolis` with the service account.
   `purchaseState` must be 0. The grant comes from Google's answer: a `productId` in it that differs from the claimed
   one is 402 `product_id` (audit N1); `quantity` (default 1) multiplies the gems of a pack (one time items stay one).
-  After a grant the server also acknowledges the purchase (`:acknowledge`, audit N6) when Google says it is not yet,
-  so Google never auto refunds it after 3 days; the game still consumes it. Needs the "Manage orders" permission.
+  `productId` is optional in Google's answer. When it is missing, the guard is the URL itself: the server asks Google
+  for the CLAIMED product with the token, and Google answers 400 for a token of another product, which the server
+  turns into 402 `not_valid` reason `google_http_400`. Prove it once with a real test purchase (owner page, step 4).
+  One time items only: after a grant the server acknowledges the purchase (`:acknowledge`, audit N6) when Google says
+  it is not yet, so Google never auto refunds it after 3 days; a repeat verify retries a failed acknowledge until
+  `purchase_acks` has the row. Gem packs are never acknowledged by the server (re-audit A1): Play Billing drops an
+  acknowledged purchase from the phone's unfinished list, and that list is how a game that lost our answer asks
+  again; the game consumes packs. Needs the "Manage orders" permission.
   Field names from Google's ProductPurchase resource as known to this session; the docs host was not reachable from
   here, so check once against developers.google.com before release. `purchaseType` 0 (test) is stored with `sandbox = 1`, 1 (promo code) with price 0. The
   ledger key is `purchaseToken`; the order id is kept in `order_id`; the answer echoes the `transactionId` the game sent.

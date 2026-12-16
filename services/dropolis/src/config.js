@@ -1,7 +1,9 @@
 // Remote config defaults (GET /v1/config). shop and feedback are off switches (Dropolis 1.2, audit D3): false stops
 // selling (restore stays) or hides the feedback form. community stays off until GET /v1/community exists.
 // A row in table live_config (migration 0006) overrides a default without a deploy.
-export const LIVE_CONFIG = { community: false, shop: true, feedback: true };
+// shopIos / shopAndroid stop selling in one store only (for example Android while the Google key is missing); the game
+// sells on a platform only when shop AND that platform's switch are true.
+export const LIVE_CONFIG = { community: false, shop: true, shopIos: true, shopAndroid: true, feedback: true };
 export async function liveConfig(db) {
   const out = { ...LIVE_CONFIG };
   try {
