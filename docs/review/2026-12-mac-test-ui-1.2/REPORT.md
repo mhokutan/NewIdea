@@ -133,3 +133,14 @@ Yerel API (wrangler dev, yerel D1), canlıya dokunulmadı. Cihazlar: iPhone SE (
 | R5 mağaza 05 | GEÇTİ (bir not) | Geçici "North Star" zinciri: 13 üye, 10 canlı, 1 sessiz, 2 bekleyen, member_no 1 ile 11. Görüntüde 10 live links, 13 joined, 11 counted, 9 live through you; çizimde sen + 1 sönük + 9 canlı + 2 bekleyen halka. 6 dil iOS 1320x2868 ve Android 1344x2992, eski yerlerin üstüne yazıldı. Not: Android es'te büyük sayının altında yalnız "enlaces" yazıyor, iOS es'te "enlaces activos". Yerel veri çekimden sonra eski hâline getirildi. |
 
 Görüntüler: `shots/tekrar-*.jpg`.
+
+## R6 ve R7 (15 Aralık akşam, Masaüstü Claude)
+Yerel API, canlıya dokunulmadı. R6a paket 8183e26, R6b ve R7b paket d86422b.
+
+| Satır | Sonuç | Not |
+|---|---|---|
+| R6a Android "geride" | GEÇTİ | Pixel 6, hesap @viewery2 (iOS'taki ile aynı), paket 8183e26. "1 link behind Fatma Ekibi. 1 ahead of Gece Kuşları." / "1 halka geride, Fatma Ekibi önde. 1 halka önde, Gece Kuşları geride." Önceki turdaki beraberlik benim test verimdendi: Android denemesinde viewery2 Test Zincir'de canlı yapılmamıştı, ekran o veriye göre doğruydu. |
+| R6b es 05 etiketi | GEÇTİ (d86422b) | bf1ccc9'da hâlâ "enlaces" kesikti (alan 302 px). d86422b ile Pixel 9 Pro XL es "enlaces activos" tam; en ve tr'de etiket ve çizim yerinde, halkalar skor kutusuna girmiyor. `android/es/05-zincirim.png` yeniden çekildi. |
+| R7a de 01 ve 02 | DENENMEDİ, karar gerekli | Bugünkü akıştaki 7 tanıtımın karelerinde (iOS, de) hep İngilizce yazı ya da İngilizce uygulama arayüzü var; tamamen yazısız bir kare bulunamadı. Kareler: `shots/r7a-kareler-ios-de.jpg` (satır başına bir tanıtım, 1,3 sn arayla 6 kare). Android emülatöründe Poleris videoları siyah görünüyor (yazılımla çizim). Hangi kare seçilsin? |
+| R7b 06 yarış | GEÇTİ | Geçici 8 zincir: North Star 64, Night Owls 51, Early Birds 47 (kaşif fatma, 3. sıra, sarı), Trailblazers 38, Night Shift 30, Blue Wave 22, Red Line 15, Summit 9. 6 dil iOS 1320x2868 ve Android 1344x2992, `06-yaris.png` üstüne yazıldı. Veri geri alındı. |
+| R7c 03 bilet | DENENMEDİ | R7a ile aynı video karesi kuralına bağlı; karar gelince çekilecek. |
