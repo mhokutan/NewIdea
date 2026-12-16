@@ -1,4 +1,5 @@
--- dropolis-db, migration 0006 (Dropolis 1.2, audit 2026-12-16). NOT applied on the live database yet (owner's yes).
+-- dropolis-db, migration 0006 (Dropolis 1.2, audit 2026-12-16). APPLIED on the live dropolis-db on 2026-12-16 (owner
+-- yes in the server session) with the D1 tool, d1_migrations row 6.
 -- Safe to run twice (if not exists). Applied with the D1 tool, also run:
 --   insert into d1_migrations (name) values ('0006_restores_config.sql');
 -- purchase_restores: a one time item (Starter Pack, City Card) given to another game account of the same store buyer
