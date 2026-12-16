@@ -3,6 +3,7 @@
 // Payments (version 2) arrive from Apple App Store Server Notifications and Google Play RTDN (Pub/Sub push).
 import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
+import { runCron } from "./cron.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
@@ -2062,21 +2063,31 @@ mountFeedback(app, { viewer, fail, adminOk });
 
 export default {
   fetch: app.fetch,
-  // Hourly: resolve calls (so "Result Oct 14" is true in every time zone). Daily (04:17 UTC): deletions, cleanup and the
-  // weekly streak, in their own run so the two jobs never share the per invocation query budget.
-  scheduled: (event, env, ctx) => ctx.waitUntil(
-    event.cron === "17 4 * * *"
-      ? daily(env).catch((e) => console.error("daily_failed", e?.message)).then(() => weeklyStreaks(env.DB)).catch((e) => console.error("streaks_failed", e?.message))
-      // Social posts go out on the hour (founder request: round times like 13:00).
-      : event.cron === "0 * * * *"
-        ? postDueSocial(env).catch((e) => console.error("social_failed", e?.message))
-          .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message))
-          .then(() => collectReviews(env)).catch((e) => console.error("store_reviews_failed", e?.message))
-        : resolveCalls(env.DB).catch((e) => console.error("resolve_calls_failed", e?.message))
-          .then(() => countChains(env)).catch((e) => console.error("chains_failed", e?.message))
-          .then(() => sendRacePush(env)).catch((e) => console.error("race_push_failed", e?.message))
-          .then(() => postDueSocial(env, 5 * 60 * 1000)).catch((e) => console.error("social_failed", e?.message))
-          .then(() => refreshSocialStats(env)).catch((e) => console.error("social_stats_failed", e?.message))
-          .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message)),
-  ),
+  // Hourly at minute 7: resolve calls (so "Result Oct 14" is true in every time zone). Daily (04:17 UTC): deletions,
+  // cleanup and the weekly streak, in their own run so the two jobs never share the per invocation query budget.
+  // On the hour: social posts (founder request: round times like 13:00). Minutes 0 and 7 are one trigger since
+  // 2026-12-16 (src/cron.js); each step's failure is logged and the next step still runs, as before.
+  scheduled: (event, env, ctx) => ctx.waitUntil(runCron(event, cronJobs(env))),
 };
+
+export function cronJobs(env) {
+  return {
+    daily: [
+      ["daily", () => daily(env)],
+      ["streaks", () => weeklyStreaks(env.DB)],
+    ],
+    on_the_hour: [
+      ["social", () => postDueSocial(env)],
+      ["store_stats", () => collectStoreStats(env)],
+      ["store_reviews", () => collectReviews(env)],
+    ],
+    seven_past: [
+      ["resolve_calls", () => resolveCalls(env.DB)],
+      ["chains", () => countChains(env)],
+      ["race_push", () => sendRacePush(env)],
+      ["social", () => postDueSocial(env, 5 * 60 * 1000)],
+      ["social_stats", () => refreshSocialStats(env)],
+      ["store_stats", () => collectStoreStats(env)],
+    ],
+  };
+}
