@@ -84,3 +84,33 @@ n) Açık form korunur (G5): Profili düzenle'yi aç, ad alanını değiştir (k
 ### R8 dördüncü satırlar (masaüstü bulguları R8e ve R8l)
 o) R8e tekrar: zincir status='closed' iken Benim zincirim'de sıra rozeti HİÇ görünmez ("Rank 1 of 3" yok), yarış satırı boş. Açık bir zincirde rozet "Rank N of M", M yarıştaki bütün zincirler (500 satır sınırı değil). Not: rozet düzeltmesinin sunucu yarısı API deploy'u ile gelir; yerel API'de (wrangler dev, bu commit) dene.
 p) R8l tekrar: CHAIN_INTRO_ON açık, soğuk /z/<kod>: davet ekranı açıkken tanıtım penceresi AÇILMAZ. Koltuğu almadan geri: Android geri tuşu uygulamadan çıkmaz, akışa gider; akışta pencere "Take your seat" ile açılır, dokununca davet ekranı TEK kopya açılır (bir geri akışa döner). iOS'ta sol üstteki geri ile aynısı.
+
+## R9. Kalan satırlar: hepsi denenmeden 1.2.0 "tam" sayılmaz (sahibin kuralı, CEO 2026-12-16)
+Paket: feat/ui-1.2-codex en son commit, EXPO_PUBLIC_TEST_DEVICE=1 ile (test hook'ları yalnız böyle açılır). Yerel API aynı commit'ten.
+
+### R9 araçları
+* Test bildirimi (g, n): uygulamada `promovote://dev-notify?s=10` aç (iOS `xcrun simctl openurl booted "promovote://dev-notify?s=10"`, Android `adb shell am start -a android.intent.action.VIEW -d "promovote://dev-notify?s=10"`). Ekran hemen geri döner; 10 sn sonra "Race news test" bildirimi uygulama öndeyken de görünür (ilk seferde bildirim izni sorulur, izin ver). Bu sürede istediğin ekrana git, bildirime dokun. Mağaza paketinde bu link hiçbir şey yapmaz.
+* Puan şeridi tohumu (j): kaşif A ile en az 3 tahmin yap, sonra `services/api/scripts/test-seeds/score-strip.sql` içinde TESTHANDLE'ı A'nın kullanıcı adıyla değiştir ve `cd services/api && npx wrangler d1 execute promovote-db --local --file scripts/test-seeds/score-strip.sql`. Akışı yenile: üstte "Score 120 · 2 week streak · 2/3 right" benzeri şerit. Geri alma: score-strip-undo.sql (yine yalnız --local).
+* 1.1.1'den yükseltme (m): 1.1.1 kaynağı commit `8243c12` (mağazaya giden 1.1.1 build'i).
+  1. `git worktree add ../pv-111 8243c12 && cd ../pv-111/apps/mobile && npm ci`
+  2. iOS simülatör: `EXPO_PUBLIC_TEST_DEVICE=1 EXPO_PUBLIC_API_URL=<yerel API> npx expo run:ios --configuration Release --device "<simülatör>"`; Android emülatör: `EXPO_PUBLIC_TEST_DEVICE=1 EXPO_PUBLIC_API_URL=<yerel API> npx expo run:android --variant release`.
+  3. 1.1.1'i kullan (aşağıdaki m adımları), sonra 1.2 paketini AYNI simülatör ve emülatöre SİLMEDEN üstüne kur (aynı paket kimliği, aynı yerel imza; veriler kalır). Android'de imza farkı hatası çıkarsa iki paketi de aynı makinede `run:android --variant release` ile derle.
+  4. Bitince `git worktree remove ../pv-111`.
+
+### R9 satırları
+Android:
+* g: dev-notify ile bildirim; (1) Akış'tayken, (2) bir üretici sayfası (kök yığın ekranı) açıkken dokun. Beklenen: üretici sayfası kapanır, Zincir sekmesi, tek sekme çubuğu. (3) Uygulamayı kapat (son uygulamalardan at), bildirime dokun: Zincir sekmesi açılır.
+* n (bildirim kısmı): Profili düzenle'de ad değişmiş, kaydedilmemişken dev-notify bildirimi gelsin, dokun. Beklenen: hiçbir şey kapanmaz, form ve değişiklik yerinde.
+* j: tohumla A'nın şeridi görünür; çık, B (zincirsiz, puansız kaşif) ile gir: A'nın şeridi bir an bile görünmez.
+* m: 1.1.1'de A ile Zincir sekmesi ve Profil kartı açılsın (kopyalar yazılır). Yerel D1'de A'nın oturumunu sil (`delete from session where userId = '<A>'`), 1.2'yi üstüne kur, aç (misafir), B ile gir, çevrimdışı yap: A'nın zinciri, kartı, davet linki hiç görünmez.
+* p+: R8p'ye ek: davet ekranından koltuğu almadan geri çık, uygulamayı son uygulamalardan at, yeniden aç: tanıtım penceresi (CHAIN_INTRO_ON, pencere bu kurulumda daha önce görülmediyse) "Take your seat" ile gelir. Giriş yaparak devam ettiğinde de davet kaybolmaz. 48 saat sonra davet unutulur (cihaz saatini ileri al, isteğe bağlı).
+
+iOS (ayrı satırlar; önceki turda iOS'ta denenmedi):
+* iOS-a: R8a (profil düzenle, foto yüklemede alanlar kalır, üreticide kategori ve linkler de).
+* iOS-c: R8c (hesap değişimi, A'nın zinciri görünmez, yavaş ağ dahil: Network Link Conditioner).
+* iOS-e: R8e/R8o (kapalı zincirde rozet yok, yarış satırı boş).
+* iOS-h: R8h (401 ile biten oturum, sonra B çevrimdışı).
+* iOS-i: R8i (profil düzenle yükleme hatası, Retry, Kaydet kapalı).
+* iOS-g, iOS-n, iOS-j, iOS-m, iOS-p+: yukarıdaki Android satırlarının aynısı iOS simülatörde (dev-notify `xcrun simctl openurl` ile; simülatörde bildirim banner'ı görünür).
+
+Sonuç: her satır GEÇTİ / GEÇMEDİ; DENENMEDİ kalırsa nedeni ve hangi aracın eksik olduğu.

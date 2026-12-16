@@ -13,7 +13,7 @@ import { Text } from '@/ui/Text';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, PENDING_INVITE_KEY, restoreInvite, setPendingInvite, storeInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -89,6 +89,14 @@ export function ChainIntroHost() {
   const decided = useRef(false);
   const [invite, setInvite] = useState(pendingInvite.code);
   useEffect(() => onPendingInvite(() => setInvite(pendingInvite.code)), []);
+  // The pending invite survives closing the app and signing in (kept on the phone for 48 hours, lib/chain-intro).
+  useEffect(() => {
+    let alive = true;
+    let restored: string | null = null; // a restored code keeps its first time (the 48 hours never restart)
+    getLocal(PENDING_INVITE_KEY).then((raw) => { const code = restoreInvite(raw, Date.now()); if (alive && code && !pendingInvite.code) { restored = code; setPendingInvite(code); } }).catch(() => {});
+    const off = onPendingInvite(() => { if (pendingInvite.code && pendingInvite.code === restored) return; restored = null; setLocal(PENDING_INVITE_KEY, storeInvite(pendingInvite.code, Date.now())); });
+    return () => { alive = false; off(); };
+  }, []);
   // The review account sees the race while it is off for everyone else, so the answer depends on who is signed in.
   const who = me?.user?.id || '';
   useEffect(() => { if (!loading) loadFlags(true); }, [who, loading]);

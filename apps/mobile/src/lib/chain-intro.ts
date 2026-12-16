@@ -192,7 +192,7 @@ export function seenSnapshot(prev: NoteSnapshot | null, d: NoteInput, nowMs: num
   };
 }
 
-/** Invite code kept while this app run came in through an invite link (memory only). The popup listens, because the
+/** Invite code kept while this app run came in through an invite link (in memory, and on the phone: PENDING_INVITE_KEY). The popup listens, because the
  * invite screen may set it a moment after the popup opened. */
 export const pendingInvite: { code: string | null } = { code: null };
 const inviteListeners = new Set<() => void>();
@@ -200,6 +200,21 @@ export function setPendingInvite(code: string | null) {
   if (pendingInvite.code === code) return;
   pendingInvite.code = code;
   inviteListeners.forEach((l) => l());
+}
+/** The pending invite is also kept on the phone (CEO 2026-12-16, after Mac retest R8l): closing the app, Android back
+ * out of a cold invite link or signing in no longer forget it. Kept 48 hours (an invite runs out after 48 hours). */
+export const PENDING_INVITE_KEY = 'pv_pending_invite';
+export const PENDING_INVITE_MS = 48 * 3600e3;
+export function storeInvite(code: string | null, nowMs: number): string {
+  const c = (code || '').trim().toUpperCase();
+  return isInvite(c) ? JSON.stringify({ code: c, at: nowMs }) : '';
+}
+export function restoreInvite(raw: string | null | undefined, nowMs: number): string | null {
+  try {
+    const o = raw ? JSON.parse(raw) : null;
+    if (!o || typeof o.code !== 'string' || typeof o.at !== 'number' || !isInvite(o.code)) return null;
+    return nowMs - o.at >= 0 && nowMs - o.at < PENDING_INVITE_MS ? o.code : null;
+  } catch { return null; }
 }
 export function onPendingInvite(l: () => void): () => void {
   inviteListeners.add(l);

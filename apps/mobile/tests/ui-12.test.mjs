@@ -468,3 +468,29 @@ test("invite screen: no intro popup over it, Android back stays in the app", () 
   const z = readFileSync(new URL("../src/app/z/[code].tsx", import.meta.url), "utf8");
   assert.match(z, /addEventListener\('hardwareBackPress', \(\) => \{ goBack\(\); return true; \}\)/);
 });
+
+// CEO 2026-12-16: the pending invite is kept on the phone for 48 hours (closing the app, Android back, sign in).
+test("pending invite: stored and restored for 48 hours", async () => {
+  const { storeInvite, restoreInvite, PENDING_INVITE_MS } = await import("../src/lib/chain-intro.ts");
+  const t0 = Date.UTC(2026, 11, 16, 10);
+  const raw = storeInvite("abcd2345", t0);
+  assert.equal(restoreInvite(raw, t0 + 3600e3), "ABCD2345");
+  assert.equal(restoreInvite(raw, t0 + PENDING_INVITE_MS), null, "expired after 48 hours");
+  assert.equal(storeInvite(null, t0), "", "taken or invalid: removed");
+  assert.equal(restoreInvite("", t0), null);
+  assert.equal(restoreInvite("{broken", t0), null);
+  assert.equal(restoreInvite(JSON.stringify({ code: "<script>", at: t0 }), t0), null, "only invite codes");
+  const host = readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8");
+  assert.match(host, /getLocal\(PENDING_INVITE_KEY\)/);
+  assert.match(host, /setLocal\(PENDING_INVITE_KEY, storeInvite\(pendingInvite\.code, Date\.now\(\)\)\)/);
+});
+
+// Mac test hook (R8g, R8n): promovote://dev-notify schedules a local race news notification in test builds only.
+test("dev-notify is inert in store builds", async () => {
+  const { testHeaders } = await import("../src/lib/test-device.ts");
+  assert.equal(Object.keys(testHeaders(false, undefined)).length, 0, "store build: no test flag");
+  const f = readFileSync(new URL("../src/app/dev-notify.tsx", import.meta.url), "utf8");
+  assert.match(f, /if \(!IS_TEST_BUILD\) return;/);
+  assert.match(f, /if \(!IS_TEST_BUILD\) return <Redirect href="\/" \/>;/);
+  assert.match(f, /data: \{ url: '\/chain' \}/);
+});
