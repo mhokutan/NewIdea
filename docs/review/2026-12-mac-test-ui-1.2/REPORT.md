@@ -120,3 +120,16 @@ Yok.
 
 ## Ekran görüntüleri
 `shots/` klasöründe ilk hata ve tekrar test görüntüleri. Mağaza ham görüntüleri: `store/assets/1.2.0/<dil>/` (iOS, 1320x2868, 879a57a) ve `store/assets/1.2.0/android/<dil>/` (Android, 1344x2992, 4dd2dd6), 6 dil x 6 ekran. Drop sonu kartının duruş hâli 879a57a ile 4dd2dd6 arasında aynı.
+
+## Tekrar turu (15 Aralık, 6cfb3ea, Masaüstü Claude)
+Yerel API (wrangler dev, yerel D1), canlıya dokunulmadı. Cihazlar: iPhone SE (3. nesil), iPhone 16 Pro Max simülatörü, Android Pixel 6 ve Pixel 9 Pro XL emülatörü. R2 ile R4 36b3b19 derlemesiyle denendi (6cfb3ea yalnız yarış satırını değiştiriyor), R1 ve R5 6cfb3ea ile.
+
+| Satır | Sonuç | Not |
+|---|---|---|
+| R1 yarış satırı | GEÇTİ (iOS en/tr, Android en/tr beraberlik); Android "geride" DENENMEDİ | 36b3b19'da "0 ahead of Kuzey Ekibi." hatası vardı (GEÇMEDİ, geliştiriciye gitti). 6cfb3ea: çift beraberlikte "Level with Gece Kuşları and Kuzey Ekibi." / "Gece Kuşları ve Kuzey Ekibi ile berabersin." iOS'ta "geride" durumu: "1 link behind Fatma Ekibi. 1 ahead of Gece Kuşları." / "1 halka geride, Fatma Ekibi önde. 1 halka önde, Gece Kuşları geride." Android'de aynı veriyle iki denemede de ekran beraberlik metnini gösterdi; "geride" durumu Android'de kurulamadı. |
+| R2 üretici sayfası | GEÇTİ | SE, Pro Max, Pixel 6 (yazı 1.0 ve 1.5): ad, @kullanıcı adı ve "New creator" kapağın altında başlıyor, profil resmi kapağa biniyor. |
+| R3 profil klavyesi | GEÇTİ | SE ve Pixel 6: next kullanıcı adına geçiyor, done klavyeyi kapatıyor, doğum tarihi ve Next görünüyor; tarih yokken Next pasif, seçilince etkin. |
+| R4 aynı gün yeni drop | GEÇTİ | iOS ve Android, en ve tr: "0 / 7", "You made 2 calls earlier today. These promos are new for you." / "Bugün 2 tahmin yaptın. Bu tanıtımlar senin için yeni." |
+| R5 mağaza 05 | GEÇTİ (bir not) | Geçici "North Star" zinciri: 13 üye, 10 canlı, 1 sessiz, 2 bekleyen, member_no 1 ile 11. Görüntüde 10 live links, 13 joined, 11 counted, 9 live through you; çizimde sen + 1 sönük + 9 canlı + 2 bekleyen halka. 6 dil iOS 1320x2868 ve Android 1344x2992, eski yerlerin üstüne yazıldı. Not: Android es'te büyük sayının altında yalnız "enlaces" yazıyor, iOS es'te "enlaces activos". Yerel veri çekimden sonra eski hâline getirildi. |
+
+Görüntüler: `shots/tekrar-*.jpg`.
