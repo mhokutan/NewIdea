@@ -67,5 +67,5 @@ test("Android note 2: a member of a chain never gets the start your chain popup"
   const c = src("ui/chain/ChainIntro.tsx");
   assert.match(c, /let member: boolean \| undefined = who && !pendingInvite\.code \? undefined : false;/);
   assert.match(c, /member = !!r\.chain; if \(member\) \{ decided\.current = true; setLocal\(INTRO_KEY/);
-  assert.match(c, /seen === undefined \|\| member === undefined\) return;/);
+  assert.match(c, /seen === undefined \|\| member === undefined( \|\| onInviteScreen\.current)?\) return;/);
 });
