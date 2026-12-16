@@ -123,3 +123,13 @@ b) Davet ekranı açıkken uygulamayı at, aç: Akış'ta "Take your seat".
 c) Misafirken davet linki, geri, Akış'ta pencere (misafire sunum), "Not now"; Profil'den giriş yap (kaşif), Akış'a dön: pencere aynı açılışta hesaba bir kez daha "Take your seat" ile gelir.
 d) Koltuğu al, uygulamayı at, aç: pencere davet için gelmez.
 Android ve iOS ayrı satır olarak yaz.
+
+### R9 p+ üçüncü tur (CEO 2026-12-16)
+Sebep bulundu ve testle kırmızı gösterildi: soğuk açılışta davet linki gelince davet ekranı (Stack içinde, kök düzende pencere sunucusundan önce çizilir) kodu, daveti saklayan dinleyici başlamadan ÖNCE yazıyordu; kod telefona hiç yazılmıyordu, aynı açılışta bellekten sunuluyordu, yeniden başlayınca yoktu. Düzeltme: saklayıcı başlarken bellekte kod varsa hemen yazıyor. Ayrıca davet ekranında ağ hatası daveti artık silmiyor (yalnız sunucu "yok" derse). "Later" daveti silmiyordu, yalnız bu açılış için kapatıyor (testli).
+Test: tests/invite-offer-process.test.mjs her açılışı AYRI bir node sürecinde çalıştırıyor (modüller baştan yüklenir, depo diskteki dosyadan okunur, süreç process.exit ile biter, force stop gibi). Düzeltmeden önce (a) ve (b) KIRMIZIYDI, şimdi yeşil.
+Cihaz satırları (Android force-stop, iOS simctl terminate; Akış önde 60 sn bekle):
+a) SOĞUK açılış davet linkiyle (uygulama kapalıyken link), koltuğu almadan geri, pencere "Later", kapat, aç: "Take your seat" gelir.
+b) SOĞUK açılış davet linkiyle, davet ekranı açıkken kapat, aç: "Take your seat" gelir.
+a-sıcak) Uygulama açıkken davet linki, geri, Later, kapat, aç: "Take your seat" gelir.
+e) Uçak modunda soğuk davet linki (davet ekranı hata gösterir), geri, uçak modunu kapat, kapat-aç: "Take your seat" gelir.
+iOS ve Android ayrı satır.

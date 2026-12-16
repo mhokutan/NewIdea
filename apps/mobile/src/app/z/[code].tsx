@@ -32,10 +32,13 @@ export default function InviteScreen() {
   const [h, setH] = useState(0);
   const { me } = useMe();
   const own = !!inv && isOwnInvite(me?.profile?.handle, inv.inviterHandle);
-  useEffect(() => { api.invite(String(code || '')).then((r) => { setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch(() => setInv(null)); }, [code]);
-  // The intro popup offers "take your seat" while this invite waits (memory only, this app run).
+  // gone: the server said the invite does not exist (a 4xx). A network or server error is not "gone": the pending invite
+  // is kept for the popup (Mac retest p+ third round; before, an offline cold start forgot it).
+  const [gone, setGone] = useState(false);
+  useEffect(() => { api.invite(String(code || '')).then((r) => { setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch((e) => { setGone(e instanceof ApiError && e.status >= 400 && e.status < 500); setInv(null); }); }, [code]);
+  // The intro popup offers "take your seat" while this invite waits (kept on the phone for 48 hours, lib/chain-intro).
   useEffect(() => { setPendingInvite(String(code || '').toUpperCase()); }, [code]);
-  useEffect(() => { if (inv === null || (inv && (!inv.open || own))) setPendingInvite(null); }, [inv, own]);
+  useEffect(() => { if ((inv === null && gone) || (inv && (!inv.open || own))) setPendingInvite(null); }, [inv, own, gone]);
 
   // Mac retest R8l: opened from a link on a cold start this screen is the only one, and Android back left the app (the
   // pending invite lives in memory only, so it was gone). Back goes to the feed instead, where the intro popup can

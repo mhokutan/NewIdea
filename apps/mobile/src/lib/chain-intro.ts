@@ -295,6 +295,10 @@ export function startInviteKeeper(store: KeyStore, now: () => number): { stop: (
     restored = null;
     store.set(PENDING_INVITE_KEY, storeInvite(pendingInvite.code, now())).catch(() => {});
   });
+  // Mac retest p+ third round: on a cold start from an invite link the invite screen (in the Stack, rendered before
+  // the popup host) set the code BEFORE this keeper listened, so it was never written and a restart lost it. A code
+  // already in memory is written now.
+  if (pendingInvite.code) store.set(PENDING_INVITE_KEY, storeInvite(pendingInvite.code, now())).catch(() => {});
   const ready = store.get(PENDING_INVITE_KEY).then((raw) => {
     const code = restoreInvite(raw, now());
     if (alive && code && !pendingInvite.code) { restored = code; setPendingInvite(code); }
