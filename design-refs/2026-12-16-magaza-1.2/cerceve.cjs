@@ -1,11 +1,11 @@
 // Node.js, Playwright, Sharp. Usage in SABLON.md.
-const fs=require('node:fs'),path=require('node:path'),sharp=require('sharp'),{chromium}=require('playwright')
+const fs=require('node:fs'),path=require('node:path'),sharp=require(process.env.SHARP_PATH||'sharp'),{chromium}=require('playwright')
 const titles={
   "en": [
     "Which promo|will take off?",
-    "Make your|prediction",
+    "Make your|call",
     "A fresh drop|every day",
-    "Discover|new creators",
+    "Follow the|creators you like",
     "Grow|your chain",
     "Race to|1,000 links"
   ],
@@ -13,40 +13,40 @@ const titles={
     "Hangi tanıtım|tutacak?",
     "Tahminini|yap",
     "Her gün|yeni seçki",
-    "Yeni üreticiler|keşfet",
+    "Sevdiğin üreticileri|takip et",
     "Zincirini|büyüt",
     "1.000 halkaya|ilk sen ulaş"
   ],
   "es": [
     "¿Qué promo|triunfará?",
     "Haz tu|predicción",
-    "Una selección|cada día",
-    "Descubre|nuevos creadores",
+    "Un drop nuevo|cada día",
+    "Sigue a los|creadores que te gustan",
     "Haz crecer|tu cadena",
     "Llega primero|a 1.000 enlaces"
   ],
   "de": [
     "Welche Promo|startet durch?",
     "Gib deinen|Tipp ab",
-    "Jeden Tag|eine neue Auswahl",
-    "Entdecke|neue Creator",
-    "Erweitere|deine Kette",
+    "Jeden Tag|ein neuer Drop",
+    "Folge Creatorn,|die dir gefallen",
+    "Lass deine|Kette wachsen",
     "Wer schafft|1.000 Glieder?"
   ],
   "fr": [
     "Quelle promo|va décoller ?",
-    "Fais ton|pronostic",
-    "Une sélection|chaque jour",
-    "Découvre de|nouveaux créateurs",
-    "Agrandis|ta chaîne",
-    "Cap sur|1 000 maillons"
+    "Fais ta|prédiction",
+    "Un nouveau drop|chaque jour",
+    "Suis les créateurs|que tu aimes",
+    "Fais grandir|ta chaîne",
+    "Cap sur|1 000 liens"
   ],
   "pt": [
     "Qual promo|vai bombar?",
     "Faça seu|palpite",
-    "Uma seleção|por dia",
-    "Descubra|novos criadores",
-    "Amplie|sua corrente",
+    "Um drop novo|todo dia",
+    "Siga os criadores|que você curte",
+    "Faça sua|corrente crescer",
     "Corrida pelos|1.000 elos"
   ]
 }

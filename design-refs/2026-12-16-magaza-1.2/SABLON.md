@@ -21,3 +21,9 @@ en yalnız ilk altıyı, rest diğer 65 dosyayı, all tüm 71 dosyayı üretir. 
 [iOS · 36 kare](IOS.png) ve [Android · 35 kare](ANDROID.png). Satırlar en, tr, es, de, fr, pt. Sütunlar akış, tahmin, seçki sonu, keşfet, zincir ve yarış. Android ön izlemesinde üçüncü satırın beşinci hücresi yeni çekim için boş. Bu hücreye ait mağaza dosyası üretilmedi.
 
 71 PNG’nin piksel ölçüsü ve opaklığı denetlendi. Başlıklar betikteki sınırlar içinde. Bazı ham çekimlerde, özellikle Almanca 01 ve 02'de, videonun kendi metni İngilizce. Bu içerik korundu. Mağaza kabulü doğrulanmadı.
+
+## Güncelleme 2026-12-16 (promovote-dev)
+* Betik yeni ham 05'lerle (96e98e2, 13 üyeli zincir) yeniden çalıştırıldı; 70 dosya. Android es 05 R6 yeniden çekiminden sonra eklenecek.
+* Başlıklar ana dil gözüyle düzeltildi: mağaza metni kuralı gereği "discover / keşfet / descubre / entdecke / découvre / descubra" kullanılmıyor (store/route-a-metadata.md), 04 artık "takip et" anlamında. Uygulamanın kendi terimleri: en "call", fr "prédiction" ve "liens", de/fr/pt/es "Drop".
+* `SHARP_PATH` ortam değişkeni sharp modülünün yolunu verebilir.
+* Açık: de 01 ve 02 ham çekimlerinde videonun İngilizce "Now Available" karesi var; Mac'te metinsiz bir tanıtım karesiyle yeniden çekilecek.
