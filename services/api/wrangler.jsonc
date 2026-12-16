@@ -17,7 +17,9 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "promovote-media" }],
   // The site Worker, used to fetch videos for social posts (founder request 2026-10-09).
   "services": [{ "binding": "LANDING", "service": "promovote-landing" }],
-  "triggers": { "crons": ["17 4 * * *", "7 * * * *", "0 * * * *"] },
+  // Two triggers, not three (owner 2026-12-16, free plan limit of 5 for the account): minutes 0 and 7 share one
+  // trigger and src/cron.js picks the job from the minute.
+  "triggers": { "crons": ["17 4 * * *", "0,7 * * * *"] },
   // 60 writes per minute per IP on /v1 (votes, saves, follows, events, reports).
   "ratelimits": [{ "name": "WRITE_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
   "vars": {
