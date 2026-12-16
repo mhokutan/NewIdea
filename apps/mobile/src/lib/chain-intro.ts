@@ -36,6 +36,12 @@ export function introAction(pendingInvite: string | null | undefined, guest = fa
   return { label: 'z_intro_start', href: chainHref(guest) };
 }
 
+/** How the popup's main button moves (third audit G1): only the Chain tab goes through toChainTab; the invite screen
+ * (/z/<code>) and sign in are root stack screens and are pushed. */
+export function introMove(href: string): 'chain-tab' | 'push' {
+  return href === '/chain' ? 'chain-tab' : 'push';
+}
+
 /** Where "Start your chain" (popup, strip, drop end card, profile card) leads: sign in for a guest, else the chain. */
 export function chainHref(guest: boolean): '/sign-in' | '/chain' {
   return guest ? '/sign-in' : '/chain';

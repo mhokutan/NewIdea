@@ -400,7 +400,13 @@ test("audit 2026-12-16: profile form, chain links, account switch, ?v= while ope
   // Re-audit F2: the race news notification and the intro popup use the same path.
   assert.match(readFileSync(new URL("../src/app/_layout.tsx", import.meta.url), "utf8"), /setTimeout\(\(\) => toChainTab\(\), 50\)/);
   assert.doesNotMatch(readFileSync(new URL("../src/app/_layout.tsx", import.meta.url), "utf8"), /router\.navigate\('\/chain'\)/);
-  assert.match(readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8"), /router\.push\('\/sign-in'\) : toChainTab\(\)/);
+  // Third audit G1: the pending invite opens its own screen again; only /chain goes through toChainTab.
+  const { introMove, introAction } = await import("../src/lib/chain-intro.ts");
+  assert.equal(introMove(introAction("ABCD2345").href), "push", "take your seat opens the invite");
+  assert.equal(introAction("ABCD2345").href, "/z/ABCD2345");
+  assert.equal(introMove(introAction(null, true).href), "push", "guest: sign in");
+  assert.equal(introMove(introAction(null, false).href), "chain-tab");
+  assert.match(readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8"), /introMove\(a\.href\) === 'chain-tab' \? toChainTab\(\) : router\.push\(a\.href as never\)/);
   // Re-audit F3: chain copies belong to one account.
   const { chainOwnerAction } = await import("../src/lib/chain-text.ts");
   assert.equal(chainOwnerAction("u1", "u1"), "keep");

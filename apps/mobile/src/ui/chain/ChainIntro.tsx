@@ -13,7 +13,7 @@ import { Text } from '@/ui/Text';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introDue, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -168,7 +168,8 @@ export function ChainIntroHost() {
     const a = introAction(invite, guest);
     setOpen(false); setShown(false);
     api.event('chain_intro_go');
-    setTimeout(() => (a.href === '/sign-in' ? router.push('/sign-in') : toChainTab()), calm ? 0 : 200); // re-audit F2: no second tabs route
+    // Third audit G1: the pending invite (/z/<code>) and sign in are pushed; only the Chain tab goes through toChainTab.
+    setTimeout(() => (introMove(a.href) === 'chain-tab' ? toChainTab() : router.push(a.href as never)), calm ? 0 : 200);
   };
   return (
     <Modal visible={open} transparent animationType={calm ? 'none' : 'fade'} onRequestClose={close} onShow={() => setShown(true)} statusBarTranslucent>
