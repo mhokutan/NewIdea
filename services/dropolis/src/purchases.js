@@ -52,7 +52,7 @@ function pemToDer(pem) {
   const body = String(pem).replace(/\\n/g, "\n").replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
   return fromB64(body, false);
 }
-// Timeouts stay well inside the game's 15 s (audit L5): worst verify path is token 4 + get 5 + acknowledge 3 = 12 s.
+// Timeouts stay inside the game's 15 s (audit L5): worst Android verify is token 4 + v2 3 + legacy 3 + acknowledge 3 = 13 s.
 async function fetchWithTimeout(url, init = {}, ms = 5000) {
   try { return await fetch(url, { ...init, signal: AbortSignal.timeout(ms) }); }
   catch (e) { throw unreachable(`network: ${e?.name || "error"}`); }
@@ -267,23 +267,52 @@ async function googleAccessToken(env) {
 }
 export const resetGoogleTokenCache = () => { googleToken = null; };
 
-export async function checkGoogle(env, b) {
-  const token = await googleAccessToken(env);
-  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(b.productId)}/tokens/${encodeURIComponent(b.purchaseToken)}`;
-  const r = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (r.status === 400 || r.status === 404 || r.status === 410) throw invalid(`google_http_${r.status}`);
+// Google's record of one purchase token, read the way the owner's working Play integration reads it (seventh audit
+// A7-1; nakliye-patronu supabase/functions/_shared/googleplay.ts): purchases.productsv2 first, whose productLineItem
+// names the product that was really bought; the legacy purchases.products.get only when v2 does not know the token or
+// names no product. The legacy answer usually has no productId: there the guard is the URL (Google answers 400 for a
+// token of another product). Returns a legacy shaped record { purchaseState, acknowledgementState, orderId,
+// purchaseType, obfuscatedExternalAccountId, quantity, productId? } or throws StoreError.
+const PLAY = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases`;
+async function playGet(token, path, ms) {
+  const r = await fetchWithTimeout(`${PLAY}/${path}`, { headers: { Authorization: `Bearer ${token}` } }, ms);
+  if (r.status === 400 || r.status === 404 || r.status === 410) return null;
   if (r.status === 401) resetGoogleTokenCache();
   if (r.status !== 200) throw unreachable(`google_http_${r.status}`); // 401/403 (access not set up), 429, 5xx
-  const p = await r.json().catch(() => null);
-  if (!p) throw unreachable("google_bad_answer");
+  const j = await r.json().catch(() => null);
+  if (!j) throw unreachable("google_bad_answer");
+  return j;
+}
+export async function googlePurchase(env, productId, purchaseToken, ms = 3000) {
+  const token = await googleAccessToken(env);
+  const v2 = await playGet(token, `productsv2/tokens/${encodeURIComponent(purchaseToken)}`, ms);
+  if (v2) {
+    const items = Array.isArray(v2.productLineItem) ? v2.productLineItem : [];
+    const line = items.find((l) => l && l.productId === productId);
+    if (items.length > 0 && !line) throw invalid("product_id"); // the token is for another product
+    if (line) {
+      const st = v2.purchaseStateContext?.purchaseState;
+      const od = line.productOfferDetails || {};
+      return {
+        purchaseState: st === "PURCHASED" ? 0 : st === "CANCELLED" ? 1 : 2, // unknown counts as pending, never a grant
+        acknowledgementState: v2.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED" ? 1 : 0,
+        orderId: v2.orderId, purchaseType: v2.testPurchaseContext ? 0 : undefined,
+        obfuscatedExternalAccountId: v2.obfuscatedExternalAccountId,
+        quantity: od.quantity, productId: line.productId, source: "v2",
+      };
+    }
+  }
+  const p = await playGet(token, `products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`, ms);
+  if (!p) throw invalid("not_found");
+  return { ...p, source: "v1" };
+}
+
+export async function checkGoogle(env, b) {
+  const p = await googlePurchase(env, b.productId, b.purchaseToken);
   if (p.purchaseState !== 0) throw invalid(p.purchaseState === 2 ? "pending" : "not_purchased");
-  // The grant must come from what Google says was bought, never from what the phone claims (audit N1): a token of
-  // a cheap pack sent as an expensive one is refused. Google puts productId and quantity in the answer when known.
-  // productId must be present and equal (sixth audit L4): without it the grant would rest on the phone's claim.
-  // If Google ever leaves it out for real purchases, the owner's proof test (a real test purchase) shows 402
-  // product_missing before any release; the fix then is the v2 purchase call, not trusting the claim.
-  if (p.productId == null) throw invalid("product_missing");
-  if (p.productId !== b.productId) throw invalid("product_id");
+  // The grant comes from what Google says was bought, never from the phone's claim (audits N1, A7-1): v2 names the
+  // product; a legacy answer that does name one must match too.
+  if (p.productId != null && p.productId !== b.productId) throw invalid("product_id");
   const quantity = p.quantity == null ? 1 : Number(p.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw invalid("quantity");
   const orderId = p.orderId ? String(p.orderId) : null;
@@ -292,7 +321,7 @@ export async function checkGoogle(env, b) {
   return {
     key: b.purchaseToken, orderId, originalTransactionId: null, sandbox: p.purchaseType === 0, promo: p.purchaseType === 1,
     accountToken: p.obfuscatedExternalAccountId ? String(p.obfuscatedExternalAccountId).toLowerCase() : null, viaReceipt: false,
-    quantity, acknowledged: p.acknowledgementState === 1, productId: b.productId, purchaseToken: b.purchaseToken,
+    quantity, acknowledged: p.acknowledgementState === 1, productId: b.productId, purchaseToken: b.purchaseToken, googleRead: p.source,
   };
 }
 
@@ -463,12 +492,8 @@ const markAcked = (db, key) => db.prepare("insert or ignore into purchase_acks (
 async function retryAcknowledge(env, db, row, purchaseToken) {
   try {
     if (await db.prepare("select 1 as x from purchase_acks where platform = 'android' and transaction_id = ?").bind(row.transaction_id).first()) return;
-    const token = await googleAccessToken(env);
-    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(row.product_id)}/tokens/${encodeURIComponent(purchaseToken)}`;
-    const r = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${token}` } }, 3000);
-    if (!r.ok) return;
-    const p = await r.json().catch(() => null);
-    if (!p || p.purchaseState !== 0) return;
+    const p = await googlePurchase(env, row.product_id, purchaseToken, 3000);
+    if (p.purchaseState !== 0) return;
     if (p.acknowledgementState === 1 || await acknowledgeGoogle(env, { productId: row.product_id, purchaseToken })) await markAcked(db, row.transaction_id);
   } catch (e) { console.error("iap_google_ack_retry", e?.reason || e?.message); }
 }
@@ -512,10 +537,20 @@ async function restoreTo(json, db, me, { platform, v, product, transactionId }) 
   return ERR(json, 409, "restore_limit");
 }
 
+const GRANTED_ELSEWHERE_AFTER_MS = 864e5;
 function ledgerAnswer(json, row, me, productId) {
   // a refunded purchase is never given, to anyone (402, the game drops it)
   if (row.status !== "granted" && row.product_id === productId) return ERR(json, 402, "not_valid", row.status);
-  if (row.user_id !== me.id) return ERR(json, 409, "owned_by_other");
+  if (row.user_id !== me.id) {
+    // A gem pack granted to another game account over a day ago (seventh audit A7-3): that account had its gems and its
+    // phone had a day to consume it; a reinstall lost it, so the store keeps it owned and it can never be bought
+    // again. grantedElsewhere tells the game it may consume it (no gems here). Under a day it may still be the other
+    // phone's unanswered purchase, so no flag.
+    const product = PRODUCTS[row.product_id];
+    const elsewhere = row.status === "granted" && product && !product.oneTime && row.platform === "android"
+      && Date.now() - Date.parse(row.created_at) > GRANTED_ELSEWHERE_AFTER_MS;
+    return json({ error: "owned_by_other", ...(elsewhere ? { grantedElsewhere: true } : {}) }, 409);
+  }
   if (row.product_id !== productId) return ERR(json, 402, "not_valid", "product_id");
   if (row.status !== "granted") return ERR(json, 402, "not_valid", row.status);
   return answer(json, row, PRODUCTS[row.product_id], true, { firstTime: false });
@@ -571,13 +606,16 @@ export async function purchaseDeleteStatements(db, me) {
 
 // Hourly job (sixth audit L5): acknowledge Android purchases granted in the last 3 days that have no acknowledge on
 // record (Google auto refunds unacknowledged purchases after 3 days). At most `limit` a run; best effort.
-export async function retryAcknowledgements(env, limit = 25) {
+// At most 12 purchases a run: each takes up to 3 Google calls (v2, legacy, acknowledge) plus one token call, inside the
+// free plan's 50 outside calls per invocation (seventh audit A7-5). Newest first, so a row that keeps failing never
+// holds back the newer ones.
+export async function retryAcknowledgements(env, limit = 12) {
   if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT) return 0;
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
   const { results } = await env.DB.prepare(`select p.transaction_id, p.product_id from purchases p
     where p.platform = 'android' and p.status = 'granted' and p.created_at > ?
       and not exists (select 1 from purchase_acks a where a.platform = 'android' and a.transaction_id = p.transaction_id)
-    order by p.created_at limit ?`).bind(since, limit).all();
+    order by p.created_at desc limit ?`).bind(since, limit).all();
   for (const r of results) await retryAcknowledge(env, env.DB, r, r.transaction_id);
   return results.length;
 }

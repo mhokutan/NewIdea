@@ -31,10 +31,10 @@ Deploy gerekmez: secret konunca sunucu yeni sürüme kendisi geçer.
    (test kartı). Oyun "satın alındı" demeli.
 3. Bana yazın: canlı veritabanında o satırı `sandbox = 1` olarak görür, sonucu odaya yazarım. Değeri asla bana
    göndermeyin; ben yalnız adın varlığına ve satıra bakarım.
-4. Lisanslı test hesabıyla şu dört kanıt (her biri bir satın alma ya da bir istek; sonuçları bana yazın, ben
+4. Kanıtlar canlıya alınacak sürüme karşı yapılır (deploy adayı canlıya çıktıktan sonra, oyunun mağaza build'inden
+   önce). Lisanslı test hesabıyla şu dört kanıt (her biri bir satın alma ya da bir istek; sonuçları bana yazın, ben
    canlı veritabanında doğrulayıp odaya yazarım):
-   a. Ucuz paketin (gems_s) token'ı pahalı ürün (gems_xl) olarak gönderilince 402 (`product_id` ya da
-      `google_http_400`). Bu isteği ben hazırlarım, siz yalnız test alımını yaparsınız.
+   a. Ucuz paketin (gems_s) token'ı pahalı ürün (gems_xl) olarak gönderilince 402 (`product_id` ya da `not_found`). Bu isteği ben hazırlarım, siz yalnız test alımını yaparsınız.
    b. Aynı taş paketi token'ı ikinci bir hesaptan gönderilince 409 `owned_by_other`.
    c. Taş paketi 200 döner ve oyun onu consume eder: aynı paket hemen yeniden satın alınabilir.
    d. City Card ya da Starter Pack 200 döner ve Play Console > Order management'ta sipariş "acknowledged" görünür
@@ -42,7 +42,7 @@ Deploy gerekmez: secret konunca sunucu yeni sürüme kendisi geçer.
    İsterseniz satış Android'de kapalı kalabilir: `shopAndroid` anahtarı (aşağıdaki not), anahtar konup bu dört kanıt
    geçene kadar.
 
-Hata olursa: 503 sürerse yetki henüz işlememiştir (biraz bekleyin); 402 `google_http_404` ürün kimliği ya da paket adı
+Hata olursa: 503 sürerse yetki henüz işlememiştir (biraz bekleyin); 402 `not_found` ürün kimliği ya da paket adı
 Play'dekiyle aynı değildir.
 
 ---

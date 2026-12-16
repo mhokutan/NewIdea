@@ -95,17 +95,21 @@ const rows = (db, sql = "select * from purchases", ...a) => db.raw.prepare(sql).
 // Fetch stub: every test sets a handler; any call without one fails loudly (never reaches a real server).
 const realFetch = globalThis.fetch;
 let calls;
-function stubFetch(handler) {
+// The server reads Google's purchases.productsv2 first (seventh audit A7-1). Unless a test passes { v2 }, v2 answers
+// 404 (it does not know the token) and the legacy purchases.products answer below decides, as before.
+function stubFetch(handler, { v2 } = {}) {
   calls = [];
   globalThis.fetch = async (url, init = {}) => {
     calls.push({ url: String(url), init });
+    if (String(url).includes("/productsv2/")) return v2 ? v2(String(url), init) : new Response("{}", { status: 404 });
     return handler(String(url), init);
   };
 }
 const TOKEN_URI = "https://oauth2.googleapis.com/token";
 const playUrl = (product, token) =>
   `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.promovote.dropolis/purchases/products/${product}/tokens/${encodeURIComponent(token)}`;
-const playCalls = () => calls.filter((c) => c.url.includes("androidpublisher"));
+const playCalls = () => calls.filter((c) => c.url.includes("androidpublisher") && !c.url.includes("/productsv2/"));
+const v2Calls = () => calls.filter((c) => c.url.includes("/productsv2/"));
 
 // Handler: token endpoint works, the Play API answers with `purchase` (an object) or a custom Response function.
 function googleHandler(purchase, { status = 200 } = {}) {
@@ -290,7 +294,7 @@ test("android: Google 404 answers 402 not_valid", async () => {
   stubFetch(googleHandler({}, { status: 404 }));
   const r = await verify(env, makeUser(db), android());
   assert.equal(r.status, 402);
-  assert.deepEqual(r.body, { error: "not_valid", reason: "google_http_404" });
+  assert.deepEqual(r.body, { error: "not_valid", reason: "not_found" }); // v2 and legacy both do not know it
   assert.equal(rows(db).length, 0);
 });
 
@@ -1130,12 +1134,16 @@ test("retry: a repeat of a one time item whose acknowledge failed tries again; s
 });
 
 // ---------- sixth audit (2026-12-16) ----------
-test("L4: Google answer without productId is refused (402 product_missing), nothing granted", async () => {
+test("A7-1: a legacy answer without productId (Google's usual shape) is accepted; the URL is the product guard", async () => {
   stubFetch(googleHandler(goodPurchase({ productId: undefined })));
-  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_xl", purchaseToken: "noprod" }));
-  assert.equal(r.status, 402);
-  assert.deepEqual(r.body, { error: "not_valid", reason: "product_missing" });
-  assert.equal(rows(db).length, 0);
+  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_m", purchaseToken: "legacy-noprod" }));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.accountGems, 450);
+  // Google refuses a token of another product on the legacy URL: 400, so 402 not_found, nothing granted
+  stubFetch(googleHandler(goodPurchase(), { status: 400 }));
+  const bad = await verify(env, makeUser(db), android({ productId: "dropolis.gems_xl", purchaseToken: "legacy-other" }));
+  assert.equal(bad.status, 402);
+  assert.equal(rows(db, "select count(*) as n from purchases where transaction_id = 'legacy-other'")[0].n, 0);
 });
 
 test("L7: account deletion removes the raw purchase tokens kept in purchase_acks", async () => {
@@ -1165,4 +1173,85 @@ test("L5: the hourly job acknowledges recent Android purchases with no acknowled
   assert.deepEqual(rows(db, "select transaction_id from purchase_acks").map((r) => r.transaction_id), ["job-1"]);
   assert.equal(await retryAcknowledgements(env), 0, "nothing left");
   assert.equal(await retryAcknowledgements({ ...env, GOOGLE_PLAY_SERVICE_ACCOUNT: "" }), 0, "no key, no job");
+});
+
+// ---------- seventh audit: purchases.productsv2 first (A7-1), A7-3, A7-5 ----------
+// A v2 answer in the shape Google returns (field names as the owner's working Play integration reads them).
+const v2Answer = (over = {}, line = {}) => ({
+  kind: "androidpublisher#productPurchaseV2",
+  productLineItem: [{ productId: "dropolis.gems_s", productOfferDetails: { quantity: 1, consumptionState: "CONSUMPTION_STATE_YET_TO_BE_CONSUMED", ...line } }],
+  purchaseStateContext: { purchaseState: "PURCHASED" },
+  orderId: "GPA.1234-5678",
+  acknowledgementState: "ACKNOWLEDGEMENT_STATE_PENDING",
+  regionCode: "US",
+  ...over,
+});
+const legacyNever = () => { throw new Error("legacy read must not be used when v2 names the product"); };
+const tokenAndAck = (url) => (url === TOKEN_URI ? json({ access_token: "t", expires_in: 3600 }) : url.endsWith(":acknowledge") ? new Response(null, { status: 204 }) : legacyNever());
+
+test("A7-1 v2: a cheap pack's token claimed as an expensive one is refused (v2 names the real product)", async () => {
+  stubFetch(tokenAndAck, { v2: () => json(v2Answer()) });
+  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_xl", purchaseToken: "v2-cheap" }));
+  assert.equal(r.status, 402);
+  assert.deepEqual(r.body, { error: "not_valid", reason: "product_id" });
+  assert.equal(rows(db).length, 0);
+});
+
+test("A7-1 v2: the right product grants, quantity from productOfferDetails, test purchase is sandbox, then acknowledge", async () => {
+  stubFetch(tokenAndAck, { v2: () => json(v2Answer({ testPurchaseContext: { fopType: "TEST" } }, { quantity: 2 })) });
+  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_s", purchaseToken: "v2-ok" }));
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.accountGems, r.body.sandbox], [160, true]);
+  assert.equal(v2Calls().length, 1);
+  assert.equal(v2Calls()[0].url, "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.promovote.dropolis/purchases/productsv2/tokens/v2-ok");
+  assert.equal(playCalls().filter((c) => c.url.endsWith(":acknowledge")).length, 1);
+});
+
+test("A7-1 v2: pending, cancelled and unknown states never grant; acknowledged state is recorded without a call", async () => {
+  for (const [st, reason] of [["PENDING", "pending"], ["CANCELLED", "not_purchased"], ["PURCHASE_STATE_UNSPECIFIED", "pending"]]) {
+    stubFetch(tokenAndAck, { v2: () => json(v2Answer({ purchaseStateContext: { purchaseState: st } })) });
+    const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_s", purchaseToken: `v2-${st}` }));
+    assert.deepEqual([r.status, r.body.reason], [402, reason], st);
+  }
+  stubFetch(tokenAndAck, { v2: () => json(v2Answer({ acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED" })) });
+  await verify(env, makeUser(db), android({ productId: "dropolis.gems_s", purchaseToken: "v2-acked" }));
+  assert.equal(playCalls().filter((c) => c.url.endsWith(":acknowledge")).length, 0);
+  assert.equal(rows(db, "select count(*) as n from purchase_acks where transaction_id = 'v2-acked'")[0].n, 1);
+});
+
+test("A7-1: v2 without product lines falls back to the legacy read; v2 down (500) is 503, never a guess", async () => {
+  stubFetch(googleHandler(goodPurchase({ productId: undefined })), { v2: () => json({ purchaseStateContext: { purchaseState: "PURCHASED" } }) });
+  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_m", purchaseToken: "v2-empty" }));
+  assert.equal(r.status, 200);
+  assert.equal(playCalls().filter((c) => !c.url.endsWith(":acknowledge")).length, 1, "legacy read used");
+  stubFetch(googleHandler(goodPurchase()), { v2: () => json({}, 500) });
+  const down = await verify(env, makeUser(db), android({ productId: "dropolis.gems_m", purchaseToken: "v2-down" }));
+  assert.equal(down.status, 503);
+});
+
+test("A7-3: a gem pack granted to another account over a day ago says grantedElsewhere; a fresh one does not", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const a = makeUser(db), b = makeUser(db);
+  await verify(env, a, android({ purchaseToken: "lost-guest" }));
+  const fresh = await verify(env, b, android({ purchaseToken: "lost-guest" }));
+  assert.deepEqual(fresh.body, { error: "owned_by_other" });
+  db.raw.exec("update purchases set created_at = '2026-01-01T00:00:00Z' where transaction_id = 'lost-guest'");
+  const old = await verify(env, b, android({ purchaseToken: "lost-guest" }));
+  assert.equal(old.status, 409);
+  assert.deepEqual(old.body, { error: "owned_by_other", grantedElsewhere: true });
+});
+
+test("A7-5: the job takes at most 12 a run, newest first", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const me = makeUser(db);
+  for (let i = 0; i < 14; i++) await verify(env, me, android({ purchaseToken: `many-${i}` }));
+  db.raw.exec("delete from purchase_acks");
+  db.raw.exec("update purchases set created_at = '2099-01-01T00:00:' || printf('%02d', id) || 'Z'");
+  const ids = rows(db, "select transaction_id from purchases order by created_at desc").map((r) => r.transaction_id);
+  stubFetch(googleHandler(goodPurchase()));
+  // created_at in the future still counts as recent (> 3 days ago)
+  assert.equal(await retryAcknowledgements(env), 12);
+  const acked = new Set(rows(db, "select transaction_id from purchase_acks").map((r) => r.transaction_id));
+  assert.deepEqual(ids.slice(0, 12).every((t) => acked.has(t)), true);
+  assert.equal(acked.has(ids[13]), false);
 });

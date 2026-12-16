@@ -137,7 +137,9 @@ Limit: 10 verify calls a minute per player (`VERIFY_LIMIT`, answer 429 `{ "error
 the 120 a minute per IP.
 
 Verify errors: 400 `bad_request`, 402 `not_valid` (store says no: the game drops it; `reason` says why, for example
-`revoked`, `pending`, `bundle_id`, `jws_signature`), 409 `owned_by_other`, 503 `store_unreachable` (the game keeps it
+`revoked`, `pending` (a pending Android payment: the game keeps it, Google lists it again once paid), `bundle_id`,
+`jws_signature`), 409 `owned_by_other` (with `grantedElsewhere: true` for a gem pack another account got over a day
+ago: the game may consume it, seventh audit A7-3), 503 `store_unreachable` (the game keeps it
 and tries later; also when a store secret is missing).
 
 Products (grant table lives in `PRODUCTS` in `src/purchases.js`): `dropolis.starter_pack` (one time, 150 gems and the
@@ -159,9 +161,11 @@ How a purchase is checked:
 * Android: Google Play Developer API `purchases.products.get` for `com.promovote.dropolis` with the service account.
   `purchaseState` must be 0. The grant comes from Google's answer: a `productId` in it that differs from the claimed
   one is 402 `product_id` (audit N1); `quantity` (default 1) multiplies the gems of a pack (one time items stay one).
-  `productId` must be in Google's answer (sixth audit L4): without it the answer is 402 `product_missing`, never a
-  grant on the phone's claim. Google documents the field as optional; the owner's real test purchase (owner page,
-  step 4) proves it is there. If it is not, the fix is the v2 purchase call.
+  Google read (seventh audit A7-1, same as the owner's working Play integration): `purchases.productsv2` first; its
+  `productLineItem` names the product really bought, so a token of a cheap pack claimed as an expensive one is 402
+  `product_id`. Only when v2 does not know the token or lists no product, the legacy `purchases.products.get` for the
+  claimed product decides: its answer usually has no productId, and Google answers 400 for a token of another product
+  (402 `not_found`). Prove it with a real licensed test purchase against the build that will ship (owner page step 4).
   Every granted Android purchase (gem packs too, sixth audit M1) is acknowledged by the server (`:acknowledge`) when
   Google says it is not yet, so Google never auto refunds it after 3 days while its gems stay. Safe since the 1.2
   game lists owned gem packs as unfinished whatever their acknowledge state (`listUnfinishedPurchases`); the game
@@ -237,7 +241,7 @@ Sharing gems). Open, owner decisions:
   gems are real in the game (the rows say `sandbox = 1`). Needed while App Review tests purchases; switch to
   `"testers"` after approval if TestFlight is opened to the public.
 * Small: two different real purchases of one one time item at the same moment both give gems (needs two payments);
-  Google `quantity > 1` gives one unit; `purchaseType` 2 (rewarded) counts at list price; `receipt` up to 200 KB is
+  Google `quantity > 1` is multiplied for gem packs (fixed in the re-audit); `purchaseType` 2 (rewarded) counts at list price; `receipt` up to 200 KB is
   accepted but not used; a body without Content-Length is read fully before the size check.
 
 Certificate revocation (OCSP), assessment 2026-11-26: not built, on purpose. Apple's own server library checks the

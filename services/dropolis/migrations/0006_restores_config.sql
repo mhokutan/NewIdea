@@ -31,8 +31,8 @@ create table if not exists live_config (
   updated_at text not null
 );
 
--- purchase_acks: Android one time items the server acknowledged with Google (or found acknowledged). A repeat verify
--- without a row here tries the acknowledge again. Gem packs are never acknowledged by the server (the game consumes).
+-- purchase_acks: Android purchases (gem packs and one time items, since the sixth audit) the server acknowledged with
+-- Google (or found acknowledged). A repeat verify and the hourly alarm retry the ones without a row here.
 create table if not exists purchase_acks (
   platform text not null,
   transaction_id text not null,
