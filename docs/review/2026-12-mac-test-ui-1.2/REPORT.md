@@ -175,3 +175,50 @@ Paket 7d1c5b3 (658c17b dahil), yerel API, canlıya dokunulmadı. iOS: iPhone 18 
 | n açık form + link | GEÇTİ (link; Profili düzenle, Geri bildirim) | GEÇTİ (link; Profili düzenle, Yükle, Geri bildirim) | https ve promovote /zincir linki gelince form ve yazılan metin yerinde, ekran değişmedi. Bildirim kısmı DENENMEDİ (g ile aynı neden). iOS'ta AASA canlı değil, https linki Safari'ye gidiyor; promovote:/// kullanıldı. |
 
 Test sırasındaki bir hatam: dil döngüsünde zsh değişkeni bölmediği için fatma'nın yerel tahminleri bir kez toplu silindi. 15 Aralık'taki 5 tahmin bilinen alanlarla geri eklendi (promo, sıra numarası, zaman); seçim alanı "will_blow_up" varsayıldı, daha eski tahmin varsa geri gelmedi. Yalnız yerel test veritabanı.
+
+## R8o, R8p ve R9 (16 Aralık, Masaüstü Claude)
+
+Paketler test paketi (EXPO_PUBLIC_TEST_DEVICE=1), yerel API (wrangler dev, CHAINS_ON, CHAIN_INTRO_ON). Mağaza yok, gönderim yok.
+Android: Pixel emülatör API 35. iOS: iPhone SE (3. nesil) simülatör. Hesaplar: fatma (Fatma Ekibi), aysefive ve kkemal7emal (zincirsiz).
+Commit: Android R8o, R8p, g, n, j, m 9415f34; p+ tekrar 37953a9; p+ üçüncü tur ve iOS satırları d6d25f8 (iOS-e 37953a9).
+Ekran görüntüleri `shots/r9-*.jpg`.
+
+### Android
+| Satır | Sonuç | Not |
+|---|---|---|
+| R8o | GEÇTİ | Açık zincirde "Rank 1 of 4" (4 = test dışı aktif zincir). status='closed' iken rozet yok, yarış satırı yok, "You lead" yok. |
+| R8p | GEÇTİ | Davet ekranında 25 sn pencere açılmadı; geri tuşu akışa; "Take your seat" davet ekranını tek kopya açtı; bir geri akışa. |
+| g | GEÇTİ | (1) Akış, (2) üretici sayfası, (3) son uygulamalardan atılmış: üçünde de Zincir sekmesi, tek sekme çubuğu. |
+| n | GEÇTİ | Profili düzenle'de "FatmaX9" kaydedilmeden bildirime dokunuldu: form ve değişiklik yerinde. |
+| j | GEÇTİ | Tohumla fatma'da "Score 120 · 2 wk streak · 2 of 3 right". Çıkış, kkemal7emal: 12 bakışta A'nın şeridi 0 kez. |
+| m | GEÇTİ | 1.1.1 (8243c12) kuruldu, A ile kart ve zincir açıldı, A'nın oturumu silindi, 1.2 üstüne kuruldu (imza sorunu yok), misafir; B ile giriş, çevrimdışı: "We could not connect" / "You are offline", A hiç görünmedi. |
+| p+ (9415f34) | GEÇMEDİ | Kapat-aç ve giriş sonrası pencere gelmedi (üç deneme). |
+| p+ tekrar a, b (37953a9) | GEÇMEDİ | Aynı açılışta sunum var, yeniden başlayınca yok. |
+| p+ tekrar c, d (37953a9) | GEÇTİ | Misafir, Later, giriş: pencere yine geldi. Koltuk alındı, kapat-aç: pencere yok. |
+| p+ üçüncü tur a soğuk, b soğuk, a sıcak, e uçak modu (d6d25f8) | GEÇTİ | Dördünde de kapat-aç sonrası "Take your seat"; e temiz kurulumla tekrarlandı, dokununca davet ekranı açıldı. |
+
+### iOS
+| Satır | Sonuç | Not |
+|---|---|---|
+| iOS-e (R8e/R8o) | GEÇTİ | Açıkta "Rank" rozeti; closed iken rozet ve yarış satırı yok. |
+| iOS-p+ tekrar a, b (37953a9) | GEÇMEDİ | Android ile aynı. |
+| iOS-p+ tekrar c, d (37953a9) | GEÇTİ | |
+| iOS-p+ üçüncü tur a soğuk, b soğuk, a sıcak, e (d6d25f8) | GEÇTİ | e: simülatörde uçak modu yok, yerel API durdurularak ağ hatası verildi. |
+| iOS-R8p | GEÇTİ | p+ turlarında: davet ekranında pencere açılmıyor, sol üst geri akışa, "Take your seat" davet ekranını tek kopya açıyor. |
+| iOS-g | GEÇTİ | Banner "Race news test (dev-notify)". Akış, üretici sayfası, uygulama kapalı: üçünde Zincir sekmesi, tek sekme çubuğu. |
+| iOS-n | GEÇTİ | "FatmaX9" ve form yerinde. |
+| iOS-j | GEÇTİ | Şerit "Score 120 ·"; kkemal7emal ile 12 bakışta 0 kez. |
+| iOS-c | GEÇTİ (kısmen) | A çıkış, B giriş, Zincir: Fatma 0 kez. Yavaş ağ DENENMEDİ: simülatörde Network Link Conditioner yok. |
+| iOS-h | GEÇTİ | Oturum silinince Zincir sekmesi misafire düştü; B ile giriş, API durdu: Zincir "Could not connect", A'nın zinciri, kartı, linki 0 kez. |
+| iOS-i | GEÇTİ | API kapalı: "Check your connection and try again." ve "Try again", Kaydet gri. API açık, Try again: hata gitti, Kaydet açık. |
+| iOS-a | GEÇTİ (kaşif) | Ad "KemalQ" ve bio "bio test" yazıldı, kaydetmeden fotoğraf seçildi ve yüklendi (POST /v1/me/media 201): iki alan yerinde. Üretici hesabı kısmı DENENMEDİ (süre). |
+| iOS-m | GEÇTİ | 1.1.1 kuruldu, A ile kart ve zincir (promovote://chain) açıldı, oturum silindi, 1.2 üstüne kuruldu (1.2.0), misafir; B, API durdu: A 0 kez. |
+
+### Bulgular (satırı düşürmüyor)
+1. Ağ yokken soğuk davet linki: davet ekranı "INVITE NOT FOUND" diyor (iOS ve Android). Davet silinmiyor, ama metin yanıltıcı; ağ hatası metni beklenirdi.
+2. iOS-h: 401 sonrası Zincir sekmesi misafire düştü, Profil sekmesi ise B girişine kadar Fatma'nın başlığını, puanını ve tahmin listesini göstermeye devam etti (zincir kartı yoktu).
+3. iOS 1.1.1 simülatörde sekme çubuğuna ve profil kartına dokunuşlar çalışmadı (Mac yükü 40-60); derin linklerle ilerlendi. 1.2'de sorun yok.
+4. Uygulama açıkken bir kez "Later" denince aynı açılışta davetten geri dönüşte pencere yeniden gelmiyor; kurala uygun (açılışta bir kez).
+
+### Yerel veri
+Fatma Ekibi geri active. Puan tohumu geri alındı (score-strip-undo). Geçici davet R9INVABCDE silindi, aysefive koltuğu geri alındı. Fatma'nın yerel oturumları silindi (test gereği). kkemal7emal'in yerel profil fotoğrafı iOS-a yüklemesiyle değişti (yalnız yerel D1).
