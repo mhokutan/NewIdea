@@ -165,7 +165,7 @@ How a purchase is checked:
   Every granted Android purchase (gem packs too, sixth audit M1) is acknowledged by the server (`:acknowledge`) when
   Google says it is not yet, so Google never auto refunds it after 3 days while its gems stay. Safe since the 1.2
   game lists owned gem packs as unfinished whatever their acknowledge state (`listUnfinishedPurchases`); the game
-  still consumes them. A failed acknowledge is retried on repeats and by the hourly job (cron `23 * * * *`, purchases
+  still consumes them. A failed acknowledge is retried on repeats and by the hourly job (an alarm of the `Presence` Durable Object, set by player heartbeats; no cron, the free plan has no cron slot left; purchases
   of the last 3 days without a `purchase_acks` row). Needs the "Manage orders" permission. Google timeouts: token 4 s,
   get 5 s, acknowledge 3 s (inside the game's 15 s).
   Field names from Google's ProductPurchase resource as known to this session; the docs host was not reachable from

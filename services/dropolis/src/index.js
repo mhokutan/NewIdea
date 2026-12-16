@@ -458,10 +458,6 @@ async function route(req, env, url) {
 }
 
 export default {
-  // Hourly: acknowledge Android purchases whose acknowledge failed (sixth audit L5).
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(retryAcknowledgements(env).catch((e) => console.error("ack_job", e?.message)));
-  },
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url);
@@ -479,8 +475,14 @@ export default {
 };
 
 // Players online: one row per player, refreshed by the heartbeat; counted over the last 6 minutes.
+// Also the hourly job runner (no cron: the account's free plan has no cron slot left, owner keeps the free plan): a
+// heartbeat makes sure an alarm is set; the alarm acknowledges Android purchases whose acknowledge failed (sixth audit
+// L5) and sets the next one an hour later. With no players online no alarm is needed (no new purchases either).
+export const JOB_EVERY_MS = 3600e3;
 export class Presence {
-  constructor(ctx) {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
     this.sql = ctx.storage.sql;
     this.sql.exec("create table if not exists p (id text primary key, seen integer not null)");
   }
@@ -488,10 +490,17 @@ export class Presence {
     const t = Math.floor(Date.now() / 1000);
     if (new URL(req.url).pathname === "/beat") {
       this.sql.exec("insert into p (id, seen) values (?, ?) on conflict (id) do update set seen = excluded.seen", await req.text(), t);
+      if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + JOB_EVERY_MS);
       return new Response("ok");
     }
     this.sql.exec("delete from p where seen < ?", t - 3600);
     const n = this.sql.exec("select count(*) as n from p where seen >= ?", t - 360).one().n;
     return Response.json({ online: n, at: new Date().toISOString() });
+  }
+  async alarm() {
+    try { await retryAcknowledgements(this.env); } catch (e) { console.error("ack_job", e?.message); }
+    // keep going only while players are around (seen in the last hour)
+    const recent = this.sql.exec("select count(*) as n from p where seen >= ?", Math.floor(Date.now() / 1000) - 3600).one().n;
+    if (recent > 0) await this.ctx.storage.setAlarm(Date.now() + JOB_EVERY_MS);
   }
 }
