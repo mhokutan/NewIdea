@@ -126,7 +126,7 @@ async function viewer(c) {
     ]);
     v = { user: s.user, priv: priv.results[0] || null, profile: profile.results[0] || null };
     // Test builds and headless browsers mark the account as a test account (never back to 0), docs/gercek-kullanici.md.
-    await markTestUser(db, c.req.raw, s.user.id);
+    await markTestUser(db, c.req.raw, s.user.id, s.user.email);
   }
   c.set("viewer", v);
   return v;

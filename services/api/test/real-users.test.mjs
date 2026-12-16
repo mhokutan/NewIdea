@@ -64,6 +64,10 @@ test("a signed in request from a test build marks the account; never back to 0",
   assert.equal(w.rows("select is_test from user where id = 'ann'")[0].is_test, 1, "stays 1");
   await w.call("bob", "GET", "/v1/me", null, { "User-Agent": "Mozilla/5.0 (X11) HeadlessChrome/131.0 Safari/537.36" });
   assert.equal(w.rows("select is_test from user where id = 'bob'")[0].is_test, 1, "headless browser");
+  // Google Play pre-launch robots (CEO 2026-12-16): a store build with no test header, but never a real person.
+  w.person("robo", { email: "robo1@cloudtestlabaccounts.com" });
+  await w.call("robo", "GET", "/v1/me");
+  assert.equal(w.rows("select is_test from user where id = 'robo'")[0].is_test, 1, "Play robot account");
 });
 
 test("app events keep the test mark and the app version; a later test event marks the day row", async () => {
