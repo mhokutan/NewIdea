@@ -87,6 +87,22 @@ The server is the ledger: the game shows only what these endpoints return. Every
   one redeem per device (stored as a SHA-256 hash, kept after account deletion).
 * Analytics: the server writes `referral_redeem` and `referral_claim` events. Admin: promovote.com/admin/dropolis/oyun, "Davetler".
 
+## Real players (2026-12-16, branch `claude/dropolis-1.2-server`, migration 0007 NOT applied yet)
+
+One rule, one place: the D1 view `player_class` (migration `0007_real_players.sql`) gives every player a `kind`:
+`real`, or a grey reason `test_flag`, `emulator`, `team`, `not_public`, `no_events` (rule document:
+`docs/inceleme/GERCEK-OYUNCU-KURALI.md` in the game repo). Every "players" number (admin page, notes, reports) should
+read this view, never `users` alone. Tables the desktop keeps: `public_releases (platform, version, public_from)` (add a
+row on every store release; first fill Android 1.0.0 to 1.0.5) and `team_users (user_id)` (our own phones).
+`GET /v1/admin/players/weekly?weeks=12` (admin token): `{ weeks: [{ week, platform, new_real, back_2_days, grey: {
+test_flag, emulator, team, not_public, no_events } }] }`. At the source: an event batch whose props say `is_test: 1`
+or a virtual `device_model` sets `users.is_test = 1`; a guest made from Apple's network (17.0.0.0/8, App Review) too
+(the IP is never stored). Read only check on live data, 2026-12-16 (before `team_users` is filled): 10 real Android
+players, 2 back on 2+ days; the rule document counted 9 with three team phones removed.
+
+Events: the server has no list of allowed event names; any `snake_case` name (2 to 41 characters) with any `props`
+object is stored (batch up to 200 events, 64 KB). New game events need no server change.
+
 ## Test accounts (2026-11-14)
 
 Founder decision: test accounts are flagged, never deleted. `users.is_test` (migration `0003_is_test.sql`, applied on

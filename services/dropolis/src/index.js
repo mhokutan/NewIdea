@@ -3,6 +3,7 @@ import APP_ADS from "./app-ads.txt"; // copied as is from mhokutan/NewRoboticGam
 import { verifyPurchase, listPurchases, purchaseDeleteStatements, retryAcknowledgements } from "./purchases.js";
 import { appleNotification, googleNotification } from "./notifications.js";
 import { liveConfig } from "./config.js";
+import { weeklyPlayers, eventsSayTest, fromApple } from "./players.js";
 import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
 // Auth: every player starts as a guest (bearer token). Apple (iOS) and Google (Android) sign in verify the ID token
 // against the providers' public keys and link it to the guest account, so progress is never lost. No secrets needed:
@@ -237,6 +238,11 @@ async function route(req, env, url) {
     let user = deviceId ? await db.prepare("select u.* from users u where u.device_id = ? and not exists (select 1 from identities i where i.user_id = u.id) order by u.created_at desc limit 1").bind(deviceId).first() : null;
     if (!user) user = await createUser(db, deviceId, countryOf(req));
     user = await markTest(db, req, user);
+    // Apple's network (App Review, Apple's own checks): a test account (real player rule 5; the IP is not stored)
+    if (user.is_test !== 1 && fromApple(req.headers.get("CF-Connecting-IP"))) {
+      await db.prepare("update users set is_test = 1 where id = ? and is_test = 0").bind(user.id).run();
+      user = { ...user, is_test: 1 };
+    }
     return json({ token: await newSession(db, user.id), user: publicUser(user, []) });
   }
   // Store refund notifications (see notifications.js): signed by Apple / Pub/Sub, not by a player token.
@@ -250,6 +256,7 @@ async function route(req, env, url) {
     const fh = { json, fail, readBody: body };
     let fm;
     if (p === "/v1/admin/feedback" && m === "GET") return adminList(env, url, fh);
+    if (p === "/v1/admin/players/weekly" && m === "GET") return weeklyPlayers(env, url, fh);
     if ((fm = /^\/v1\/admin\/feedback\/([0-9a-f-]{36})\/reply$/.exec(p)) && m === "POST") return adminReply(req, env, fm[1], fh);
     if ((fm = /^\/v1\/admin\/feedback\/([0-9a-f-]{36})\/close$/.exec(p)) && m === "POST") return adminClose(env, fm[1], fh);
     return fail(404, "not_found", "Unknown route.");
@@ -355,6 +362,8 @@ async function route(req, env, url) {
     const payload = JSON.stringify(clean);
     if (payload.length > MAX_BATCH) return fail(413, "too_large", "Event batch is larger than 64 KB.");
     await db.prepare("insert into event_batches (user_id, day, received_at, payload) values (?, ?, ?, ?)").bind(me.id, today(), now(), payload).run();
+    // a batch from the hidden test switch or a virtual device marks the player as a test account (real player rule)
+    if (me.is_test !== 1 && eventsSayTest(clean)) await db.prepare("update users set is_test = 1 where id = ? and is_test = 0").bind(me.id).run();
     return json({ ok: true, stored: clean.length });
   }
 
