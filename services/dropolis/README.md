@@ -48,7 +48,9 @@ Send the `version` you last got. On 409 show "use cloud or this phone?" and rese
 Boards: `city_level`, `deliveries`, `colonists`. Send scores when they change or at session end, not every frame.
 
 ## Remote config
-`GET /v1/config` (no token): `{ community: false }`. The game applies only known keys with sane values and keeps its
+`GET /v1/config` (no token): `{ community: false, shop: true, feedback: true }` (shop and feedback added in 1.2: off
+switches for selling and for the feedback form). A row in table `live_config` (migration 0006) overrides a default
+without a deploy; see `deploy/1.2-live-package.md`. The game applies only known keys with sane values and keeps its
 own defaults for every key not sent (see `applyTuning` in the game). `community` stays false until `/v1/community`
 exists on the server (owner decision 2026-12-10). The game also reads the server time from the `Date` header.
 
@@ -106,8 +108,26 @@ game's contract: errors are `{ "error": "<code>" }` (a string, not the object ab
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/v1/purchases/verify` | `{ platform: "ios"\|"android", productId, transactionId, jws?, receipt?, purchaseToken?, installId? }` | `{ ok, transactionId, productId, again, grant: { gems, skin, cityCard }, sandbox }` |
+| POST | `/v1/purchases/verify` | `{ platform: "ios"\|"android", productId, transactionId, jws?, receipt?, purchaseToken?, installId? }` | `{ ok, transactionId, productId, again, grant: { gems, skin, cityCard }, sandbox, accountGems, gemsGrantedNow, gemsAlreadyGranted, restored }` |
 | GET | `/v1/purchases` | | `{ items: { starterPack, cityCard }, gemsBought, transactions: [...] }` (restore on a new phone) |
+
+Gem fields (Dropolis 1.2, 2026-12-16; `grant` stays the product table, `again` keeps its 1.1 meaning):
+* `accountGems`: gems THIS game account gets from this store transaction: the pack's gems for its first owner, 0 for
+  a restore, a Family Sharing copy or a one time item the account already had. Same number on every repeat, so a
+  client that lost the first answer still learns it; the client adds it only if it has not applied this
+  `transactionId` yet.
+* `gemsGrantedNow`: true only on the one call that recorded these gems (also when two calls race: exactly one).
+* `gemsAlreadyGranted`: true when an earlier call recorded them. Both false when `accountGems` is 0.
+* `restored`: true when the account got a one time item another account of the same store buyer bought.
+
+Restores (Dropolis 1.2, audit D2, branch `claude/dropolis-1.2-server`, migration 0006): a one time item follows the
+store buyer. A game account that shows the store's own record (Apple signed JWS, or a Google purchase token checked with
+Google) for a Starter Pack or City Card another account holds gets the item with `again: true`, `restored: true`,
+`accountGems: 0`. The ledger row and its gems stay with the first account. Each restore is a `purchase_restores` row
+(purchase key: Android token, iOS original transaction id; first and last time, count); at most 5 different accounts
+per purchase, then 409 `restore_limit`. Never for refunded purchases (402), gem packs or the receipt only path (409
+`owned_by_other`). A purchase the store signed for another existing account that never checked it gives a restore
+only, so that account still gets the gems when it verifies. `GET /v1/purchases` lists restored items (no gems).
 
 Verify errors: 400 `bad_request`, 402 `not_valid` (store says no: the game drops it; `reason` says why, for example
 `revoked`, `pending`, `bundle_id`, `jws_signature`), 409 `owned_by_other`, 503 `store_unreachable` (the game keeps it

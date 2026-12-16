@@ -2,6 +2,7 @@
 import APP_ADS from "./app-ads.txt"; // copied as is from mhokutan/NewRoboticGame docs/store/app-ads.txt
 import { verifyPurchase, listPurchases, purchaseDeleteStatements } from "./purchases.js";
 import { appleNotification, googleNotification } from "./notifications.js";
+import { liveConfig } from "./config.js";
 import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
 // Auth: every player starts as a guest (bearer token). Apple (iOS) and Google (Android) sign in verify the ID token
 // against the providers' public keys and link it to the guest account, so progress is never lost. No secrets needed:
@@ -20,7 +21,6 @@ const INVITE_HOST = "dropolis.promovote.com";
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.promovote.dropolis";
 const APPSTORE_URL = "https://apps.apple.com/app/id6829947695";
 
-const LIVE_CONFIG = { community: false };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -218,9 +218,8 @@ async function route(req, env, url) {
   if (p === "/health") return json({ ok: true, time: now() });
 
   // Remote config for the game (GET /v1/config, no token; the game merges only known, sane keys and keeps its own
-  // defaults for the rest). community: the shared weekly goal (GET /v1/community) stays off until the server has it
-  // (owner decision 2026-12-10).
-  if (p === "/v1/config" && m === "GET") return json(LIVE_CONFIG);
+  // defaults for the rest). See LIVE_CONFIG.
+  if (p === "/v1/config" && m === "GET") return json(await liveConfig(env.DB));
 
   // Public: players online now (seen in the last 6 minutes). Used by the PromoVote admin panel.
   if (p === "/v1/online" && m === "GET") {

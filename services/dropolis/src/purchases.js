@@ -293,8 +293,20 @@ const str = (v, max) => (typeof v === "string" && v.length > 0 && v.length <= ma
 // (never counted as revenue). IAP_SANDBOX = "testers" accepts it only for players with is_test = 1.
 const sandboxAllowed = (env, me) => (env.IAP_SANDBOX || "all") === "all" || me.is_test === 1;
 
-function answer(json, row, product, again) {
-  return json({ ok: true, transactionId: row.client_transaction_id, productId: row.product_id, again, grant: grantOf(product), sandbox: row.sandbox === 1 });
+// Every 200 answer. `again` keeps its 1.1 meaning. Since 1.2 (audit 2026-12-16) the game can tell exactly what to do:
+//   accountGems: gems THIS game account gets from this store transaction (0 for a restore, a Family Sharing copy, or
+//     a one time item it already had); the same number on every repeat, so a client that lost the first answer still
+//     learns it, and adds it only if it has not applied this transactionId yet.
+//   gemsGrantedNow: true only on the one call that recorded these gems for this account.
+//   gemsAlreadyGranted: true when an earlier call already recorded them (a repeat).
+//   restored: true when this account got a one time item another account of the same store buyer bought.
+function answer(json, row, product, again, { firstTime, accountGems, restored = false, transactionId } = {}) {
+  const gems = accountGems ?? row.gems;
+  return json({
+    ok: true, transactionId: transactionId ?? row.client_transaction_id, productId: row.product_id, again,
+    grant: grantOf(product), sandbox: row.sandbox === 1,
+    accountGems: gems, gemsGrantedNow: gems > 0 && firstTime === true, gemsAlreadyGranted: gems > 0 && firstTime !== true, restored,
+  });
 }
 
 export async function verifyPurchase(req, env, me, { json, readBody, appleOpts } = {}) {
@@ -318,7 +330,15 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   //    restore works even while the store is down.
   const key0 = platform === "android" ? purchaseToken : transactionId;
   const known = await db.prepare("select * from purchases where platform = ? and transaction_id = ?").bind(platform, key0).first();
-  if (known) return ledgerAnswer(json, known, me, b.productId);
+  // A one time item another game account holds may be restored to this caller (same store buyer after a reinstall or
+  // on a new phone), but only after the store confirms it again (below). Everything else answers from the ledger.
+  const restoreCandidate = !!known && known.user_id !== me.id && product.oneTime && known.product_id === b.productId && known.status === "granted";
+  if (known && !restoreCandidate) return ledgerAnswer(json, known, me, b.productId);
+  if (restoreCandidate) {
+    // Already restored to this account before: answer from the ledger, no store call (works while the store is down).
+    const mine = await db.prepare("select 1 as x from purchase_restores where platform = ? and transaction_id = ? and user_id = ?").bind(platform, key0, me.id).first();
+    if (mine && !await refundedKey(db, platform, key0)) return answer(json, known, product, true, { firstTime: false, accountGems: 0, restored: true, transactionId });
+  }
 
   // 2. Ask the store.
   let v;
@@ -344,7 +364,22 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   // purchase is that player's: 409. The receipt path (no JWS from the phone) only trusts a transactionId, so there the
   // token is required. A transaction whose first owner deleted the account can still be restored, without gems.
   const bound = v.accountToken ? v.accountToken.toLowerCase() === String(me.id).toLowerCase() : null;
-  if (bound === false && !tombstoned) return ERR(json, 409, "owned_by_other");
+  // One time items follow the store buyer (Apple ID, Google account), like any non consumable (Dropolis 1.2, audit
+  // D2): a reinstall or a new phone is a new guest, and its restore must bring the item back. Proof is the store's own
+  // record checked just now (Apple's signed JWS, Google's purchase token); the receipt path only knows a transaction id,
+  // which can be guessed, so it never restores. The original row and its gems stay with the buyer's first account; the
+  // caller gets the item only (a purchase_restores row), for at most RESTORE_ACCOUNTS accounts per purchase.
+  const canRestore = product.oneTime && !v.viaReceipt;
+  if (restoreCandidate) {
+    if (!canRestore || v.key !== known.transaction_id) return ERR(json, 409, "owned_by_other");
+    return restoreTo(json, db, me, { platform, v, product, transactionId });
+  }
+  if (bound === false && !tombstoned) {
+    if (!canRestore) return ERR(json, 409, "owned_by_other");
+    // Signed for another game account that still exists: that account keeps the right to the gems (it may verify
+    // later), so the caller only gets a restore. Signed for an account that is gone: the caller keeps a row, no gems.
+    if (await db.prepare("select 1 as x from users where id = ?").bind(v.accountToken).first()) return restoreTo(json, db, me, { platform, v, product, transactionId });
+  }
   if (bound === null && v.viaReceipt && !tombstoned && env.IAP_RECEIPT_TOKEN !== "optional") return ERR(json, 402, "not_valid", "account_token_required");
 
   // 3. Write once. A one time item this player already owns (or an Apple transaction of the same original purchase,
@@ -352,13 +387,18 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   let restored = 0;
   if (v.originalTransactionId) {
     const sib = await db.prepare("select user_id from purchases where platform = 'ios' and original_transaction_id = ? and product_id = ? limit 1").bind(v.originalTransactionId, b.productId).first();
-    if (sib && sib.user_id !== me.id) return ERR(json, 409, "owned_by_other");
+    if (sib && sib.user_id !== me.id) {
+      if (!canRestore) return ERR(json, 409, "owned_by_other");
+      return restoreTo(json, db, me, { platform, v, product, transactionId });
+    }
     if (sib) restored = 1;
   }
   if (product.oneTime && !restored) {
     if (await db.prepare("select 1 as x from purchases where user_id = ? and product_id = ? and status = 'granted' limit 1").bind(me.id, b.productId).first()) restored = 1;
   }
   if (tombstoned) restored = 1;
+  // signed for a game account that no longer exists: the item, never the gems
+  if (bound === false) restored = 1;
   // Family Sharing: a family member gets the item, never the gems.
   if (v.familyShared) restored = 1;
 
@@ -372,18 +412,58 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   const row = await db.prepare("select * from purchases where platform = ? and transaction_id = ?").bind(platform, v.key).first();
   if (row.user_id !== me.id) return ERR(json, 409, "owned_by_other");
   const won = ins.meta.changes === 1;
-  return answer(json, row, product, restored === 1 || !won);
+  return answer(json, row, product, restored === 1 || !won, { firstTime: won });
+}
+
+// How many different game accounts one store purchase may reach: its first owner plus restores (audit X5).
+export const RESTORE_ACCOUNTS = 5;
+const purchaseKeyOf = (platform, v) => (platform === "ios" ? v.originalTransactionId || v.key : v.key);
+const refundedKey = async (db, platform, key) => !!(await db.prepare(`select 1 as x from purchase_store_refunds where platform = ?1 and transaction_id = ?2
+    union all select 1 from purchases where platform = ?1 and transaction_id = ?2 and status = 'refunded' limit 1`).bind(platform, key).first());
+
+// Gives a one time item to the caller without gems, records it (who, which purchase, first and last time, how many
+// times) and stops at RESTORE_ACCOUNTS different accounts per purchase.
+async function restoreTo(json, db, me, { platform, v, product, transactionId }) {
+  if (await refundedKey(db, platform, v.key)) return ERR(json, 402, "not_valid", "refunded");
+  const pkey = purchaseKeyOf(platform, v);
+  // Accounts this purchase already reached: its ledger owner (if any) and every restore.
+  const owners = await db.prepare(`select count(distinct user_id) as n, coalesce(sum(user_id = ?3), 0) as mine, coalesce(sum(src = 'p'), 0) as rows from (
+      select user_id, 'r' as src from purchase_restores where platform = ?1 and purchase_key = ?2
+      union all select user_id, 'p' from purchases where platform = ?1 and (transaction_id = ?4 or (?1 = 'ios' and original_transaction_id = ?2)))`)
+    .bind(platform, pkey, me.id, v.key).first();
+  const first = !owners.mine;
+  // A purchase the store signed for another account that never checked it still has that owner: count it too.
+  const unseenOwner = !owners.rows && v.accountToken && v.accountToken.toLowerCase() !== String(me.id).toLowerCase() ? 1 : 0;
+  if (first && owners.n + unseenOwner >= RESTORE_ACCOUNTS) {
+    console.error("iap_restore_limit", platform);
+    return ERR(json, 409, "restore_limit");
+  }
+  const t = new Date().toISOString();
+  const productId = Object.keys(PRODUCTS).find((k) => PRODUCTS[k] === product);
+  await db.prepare(`insert into purchase_restores (platform, purchase_key, user_id, product_id, transaction_id, client_transaction_id, sandbox, created_at, last_at, times)
+      values (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      on conflict (platform, purchase_key, user_id) do update set last_at = excluded.last_at, times = times + 1, transaction_id = excluded.transaction_id`)
+    .bind(platform, pkey, me.id, productId, v.key, transactionId, v.sandbox ? 1 : 0, t, t).run();
+  const row = { client_transaction_id: transactionId, product_id: productId, sandbox: v.sandbox ? 1 : 0, gems: 0 };
+  return answer(json, row, product, true, { firstTime: first, accountGems: 0, restored: true, transactionId });
 }
 
 function ledgerAnswer(json, row, me, productId) {
+  // a refunded purchase is never given, to anyone (402, the game drops it)
+  if (row.status !== "granted" && row.product_id === productId) return ERR(json, 402, "not_valid", row.status);
   if (row.user_id !== me.id) return ERR(json, 409, "owned_by_other");
   if (row.product_id !== productId) return ERR(json, 402, "not_valid", "product_id");
   if (row.status !== "granted") return ERR(json, 402, "not_valid", row.status);
-  return answer(json, row, PRODUCTS[row.product_id], true);
+  return answer(json, row, PRODUCTS[row.product_id], true, { firstTime: false });
 }
 
 export async function listPurchases(env, me, { json }) {
-  const { results } = await env.DB.prepare("select product_id, gems, client_transaction_id from purchases where user_id = ? and status = 'granted' order by created_at").bind(me.id).all();
+  const { results } = await env.DB.prepare(`select product_id, gems, client_transaction_id, created_at from purchases where user_id = ?1 and status = 'granted'
+    union all
+    select r.product_id, 0, r.client_transaction_id, r.created_at from purchase_restores r where r.user_id = ?1
+      and not exists (select 1 from purchase_store_refunds s where s.platform = r.platform and s.transaction_id = r.transaction_id)
+      and not exists (select 1 from purchases p where p.platform = r.platform and p.transaction_id = r.transaction_id and p.status = 'refunded')
+    order by created_at`).bind(me.id).all();
   const items = { starterPack: false, cityCard: false };
   let gemsBought = 0;
   for (const r of results) {
@@ -413,6 +493,7 @@ export async function purchaseDeleteStatements(db, me) {
   // account is being deleted is either tombstoned and deleted together, or not deleted at all.
   stmts.push(db.prepare("insert or ignore into purchase_tombstones (tx_hash, created_at) select tx_hash, ? from purchases where user_id = ?").bind(t, me.id));
   stmts.push(db.prepare("insert or ignore into purchase_tombstones (tx_hash, created_at) select orig_hash, ? from purchases where user_id = ? and orig_hash is not null").bind(t, me.id));
+  stmts.push(db.prepare("delete from purchase_restores where user_id = ?").bind(me.id));
   stmts.push(db.prepare("delete from purchases where user_id = ?").bind(me.id));
   return stmts;
 }

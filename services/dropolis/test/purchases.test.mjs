@@ -44,7 +44,7 @@ class FakeD1 {
     this.raw = new DatabaseSync(":memory:");
     this.raw.exec("PRAGMA foreign_keys = ON");
     const dir = join(SERVICE, "migrations");
-    for (const f of readdirSync(dir).filter((n) => /^000[1-4].*\.sql$/.test(n)).sort()) {
+    for (const f of readdirSync(dir).filter((n) => /^000[1-6].*\.sql$/.test(n)).sort()) {
       this.raw.exec(readFileSync(join(dir, f), "utf8"));
     }
   }
@@ -152,6 +152,7 @@ test("android: valid purchase grants gems and writes the ledger", async () => {
   assert.deepEqual(r.body, {
     ok: true, transactionId: "GPA.1234-5678", productId: "dropolis.gems_m", again: false,
     grant: { gems: 450, skin: null, cityCard: false }, sandbox: false,
+    accountGems: 450, gemsGrantedNow: true, gemsAlreadyGranted: false, restored: false,
   });
   const all = rows(db);
   assert.equal(all.length, 1);
@@ -534,6 +535,7 @@ test("ios: valid JWS grants gems (and the store is not called)", async () => {
   assert.deepEqual(r.body, {
     ok: true, transactionId: "2000000123", productId: "dropolis.gems_l", again: false,
     grant: { gems: 1000, skin: null, cityCard: false }, sandbox: false,
+    accountGems: 1000, gemsGrantedNow: true, gemsAlreadyGranted: false, restored: false,
   });
   const row = rows(db)[0];
   assert.equal(row.platform, "ios");
@@ -836,4 +838,141 @@ test("review: iOS one time item restored with a new id after deletion gets no ge
   assert.equal(r.status, 200);
   assert.equal(r.body.again, true);
   assert.equal(rows(db, "select gems from purchases where user_id = ?", next.id)[0].gems, 0);
+});
+
+// ---------- Dropolis 1.2 (audit 2026-12-16): restores of one time items, exact gem fields ----------
+// A reinstall or a new phone is a new guest. Showing the store's own record (Google token checked with Google, Apple's
+// signed JWS) restores a one time item without gems; the original row and its gems stay with the first account.
+const restoreRows = (sql = "select * from purchase_restores") => rows(db, sql);
+
+test("1.2 restore: Android one time item reaches a new account without gems, the ledger owner is unchanged", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const old = makeUser(db), fresh = makeUser(db);
+  const body = android({ productId: "dropolis.starter_pack", purchaseToken: "sp-r1" });
+  const first = await verify(env, old, body);
+  assert.equal(first.body.gemsGrantedNow, true);
+  assert.equal(first.body.accountGems, 150);
+  const r = await verify(env, fresh, body);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.again, true);
+  assert.equal(r.body.restored, true);
+  assert.equal(r.body.accountGems, 0);
+  assert.equal(r.body.gemsGrantedNow, false);
+  assert.equal(r.body.gemsAlreadyGranted, false);
+  assert.deepEqual(r.body.grant, { gems: 150, skin: "sky", cityCard: false });
+  assert.equal(rows(db).length, 1);
+  assert.equal(rows(db)[0].user_id, old.id, "the row and its gems stay with the buyer's first account");
+  const [rr] = restoreRows();
+  assert.deepEqual([rr.user_id, rr.product_id, rr.purchase_key, rr.times], [fresh.id, "dropolis.starter_pack", "sp-r1", 1]);
+  // Both accounts list the item; only the first one counts the gems.
+  assert.deepEqual((await list(env, fresh)).body.items, { starterPack: true, cityCard: false });
+  assert.equal((await list(env, fresh)).body.gemsBought, 0);
+  assert.equal((await list(env, old)).body.gemsBought, 150);
+  // A repeat from the new account answers from the ledger, without asking the store, and logs it.
+  const playBefore = playCalls().length;
+  const again = await verify(env, fresh, body);
+  assert.equal(again.status, 200);
+  assert.equal(again.body.restored, true);
+  assert.equal(playCalls().length, playBefore);
+});
+
+test("1.2 restore: iOS City Card by signed JWS, and a new id of the same original purchase", async () => {
+  const old = makeUser(db), fresh = makeUser(db), third = makeUser(db);
+  const cc = (id) => ios(makeJws(goodTx({ productId: "dropolis.city_card", transactionId: id, originalTransactionId: "2000000300" })), { productId: "dropolis.city_card", transactionId: id });
+  assert.equal((await verify(env, old, cc("2000000300"), appleOpts())).status, 200);
+  const r = await verify(env, fresh, cc("2000000300"), appleOpts());
+  assert.equal(r.status, 200);
+  assert.equal(r.body.restored, true);
+  const r2 = await verify(env, third, cc("2000000301"), appleOpts());
+  assert.equal(r2.status, 200);
+  assert.equal(r2.body.restored, true);
+  assert.equal(r2.body.accountGems, 0);
+  assert.equal(rows(db).length, 1);
+  assert.deepEqual(restoreRows("select purchase_key, user_id from purchase_restores order by created_at, user_id").map((x) => x.purchase_key), ["2000000300", "2000000300"]);
+  assert.equal((await list(env, third)).body.items.cityCard, true);
+});
+
+test("1.2 restore: at most 5 different accounts per purchase (owner included), then 409 restore_limit", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const body = android({ productId: "dropolis.city_card", purchaseToken: "cc-cap" });
+  const accounts = Array.from({ length: 6 }, () => makeUser(db));
+  for (const [i, u] of accounts.entries()) {
+    const r = await verify(env, u, body);
+    if (i < 5) assert.equal(r.status, 200, `account ${i + 1}`);
+    else { assert.equal(r.status, 409); assert.deepEqual(r.body, { error: "restore_limit" }); }
+  }
+  assert.equal(restoreRows().length, 4);
+  // An account that already has it keeps working after the cap.
+  assert.equal((await verify(env, accounts[2], body)).status, 200);
+});
+
+test("1.2 restore: never for refunded purchases, gem packs or the receipt path", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const a = makeUser(db), b = makeUser(db);
+  const sp = android({ productId: "dropolis.starter_pack", purchaseToken: "sp-ref" });
+  await verify(env, a, sp);
+  db.raw.exec("update purchases set status = 'refunded' where transaction_id = 'sp-ref'");
+  const r = await verify(env, b, sp);
+  assert.equal(r.status, 402);
+  // refunded after a restore: the restored account stops listing it
+  const c = makeUser(db), d = makeUser(db);
+  const sp2 = android({ productId: "dropolis.starter_pack", purchaseToken: "sp-ref2" });
+  await verify(env, c, sp2);
+  await verify(env, d, sp2);
+  assert.equal((await list(env, d)).body.items.starterPack, true);
+  db.raw.prepare("insert into purchase_store_refunds (platform, transaction_id, at) values ('android', 'sp-ref2', ?)").run(new Date().toISOString());
+  assert.equal((await list(env, d)).body.items.starterPack, false);
+  assert.equal((await verify(env, d, sp2)).status, 402);
+  // gem packs stay with their first owner
+  await verify(env, a, android({ purchaseToken: "gems-1" }));
+  assert.equal((await verify(env, b, android({ purchaseToken: "gems-1" }))).status, 409);
+  // receipt path: only a transaction id, never restores
+  const e = appleEnv();
+  const victim = makeUser(db), attacker = makeUser(db);
+  stubFetch(appleApi(goodTx({ productId: "dropolis.city_card", appAccountToken: victim.id })));
+  assert.equal((await verify(e, attacker, receiptBody({ productId: "dropolis.city_card" }), appleOpts())).status, 409);
+});
+
+test("1.2 restore: signed for another existing account that never checked it: restore only, the buyer still gets the gems later", async () => {
+  const buyer = makeUser(db), fresh = makeUser(db);
+  stubFetch(googleHandler(goodPurchase({ obfuscatedExternalAccountId: buyer.id })));
+  const body = android({ productId: "dropolis.starter_pack", purchaseToken: "sp-unseen" });
+  const r = await verify(env, fresh, body);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.restored, true);
+  assert.equal(rows(db).length, 0, "no ledger row: the gems still belong to the buyer");
+  const own = await verify(env, buyer, body);
+  assert.equal(own.status, 200);
+  assert.equal(own.body.accountGems, 150);
+  assert.equal(own.body.gemsGrantedNow, true);
+  // signed for an account that no longer exists: the caller keeps a row without gems
+  const ghost = "00000000-0000-4000-8000-000000000000";
+  stubFetch(googleHandler(goodPurchase({ obfuscatedExternalAccountId: ghost })));
+  const g = await verify(env, fresh, android({ productId: "dropolis.city_card", purchaseToken: "cc-ghost" }));
+  assert.equal(g.status, 200);
+  assert.equal(rows(db, "select gems, user_id from purchases where transaction_id = 'cc-ghost'")[0].user_id, fresh.id);
+});
+
+test("1.2 gems: a repeat for the same account says gemsAlreadyGranted with the same accountGems; one grant only", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const me = makeUser(db);
+  const body = android({ productId: "dropolis.gems_xl", purchaseToken: "gx-1" });
+  const [a, b] = await Promise.all([verify(env, me, body), verify(env, me, body)]);
+  const now = [a, b].filter((r) => r.body.gemsGrantedNow);
+  assert.equal(now.length, 1, "exactly one call grants");
+  for (const r of [a, b]) assert.equal(r.body.accountGems, 2200);
+  const later = await verify(env, me, body);
+  assert.deepEqual([later.body.accountGems, later.body.gemsGrantedNow, later.body.gemsAlreadyGranted, later.body.again], [2200, false, true, true]);
+  assert.equal(rows(db).length, 1);
+});
+
+test("1.2 deletion removes the account's restore rows", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const old = makeUser(db), fresh = makeUser(db);
+  const body = android({ productId: "dropolis.city_card", purchaseToken: "cc-del" });
+  await verify(env, old, body);
+  await verify(env, fresh, body);
+  await db.batch([...await purchaseDeleteStatements(db, fresh), db.prepare("delete from users where id = ?").bind(fresh.id)]);
+  assert.equal(restoreRows().length, 0);
+  assert.equal(rows(db).length, 1);
 });

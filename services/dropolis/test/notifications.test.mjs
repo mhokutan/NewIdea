@@ -32,7 +32,7 @@ class FakeD1 {
     this.raw = new DatabaseSync(":memory:");
     this.raw.exec("PRAGMA foreign_keys = ON");
     const dir = join(SERVICE, "migrations");
-    for (const f of readdirSync(dir).filter((n) => /^000[1-4].*\.sql$/.test(n)).sort()) {
+    for (const f of readdirSync(dir).filter((n) => /^000[1-6].*\.sql$/.test(n)).sort()) {
       this.raw.exec(readFileSync(join(dir, f), "utf8"));
     }
   }
