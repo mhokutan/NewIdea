@@ -1,0 +1,17 @@
+# PromoVote 1.2.0 · Mağaza şablonu
+
+Kaynak feat/ui-1.2-codex, 6cfb3ea. İlk teslim [İngilizce iOS](cerceveli/ios/en/) altında altı görsel. Ham çekimler store/assets/1.2.0/ altında. Paket belgesinde görsel başlıkları yoktu. Başlıklar ekranların işlevlerine göre yazıldı. İki satırı ayıran | işareti başlığa basılmaz.
+
+Tek düzen, #0B1B3A zemin, #132A55 ve #284777 yansıma, beyaz ve #FFD60A başlık. Instrument Sans 700 Latin ve Latin Extended. Başlık satırları iki kenardan en az %7,5 içeride. Betik yazı tiplerinin yüklenmesini ve satır sınırlarını kontrol eder. iOS 1320 × 2868, Android 1152 × 2048 (9:16). Başlık en çok 164 ve 116 px. Ham ekran tek parça ölçeklenir, çerçevede yalnız köşelere maske uygulanır. Arayüz içeriği yeniden çizilmez. Android es/05-zincirim.png yeniden çekilene kadar kapsam dışında.
+
+## Yeniden üretim
+
+Node.js 24, sharp, playwright ve Chromium kullanılır. Betiğin olduğu klasörde bağımlılıkları erişilebilir tutun. Sistem Chrome'u için CHROME_PATH ortam değişkenine çalıştırılabilir dosyanın yolunu verin. Kaynak klasörü feat/ui-1.2-codex sürümünün depo köküdür. Hem store/assets/1.2.0 hem web/landing/public/fonts/zincir bu klasörde bulunmalı.
+
+```sh
+node cerceve.cjs /path/to/source en
+node cerceve.cjs /path/to/source rest
+node cerceve.cjs /path/to/source all
+```
+
+en yalnız ilk altıyı, rest diğer 65 dosyayı, all tüm 71 dosyayı üretir. Çıktı betiğin yanında cerceveli/{ios,android}/{dil}/ altında orijinal dosya adıyla yazılır. Aynı küme tekrar çalıştırılırsa kendi çıktılarını yeniler. Yükleme veya derleme adımı yok.
