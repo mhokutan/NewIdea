@@ -165,8 +165,10 @@ test("android: valid purchase grants gems and writes the ledger", async () => {
   assert.equal(all[0].price_usd, 4.99); // catalog list price (owner approved 2026-11-21)
   // The Play API was called with the Bearer token from the token endpoint.
   const pc = playCalls();
-  assert.equal(pc.length, 1);
+  assert.equal(pc.length, 2, "get, then the server's acknowledge (audit N6)");
   assert.equal(pc[0].url, playUrl("dropolis.gems_m", "tok-1"));
+  assert.equal(pc[1].url, playUrl("dropolis.gems_m", "tok-1") + ":acknowledge");
+  assert.equal(pc[1].init.method, "POST");
   assert.equal(pc[0].init.headers.Authorization, "Bearer fake-access-token");
   const tokenCall = calls.find((c) => c.url === TOKEN_URI);
   assert.equal(tokenCall.init.method, "POST");
@@ -1008,4 +1010,64 @@ test("Z4: parallel restores from many accounts never pass the 5 account cap", as
   const [a, b] = await Promise.all([verify(env, twice, body), verify(env, twice, body)]);
   assert.deepEqual([a.status, b.status], [200, 200]);
   assert.equal(restoreRows().filter((r) => r.user_id === twice.id).length, 1);
+});
+
+// ---------- re-audit N1, N5, N6, limits (2026-12-16) ----------
+test("N1: Google says another product than the phone claims: 402 product_id, nothing granted", async () => {
+  stubFetch(googleHandler(goodPurchase({ productId: "dropolis.gems_s" })));
+  const r = await verify(env, makeUser(db), android({ productId: "dropolis.gems_xl", purchaseToken: "cheap" }));
+  assert.equal(r.status, 402);
+  assert.deepEqual(r.body, { error: "not_valid", reason: "product_id" });
+  assert.equal(rows(db).length, 0);
+  // the same product passes
+  stubFetch(googleHandler(goodPurchase({ productId: "dropolis.gems_xl" })));
+  assert.equal((await verify(env, makeUser(db), android({ productId: "dropolis.gems_xl", purchaseToken: "real" }))).status, 200);
+});
+
+test("N1: quantity gives gems per unit for packs, one for one time items; bad quantity 402", async () => {
+  stubFetch(googleHandler(goodPurchase({ quantity: 3 })));
+  const me = makeUser(db);
+  const r = await verify(env, me, android({ purchaseToken: "q3" }));
+  assert.deepEqual([r.body.accountGems, r.body.grant.gems], [1350, 1350]);
+  assert.equal(rows(db, "select price_usd from purchases where transaction_id = 'q3'")[0].price_usd, 14.97);
+  const sp = await verify(env, me, android({ productId: "dropolis.starter_pack", purchaseToken: "q3sp" }));
+  assert.equal(sp.body.accountGems, 150);
+  for (const q of [0, -1, 1.5, "x", 101]) {
+    stubFetch(googleHandler(goodPurchase({ quantity: q })));
+    assert.equal((await verify(env, me, android({ purchaseToken: `bad-${q}` }))).status, 402, String(q));
+  }
+});
+
+test("N5: signed for an account that was deleted before it ever verified: the caller gets the normal grant", async () => {
+  const gone = makeUser(db), me = makeUser(db);
+  db.raw.prepare("delete from users where id = ?").run(gone.id);
+  stubFetch(googleHandler(goodPurchase({ obfuscatedExternalAccountId: gone.id.toUpperCase() })));
+  const r = await verify(env, me, android({ purchaseToken: "orphan" }));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.accountGems, 450);
+  // signed for an existing account: still 409 for gem packs
+  const owner = makeUser(db);
+  stubFetch(googleHandler(goodPurchase({ obfuscatedExternalAccountId: owner.id })));
+  assert.equal((await verify(env, me, android({ purchaseToken: "theirs" }))).status, 409);
+});
+
+test("N6: no acknowledge call when Google says it is acknowledged; an acknowledge failure never blocks the grant", async () => {
+  stubFetch(googleHandler(goodPurchase({ acknowledgementState: 1 })));
+  await verify(env, makeUser(db), android({ purchaseToken: "acked" }));
+  assert.equal(playCalls().filter((c) => c.url.endsWith(":acknowledge")).length, 0);
+  stubFetch((url) => {
+    if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) return json({ error: "boom" }, 500);
+    return json(goodPurchase());
+  });
+  const r = await verify(env, makeUser(db), android({ purchaseToken: "ackfail" }));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.gemsGrantedNow, true);
+});
+
+test("limits: an Android transactionId equal to a long token (no order id) is accepted", async () => {
+  const token = "t".repeat(1500);
+  stubFetch(googleHandler(goodPurchase({ orderId: undefined })));
+  const r = await verify(env, makeUser(db), android({ purchaseToken: token, transactionId: token }));
+  assert.equal(r.status, 200);
 });

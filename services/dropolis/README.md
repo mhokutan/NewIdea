@@ -152,7 +152,12 @@ How a purchase is checked:
   only knows the `transactionId` the game sends; that is why it needs the account binding below (without
   `appAccountToken` it answers 402 `account_token_required`; var `IAP_RECEIPT_TOKEN = "optional"` turns that off).
 * Android: Google Play Developer API `purchases.products.get` for `com.promovote.dropolis` with the service account.
-  `purchaseState` must be 0. `purchaseType` 0 (test) is stored with `sandbox = 1`, 1 (promo code) with price 0. The
+  `purchaseState` must be 0. The grant comes from Google's answer: a `productId` in it that differs from the claimed
+  one is 402 `product_id` (audit N1); `quantity` (default 1) multiplies the gems of a pack (one time items stay one).
+  After a grant the server also acknowledges the purchase (`:acknowledge`, audit N6) when Google says it is not yet,
+  so Google never auto refunds it after 3 days; the game still consumes it. Needs the "Manage orders" permission.
+  Field names from Google's ProductPurchase resource as known to this session; the docs host was not reachable from
+  here, so check once against developers.google.com before release. `purchaseType` 0 (test) is stored with `sandbox = 1`, 1 (promo code) with price 0. The
   ledger key is `purchaseToken`; the order id is kept in `order_id`; the answer echoes the `transactionId` the game sent.
 
 Account binding (2026-11-26): the game passes the player id (`user.id` from `/v1/me`, also `accountToken` in

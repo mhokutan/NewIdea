@@ -236,7 +236,8 @@ export async function checkApple(env, b, opts = {}) {
     key: String(tx.transactionId), orderId: null,
     originalTransactionId: tx.originalTransactionId ? String(tx.originalTransactionId) : null,
     sandbox: tx.environment === "Sandbox", promo: false,
-    accountToken: tx.appAccountToken ? String(tx.appAccountToken) : null, viaReceipt: !b.jws,
+    accountToken: tx.appAccountToken ? String(tx.appAccountToken).toLowerCase() : null, viaReceipt: !b.jws,
+    quantity: Number.isInteger(tx.quantity) && tx.quantity >= 1 ? tx.quantity : 1,
     familyShared: tx.inAppOwnershipType === "FAMILY_SHARED",
   };
 }
@@ -275,12 +276,18 @@ export async function checkGoogle(env, b) {
   const p = await r.json().catch(() => null);
   if (!p) throw unreachable("google_bad_answer");
   if (p.purchaseState !== 0) throw invalid(p.purchaseState === 2 ? "pending" : "not_purchased");
+  // The grant must come from what Google says was bought, never from what the phone claims (audit N1): a token of
+  // a cheap pack sent as an expensive one is refused. Google puts productId and quantity in the answer when known.
+  if (p.productId != null && p.productId !== b.productId) throw invalid("product_id");
+  const quantity = p.quantity == null ? 1 : Number(p.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw invalid("quantity");
   const orderId = p.orderId ? String(p.orderId) : null;
   // The game sends the order id, or the token itself when Google gave no order id.
   if (b.transactionId !== (orderId || b.purchaseToken) && b.transactionId !== b.purchaseToken) throw invalid("transaction_id");
   return {
     key: b.purchaseToken, orderId, originalTransactionId: null, sandbox: p.purchaseType === 0, promo: p.purchaseType === 1,
-    accountToken: p.obfuscatedExternalAccountId ? String(p.obfuscatedExternalAccountId) : null, viaReceipt: false,
+    accountToken: p.obfuscatedExternalAccountId ? String(p.obfuscatedExternalAccountId).toLowerCase() : null, viaReceipt: false,
+    quantity, acknowledged: p.acknowledgementState === 1, productId: b.productId, purchaseToken: b.purchaseToken,
   };
 }
 
@@ -317,7 +324,8 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   if (!b || typeof b !== "object" || Array.isArray(b)) return ERR(json, 400, "bad_request");
   const platform = b.platform === "ios" || b.platform === "android" ? b.platform : null;
   const product = PRODUCTS[b.productId] && Object.hasOwn(PRODUCTS, b.productId) ? PRODUCTS[b.productId] : null;
-  const transactionId = str(b.transactionId, 200);
+  // Android sends the purchase token here when Google gave no order id, so the same cap as the token.
+  const transactionId = str(b.transactionId, 2000);
   const purchaseToken = str(b.purchaseToken, 2000);
   const jws = str(b.jws, 32 * 1024);
   const receipt = str(b.receipt, 200 * 1024);
@@ -364,7 +372,8 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   // obfuscatedAccountId (Play Billing), so the store signs who bought it. A token for another player means the
   // purchase is that player's: 409. The receipt path (no JWS from the phone) only trusts a transactionId, so there the
   // token is required. A transaction whose first owner deleted the account can still be restored, without gems.
-  const bound = v.accountToken ? v.accountToken.toLowerCase() === String(me.id).toLowerCase() : null;
+  const myId = String(me.id).toLowerCase();
+  const bound = v.accountToken ? v.accountToken === myId : null;
   // One time items follow the store buyer (Apple ID, Google account), like any non consumable (Dropolis 1.2, audit
   // D2): a reinstall or a new phone is a new guest, and its restore must bring the item back. Proof is the store's own
   // record checked just now (Apple's signed JWS, Google's purchase token); the receipt path only knows a transaction id,
@@ -376,10 +385,12 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
     return restoreTo(json, db, me, { platform, v, product, transactionId });
   }
   if (bound === false && !tombstoned) {
-    if (!canRestore) return ERR(json, 409, "owned_by_other");
-    // Signed for another game account that still exists: that account keeps the right to the gems (it may verify
-    // later), so the caller only gets a restore. Signed for an account that is gone: the caller keeps a row, no gems.
-    if (await db.prepare("select 1 as x from users where id = ?").bind(v.accountToken).first()) return restoreTo(json, db, me, { platform, v, product, transactionId });
+    // Signed for another game account that still exists: that account keeps the right to the purchase and its gems (it
+    // may verify later): 409, or a restore of a one time item. Signed for an account that is gone and never checked it
+    // (no ledger row, no tombstone; audit N5): the caller is the same store buyer on a new account, the normal grant.
+    const signedExists = !!await db.prepare("select 1 as x from users where id = ?").bind(v.accountToken).first();
+    if (signedExists && !canRestore) return ERR(json, 409, "owned_by_other");
+    if (signedExists) return restoreTo(json, db, me, { platform, v, product, transactionId });
   }
   if (bound === null && v.viaReceipt && !tombstoned && env.IAP_RECEIPT_TOKEN !== "optional") return ERR(json, 402, "not_valid", "account_token_required");
 
@@ -398,22 +409,35 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
     if (await db.prepare("select 1 as x from purchases where user_id = ? and product_id = ? and status = 'granted' limit 1").bind(me.id, b.productId).first()) restored = 1;
   }
   if (tombstoned) restored = 1;
-  // signed for a game account that no longer exists: the item, never the gems
-  if (bound === false) restored = 1;
   // Family Sharing: a family member gets the item, never the gems.
   if (v.familyShared) restored = 1;
 
-  const price = v.sandbox || v.promo ? 0 : product.usd;
+  // Several units in one purchase (Play multi quantity, StoreKit quantity) give gems for each; one time items are one.
+  const units = product.oneTime ? 1 : v.quantity || 1;
+  const price = v.sandbox || v.promo ? 0 : product.usd == null ? null : Math.round(product.usd * units * 100) / 100;
   const ins = await db.prepare(`insert into purchases (platform, transaction_id, client_transaction_id, order_id, original_transaction_id, user_id, product_id,
       gems, items, sandbox, status, price_usd, restored, install_id, created_at, tx_hash, orig_hash)
     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'granted', ?, ?, ?, ?, ?, ?) on conflict (platform, transaction_id) do nothing`)
     .bind(platform, v.key, transactionId, v.orderId, v.originalTransactionId, me.id, b.productId,
-      restored ? 0 : product.gems, itemsOf(product), v.sandbox ? 1 : 0, price ?? null, restored, installId, new Date().toISOString(), tomb, orig).run();
+      restored ? 0 : product.gems * units, itemsOf(product), v.sandbox ? 1 : 0, price ?? null, restored, installId, new Date().toISOString(), tomb, orig).run();
   // Read back: when two requests race, only one insert wins and both answer from the stored row.
   const row = await db.prepare("select * from purchases where platform = ? and transaction_id = ?").bind(platform, v.key).first();
   if (row.user_id !== me.id) return ERR(json, 409, "owned_by_other");
   const won = ins.meta.changes === 1;
+  // Android: acknowledge from the server too (audit N6), so a purchase is never auto refunded by Google after 3 days
+  // when the phone could not finish it. Acknowledge (not consume): a consumable stays in the phone's unfinished list
+  // until the game consumes it, so a lost answer can still be asked again. Best effort, never blocks the grant.
+  if (platform === "android" && v.acknowledged === false) await acknowledgeGoogle(env, v);
   return answer(json, row, product, restored === 1 || !won, { firstTime: won });
+}
+
+async function acknowledgeGoogle(env, v) {
+  try {
+    const token = await googleAccessToken(env);
+    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(v.productId)}/tokens/${encodeURIComponent(v.purchaseToken)}:acknowledge`;
+    const r = await fetchWithTimeout(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: "{}" }, 5000);
+    if (!r.ok) console.error("iap_google_ack", r.status);
+  } catch (e) { console.error("iap_google_ack", e?.reason || e?.message); }
 }
 
 // How many different game accounts one store purchase may reach: its first owner plus restores (audit X5).
@@ -438,7 +462,7 @@ async function restoreTo(json, db, me, { platform, v, product, transactionId }) 
   // First restore for this account: ONE statement checks the cap and inserts, so parallel requests can not pass the
   // cap together (D1 runs each statement alone). Accounts counted: the ledger owner(s), every restore, and the account
   // the store signed the purchase for when it never checked it (unseenOwner).
-  const unseenOwner = v.accountToken && v.accountToken.toLowerCase() !== String(me.id).toLowerCase() ? v.accountToken : null;
+  const unseenOwner = v.accountToken && v.accountToken !== String(me.id).toLowerCase() ? v.accountToken : null;
   const ins = await db.prepare(`insert into purchase_restores (platform, purchase_key, user_id, product_id, transaction_id, client_transaction_id, sandbox, created_at, last_at, times)
       select ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, 1
       where (select count(distinct user_id) from (
