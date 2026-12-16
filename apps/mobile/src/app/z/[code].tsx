@@ -39,7 +39,7 @@ export default function InviteScreen() {
 
   const take = async () => {
     setBusy(true); setMsg(null);
-    try { await api.acceptInvite(String(code)); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab(), 1200); }
+    try { await api.acceptInvite(String(code)); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab({ fromLinkScreen: true }), 1200); }
     catch (e) {
       if (e instanceof ApiError && e.status === 401) router.push('/sign-in');
       else if (e instanceof ApiError && e.code === 'scout_only') setMsg(t('z_inv_scout'));

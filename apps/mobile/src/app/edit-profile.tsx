@@ -44,6 +44,10 @@ export default function EditProfile() {
   // The form loads once per account (audit 2026-12-16, P1): a photo upload calls refreshMe(), `me` becomes a new
   // object, and a load tied to `me` overwrote every unsaved field with the server values.
   const loadedFor = useRef<string | null>(null);
+  // Re-audit F8: a failed first load used to open an empty form that Save would write over the profile. Now the form
+  // shows the error and a retry, and Save stays off until the profile has loaded.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadTry, setLoadTry] = useState(0);
   useEffect(() => {
     if (!me?.profile) return;
     const handle = me.profile.handle;
@@ -57,8 +61,8 @@ export default function EditProfile() {
         setLinks(s.links.map((l) => ({ url: l.url, label: l.label || '' })));
       })
       : api.profile(handle).then((r) => { setName(r.profile.name || ''); setBio(r.profile.bio || ''); setAvatar(r.profile.avatar); setInterests(me.profile?.interests || []); });
-    load.catch(() => {}).finally(() => setLoaded(true));
-  }, [me, isCreator]);
+    load.then(() => setLoadFailed(false), () => { loadedFor.current = null; setLoadFailed(true); }).finally(() => setLoaded(true));
+  }, [me, isCreator, loadTry]);
 
   const pick = async (kind: 'avatar' | 'banner') => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
@@ -166,7 +170,13 @@ export default function EditProfile() {
 
         {err ? <Text style={{ color: C.danger }} accessibilityLiveRegion="polite">{err}</Text> : null}
         {ok ? <Text style={{ color: C.accent }} accessibilityLiveRegion="polite">{t('saved_ok')}</Text> : null}
-        <Button label={busy === 'save' ? '...' : t('save_changes')} onPress={save} disabled={!!busy || !name.trim() || (isCreator && !category)} />
+        {loadFailed ? (
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: C.danger, fontSize: 15 }} accessibilityRole="alert">{t('net_err_p')}</Text>
+            <Button label={t('retry')} ghost onPress={() => setLoadTry((n) => n + 1)} />
+          </View>
+        ) : null}
+        <Button label={busy === 'save' ? '...' : t('save_changes')} onPress={save} disabled={!!busy || loadFailed || !name.trim() || (isCreator && !category)} />
     </KeyboardSafeScroll>
   );
 }

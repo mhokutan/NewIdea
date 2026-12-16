@@ -8,6 +8,8 @@ import { View } from 'react-native';
 import { toChainTab } from '@/ui/chain/nav';
 
 export default function ZincirLink() {
-  useEffect(() => { toChainTab(); }, []);
+  // After the commit (re-audit F1): canDismiss() reads the navigation store, which the container updates in its own
+  // effect AFTER the child effects; called in this mount effect it still saw the old stack and took the replace path.
+  useEffect(() => { const id = setTimeout(() => toChainTab({ fromLinkScreen: true }), 0); return () => clearTimeout(id); }, []);
   return <View style={{ flex: 1, backgroundColor: '#0B1B3A' }} />;
 }

@@ -5,6 +5,7 @@
 // any way (Later, the main button, Android back) means it never opens by itself again: the seen flag is written the
 // moment it opens. Rules: docs/zincir/duyuru-ve-hatirlatma.md.
 import { useFonts } from 'expo-font';
+import { toChainTab } from '@/ui/chain/nav';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, findNodeHandle, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -167,7 +168,7 @@ export function ChainIntroHost() {
     const a = introAction(invite, guest);
     setOpen(false); setShown(false);
     api.event('chain_intro_go');
-    setTimeout(() => (a.href === '/sign-in' ? router.push('/sign-in') : router.navigate(a.href as '/chain')), calm ? 0 : 200);
+    setTimeout(() => (a.href === '/sign-in' ? router.push('/sign-in') : toChainTab()), calm ? 0 : 200); // re-audit F2: no second tabs route
   };
   return (
     <Modal visible={open} transparent animationType={calm ? 'none' : 'fade'} onRequestClose={close} onShow={() => setShown(true)} statusBarTranslucent>

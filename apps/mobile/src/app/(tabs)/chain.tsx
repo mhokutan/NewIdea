@@ -89,20 +89,6 @@ export default function ChainScreen() {
     lastWidth.current = width;
     pager.current?.scrollTo({ x: curRef.current * width, animated: false });
   }, [width]);
-  // Audit 2026-12-16, P7: a link that arrives while the tab is open (promovote://chain?v=3) moves to its page too,
-  // not only the first mount.
-  const lastV = useRef(params.v);
-  useEffect(() => {
-    if (lastV.current === params.v) return;
-    lastV.current = params.v;
-    if (params.v === undefined) return;
-    const target = startTarget(params.v);
-    const id = setTimeout(() => {
-      select(target.page); setDetail(target.detail);
-      pager.current?.scrollTo({ x: target.page * width, animated: false });
-    }, 0);
-    return () => clearTimeout(id);
-  }, [params.v]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pageH, setPageH] = useState(0);
   // A guest gets the sign in view at once, without asking the server (UI review 1.1.2, PV-2 and PV-16: a broken
   // answer once showed a guest the chain name field). A signed in account without a profile finishes it first.
@@ -123,8 +109,8 @@ export default function ChainScreen() {
     busy++;
     try {
       const [me, lb] = await Promise.all([api.myChain(), api.chainBoard()]);
+      if (gen !== cache.gen) return; // signed out meanwhile (re-audit F4: checked before the board is written too)
       setBoard(lb); cache.board = lb;
-      if (gen !== cache.gen) return; // signed out meanwhile
       if (!me.chain) { setData(me); setMode('none'); setBig(CHAIN_CACHE, null); return; }
       const tr = await api.chainTree().catch(() => null);
       const at = new Date().toISOString();
@@ -147,6 +133,7 @@ export default function ChainScreen() {
       if (last !== now) setLocal(CHAIN_SEEN, String(now));
       if (!quiet) api.event('chain_open');
     } catch (e) {
+      if (gen !== cache.gen) return; // re-audit F4: a late failure for the previous account changes nothing
       if (e instanceof ApiError && e.status === 404) return setMode('closed');
       if (e instanceof ApiError && (e.status === 401 || e.code === 'onboarding_required')) return setMode('signin');
       if (e instanceof ApiError && e.status === 403) return setMode('closed');
@@ -211,11 +198,33 @@ export default function ChainScreen() {
   // the offset on page 3, and the single page sat off screen) and start over on CHAIN when the tabs come back.
   const [hadTabs, setHadTabs] = useState(showTabs);
   if (hadTabs !== showTabs) { setHadTabs(showTabs); if (!showTabs) setCur(0); }
+  // Audit 2026-12-16, P7: a link that arrives while the tab is open (promovote://chain?v=3) moves to its page too,
+  // not only the first mount. Re-audit F5: while the pages are hidden (guest, no chain, race closed) the target waits
+  // and is applied when the pages come back, so the single page is never scrolled out of view.
+  const lastV = useRef(params.v);
+  const pendingV = useRef<ReturnType<typeof startTarget> | null>(null);
+  const goTo = (target: ReturnType<typeof startTarget>) => {
+    select(target.page); setDetail(target.detail);
+    pager.current?.scrollTo({ x: target.page * width, animated: false });
+  };
   useEffect(() => {
-    if (showTabs) return;
+    if (showTabs) {
+      const p = pendingV.current; pendingV.current = null;
+      if (p) { const id = setTimeout(() => goTo(p), 0); return () => clearTimeout(id); }
+      return;
+    }
     tapTarget.current = null; curRef.current = 0;
     pager.current?.scrollTo({ x: 0, animated: false });
-  }, [showTabs]);
+  }, [showTabs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (lastV.current === params.v) return;
+    lastV.current = params.v;
+    if (params.v === undefined) return;
+    const target = startTarget(params.v);
+    if (!showTabs) { pendingV.current = target; return; }
+    const id = setTimeout(() => goTo(target), 0);
+    return () => clearTimeout(id);
+  }, [params.v]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = mode === 'offline' ? cache.data : data;
   const page = (i: number) => {
     if (mode === 'ok' || (mode === 'offline' && shown?.chain)) {

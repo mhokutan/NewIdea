@@ -67,3 +67,11 @@ c) Hesap değişimi (P3, gizlilik): A hesabıyla Zincir sekmesini aç (zincir ad
 d) Açıkken ?v= (P7): Zincir sekmesi açıkken `promovote://chain?v=3` aç. Beklenen: sayfa Yarış'a geçer. Sonra `?v=1` Davetler, `?v=2` Dal ayrıntısı, `?v=4` Tırmanış ayrıntısı açar.
 e) Tahtada olmayan zincir (P5): yerel D1'de kaşifin zincirini `status = 'closed'` yap (tahtadan düşer). Beklenen: Benim zincirim altında yarış satırı boş; "You lead the race" ÇIKMAZ. Sonra geri al.
 Sonuçlar rapora "R8" başlığıyla.
+
+### R8 ek satırları (yeniden denetim 2026-12-16, F1 ile F8)
+f) SICAK /zincir (F1, ÇIKIŞ ENGELİ): uygulama açık, Akış'ta video oynarken `https://promovote.com/zincir` (iOS'ta AASA yoksa `promovote:///zincir`) aç. Beklenen: Zincir SEKMESİ, tek sekme çubuğu; Android geri tuşu sekme çubuğunu atmaz; arka planda ikinci bir akış sesi yok. Linki üç kez art arda aç: yine tek sekme çubuğu. iOS'ta Hata Ayıklama ile yığın sayısını bakabiliyorsan yaz.
+g) Bildirimden zincire (F2): yarış haberi bildirimi (yerelde `data.url = '/chain'` olan bir test bildirimi) uygulama açıkken ve bir üretici sayfası (kök yığın ekranı) açıkken gelsin, dokun. Beklenen: üretici sayfası kapanır, Zincir sekmesi açılır, ikinci sekme gezgini yok. Uygulama kapalıyken bildirime dokununca da Zincir sekmesi.
+h) 401 ile biten oturum, sonra başka hesap çevrimdışı (F3, ÇIKIŞ ENGELİ, gizlilik): A hesabıyla Zincir sekmesini ve Profil'deki zincir kartını aç (kopyalar kaydedilir). Yerel API'de A'nın oturumunu sil (`delete from session where userId = '<A>'`), uygulamayı öne getir: hesap misafire düşer. B hesabıyla gir, hemen uçak moduna al (ya da yerel API'yi durdur), Zincir sekmesine ve Profil'e git. Beklenen: A'nın zincir adı, üyeleri, davet linki ve kart sayısı HİÇ görünmez; hata ya da yükleniyor görünür.
+i) Profil düzenle yükleme hatası (F8): ağ kapalıyken Profili düzenle'yi aç. Beklenen: hata satırı ve "Retry", Kaydet kapalı. Ağı aç, Retry: form dolar, Kaydet açılır.
+j) Akış şeridi (F6): kaşif A ile Akış'ta puan şeridi görünsün; çıkış yap, kaşif B ile gir. Beklenen: A'nın puanı bir an bile görünmez.
+k) Not: `promovote://chain?v=..` gibi doğrudan gelen derin linkler expo-router'ın kendi yolundan geçer; R8d'de (sekme açıkken ?v=) ve uygulama bir kök yığın ekranındayken (ör. üretici sayfası) dene; ikinci sekme çubuğu olursa yaz.

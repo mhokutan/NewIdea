@@ -8,7 +8,7 @@ import { authClient } from './auth';
 import { decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
-import { clearChainCopy, getLocal, setLocal } from './store';
+import { chainCopyFor, clearChainCopy, getLocal, setLocal } from './store';
 
 /** offline: the account is the last known copy; why: no network, or the server failed (5xx). */
 type State = { loading: boolean; me: Me | null; offline: boolean; why?: 'network' | 'server' };
@@ -37,6 +37,10 @@ export async function refreshMe() {
   const out = decideMe(r, stored, session);
   if (out.store === 'save' && out.me) setLocal(ME_KEY, meToStore(out.me));
   if (out.store === 'clear') setLocal(ME_KEY, '');
+  // Chain copies belong to one account (re-audit F3). Offline with the stored account keeps them; a 401, a guest or
+  // another account clears them before any screen can read them.
+  if (out.me || !out.offline) await chainCopyFor(out.me?.user?.id ?? null).catch(() => {});
+  if (my !== seq || signingOut) return;
   set({ loading: false, me: out.me, offline: out.offline, why: out.reason });
 }
 

@@ -323,7 +323,20 @@ test("chain score label: full width of the score box on Android", () => {
 // Audit 2026-12-16, P4: the dictionaries are loaded and every string value is walked (escaped quotes and backticks no
 // longer hide text), the locales/*.json system texts are read too, and the only exceptions are two exact values:
 // the Explore tab in tr ("Keşfet") and de ("Entdecken"), approved since 1.0.2. An English "Discover" tab would fail.
-const BANNED = /watch(ing)? ads|ad network|\bearn|for you\b|discover|new apps|indie|ver anuncios|red publicitaria|\bgan(ar|as|a|á)\b|para ti\b|apps? nuevas|nuevas apps|juegos indie|reklam izle|reklam ağı|kazan|senin için|yeni uygulama|assistir an|rede de an|\bganh|para você|novos apps|apps novos|jogos indie|werbung ansehen|werbenetzwerk|verdien|für dich|neue apps|regarder des pub|réseau publicitaire|\bgagn|pour toi\b|nouvelles apps|jeux ind|descubr|entdeck|découvr|descobr|keşf/i;
+// Re-audit F7: Unicode word edges (\b is ASCII only, so "Ganá" slipped through), Turkish keşif forms, and text with
+// spaces, soft hyphens, zero width or other dashes inside a word ("for  you", "dis\u00ADcover") is squashed first.
+const W = (x) => `(?<!\\p{L})(?:${x})(?!\\p{L})`;
+const BANNED_RE = new RegExp([
+  "watch(?:ing)? ads", "ad network", W("earn(?:s|ed|ing)?"), W("for you"), "discover", "new apps", "indie",
+  "ver anuncios", "red publicitaria", W("gan(?:ar|as|a|á|aste|aron|ancias?|ó|é|e|amos)"), W("para ti"), "apps? nuevas", "nuevas apps", "juegos indie",
+  "reklam izle", "reklam ağı", "kazan", "senin için", "yeni uygulama", "keşf", "keşif",
+  "assistir an", "rede de an", W("ganh\\p{L}*"), "para você", "novos apps", "apps novos", "jogos indie", "descobr",
+  "werbung ansehen", "werbenetzwerk", "verdien", "für dich", "neue apps", "entdeck",
+  "regarder des pub", "réseau publicitaire", W("gagn\\p{L}*"), W("pour toi"), "nouvelles apps", "jeux ind", "découvr", "descubr",
+].join("|"), "iu");
+const SQUASHED_RE = /foryou|discover|newapps|indiegame|watchads|adnetwork|paraustedes|parati|pourtoi|fürdich/iu;
+const norm = (v) => v.normalize("NFC").replace(/[\u00AD\u200B-\u200D\u2060]/g, "").replace(/[\s\u2010-\u2015-]+/g, " ");
+const BANNED = { test: (v) => BANNED_RE.test(norm(v)) || SQUASHED_RE.test(norm(v).replace(/ /g, "")) };
 const ALLOWED = { tr: { tab_explore: "Keşfet" }, de: { tab_explore: "Entdecken" } };
 async function loadDicts() {
   const { mkdtempSync, writeFileSync } = await import("node:fs");
@@ -367,7 +380,9 @@ test("app text: no banned store words in any language", async () => {
   assert.ok(caught({ en: { x: "It's what you'll discover" } }), "text after an escaped quote");
   assert.ok(caught({ en: { x: `${"a"} new apps` } }), "template text");
   assert.ok(caught({ fr: { nested: { y: "Gagne des points" } } }), "nested values");
-  for (const s of ["Discover new promos", "Indie game hunter", "earn Scout Score", "For you"]) assert.ok(BANNED.test(s), s);
+  for (const s of ["Discover new promos", "Indie game hunter", "earn Scout Score", "For you", "Bir keşif yap", "Keşifler burada", "Ganá puntos", "¿Qué ganaste?", "Tus ganancias", "for  you", "for\u00A0you", "dis\u00ADcover", "dis-cover", "for\u200Byou", "Gagnez des points"]) assert.ok(BANNED.test(s), s);
+  for (const s of ["Kaşif Puanı", "Keşfet"]) assert.ok(s === "Keşfet" ? BANNED.test(s) : !BANNED.test(s), s);
+  for (const s of ["Organizar", "learn more", "Kaşifler"]) assert.ok(!BANNED.test(s), s);
   assert.ok(!caught({ tr: { tab_explore: "Keşfet" }, de: { tab_explore: "Entdecken" } }), "the two approved tabs pass");
 });
 
@@ -378,15 +393,41 @@ test("audit 2026-12-16: profile form, chain links, account switch, ?v= while ope
   assert.match(e, /if \(loadedFor\.current === key\) return;\s*loadedFor\.current = key;/);
   const { chainTabMove } = await import("../src/lib/chain-text.ts");
   assert.equal(chainTabMove(true), "dismiss-then-tab");
-  assert.equal(chainTabMove(false), "replace");
+  assert.equal(chainTabMove(false, true), "replace", "a link screen on a cold start replaces itself");
+  assert.equal(chainTabMove(false), "tab", "inside the tabs (intro popup, notification): just switch tabs");
+  // Re-audit F1: the link screen moves after the commit, never straight in its mount effect.
+  assert.match(readFileSync(new URL("../src/app/zincir.tsx", import.meta.url), "utf8"), /setTimeout\(\(\) => toChainTab\(\{ fromLinkScreen: true \}\), 0\)/);
+  // Re-audit F2: the race news notification and the intro popup use the same path.
+  assert.match(readFileSync(new URL("../src/app/_layout.tsx", import.meta.url), "utf8"), /setTimeout\(\(\) => toChainTab\(\), 50\)/);
+  assert.doesNotMatch(readFileSync(new URL("../src/app/_layout.tsx", import.meta.url), "utf8"), /router\.navigate\('\/chain'\)/);
+  assert.match(readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8"), /router\.push\('\/sign-in'\) : toChainTab\(\)/);
+  // Re-audit F3: chain copies belong to one account.
+  const { chainOwnerAction } = await import("../src/lib/chain-text.ts");
+  assert.equal(chainOwnerAction("u1", "u1"), "keep");
+  assert.equal(chainOwnerAction("u1", "u2"), "clear", "another account");
+  assert.equal(chainOwnerAction("u1", null), "clear", "guest or a session that ended with 401");
+  assert.equal(chainOwnerAction("", "u1"), "keep", "copies from before the rule stay with the account on the phone");
+  assert.match(readFileSync(new URL("../src/lib/use-me.ts", import.meta.url), "utf8"), /if \(out\.me \|\| !out\.offline\) await chainCopyFor\(out\.me\?\.user\?\.id \?\? null\)/);
+  // Re-audit F4, F5, F6, F8.
+  const ch = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
+  assert.match(ch, /\} catch \(e\) \{\s*if \(gen !== cache\.gen\) return;/);
+  assert.match(ch, /if \(!showTabs\) \{ pendingV\.current = target; return; \}/);
+  const feed = readFileSync(new URL("../src/app/(tabs)/index.tsx", import.meta.url), "utf8");
+  assert.match(feed, /if \(stripFor !== scoutFor\) \{ setStripFor\(scoutFor\); setScout\(null\); \}/);
+  const meTab = readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
+  assert.match(meTab, /<ScoutHome key=\{me\.user\.id\}/);
+  assert.match(meTab, /<ChainEntry key=\{me\.user\.id\} \/>/);
+  const ep = readFileSync(new URL("../src/app/edit-profile.tsx", import.meta.url), "utf8");
+  assert.match(ep, /loadedFor\.current = null; setLoadFailed\(true\);/);
+  assert.match(ep, /disabled=\{!!busy \|\| loadFailed \|\|/);
   const nav = readFileSync(new URL("../src/ui/chain/nav.ts", import.meta.url), "utf8");
-  assert.match(nav, /router\.dismissAll\(\); setTimeout\(\(\) => router\.navigate\(href\), 0\);/);
+  assert.match(nav, /router\.dismissAll\(\); setTimeout\(\(\) => router\.navigate\(href\), 0\); \}/);
   const z = readFileSync(new URL("../src/app/z/[code].tsx", import.meta.url), "utf8");
   assert.doesNotMatch(z, /router\.replace\('\/chain'\)/);
-  assert.match(z, /toChainTab\(\)/);
+  assert.match(z, /toChainTab\(\{ fromLinkScreen: true \}\)/);
   const zin = readFileSync(new URL("../src/app/zincir.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(zin, /Redirect/);
-  assert.match(zin, /toChainTab\(\)/);
+  assert.match(zin, /toChainTab\(\{ fromLinkScreen: true \}\)/);
   const c = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
   assert.match(c, /const who = me\?\.user\?\.id \?\? null;/);
   assert.match(c, /setData\(null\); setTree\(null\); setBoard\(null\); setDetail\(null\); setMode\('loading'\)/);

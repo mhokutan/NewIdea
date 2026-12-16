@@ -86,8 +86,9 @@ export default function MeScreen() {
     </View>
   );
   else if (me.needsOnboarding) body = <Onboarding onDone={refresh} />;
-  else if (me.profile?.type === 'creator') body = <CreatorHome onSettings={openSettings} />;
-  else body = <ScoutHome onSettings={openSettings} />;
+  // Re-audit F6: keyed by account, so another account never sees the previous one's numbers while its own load.
+  else if (me.profile?.type === 'creator') body = <CreatorHome key={me.user.id} onSettings={openSettings} />;
+  else body = <ScoutHome key={me.user.id} onSettings={openSettings} />;
 
   const confirmDelete = () => {
     Alert.alert(t('delete_account'), t('delete_q'), [
@@ -103,7 +104,7 @@ export default function MeScreen() {
   return (
     // Onboarding has the text fields of this tab; the shared container keeps them above the keyboard.
     <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
-      {me?.profile && !me.needsOnboarding ? <ChainEntry /> : null}
+      {me?.profile && !me.needsOnboarding ? <ChainEntry key={me.user.id} /> : null}
       {body}
       {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
       {me?.needsOnboarding ? null : <LegalLinks />}

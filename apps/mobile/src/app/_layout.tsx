@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -14,6 +14,7 @@ import { C, onThemeChange, theme } from '@/lib/theme';
 import { ChainIntroHost } from '@/ui/chain/ChainIntro';
 import { APP_FONTS } from '@/ui/app-fonts';
 import { fontGate } from '@/lib/font-gate';
+import { toChainTab } from '@/ui/chain/nav';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,7 +39,8 @@ export default function RootLayout() {
       if (handled.current.has(id)) return;
       handled.current.add(id);
       Notifications.clearLastNotificationResponseAsync().catch(() => {});
-      setTimeout(() => router.navigate('/chain'), 50);
+      // Re-audit F2: from a root stack screen navigate('/chain') pushed a second tabs route; same path as the links.
+      setTimeout(() => toChainTab(), 50);
     };
     Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener(open);

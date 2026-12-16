@@ -82,9 +82,10 @@ export function backTarget(canGoBack: boolean): 'back' | '/' {
 // To the Chain tab from a screen on the root stack (invite link, /zincir). Audit 2026-12-16, P2: /chain is a tab, and
 // replace from a root stack screen opened a SECOND tabs navigator (two feeds and video players, back dropped the tab
 // bar, every link added one more). With screens under it (the app was already open): close the root screens, then
-// switch tabs. Only a cold start (nothing under it) replaces.
-export function chainTabMove(canDismiss: boolean): 'dismiss-then-tab' | 'replace' {
-  return canDismiss ? 'dismiss-then-tab' : 'replace';
+// switch tabs. Nothing under it: a link screen itself (cold start) replaces itself; a caller inside the tabs (the
+// intro popup, a notification) just switches tabs (replace would remount the tabs and restart the feed).
+export function chainTabMove(canDismiss: boolean, fromLinkScreen = false): 'dismiss-then-tab' | 'replace' | 'tab' {
+  return canDismiss ? 'dismiss-then-tab' : fromLinkScreen ? 'replace' : 'tab';
 }
 
 // The invite page for the person who sent it: share it instead of "take the seat".
@@ -120,4 +121,11 @@ export function raceParts(a: RaceNear, b: RaceNear, rank = 1): RacePart[] {
   if (!first) return b ? [{ key: 'z_ahead', n: b.gap, name: b.name }] : [];
   if (!b || (!a && tiedB)) return [first];
   return [first, tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_ahead', n: b.gap, name: b.name }];
+}
+
+/** Who owns the saved chain copies (lib/store chainCopyFor, re-audit F3): clear when there is no account, or when the
+ * copies belong to another account; an empty owner (copies from before this rule) stays with the account on the phone. */
+export function chainOwnerAction(owner: string, id: string | null): 'keep' | 'clear' {
+  if (!id) return 'clear';
+  return owner && owner !== id ? 'clear' : 'keep';
 }
