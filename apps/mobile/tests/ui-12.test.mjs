@@ -263,11 +263,22 @@ test("largest text: guest chain view scrolls", () => {
 });
 
 // Mac test 1.2.0 note: a tie at 0 read "0 links behind X".
-test("race line: a tie says level, never 0 links behind or 0 ahead", () => {
+test("race line: a tie says level, never 0 links behind or 0 ahead", async () => {
+  const { raceParts } = await import("../src/lib/chain-text.ts");
+  const n = (name, gap) => ({ name, gap });
+  // Mac retest R1 data: Fatma 1, Gece 0, me 0, Kuzey 0 -> ahead Gece (0), behind Kuzey (0).
+  assert.deepEqual(raceParts(n("Gece", 0), n("Kuzey", 0)), [{ key: "z_tied_two", a: "Gece", b: "Kuzey" }]);
+  // Behind state (iOS showed it): me 1, Fatma 2, Gece 0.
+  assert.deepEqual(raceParts(n("Fatma", 1), n("Gece", 1)), [{ key: "z_behind", n: 1, name: "Fatma" }, { key: "z_ahead", n: 1, name: "Gece" }]);
+  assert.deepEqual(raceParts(n("A", 0), n("B", 3)), [{ key: "z_tied", name: "A" }, { key: "z_ahead", n: 3, name: "B" }]);
+  assert.deepEqual(raceParts(n("A", 2), n("B", 0)), [{ key: "z_behind", n: 2, name: "A" }, { key: "z_tied", name: "B" }]);
+  assert.deepEqual(raceParts(null, n("B", 0)), [{ key: "z_tied", name: "B" }]);
+  assert.deepEqual(raceParts(null, n("B", 4)), [{ key: "z_lead" }, { key: "z_ahead", n: 4, name: "B" }]);
+  assert.deepEqual(raceParts(n("A", 5), null), [{ key: "z_behind", n: 5, name: "A" }]);
+  assert.deepEqual(raceParts(null, null), [{ key: "z_lead" }]);
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
   assert.match(v, /: R \? raceGapLine\(R\) : '';/);
-  assert.match(v, /if \(a && b && tiedA && tiedB\) return fill\(t\('z_tied_two'\)/);
-  assert.match(v, /tiedB \? fill\(t\('z_tied'\), \{ name: b\.name \}\) : fill\(t\('z_ahead'\)/);
+  assert.doesNotMatch(v, /Platform\.OS[^\n]*race/i);
   const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   assert.equal((i.match(/z_tied: "/g) || []).length, 6);
   assert.equal((i.match(/z_tied_two: "/g) || []).length, 6);
@@ -294,4 +305,10 @@ test("creator page: the name starts under the cover; onboarding return keys clos
   const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
   assert.match(o, /returnKeyType="next" submitBehavior="submit" onSubmitEditing=\{\(\) => handleRef\.current\?\.focus\(\)\}/);
   assert.match(o, /ref=\{handleRef\} returnKeyType="done" submitBehavior="blurAndSubmit"/);
+});
+
+// Mac retest 1.2.0 (Android es, store shot 05): the live links label keeps its last word.
+test("chain score label: simple line breaking and slack on Android", () => {
+  const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
+  assert.match(v, /st\.plate, st\.plateSlack, \{ color: Z\.white, fontFamily: FONT\.b7 \}\]\} textBreakStrategy="simple">\{tn\('z_live_links'/);
 });

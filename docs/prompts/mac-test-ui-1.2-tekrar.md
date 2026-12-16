@@ -40,3 +40,11 @@ Bitince CEO'ya ve promovote-dev'e yolları yaz; Codex çerçevelemesi bu çekimd
 
 ## Sonuç
 Hepsi GEÇTİ ise raporda "Tekrar turu: açık satır yok" yaz, kilidi kaldır.
+
+## R6. Tek kısa satır (CEO 2026-12-16): Android yarış "geride" ve es 05 etiketi
+Dal en son commit. Yalnız Android (Pixel 6 ve Pixel 9 Pro XL), yerel API.
+a) Yarış satırı mantığı artık tek, saf bir fonksiyonda (`raceParts`, lib/chain-text.ts) ve iOS ile Android aynı kodu çalıştırır; platforma göre dal yok. Önceki turda iOS "geride" metnini verip Android beraberlik metnini gösterdiyse, büyük ihtimalle Android'deki hesap farklı bir zincirdeydi ya da ekran eski veriyi gösteriyordu.
+   Adımlar: Android'de hangi hesapla girildiğini Profil'den yaz (kullanıcı adı yeter). iOS'ta "geride" metnini veren AYNI hesapla Android'de gir. Veriyi değiştirdikten sonra Zincir sekmesinde aşağı çekip yenile. Kurulu paketin commit'ini yaz.
+   Beklenen: "1 link behind Fatma Ekibi. 1 ahead of Gece Kuşları." / tr "1 halka geride, Fatma Ekibi önde. 1 halka önde, Gece Kuşları geride."
+   Yine beraberlik metni çıkarsa: `GET /v1/me/chain` yanıtındaki `race` alanını (ahead, behind) ve `chain.live` değerini rapora yaz.
+b) es 05: Benim zincirim, büyük sayının altında "enlaces activos" tam görünür. Sonra yalnız `store/assets/1.2.0/android/es/05-zincirim.png` yeniden çekilir (R5'teki geçici zincir verisiyle, 1344x2992, ham).

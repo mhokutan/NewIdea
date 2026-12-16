@@ -96,3 +96,17 @@ export function branchSelect(tapped: { id: string; parent?: unknown } | null | u
 export function selectedNode<T extends { id: string }>(nodes: T[], id: string | null): T | null {
   return id === null ? null : nodes.find((n) => n.id === id) || null;
 }
+
+// The race line under my chain, as text keys (Mac test 1.2.0, R1). A tie (gap 0) says "Level with X", never
+// "0 links behind" or "0 ahead"; a tie on both sides names both; a shared first place does not say "You lead".
+// Same on every platform: the only input is the server's race.ahead / race.behind.
+export type RaceNear = { name: string; gap: number } | null | undefined;
+export type RacePart = { key: 'z_tied_two'; a: string; b: string } | { key: 'z_tied'; name: string } | { key: 'z_behind'; n: number; name: string } | { key: 'z_ahead'; n: number; name: string } | { key: 'z_lead' };
+export function raceParts(a: RaceNear, b: RaceNear): RacePart[] {
+  const tiedA = !!a && a.gap === 0, tiedB = !!b && b.gap === 0;
+  if (a && b && tiedA && tiedB) return [{ key: 'z_tied_two', a: a.name, b: b.name }];
+  const first: RacePart = a ? (tiedA ? { key: 'z_tied', name: a.name } : { key: 'z_behind', n: a.gap, name: a.name })
+    : b && tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_lead' };
+  if (!b || (!a && tiedB)) return [first];
+  return [first, tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_ahead', n: b.gap, name: b.name }];
+}

@@ -7,7 +7,7 @@ import { Text } from '@/ui/Text';
 import { api, type ChainBoard, type ChainTree, type MyChain } from '@/lib/api';
 import { bigSize, short, tierOf, TIERS, treeLayout, type Avoid, type PlacedNode } from '@/lib/chain-draw';
 import { barShare, heroHeight, type ChainDetail } from '@/lib/chain-pager';
-import { branchSelect, fillText, groupNum, selectedNode, shownCounts, upper } from '@/lib/chain-text';
+import { branchSelect, fillText, groupNum, raceParts, selectedNode, shownCounts, upper, type RaceNear } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { theme, TYPE } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
@@ -118,7 +118,10 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
         <View style={st.score} pointerEvents="none" onLayout={onText}>
           <Text style={st.name} numberOfLines={2} maxFontSizeMultiplier={1.3}>{up(c.name)}</Text>
           <Animated.Text allowFontScaling={false} style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
-          <Text style={[st.sub, st.plate, { color: Z.white, fontFamily: FONT.b7 }]}>{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
+          {/* Mac retest 1.2.0 (Android es, store shot 05): "enlaces activos" showed as "enlaces": Android measured the
+              bold label a little narrow, wrapped the last word and kept one line of height. Simple line breaking and a
+              little slack on the plate keep it on one line. */}
+          <Text style={[st.sub, st.plate, st.plateSlack, { color: Z.white, fontFamily: FONT.b7 }]} textBreakStrategy="simple">{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
           {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
@@ -389,17 +392,13 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
   );
 }
 
-// The race line under my chain. A tie (gap 0) says "Level with X", never "0 links behind" or "0 ahead" (Mac test 1.2.0,
-// R1); a tie on both sides names both, and a shared first place does not say "You lead".
-type Near = { name: string; gap: number } | null;
-function raceGapLine(R: { ahead: Near; behind: Near }): string {
-  const { ahead: a, behind: b } = R;
-  const tiedA = !!a && a.gap === 0, tiedB = !!b && b.gap === 0;
-  if (a && b && tiedA && tiedB) return fill(t('z_tied_two'), { a: a.name, b: b.name });
-  const first = a ? (tiedA ? fill(t('z_tied'), { name: a.name }) : `${fmt(a.gap)} ${fill(tn('z_behind', a.gap), { name: a.name })}`)
-    : b && tiedB ? fill(t('z_tied'), { name: b.name }) : t('z_lead');
-  const second = !b || (!a && tiedB) ? '' : tiedB ? fill(t('z_tied'), { name: b.name }) : fill(t('z_ahead'), { n: fmt(b.gap), name: b.name });
-  return second ? `${first} ${second}` : first;
+// The race line under my chain (keys from lib/chain-text raceParts, tested there).
+function raceGapLine(R: { ahead: RaceNear; behind: RaceNear }): string {
+  return raceParts(R.ahead, R.behind).map((p) => p.key === 'z_tied_two' ? fill(t('z_tied_two'), { a: p.a, b: p.b })
+    : p.key === 'z_tied' ? fill(t('z_tied'), { name: p.name })
+    : p.key === 'z_behind' ? `${fmt(p.n)} ${fill(tn('z_behind', p.n), { name: p.name })}`
+    : p.key === 'z_ahead' ? fill(t('z_ahead'), { n: fmt(p.n), name: p.name })
+    : t('z_lead')).join(' ');
 }
 
 export async function shareInvite(url: string) {
@@ -418,6 +417,7 @@ const st = StyleSheet.create({
   big: { fontFamily: FONT.d9, color: Z.white, lineHeight: undefined, marginLeft: -4, includeFontPadding: false },
   sub: { fontFamily: FONT.b6, fontSize: 13, color: Z.muted, lineHeight: 18 },
   plate: { alignSelf: 'flex-start', backgroundColor: Z.page },
+  plateSlack: { paddingRight: 6 },
   foot: { paddingHorizontal: 16, paddingBottom: 14 },
   rank: { position: 'absolute', right: 16, top: -34, alignItems: 'flex-end' },
   rankLabel: { fontFamily: FONT.b6, fontSize: 12, color: Z.muted },
