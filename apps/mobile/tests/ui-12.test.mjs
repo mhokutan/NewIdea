@@ -312,3 +312,11 @@ test("chain score label: simple line breaking and slack on Android", () => {
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
   assert.match(v, /st\.plate, st\.plateSlack, \{ color: Z\.white, fontFamily: FONT\.b7 \}\]\} textBreakStrategy="simple">\{tn\('z_live_links'/);
 });
+
+// Route A (store/route-a-metadata.md, CEO 2026-12-16): app text never says "discover" in any of the 6 languages.
+// Tab names Keşfet (tr) and Entdecken (de) mean Explore and stay.
+test("app text: no 'discover' word in any language", () => {
+  const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  const hits = [...i.matchAll(/(\w+): ["'][^"'\n]*(discover|descubr|entdeck|découvr|keşfet)[^"'\n]*["']/gi)].map((m) => m[1]).filter((k) => k !== "tab_explore");
+  assert.deepEqual(hits, []);
+});
