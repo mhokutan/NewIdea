@@ -114,3 +114,12 @@ iOS (ayrı satırlar; önceki turda iOS'ta denenmedi):
 * iOS-g, iOS-n, iOS-j, iOS-m, iOS-p+: yukarıdaki Android satırlarının aynısı iOS simülatörde (dev-notify `xcrun simctl openurl` ile; simülatörde bildirim banner'ı görünür).
 
 Sonuç: her satır GEÇTİ / GEÇMEDİ; DENENMEDİ kalırsa nedeni ve hangi aracın eksik olduğu.
+
+### R9 p+ tekrar (CEO kararı 2026-12-16: bekleyen davet, pencere daha önce görülmüş olsa da bir kez daha sunulur)
+Dal en son commit, test paketi (EXPO_PUBLIC_TEST_DEVICE=1), CHAIN_INTRO_ON açık. Pencere daha önce görülmüş olsun (sorun değil).
+Kural: bekleyen davet her uygulama açılışında ve her hesapta bir kez sunulur; davet ekranındayken, bir sayfa (giriş, Keep your calls) açıkken ya da Akış önde değilken sunulmaz; koltuk alınınca ya da 48 saat dolunca biter.
+a) Davet linki, koltuğu almadan geri, Akış'ta pencere "Take your seat" (bu açılıştaki sunum), "Not now". Uygulamayı son uygulamalardan at, aç: Akış önde olunca pencere yine "Take your seat"; dokun: davet ekranı tek kopya.
+b) Davet ekranı açıkken uygulamayı at, aç: Akış'ta "Take your seat".
+c) Misafirken davet linki, geri, Akış'ta pencere (misafire sunum), "Not now"; Profil'den giriş yap (kaşif), Akış'a dön: pencere aynı açılışta hesaba bir kez daha "Take your seat" ile gelir.
+d) Koltuğu al, uygulamayı at, aç: pencere davet için gelmez.
+Android ve iOS ayrı satır olarak yaz.

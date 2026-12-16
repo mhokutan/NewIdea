@@ -13,7 +13,7 @@ import { Text } from '@/ui/Text';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, onPendingInvite, openSession, pendingInvite, PENDING_INVITE_KEY, restoreInvite, setPendingInvite, storeInvite, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, inviteOfferDue, offerKey, onPendingInvite, openSession, pendingInvite, startInviteKeeper, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -89,14 +89,8 @@ export function ChainIntroHost() {
   const decided = useRef(false);
   const [invite, setInvite] = useState(pendingInvite.code);
   useEffect(() => onPendingInvite(() => setInvite(pendingInvite.code)), []);
-  // The pending invite survives closing the app and signing in (kept on the phone for 48 hours, lib/chain-intro).
-  useEffect(() => {
-    let alive = true;
-    let restored: string | null = null; // a restored code keeps its first time (the 48 hours never restart)
-    getLocal(PENDING_INVITE_KEY).then((raw) => { const code = restoreInvite(raw, Date.now()); if (alive && code && !pendingInvite.code) { restored = code; setPendingInvite(code); } }).catch(() => {});
-    const off = onPendingInvite(() => { if (pendingInvite.code && pendingInvite.code === restored) return; restored = null; setLocal(PENDING_INVITE_KEY, storeInvite(pendingInvite.code, Date.now())); });
-    return () => { alive = false; off(); };
-  }, []);
+  // The pending invite survives closing the app and signing in (lib/invite-offer, tested across launches).
+  useEffect(() => startInviteKeeper({ get: getLocal, set: setLocal }, Date.now).stop, []);
   // The review account sees the race while it is off for everyone else, so the answer depends on who is signed in.
   const who = me?.user?.id || '';
   useEffect(() => { if (!loading) loadFlags(true); }, [who, loading]);
@@ -135,8 +129,9 @@ export function ChainIntroHost() {
   // Mac retest R8l: with a pending invite the popup opened over the invite screen itself and "Take your seat" pushed
   // a second copy of it. It never opens while the invite screen is in view; it waits until the viewer leaves it.
   const onInviteScreen = useRef(false);
+  const offeredInvite = useRef<string | null>(null); // this launch: the invite and account already offered
   useEffect(() => {
-    if (!mayOpen || decided.current) return;
+    if (!mayOpen) return;
     let alive = true;
     // The seen flag is read once; only this popup writes it.
     let seen: string | null | undefined;
@@ -146,7 +141,20 @@ export function ChainIntroHost() {
     let member: boolean | undefined = who && !pendingInvite.code ? undefined : false;
     if (member === undefined) api.myChain().then((r) => { member = !!r.chain; if (member) { decided.current = true; setLocal(INTRO_KEY, new Date().toISOString()); } }).catch(() => { member = false; });
     const check = () => {
-      if (!alive || decided.current || seen === undefined || member === undefined || onInviteScreen.current) return;
+      if (!alive || seen === undefined || member === undefined || onInviteScreen.current) return;
+      // A pending invite is offered once per launch and account, even after the popup was seen (CEO 2026-12-16).
+      const code = pendingInvite.code;
+      if (code && inviteOfferDue({
+        flags, invite: code, who, offered: offeredInvite.current, feedVisible: introSignals.feedVisible,
+        sheetOpen: introSignals.sheetOpen, onInviteScreen: onInviteScreen.current, open: introSignals.introOpen,
+      })) {
+        offeredInvite.current = offerKey(code, who);
+        setLocal(INTRO_KEY, new Date().toISOString());
+        setInvite(code); setOpen(true);
+        api.event('chain_intro_view');
+        return;
+      }
+      if (decided.current) return;
       const now = Date.now();
       const due = introDue({
         flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,

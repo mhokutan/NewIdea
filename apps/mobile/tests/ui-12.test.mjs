@@ -480,9 +480,7 @@ test("pending invite: stored and restored for 48 hours", async () => {
   assert.equal(restoreInvite("", t0), null);
   assert.equal(restoreInvite("{broken", t0), null);
   assert.equal(restoreInvite(JSON.stringify({ code: "<script>", at: t0 }), t0), null, "only invite codes");
-  const host = readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8");
-  assert.match(host, /getLocal\(PENDING_INVITE_KEY\)/);
-  assert.match(host, /setLocal\(PENDING_INVITE_KEY, storeInvite\(pendingInvite\.code, Date\.now\(\)\)\)/);
+  // The host wiring and the launches are covered end to end in tests/invite-offer.test.mjs.
 });
 
 // Mac test hook (R8g, R8n): promovote://dev-notify schedules a local race news notification in test builds only.

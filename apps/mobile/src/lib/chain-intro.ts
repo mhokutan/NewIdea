@@ -273,3 +273,44 @@ export function introA11y(title: string, sentence: string, os: string): { label:
   const label = !a ? b : !b ? a : `${a}${/[.!?:]$/.test(a) ? '' : '.'} ${b}`;
   return { label, role: os === 'ios' ? 'header' : undefined };
 }
+
+// ---- pending invite: keep and offer
+// The pending race invite, kept and offered (CEO 2026-12-16, after Mac retest p+). No React, no native modules: the
+// popup host (ui/chain/ChainIntro) drives it with the phone storage, the tests drive it with a fake storage across
+// several "app launches" (tests/invite-offer.test.mjs).
+//
+// Keep: the code from an invite link is written to the phone (PENDING_INVITE_KEY) the moment it is set, and read back
+// at every launch (48 hours, the invite's own life; the first time is kept, the clock never restarts).
+// Offer: while an invite is pending the popup offers "Take your seat" once per app launch and account (a guest who
+// signs in gets it again), even when the popup was already seen on this install (the once per install rule is only
+// for "Start your chain"). Never over the invite screen, never over a sheet, only with the feed in front.
+export type KeyStore = { get: (k: string) => Promise<string | null>; set: (k: string, v: string) => Promise<unknown> };
+
+/** Starts the keeper for one app launch. Returns the stop function and a promise that settles once restored. */
+export function startInviteKeeper(store: KeyStore, now: () => number): { stop: () => void; ready: Promise<void> } {
+  let alive = true;
+  let restored: string | null = null;
+  const off = onPendingInvite(() => {
+    if (pendingInvite.code && pendingInvite.code === restored) return; // a restored code keeps its first time
+    restored = null;
+    store.set(PENDING_INVITE_KEY, storeInvite(pendingInvite.code, now())).catch(() => {});
+  });
+  const ready = store.get(PENDING_INVITE_KEY).then((raw) => {
+    const code = restoreInvite(raw, now());
+    if (alive && code && !pendingInvite.code) { restored = code; setPendingInvite(code); }
+  }).catch(() => {});
+  return { stop: () => { alive = false; off(); }, ready };
+}
+
+export type OfferState = {
+  flags: Flags; invite: string | null; who: string; offered: string | null;
+  feedVisible: boolean; sheetOpen: boolean; onInviteScreen: boolean; open: boolean;
+};
+/** The key of one offer: the invite and the account (a guest is ''). */
+export const offerKey = (invite: string, who: string) => `${invite}|${who}`;
+/** May the popup offer the pending invite now? */
+export function inviteOfferDue(s: OfferState): boolean {
+  if (!s.flags.chainIntro || !s.flags.chainRace || !s.invite) return false;
+  if (s.open || s.onInviteScreen || s.sheetOpen || !s.feedVisible) return false;
+  return s.offered !== offerKey(s.invite, s.who);
+}
