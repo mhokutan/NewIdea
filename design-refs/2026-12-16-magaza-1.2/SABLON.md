@@ -15,3 +15,9 @@ node cerceve.cjs /path/to/source all
 ```
 
 en yalnız ilk altıyı, rest diğer 65 dosyayı, all tüm 71 dosyayı üretir. Çıktı betiğin yanında cerceveli/{ios,android}/{dil}/ altında orijinal dosya adıyla yazılır. Aynı küme tekrar çalıştırılırsa kendi çıktılarını yeniler. Yükleme veya derleme adımı yok.
+
+## Teslim kontrolü
+
+[iOS · 36 kare](IOS.png) ve [Android · 35 kare](ANDROID.png). Satırlar en, tr, es, de, fr, pt. Sütunlar akış, tahmin, seçki sonu, keşfet, zincir ve yarış. Android ön izlemesinde üçüncü satırın beşinci hücresi yeni çekim için boş. Bu hücreye ait mağaza dosyası üretilmedi.
+
+71 PNG’nin piksel ölçüsü ve opaklığı denetlendi. Başlıklar betikteki sınırlar içinde. Bazı ham çekimlerde, özellikle Almanca 01 ve 02'de, videonun kendi metni İngilizce. Bu içerik korundu. Mağaza kabulü doğrulanmadı.
