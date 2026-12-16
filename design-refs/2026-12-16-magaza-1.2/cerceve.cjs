@@ -4,7 +4,7 @@ const titles={
   "en": [
     "Which promo|will take off?",
     "Make your|call",
-    "A fresh drop|every day",
+    "Call it|before the crowd",
     "Follow the|creators you like",
     "Grow|your chain",
     "Race to|1,000 links"
@@ -12,7 +12,7 @@ const titles={
   "tr": [
     "Hangi tanıtım|tutacak?",
     "Tahminini|yap",
-    "Her gün|yeni seçki",
+    "Herkesten önce|tahmin et",
     "Sevdiğin üreticileri|takip et",
     "Zincirini|büyüt",
     "1.000 halkaya|ilk sen ulaş"
@@ -20,7 +20,7 @@ const titles={
   "es": [
     "¿Qué promo|triunfará?",
     "Haz tu|predicción",
-    "Un drop nuevo|cada día",
+    "Predice antes|que nadie",
     "Sigue a los|creadores que te gustan",
     "Haz crecer|tu cadena",
     "Llega primero|a 1.000 enlaces"
@@ -28,7 +28,7 @@ const titles={
   "de": [
     "Welche Promo|startet durch?",
     "Gib deinen|Tipp ab",
-    "Jeden Tag|ein neuer Drop",
+    "Tippe vor|allen anderen",
     "Folge Creatorn,|die dir gefallen",
     "Lass deine|Kette wachsen",
     "Wer schafft|1.000 Glieder?"
@@ -36,7 +36,7 @@ const titles={
   "fr": [
     "Quelle promo|va décoller ?",
     "Fais ta|prédiction",
-    "Un nouveau drop|chaque jour",
+    "Prédis avant|tout le monde",
     "Suis les créateurs|que tu aimes",
     "Fais grandir|ta chaîne",
     "Cap sur|1 000 liens"
@@ -44,7 +44,7 @@ const titles={
   "pt": [
     "Qual promo|vai bombar?",
     "Faça seu|palpite",
-    "Um drop novo|todo dia",
+    "Dê seu palpite|antes de todos",
     "Siga os criadores|que você curte",
     "Faça sua|corrente crescer",
     "Corrida pelos|1.000 elos"
