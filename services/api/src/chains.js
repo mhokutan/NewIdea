@@ -134,7 +134,7 @@ const SEAT_FREE = `(select count(*) from chain_invites where inviter_profile_id 
   + (select count(*) from chain_members where inviter_profile_id = ?3 and (status = 'counted' or joined_at > ?6)) < ${SEATS}`;
 
 async function memberOf(db, profileId) {
-  return db.prepare("select m.*, c.name as chain_name, c.owner_profile_id from chain_members m join chains c on c.id = m.chain_id where m.profile_id = ?").bind(profileId).first();
+  return db.prepare("select m.*, c.name as chain_name, c.owner_profile_id, c.status as chain_status from chain_members m join chains c on c.id = m.chain_id where m.profile_id = ?").bind(profileId).first();
 }
 
 // Live, counted and all members per chain, straight from chain_members (the hourly job keeps it fresh).
@@ -352,9 +352,13 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
         where c.status = 'active' and (c.is_test = 0 or c.id = ?1) group by c.id order by live desc, count(m.profile_id) desc, c.created_at limit 500`).bind(m.chain_id),
     ]);
     const idx = board.results.findIndex((r) => r.id === m.chain_id);
+    // Mac retest R8e: a chain that is not in the race (closed) has no rank; "Rank 1 of 3" came from rank?.rank || 1.
+    // The total counts every chain in the race, not only the 500 rows of the board (a rank of 620 "of 500" was wrong).
+    const inRace = m.chain_status === "active";
+    const total = inRace ? ((await db.prepare("select count(*) as n from chains where status = 'active' and (is_test = 0 or id = ?)").bind(m.chain_id).first())?.n || board.results.length) : board.results.length;
     const near = (r) => (r ? { name: r.name, gap: Math.abs(r.live - live) } : null);
     return c.json({
-      chain: { id: m.chain_id, name: m.chain_name, owner: m.owner_profile_id === v.profile.id, members: totals?.members || 0, counted: totals?.counted || 0, live, tier: tierOf(live), rank: rank?.rank || 1 },
+      chain: { id: m.chain_id, name: m.chain_name, owner: m.owner_profile_id === v.profile.id, members: totals?.members || 0, counted: totals?.counted || 0, live, tier: tierOf(live), rank: inRace ? rank?.rank || 1 : null },
       me: { status: m.status, live: !!m.live, memberNo: m.member_no, depth: m.depth, countsFrom: { calls: COUNT_CALLS, days: COUNT_DAYS } },
       seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: shownStatus(p.status), live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
       branch: { members: branch?.members || 0, live: branch?.live || 0 },
@@ -363,7 +367,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
       lately: lately.results.map((r) => ({ handle: r.handle, name: r.name, kind: r.kind, at: r.at, via: r.via === v.profile.handle ? "you" : r.via })),
       // Off the 500 row board (idx -1) there are no known neighbours: both null, never the leader as "behind" (audit
       // 2026-12-16, P5); the app then says nothing instead of "You lead the race".
-      race: { ahead: idx > 0 ? near(board.results[idx - 1]) : null, behind: idx >= 0 ? near(board.results[idx + 1]) : null, chains: board.results.length },
+      race: { ahead: idx > 0 ? near(board.results[idx - 1]) : null, behind: idx >= 0 ? near(board.results[idx + 1]) : null, chains: board.results.length, total },
       requests,
     });
   });

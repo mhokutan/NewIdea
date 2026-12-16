@@ -4,7 +4,7 @@
 import { useFonts } from 'expo-font';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,6 +36,15 @@ export default function InviteScreen() {
   // The intro popup offers "take your seat" while this invite waits (memory only, this app run).
   useEffect(() => { setPendingInvite(String(code || '').toUpperCase()); }, [code]);
   useEffect(() => { if (inv === null || (inv && (!inv.open || own))) setPendingInvite(null); }, [inv, own]);
+
+  // Mac retest R8l: opened from a link on a cold start this screen is the only one, and Android back left the app (the
+  // pending invite lives in memory only, so it was gone). Back goes to the feed instead, where the intro popup can
+  // offer the seat again.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { goBack(); return true; });
+    return () => sub.remove();
+  }, []);
 
   const take = async () => {
     setBusy(true); setMsg(null);

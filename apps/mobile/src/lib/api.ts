@@ -108,7 +108,7 @@ export type MyChain = {
   branch?: { members: number; live: number };
   drawing?: { members: number; near: { state: ChainLinkState; me?: boolean }[]; you: { index: number }; body: { count: number; live: number; wait: number; fade: number }; live: number; nextMark: number | null };
   lately?: { handle: string; name: string; kind: 'joined' | 'counted'; at: string; via: string | null }[];
-  race?: { ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null; chains: number };
+  race?: { ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null; chains: number; total?: number };
   season?: { id: string; days: number; target: number; startsAt?: string | null; endsAt?: string | null };
   requests?: { id: string; handle: string; display_name: string; created_at: string }[];
 };

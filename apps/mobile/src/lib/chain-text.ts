@@ -116,11 +116,11 @@ export type RaceNear = { name: string; gap: number } | null | undefined;
 export type RacePart = { key: 'z_tied_two'; a: string; b: string } | { key: 'z_tied'; name: string } | { key: 'z_behind'; n: number; name: string } | { key: 'z_ahead'; n: number; name: string } | { key: 'z_lead' };
 // `rank` (audit 2026-12-16, P5): "You lead" only at rank 1; a chain off the board (no neighbours) gets no line.
 export function raceParts(a: RaceNear, b: RaceNear, rank = 1): RacePart[] {
-  if (!a && !b && rank > 1) return [];
+  if (!a && !b && rank !== 1) return []; // also rank 0: not in the race (Mac retest R8e)
   const tiedA = !!a && a.gap === 0, tiedB = !!b && b.gap === 0;
   if (a && b && tiedA && tiedB) return [{ key: 'z_tied_two', a: a.name, b: b.name }];
   const first: RacePart | null = a ? (tiedA ? { key: 'z_tied', name: a.name } : { key: 'z_behind', n: a.gap, name: a.name })
-    : b && tiedB ? { key: 'z_tied', name: b.name } : rank > 1 ? null : { key: 'z_lead' };
+    : b && tiedB ? { key: 'z_tied', name: b.name } : rank !== 1 ? null : { key: 'z_lead' };
   if (!first) return b ? [{ key: 'z_ahead', n: b.gap, name: b.name }] : [];
   if (!b || (!a && tiedB)) return [first];
   return [first, tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_ahead', n: b.gap, name: b.name }];

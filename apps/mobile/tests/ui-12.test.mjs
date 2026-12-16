@@ -280,6 +280,8 @@ test("race line: a tie says level, never 0 links behind or 0 ahead", async () =>
   assert.match(v, /: R \? raceGapLine\(R, data\?\.chain\?\.rank\) : '';/);
   // Audit P5: "You lead" only at rank 1; off the board (no neighbours, rank 620) no line at all.
   assert.deepEqual(raceParts(null, null, 620), []);
+  assert.deepEqual(raceParts(null, null, 0), [], "Mac retest R8e: a closed chain (rank null) never leads");
+  assert.match(readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8"), /\{c\.rank > 0 \? <View style=\{st\.rank\}>/);
   assert.deepEqual(raceParts(null, n("B", 4), 3), [{ key: "z_ahead", n: 4, name: "B" }]);
   assert.deepEqual(raceParts(null, n("B", 4), 1), [{ key: "z_lead" }, { key: "z_ahead", n: 4, name: "B" }]);
   assert.doesNotMatch(v, /Platform\.OS[^\n]*race/i);
@@ -455,4 +457,14 @@ test("audit 2026-12-16: profile form, chain links, account switch, ?v= while ope
   assert.match(c, /const who = me\?\.user\?\.id \?\? null;/);
   assert.match(c, /setData\(null\); setTree\(null\); setBoard\(null\); setDetail\(null\); setMode\('loading'\)/);
   assert.match(c, /if \(lastV\.current === params\.v\) return;/);
+});
+
+// Mac retest R8l: the intro popup never opens over the invite screen, and Android back from a cold invite link goes
+// to the feed (the pending invite stays for the popup) instead of leaving the app.
+test("invite screen: no intro popup over it, Android back stays in the app", () => {
+  const i = readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8");
+  assert.match(i, /member === undefined \|\| onInviteScreen\.current\) return;/);
+  assert.match(i, /onInviteScreen\.current = pathname\.startsWith\('\/z\/'\)/);
+  const z = readFileSync(new URL("../src/app/z/[code].tsx", import.meta.url), "utf8");
+  assert.match(z, /addEventListener\('hardwareBackPress', \(\) => \{ goBack\(\); return true; \}\)/);
 });

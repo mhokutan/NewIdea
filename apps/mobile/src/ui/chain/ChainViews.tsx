@@ -127,7 +127,8 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
         </View>
       </View>
       <View style={st.foot} onLayout={onFoot}>
-        <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum} maxFontSizeMultiplier={1.2}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: data.race?.chains || c.rank })}</Text></View>
+        {/* Mac retest R8e: no rank badge for a chain outside the race (closed: rank null); "of" counts every chain in the race. */}
+        {c.rank > 0 ? <View style={st.rank}><Text style={st.rankLabel}>{t('z_rank')}</Text><Text style={st.rankNum} maxFontSizeMultiplier={1.2}>{c.rank}</Text><Text style={st.rankLabel}>{fill(t('z_of'), { n: Math.max(data.race?.total || data.race?.chains || 0, c.rank) })}</Text></View> : null}
         <View style={st.legend}>
           <Legend kind="live" label={t('z_live')} /><Legend kind="wait" label={t('z_waiting')} /><Legend kind="fade" label={t('z_faded')} />
         </View>

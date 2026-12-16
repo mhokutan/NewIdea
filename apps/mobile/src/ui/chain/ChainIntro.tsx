@@ -124,6 +124,9 @@ export function ChainIntroHost() {
   // Checked once a second while it may still open: the moment depends on the feed, the sheets and the calls, which
   // change outside React. Not over account creation; after it the next check opens it.
   const mayOpen = !loading && !me?.needsOnboarding && shouldShowIntro(flags, null);
+  // Mac retest R8l: with a pending invite the popup opened over the invite screen itself and "Take your seat" pushed
+  // a second copy of it. It never opens while the invite screen is in view; it waits until the viewer leaves it.
+  const onInviteScreen = useRef(false);
   useEffect(() => {
     if (!mayOpen || decided.current) return;
     let alive = true;
@@ -135,7 +138,7 @@ export function ChainIntroHost() {
     let member: boolean | undefined = who && !pendingInvite.code ? undefined : false;
     if (member === undefined) api.myChain().then((r) => { member = !!r.chain; if (member) { decided.current = true; setLocal(INTRO_KEY, new Date().toISOString()); } }).catch(() => { member = false; });
     const check = () => {
-      if (!alive || decided.current || seen === undefined || member === undefined) return;
+      if (!alive || decided.current || seen === undefined || member === undefined || onInviteScreen.current) return;
       const now = Date.now();
       const due = introDue({
         flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,
@@ -158,6 +161,7 @@ export function ChainIntroHost() {
   // A deep link or notification that moves to another screen while the popup is up closes it, so it never sits over
   // the new screen (Mac test 1.1.2, note 2). It was already marked seen when it opened.
   const pathname = usePathname();
+  useEffect(() => { onInviteScreen.current = pathname.startsWith('/z/'); }, [pathname]);
   const openedAt = useRef<string | null>(null);
   useEffect(() => {
     if (!open) { openedAt.current = null; return; }

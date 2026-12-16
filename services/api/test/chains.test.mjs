@@ -455,4 +455,8 @@ test("race neighbours: a chain not on the board gets no neighbours (never the le
   assert.equal(r.status, 200);
   assert.equal(r.body.race.ahead, null);
   assert.equal(r.body.race.behind, null, "the leader is not my neighbour");
+  assert.equal(r.body.chain.rank, null, "a closed chain has no rank (Mac retest R8e)");
+  const lead = (await w.call("ann", "GET", "/v1/me/chain")).body;
+  assert.equal(lead.chain.rank, 1);
+  assert.equal(lead.race.total, 1, "only chains in the race count");
 });

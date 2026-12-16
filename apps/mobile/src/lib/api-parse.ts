@@ -298,7 +298,7 @@ export function parseMyChain(b: unknown): MyChain {
       const e = obj(x), h = str(e.handle), kind = oneOfN(e.kind, ['joined', 'counted'] as const);
       return h && kind ? { handle: h, name: str(e.name, h), kind, at: str(e.at), via: strN(e.via) } : null;
     }),
-    race: isObj(o.race) ? { ahead: gap(race.ahead), behind: gap(race.behind), chains: num(race.chains) } : undefined,
+    race: isObj(o.race) ? { ahead: gap(race.ahead), behind: gap(race.behind), chains: num(race.chains), total: num(race.total) } : undefined,
     season, requests: Array.isArray(o.requests) ? requests : undefined,
   });
 }
