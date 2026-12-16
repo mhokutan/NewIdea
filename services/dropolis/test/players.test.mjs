@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { weeklyPlayers, eventsSayTest, fromApple } from "../src/players.js";
+import { weeklyPlayers, eventsSayTest, fromApple, resetPlayersCache } from "../src/players.js";
 
 const DIR = join(resolve(import.meta.dirname, ".."), "migrations");
 let raw, env;
 const d1 = (r) => ({ prepare: (sql) => ({ bind: (...a) => ({ all: async () => ({ results: r.prepare(sql).all(...a) }) }) }) });
 beforeEach(() => {
+  resetPlayersCache();
   raw = new DatabaseSync(":memory:");
   for (const f of readdirSync(DIR).filter((n) => /^000[1-8].*\.sql$/.test(n)).sort()) raw.exec(readFileSync(join(DIR, f), "utf8"));
   env = { DB: d1(raw) };
@@ -41,6 +42,7 @@ test("player_class: each grey reason and a real player", () => {
   const silent = player();
   assert.deepEqual([real, flag, evFlag, emu, sim, team, early, unknownV, ios, silent].map(kind),
     ["real", "test_flag", "test_flag", "emulator", "emulator", "team", "not_public", "not_public", "not_public", "no_events"]);
+  assert.equal(raw.prepare("select platform from player_class where id = ?").get(silent).platform, "other");
 });
 
 test("weekly endpoint: real and back on 2+ days per platform, grey split by reason", async () => {
@@ -52,7 +54,7 @@ test("weekly endpoint: real and back on 2+ days per platform, grey split by reas
   const r = await (await weeklyPlayers(env, url, { json, fail })).json();
   const android = r.weeks.find((w) => w.platform === "android" && w.week === "2026-12-07");
   assert.deepEqual([android.new_real, android.back_2_days, android.grey.emulator], [2, 1, 1]);
-  const unknown = r.weeks.find((w) => w.platform === "unknown");
+  const unknown = r.weeks.find((w) => w.platform === "other");
   assert.equal(unknown.grey.no_events, 1);
 });
 
@@ -75,4 +77,33 @@ test("events and Apple network mark test accounts", () => {
 test("0007 runs twice", () => {
   raw.exec(readFileSync(join(DIR, "0007_real_players.sql"), "utf8"));
   assert.equal(raw.prepare("select count(*) as n from public_releases").get().n, 5);
+});
+
+test("A9-4: the first version is the earliest batch's, not the smallest text (1.0.10 after 1.0.6)", () => {
+  raw.prepare("insert into public_releases (platform, version, public_from) values ('android', '1.0.6', '2026-12-11')").run();
+  const p = player({ created: "2026-12-12T10:00:00Z", events: [["2026-12-12", A("1.0.6")], ["2026-12-20", A("1.0.10")]] });
+  assert.equal(raw.prepare("select first_v from player_class where id = ?").get(p).first_v, "1.0.6");
+  assert.equal(kind(p), "real");
+});
+
+test("A9-6: platform is mapped to android, ios, web or other", () => {
+  const odd = player({ events: [["2026-12-08", { platform: "<b>Android</b>", app_version: "1.0.5" }]] });
+  const up = player({ events: [["2026-12-08", { platform: "Android", app_version: "1.0.5", device_model: "SM-A515F" }]] });
+  assert.equal(raw.prepare("select platform from player_class where id = ?").get(odd).platform, "other");
+  assert.equal(raw.prepare("select platform from player_class where id = ?").get(up).platform, "android");
+  assert.equal(kind(up), "real");
+});
+
+test("A9-5: the weekly answer is cached 10 minutes, fresh=1 reads again; a query error is not called 'not applied'", async () => {
+  player({ events: [["2026-12-08", A()]] });
+  const get = async (q = "") => (await weeklyPlayers(env, new URL(`https://t/x?weeks=520${q}`), { json, fail })).json();
+  const a = await get();
+  player({ events: [["2026-12-09", A()]] });
+  assert.deepEqual(await get(), a, "cached");
+  const b = await get("&fresh=1");
+  assert.notDeepEqual(b.weeks, a.weeks);
+  resetPlayersCache();
+  const broken = { DB: { prepare: () => ({ bind: () => ({ all: async () => { throw new Error("D1_ERROR: timeout"); } }) }) } };
+  const r = await weeklyPlayers(broken, new URL("https://t/x"), { json, fail });
+  assert.deepEqual([r.status, (await r.json()).error.code], [503, "query_failed"]);
 });

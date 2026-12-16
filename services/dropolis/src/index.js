@@ -14,7 +14,9 @@ const today = () => now().slice(0, 10);
 const BOARDS = ["city_level", "deliveries", "colonists"];
 const MAX_SAVE = 128 * 1024;
 const MAX_EVENTS = 200;
-const MAX_BATCH = 64 * 1024;
+// 256 KB (ninth audit A9-1): a 200 event batch of 1.2 is about 107 KB; at 64 KB such a batch got 413 forever and the
+// game kept retrying it (1.0.6 installs included). D1 rows take up to 2 MB.
+const MAX_BATCH = 256 * 1024;
 // Friend invites (founder approved 2026-11-04): codes use A-Z and 2-9 without 0 O 1 I.
 const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const REDEEM_GEMS = 10, INVITE_COINS = 500, INVITE_GEMS = 20, INVITE_CAP = 50, REDEEM_DAYS = 7;
@@ -360,7 +362,7 @@ async function route(req, env, url) {
     }));
     if (!clean.length) return json({ ok: true, stored: 0 });
     const payload = JSON.stringify(clean);
-    if (payload.length > MAX_BATCH) return fail(413, "too_large", "Event batch is larger than 64 KB.");
+    if (payload.length > MAX_BATCH) return fail(413, "too_large", "Event batch is larger than 256 KB.");
     await db.prepare("insert into event_batches (user_id, day, received_at, payload) values (?, ?, ?, ?)").bind(me.id, today(), now(), payload).run();
     // a batch from the hidden test switch or a virtual device marks the player as a test account (real player rule)
     if (me.is_test !== 1 && eventsSayTest(clean)) await db.prepare("update users set is_test = 1 where id = ? and is_test = 0").bind(me.id).run();

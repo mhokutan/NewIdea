@@ -8,6 +8,10 @@
 --   not_public  the first event's app version was not public on that platform when the player was created
 --               (App Review, TestFlight, Play pre-launch robots, internal testing, our own checks of a new build)
 -- Players with no events at all are "no_events" (they never got past the first screen; not counted as real).
+-- "real" can be faked by a modified client (it rests on what the game reports): these numbers are for the team only
+-- and never trigger a reward or a payment.
+-- Add a public_releases row right after this migration for every store version already public (Android 1.0.6!) and
+-- on every new release; a version without a row makes its players "not_public".
 
 -- When each version became public in each store (the desktop session adds a row on every release).
 create table if not exists public_releases (
@@ -45,18 +49,24 @@ per as (
          coalesce(max(ev.t = 1 or ev.t = 'true'), 0) as ev_test,
          count(distinct ev.day) as days,
          coalesce(max(ev.m like 'sdk_gphone%' or ev.m like 'Android SDK built for%' or ev.m like '%mulator%' or ev.m like 'iPhone99,%'), 0) as virt,
-         min(ev.v) as first_v,
+         -- the version of the player's EARLIEST batch (ninth audit A9-4: min() on text put 1.0.10 before 1.0.6)
+         (select json_extract(j2.value, '$.props.app_version') from event_batches b2, json_each(b2.payload) j2
+           where b2.user_id = u.id and json_extract(j2.value, '$.props.app_version') is not null
+           order by b2.id, cast(j2.key as integer) limit 1) as first_v,
          count(ev.user_id) as n_events
   from users u left join ev on ev.user_id = u.id
   group by u.id
 )
-select id, created_at, platform, days, first_v,
+select id, created_at,
+  -- one of android, ios, web, other (ninth audit A9-6: the client's text is not shown as is)
+  case lower(coalesce(platform, '')) when 'android' then 'android' when 'ios' then 'ios' when 'web' then 'web' else 'other' end as platform,
+  days, first_v,
   case
     when is_test = 1 or ev_test = 1 then 'test_flag'
     when virt = 1 then 'emulator'
     when id in (select user_id from team_users) then 'team'
     when n_events = 0 then 'no_events'
-    when not exists (select 1 from public_releases r where r.platform = per.platform and r.version = per.first_v and r.public_from <= per.created_at) then 'not_public'
+    when not exists (select 1 from public_releases r where r.platform = lower(per.platform) and r.version = per.first_v and r.public_from <= per.created_at) then 'not_public'
     else 'real'
   end as kind
 from per;

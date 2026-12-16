@@ -59,7 +59,7 @@ exists on the server (owner decision 2026-12-10). The game also reads the server
 ## Events and online
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/v1/events` | `{ events: [{ name, at?, props? }] }` up to 200 events, 64 KB | `{ ok, stored }` (one database row per batch) |
+| POST | `/v1/events` | `{ events: [{ name, at?, props? }] }` up to 200 events, 256 KB | `{ ok, stored }` (one database row per batch) |
 | POST | `/v1/presence` | | `{ ok }` heartbeat every 5 minutes while the game is open |
 | GET | `/v1/online` | | `{ online }` players seen in the last 6 minutes (public) |
 
@@ -100,8 +100,15 @@ or a virtual `device_model` sets `users.is_test = 1`; a guest made from Apple's 
 (the IP is never stored). Read only check on live data, 2026-12-16 (before `team_users` is filled): 10 real Android
 players, 2 back on 2+ days; the rule document counted 9 with three team phones removed.
 
+Cost and size (ninth audit A9-5): the view reads every event batch on each call (about 2 s at 500,000 events), so the
+weekly endpoint caches its answer 10 minutes per isolate (`?fresh=1` skips it). `event_batches` has no retention yet
+(about 108 KB per active player day; D1's free plan caps the database size). Next steps, owner decision: keep a
+per player class row (`user_class`) updated by sign up and the events handler, and prune batches older than N days
+after their numbers are kept. "Real" rests on what the game reports (a modified client can look real): team numbers
+only, never a reward. Platforms are shown as android, ios, web or other.
+
 Events: the server has no list of allowed event names; any `snake_case` name (2 to 41 characters) with any `props`
-object is stored (batch up to 200 events, 64 KB). New game events need no server change.
+object is stored (batch up to 200 events, 256 KB since the ninth audit; 64 KB made a full 1.2 batch fail forever). New game events need no server change.
 
 ## Test accounts (2026-11-14)
 
