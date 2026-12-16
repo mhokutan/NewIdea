@@ -77,7 +77,7 @@ test("Android opens promovote.com/z/<code> invites in the app (autoVerify) and t
   const f = app.android.intentFilters?.[0];
   assert.equal(f?.autoVerify, true);
   assert.deepEqual(f.data, [{ scheme: "https", host: "promovote.com", pathPrefix: "/z/" }, { scheme: "https", host: "promovote.com", path: "/zincir" }]);
-  assert.match(src("app/zincir.tsx"), /<Redirect href="\/chain" \/>/);
+  assert.match(src("app/zincir.tsx"), /toChainTab\(\)/);
   assert.deepEqual(f.category, ["BROWSABLE", "DEFAULT"]);
   assert.match(src("app/(tabs)/chain.tsx"), /const RULES_URL = `https:\/\/promovote\.com\/zincir-kurallar\?lang=\$\{lang\}`/);
   assert.doesNotMatch(src("app/(tabs)/chain.tsx"), /openBrowserAsync\('https:\/\/promovote\.com\/zincir-kurallar'\)/);

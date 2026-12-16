@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,9 +41,15 @@ export default function EditProfile() {
   const [photoErr, setPhotoErr] = useState('');
   const [ok, setOk] = useState(false);
 
+  // The form loads once per account (audit 2026-12-16, P1): a photo upload calls refreshMe(), `me` becomes a new
+  // object, and a load tied to `me` overwrote every unsaved field with the server values.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!me?.profile) return;
     const handle = me.profile.handle;
+    const key = `${handle}:${isCreator ? 'c' : 's'}`;
+    if (loadedFor.current === key) return;
+    loadedFor.current = key;
     const load = isCreator
       ? api.studio().then((s) => {
         setName(s.profile.name || ''); setBio(s.profile.bio || ''); setAvatar(s.profile.avatar); setBanner(s.profile.banner); setCategory(s.profile.category);

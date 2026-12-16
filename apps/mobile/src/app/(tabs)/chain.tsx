@@ -89,6 +89,20 @@ export default function ChainScreen() {
     lastWidth.current = width;
     pager.current?.scrollTo({ x: curRef.current * width, animated: false });
   }, [width]);
+  // Audit 2026-12-16, P7: a link that arrives while the tab is open (promovote://chain?v=3) moves to its page too,
+  // not only the first mount.
+  const lastV = useRef(params.v);
+  useEffect(() => {
+    if (lastV.current === params.v) return;
+    lastV.current = params.v;
+    if (params.v === undefined) return;
+    const target = startTarget(params.v);
+    const id = setTimeout(() => {
+      select(target.page); setDetail(target.detail);
+      pager.current?.scrollTo({ x: target.page * width, animated: false });
+    }, 0);
+    return () => clearTimeout(id);
+  }, [params.v]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pageH, setPageH] = useState(0);
   // A guest gets the sign in view at once, without asking the server (UI review 1.1.2, PV-2 and PV-16: a broken
   // answer once showed a guest the chain name field). A signed in account without a profile finishes it first.
@@ -159,6 +173,19 @@ export default function ChainScreen() {
     const timer = setInterval(() => { if (modeRef.current === 'ok' || modeRef.current === 'offline') load(true); }, POLL_MS);
     return () => { clearInterval(timer); setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); };
   }, [load]));
+  // Audit 2026-12-16, P3 (privacy): the tab stays mounted, so after a sign out and a sign in with another account it
+  // showed the previous account's chain (names, rank, invite links) until the new answer came. A new account (or a
+  // sign out, which bumps the cache generation) clears everything on screen first.
+  const who = me?.user?.id ?? null;
+  const shownFor = useRef<{ who: string | null; gen: number }>({ who, gen: cache.gen });
+  useEffect(() => {
+    const was = shownFor.current;
+    if (was.who === who && was.gen === cache.gen) return;
+    shownFor.current = { who, gen: cache.gen };
+    if (was.who === null && was.gen === cache.gen) return; // the first answer for the same session, nothing to hide
+    const id = setTimeout(() => { setData(null); setTree(null); setBoard(null); setDetail(null); setMode('loading'); if (who) load(); }, 0);
+    return () => clearTimeout(id);
+  }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
   const onRefresh = useCallback(async () => { setRefreshing(true); await load(true); setRefreshing(false); }, [load]);
   const refresh = { refreshing, onRefresh };
 

@@ -55,3 +55,15 @@ a) de 01 ve 02 (iOS ve Android): akışta İngilizce "Now Available" yazılı vi
 b) 06 yarış (6 dil, iOS ve Android): yerel D1'de geçici 8 zincirli yarış kur, çubuklar dolu ve farklı uzunlukta olsun (ör. 64, 51, 47, 38, 30, 22, 15, 9 canlı halka); kaşifin zinciri 3. sırada (sarı satır ortada görünsün). Zincir adları nötr ve dile uygun değil, tek takım: North Star, Night Owls, Early Birds, Trailblazers, Night Shift, Blue Wave, Red Line, Summit. Çekimden sonra veriyi geri al.
 c) 03 tahmin bileti (CEO kararı 2026-12-16, drop sonu yerine): 6 dil, iOS ve Android. Girişli kaşif, akışta bir tanıtıma "Will blow up" ile tahmin yapsın; tahmin çubuğu bilete dönüşünce çek. Bilette "You are scout #N on this promo" satırı görünsün (N küçük ve gerçekçi, ör. 7). Video karesi yazısız ya da o dilde olsun (R7a ile aynı kural). Dosya adı `03-bilet.png`; aynı klasördeki eski `03-drop-sonu.png` dosyasını sil (iOS ve android klasörlerinde).
 Bitince yolları yaz; çerçeveyi ben `design-refs/2026-12-16-magaza-1.2/cerceve.cjs` ile yeniden üretirim (dal codex/ui-gorsel).
+
+## R8. Denetim düzeltmeleri (CEO 2026-12-16), iOS ve Android
+Dal en son commit. Yerel API.
+a) Profil düzenleme (P1): Profili düzenle aç, ad ve bio'yu değiştir (kaydetme), sonra profil fotoğrafı seç ve yükle. Beklenen: ad ve bio değişiklikleri yerinde kalır, Kaydet ile kaydedilir. Üretici hesabında da: kategori, düğme ve bir link satırını değiştir, kapak yükle; hiçbiri silinmez.
+b) SICAK açılış (P2): uygulama açıkken (Akış sekmesinde bir video oynarken)
+   * iOS: `xcrun simctl openurl booted https://promovote.com/z/<kod>`; Android: `adb shell am start -a android.intent.action.VIEW -d https://promovote.com/z/<kod>`. Davet ekranında koltuğu al. Beklenen: 1,2 sn sonra Zincir SEKMESİ açılır, alt sekme çubuğu görünür. Geri (Android geri tuşu) sekme çubuğunu atmaz, ikinci bir akış ve ses yok.
+   * Aynısı `https://promovote.com/zincir` ile (iOS'ta AASA canlı değilse `promovote:///zincir`). İki link art arda açılınca da tek sekme çubuğu kalır.
+   * SOĞUK açılış (uygulama kapalıyken) aynı iki link de Zincir sekmesine gider.
+c) Hesap değişimi (P3, gizlilik): A hesabıyla Zincir sekmesini aç (zincir adı ve sıra görünsün). Profil'den çık, B hesabıyla gir (başka zincirde ya da zincirsiz), Zincir sekmesine dön. Beklenen: A'nın zincir adı, üyeleri ya da davet linki bir an bile görünmez; yükleniyor, sonra B'nin durumu. Ağ yavaşken de dene (Network Link Conditioner ya da emülatör ağ hızı).
+d) Açıkken ?v= (P7): Zincir sekmesi açıkken `promovote://chain?v=3` aç. Beklenen: sayfa Yarış'a geçer. Sonra `?v=1` Davetler, `?v=2` Dal ayrıntısı, `?v=4` Tırmanış ayrıntısı açar.
+e) Tahtada olmayan zincir (P5): yerel D1'de kaşifin zincirini `status = 'closed'` yap (tahtadan düşer). Beklenen: Benim zincirim altında yarış satırı boş; "You lead the race" ÇIKMAZ. Sonra geri al.
+Sonuçlar rapora "R8" başlığıyla.

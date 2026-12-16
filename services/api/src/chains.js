@@ -361,7 +361,9 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
       drawing: { ...chainDrawing(order.results, v.profile.id, nearQ.results.map((r) => r.id)), live, nextMark: tierOf(live).next },
       season: seasonOf(c.env),
       lately: lately.results.map((r) => ({ handle: r.handle, name: r.name, kind: r.kind, at: r.at, via: r.via === v.profile.handle ? "you" : r.via })),
-      race: { ahead: near(board.results[idx - 1]), behind: near(board.results[idx + 1]), chains: board.results.length },
+      // Off the 500 row board (idx -1) there are no known neighbours: both null, never the leader as "behind" (audit
+      // 2026-12-16, P5); the app then says nothing instead of "You lead the race".
+      race: { ahead: idx > 0 ? near(board.results[idx - 1]) : null, behind: idx >= 0 ? near(board.results[idx + 1]) : null, chains: board.results.length },
       requests,
     });
   });

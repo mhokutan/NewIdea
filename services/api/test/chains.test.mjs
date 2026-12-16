@@ -444,3 +444,15 @@ test("season dates come from CHAIN_SEASON_START (90 days) and reach the app", as
   w.env.CHAIN_SEASON_START = "14.12.2026";
   assert.equal((await w.call(null, "GET", "/v1/app/flags")).body.seasonEndsAt, null, "a bad value means no date");
 });
+
+test("race neighbours: a chain not on the board gets no neighbours (never the leader as behind)", async () => {
+  const w = world();
+  w.person("ann"); await w.call("ann", "POST", "/v1/chains", { name: "Lead" });
+  w.person("zed"); await w.call("zed", "POST", "/v1/chains", { name: "Off" });
+  // Stand-in for a chain beyond the 500 row board: its row is left out of the board query.
+  w.q("update chains set status = 'closed' where name = 'Off'");
+  const r = await w.call("zed", "GET", "/v1/me/chain");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.race.ahead, null);
+  assert.equal(r.body.race.behind, null, "the leader is not my neighbour");
+});

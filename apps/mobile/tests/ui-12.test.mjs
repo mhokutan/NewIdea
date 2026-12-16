@@ -277,7 +277,11 @@ test("race line: a tie says level, never 0 links behind or 0 ahead", async () =>
   assert.deepEqual(raceParts(n("A", 5), null), [{ key: "z_behind", n: 5, name: "A" }]);
   assert.deepEqual(raceParts(null, null), [{ key: "z_lead" }]);
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
-  assert.match(v, /: R \? raceGapLine\(R\) : '';/);
+  assert.match(v, /: R \? raceGapLine\(R, data\?\.chain\?\.rank\) : '';/);
+  // Audit P5: "You lead" only at rank 1; off the board (no neighbours, rank 620) no line at all.
+  assert.deepEqual(raceParts(null, null, 620), []);
+  assert.deepEqual(raceParts(null, n("B", 4), 3), [{ key: "z_ahead", n: 4, name: "B" }]);
+  assert.deepEqual(raceParts(null, n("B", 4), 1), [{ key: "z_lead" }, { key: "z_ahead", n: 4, name: "B" }]);
   assert.doesNotMatch(v, /Platform\.OS[^\n]*race/i);
   const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   assert.equal((i.match(/z_tied: "/g) || []).length, 6);
@@ -316,11 +320,75 @@ test("chain score label: full width of the score box on Android", () => {
 
 // Route A (store/route-a-metadata.md, CEO 2026-12-16, both stores): app text never uses the banned words "watch ads",
 // "ad network", "earn", "For you", "discover", "new apps", "indie games" or their es, tr, pt, de, fr forms.
-// Tab names Keşfet (tr) and Entdecken (de) mean Explore and stay (approved since 1.0.2).
+// Audit 2026-12-16, P4: the dictionaries are loaded and every string value is walked (escaped quotes and backticks no
+// longer hide text), the locales/*.json system texts are read too, and the only exceptions are two exact values:
+// the Explore tab in tr ("Keşfet") and de ("Entdecken"), approved since 1.0.2. An English "Discover" tab would fail.
 const BANNED = /watch(ing)? ads|ad network|\bearn|for you\b|discover|new apps|indie|ver anuncios|red publicitaria|\bgan(ar|as|a|á)\b|para ti\b|apps? nuevas|nuevas apps|juegos indie|reklam izle|reklam ağı|kazan|senin için|yeni uygulama|assistir an|rede de an|\bganh|para você|novos apps|apps novos|jogos indie|werbung ansehen|werbenetzwerk|verdien|für dich|neue apps|regarder des pub|réseau publicitaire|\bgagn|pour toi\b|nouvelles apps|jeux ind|descubr|entdeck|découvr|descobr|keşf/i;
-test("app text: no banned store words in any language", () => {
-  const i = ["i18n.ts", "feedback-text.ts"].map((f) => readFileSync(new URL(`../src/lib/${f}`, import.meta.url), "utf8")).join("\n");
-  const hits = [...i.matchAll(/(\w+): (["'])((?:(?!\2).)*)\2/g)].filter((m) => m[1] !== "tab_explore" && BANNED.test(m[3])).map((m) => `${m[1]}: ${m[3]}`);
-  assert.deepEqual(hits, []);
-  assert.ok(BANNED.test("Discover new promos") && BANNED.test("Indie game hunter") && BANNED.test("earn Scout Score"), "the guard itself works");
+const ALLOWED = { tr: { tab_explore: "Keşfet" }, de: { tab_explore: "Entdecken" } };
+async function loadDicts() {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const dir = mkdtempSync(join(tmpdir(), "pv-dicts-"));
+  const chainText = fileURLToPath(new URL("../src/lib/chain-text.ts", import.meta.url));
+  let i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8")
+    .replace("import { getLocales } from 'expo-localization';", "const getLocales = () => [{ languageCode: 'en' }];")
+    .replace("from './chain-text'", `from ${JSON.stringify(chainText)}`);
+  i18n += "\nexport const __DICTS = DICTS;\n";
+  writeFileSync(join(dir, "i18n.ts"), i18n);
+  const { __DICTS } = await import(join(dir, "i18n.ts"));
+  const { FB_TEXTS } = await import("../src/lib/feedback-text.ts");
+  return { app: __DICTS, feedback: FB_TEXTS };
+}
+function bannedHits(dicts) {
+  const hits = [];
+  const walk = (v, path, lang) => {
+    if (typeof v === "string") {
+      const key = path[path.length - 1];
+      if (ALLOWED[lang]?.[key] === v) return;
+      if (BANNED.test(v)) hits.push(`${path.join(".")}: ${v}`);
+    } else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, [...path, k], lang ?? k);
+  };
+  for (const [name, d] of Object.entries(dicts)) for (const [lang, x] of Object.entries(d)) walk(x, [name, lang], lang);
+  return hits;
+}
+test("app text: no banned store words in any language", async () => {
+  const { readdirSync } = await import("node:fs");
+  const dicts = await loadDicts();
+  assert.ok(Object.keys(dicts.app.en).length > 300, "the app dictionaries were loaded");
+  const locales = Object.fromEntries(readdirSync(new URL("../locales/", import.meta.url)).filter((f) => f.endsWith(".json"))
+    .map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(`../locales/${f}`, import.meta.url), "utf8"))]));
+  assert.deepEqual(bannedHits({ ...dicts, locales }), []);
+  // The guard itself (mutations the audit used): each of these must be caught.
+  const caught = (d) => bannedHits({ app: d }).length > 0;
+  assert.ok(caught({ en: { tab_explore: "Discover" } }), "the tab exception is per language and exact");
+  assert.ok(caught({ tr: { tab_explore: "Keşfet ve bul" } }), "only the exact approved value passes");
+  assert.ok(caught({ en: { x: "It's what you'll discover" } }), "text after an escaped quote");
+  assert.ok(caught({ en: { x: `${"a"} new apps` } }), "template text");
+  assert.ok(caught({ fr: { nested: { y: "Gagne des points" } } }), "nested values");
+  for (const s of ["Discover new promos", "Indie game hunter", "earn Scout Score", "For you"]) assert.ok(BANNED.test(s), s);
+  assert.ok(!caught({ tr: { tab_explore: "Keşfet" }, de: { tab_explore: "Entdecken" } }), "the two approved tabs pass");
+});
+
+// Audit 2026-12-16: P1 edit profile form loads once per account; P2 links to the Chain tab never stack a second tabs
+// navigator; P3 a new account clears the Chain tab first; P7 a ?v= link while the tab is open moves the page.
+test("audit 2026-12-16: profile form, chain links, account switch, ?v= while open", async () => {
+  const e = readFileSync(new URL("../src/app/edit-profile.tsx", import.meta.url), "utf8");
+  assert.match(e, /if \(loadedFor\.current === key\) return;\s*loadedFor\.current = key;/);
+  const { chainTabMove } = await import("../src/lib/chain-text.ts");
+  assert.equal(chainTabMove(true), "dismiss-then-tab");
+  assert.equal(chainTabMove(false), "replace");
+  const nav = readFileSync(new URL("../src/ui/chain/nav.ts", import.meta.url), "utf8");
+  assert.match(nav, /router\.dismissAll\(\); setTimeout\(\(\) => router\.navigate\(href\), 0\);/);
+  const z = readFileSync(new URL("../src/app/z/[code].tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(z, /router\.replace\('\/chain'\)/);
+  assert.match(z, /toChainTab\(\)/);
+  const zin = readFileSync(new URL("../src/app/zincir.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(zin, /Redirect/);
+  assert.match(zin, /toChainTab\(\)/);
+  const c = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
+  assert.match(c, /const who = me\?\.user\?\.id \?\? null;/);
+  assert.match(c, /setData\(null\); setTree\(null\); setBoard\(null\); setDetail\(null\); setMode\('loading'\)/);
+  assert.match(c, /if \(lastV\.current === params\.v\) return;/);
 });

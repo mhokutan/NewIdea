@@ -288,7 +288,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
     api.report('chain', r.id, reason).then(() => Alert.alert(t('report_thanks_t'), t('report_thanks_p'))).catch(() => Alert.alert(t('error')));
   };
   const gapLine = early ? fill(tn('z_counting_starts', B.chains.reduce((x, c) => x + c.members, 0)), { n: fmt(B.chains.reduce((x, c) => x + c.members, 0)) })
-    : R ? raceGapLine(R) : '';
+    : R ? raceGapLine(R, data?.chain?.rank) : '';
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }} refreshControl={pull(refresh)}>
       <View style={st.h}>
@@ -394,8 +394,8 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
 }
 
 // The race line under my chain (keys from lib/chain-text raceParts, tested there).
-function raceGapLine(R: { ahead: RaceNear; behind: RaceNear }): string {
-  return raceParts(R.ahead, R.behind).map((p) => p.key === 'z_tied_two' ? fill(t('z_tied_two'), { a: p.a, b: p.b })
+function raceGapLine(R: { ahead: RaceNear; behind: RaceNear }, rank?: number): string {
+  return raceParts(R.ahead, R.behind, rank).map((p) => p.key === 'z_tied_two' ? fill(t('z_tied_two'), { a: p.a, b: p.b })
     : p.key === 'z_tied' ? fill(t('z_tied'), { name: p.name })
     : p.key === 'z_behind' ? `${fmt(p.n)} ${fill(tn('z_behind', p.n), { name: p.name })}`
     : p.key === 'z_ahead' ? fill(t('z_ahead'), { n: fmt(p.n), name: p.name })

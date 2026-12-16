@@ -18,7 +18,7 @@ import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
-import { goBack } from '@/ui/chain/nav';
+import { goBack, toChainTab } from '@/ui/chain/nav';
 
 const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
 
@@ -39,7 +39,7 @@ export default function InviteScreen() {
 
   const take = async () => {
     setBusy(true); setMsg(null);
-    try { await api.acceptInvite(String(code)); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => router.replace('/chain'), 1200); }
+    try { await api.acceptInvite(String(code)); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab(), 1200); }
     catch (e) {
       if (e instanceof ApiError && e.status === 401) router.push('/sign-in');
       else if (e instanceof ApiError && e.code === 'scout_only') setMsg(t('z_inv_scout'));

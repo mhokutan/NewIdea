@@ -79,6 +79,14 @@ export function backTarget(canGoBack: boolean): 'back' | '/' {
   return canGoBack ? 'back' : '/';
 }
 
+// To the Chain tab from a screen on the root stack (invite link, /zincir). Audit 2026-12-16, P2: /chain is a tab, and
+// replace from a root stack screen opened a SECOND tabs navigator (two feeds and video players, back dropped the tab
+// bar, every link added one more). With screens under it (the app was already open): close the root screens, then
+// switch tabs. Only a cold start (nothing under it) replaces.
+export function chainTabMove(canDismiss: boolean): 'dismiss-then-tab' | 'replace' {
+  return canDismiss ? 'dismiss-then-tab' : 'replace';
+}
+
 // The invite page for the person who sent it: share it instead of "take the seat".
 export function isOwnInvite(myHandle: string | null | undefined, inviterHandle: string | null | undefined): boolean {
   return !!myHandle && !!inviterHandle && myHandle.toLowerCase() === inviterHandle.toLowerCase();
@@ -102,11 +110,14 @@ export function selectedNode<T extends { id: string }>(nodes: T[], id: string | 
 // Same on every platform: the only input is the server's race.ahead / race.behind.
 export type RaceNear = { name: string; gap: number } | null | undefined;
 export type RacePart = { key: 'z_tied_two'; a: string; b: string } | { key: 'z_tied'; name: string } | { key: 'z_behind'; n: number; name: string } | { key: 'z_ahead'; n: number; name: string } | { key: 'z_lead' };
-export function raceParts(a: RaceNear, b: RaceNear): RacePart[] {
+// `rank` (audit 2026-12-16, P5): "You lead" only at rank 1; a chain off the board (no neighbours) gets no line.
+export function raceParts(a: RaceNear, b: RaceNear, rank = 1): RacePart[] {
+  if (!a && !b && rank > 1) return [];
   const tiedA = !!a && a.gap === 0, tiedB = !!b && b.gap === 0;
   if (a && b && tiedA && tiedB) return [{ key: 'z_tied_two', a: a.name, b: b.name }];
-  const first: RacePart = a ? (tiedA ? { key: 'z_tied', name: a.name } : { key: 'z_behind', n: a.gap, name: a.name })
-    : b && tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_lead' };
+  const first: RacePart | null = a ? (tiedA ? { key: 'z_tied', name: a.name } : { key: 'z_behind', n: a.gap, name: a.name })
+    : b && tiedB ? { key: 'z_tied', name: b.name } : rank > 1 ? null : { key: 'z_lead' };
+  if (!first) return b ? [{ key: 'z_ahead', n: b.gap, name: b.name }] : [];
   if (!b || (!a && tiedB)) return [first];
   return [first, tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_ahead', n: b.gap, name: b.name }];
 }
