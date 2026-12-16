@@ -14,7 +14,8 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "../../..");
 const GAME_DIR = join(ROOT, "services/dropolis");
 const WEB_DIR = join(ROOT, "web/landing");
-const WRANGLER = join(ROOT, "services/api/node_modules/.bin/wrangler");
+// WRANGLER env var: a wrangler binary when services/api has no node_modules (cloud sessions, audits).
+const WRANGLER = process.env.WRANGLER || join(ROOT, "services/api/node_modules/.bin/wrangler");
 const STATE = mkdtempSync(join(tmpdir(), "dropolis-d1-"));
 const GAME = "http://127.0.0.1:8793", WEB = "http://127.0.0.1:8794";
 const PASS = "test-only-admin-pass";

@@ -12,7 +12,7 @@ let raw, env;
 const d1 = (r) => ({ prepare: (sql) => ({ bind: (...a) => ({ all: async () => ({ results: r.prepare(sql).all(...a) }) }) }) });
 beforeEach(() => {
   raw = new DatabaseSync(":memory:");
-  for (const f of readdirSync(DIR).filter((n) => /^000[1-7].*\.sql$/.test(n)).sort()) raw.exec(readFileSync(join(DIR, f), "utf8"));
+  for (const f of readdirSync(DIR).filter((n) => /^000[1-8].*\.sql$/.test(n)).sort()) raw.exec(readFileSync(join(DIR, f), "utf8"));
   env = { DB: d1(raw) };
 });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });

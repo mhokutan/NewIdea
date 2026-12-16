@@ -274,9 +274,14 @@ export const resetGoogleTokenCache = () => { googleToken = null; };
 // token of another product). Returns a legacy shaped record { purchaseState, acknowledgementState, orderId,
 // purchaseType, obfuscatedExternalAccountId, quantity, productId? } or throws StoreError.
 const PLAY = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases`;
-async function playGet(token, path, ms) {
+async function playGet(token, path, ms, label) {
   const r = await fetchWithTimeout(`${PLAY}/${path}`, { headers: { Authorization: `Bearer ${token}` } }, ms);
-  if (r.status === 400 || r.status === 404 || r.status === 410) return null;
+  if (r.status === 400 || r.status === 404 || r.status === 410) {
+    // eighth audit A8-4: why Google said no, never the token (long ids are masked)
+    const why = (await r.text().catch(() => "")).replace(/[A-Za-z0-9._:-]{40,}/g, "[id]").replace(/\s+/g, " ").slice(0, 160);
+    console.warn("iap_google_http", r.status, label, why);
+    return null;
+  }
   if (r.status === 401) resetGoogleTokenCache();
   if (r.status !== 200) throw unreachable(`google_http_${r.status}`); // 401/403 (access not set up), 429, 5xx
   const j = await r.json().catch(() => null);
@@ -285,7 +290,7 @@ async function playGet(token, path, ms) {
 }
 export async function googlePurchase(env, productId, purchaseToken, ms = 3000) {
   const token = await googleAccessToken(env);
-  const v2 = await playGet(token, `productsv2/tokens/${encodeURIComponent(purchaseToken)}`, ms);
+  const v2 = await playGet(token, `productsv2/tokens/${encodeURIComponent(purchaseToken)}`, ms, "productsv2");
   if (v2) {
     const items = Array.isArray(v2.productLineItem) ? v2.productLineItem : [];
     const line = items.find((l) => l && l.productId === productId);
@@ -299,10 +304,11 @@ export async function googlePurchase(env, productId, purchaseToken, ms = 3000) {
         orderId: v2.orderId, purchaseType: v2.testPurchaseContext ? 0 : undefined,
         obfuscatedExternalAccountId: v2.obfuscatedExternalAccountId,
         quantity: od.quantity, productId: line.productId, source: "v2",
+        consumptionState: od.consumptionState === "CONSUMPTION_STATE_CONSUMED" ? 1 : 0,
       };
     }
   }
-  const p = await playGet(token, `products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`, ms);
+  const p = await playGet(token, `products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`, ms, "products");
   if (!p) throw invalid("not_found");
   return { ...p, source: "v1" };
 }
@@ -318,6 +324,8 @@ export async function checkGoogle(env, b) {
   const orderId = p.orderId ? String(p.orderId) : null;
   // The game sends the order id, or the token itself when Google gave no order id.
   if (b.transactionId !== (orderId || b.purchaseToken) && b.transactionId !== b.purchaseToken) throw invalid("transaction_id");
+  // eighth audit A8-2: which read decided (v2 names the product; v1 relies on Google's URL check). No token logged.
+  console.log("iap_google_read", p.source, b.productId);
   return {
     key: b.purchaseToken, orderId, originalTransactionId: null, sandbox: p.purchaseType === 0, promo: p.purchaseType === 1,
     accountToken: p.obfuscatedExternalAccountId ? String(p.obfuscatedExternalAccountId).toLowerCase() : null, viaReceipt: false,
@@ -393,7 +401,10 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
   let v;
   try { v = platform === "ios" ? await checkApple(env, input, appleOpts) : await checkGoogle(env, input); }
   catch (e) {
-    if (e instanceof StoreError && e.kind === "invalid") return ERR(json, 402, "not_valid", e.reason);
+    if (e instanceof StoreError && e.kind === "invalid") {
+      console.warn("iap_store_invalid", platform, b.productId, e.reason); // eighth audit A8-4
+      return ERR(json, 402, "not_valid", e.reason);
+    }
     console.error("iap_store_unreachable", platform, e?.reason || e?.message);
     return ERR(json, 503, "store_unreachable");
   }
@@ -492,11 +503,18 @@ const markAcked = (db, key) => db.prepare("insert or ignore into purchase_acks (
 async function retryAcknowledge(env, db, row, purchaseToken) {
   try {
     if (await db.prepare("select 1 as x from purchase_acks where platform = 'android' and transaction_id = ?").bind(row.transaction_id).first()) return;
+    await countTry(db, row.transaction_id);
     const p = await googlePurchase(env, row.product_id, purchaseToken, 3000);
+    // Done for good (eighth audit A8-3): acknowledged, consumed (consuming also acknowledges) or cancelled at Google.
+    if (p.purchaseState === 1 || p.consumptionState === 1 || p.acknowledgementState === 1) return void await markAcked(db, row.transaction_id);
     if (p.purchaseState !== 0) return;
-    if (p.acknowledgementState === 1 || await acknowledgeGoogle(env, { productId: row.product_id, purchaseToken })) await markAcked(db, row.transaction_id);
+    if (await acknowledgeGoogle(env, { productId: row.product_id, purchaseToken })) await markAcked(db, row.transaction_id);
   } catch (e) { console.error("iap_google_ack_retry", e?.reason || e?.message); }
 }
+// Tries per purchase (migration 0008), so the job starts with the least tried and never starves the oldest rows.
+// Missing table (0008 not applied): ignored.
+const countTry = (db, key) => db.prepare(`insert into purchase_ack_tries (platform, transaction_id, tries, last_at) values ('android', ?, 1, ?)
+    on conflict (platform, transaction_id) do update set tries = tries + 1, last_at = excluded.last_at`).bind(key, new Date().toISOString()).run().catch(() => null);
 
 // How many different game accounts one store purchase may reach: its first owner plus restores (audit X5).
 export const RESTORE_ACCOUNTS = 5;
@@ -600,6 +618,10 @@ export async function purchaseDeleteStatements(db, me) {
   stmts.push(db.prepare("delete from purchase_restores where user_id = ?").bind(me.id));
   // purchase_acks keeps the raw purchase token: it goes with the account (sixth audit L7).
   stmts.push(db.prepare("delete from purchase_acks where platform = 'android' and transaction_id in (select transaction_id from purchases where user_id = ? and platform = 'android')").bind(me.id));
+  // purchase_ack_tries (0008) too; skipped while the table does not exist (the batch must never fail on it)
+  if (await db.prepare("select 1 as x from sqlite_master where name = 'purchase_ack_tries'").first().catch(() => null)) {
+    stmts.push(db.prepare("delete from purchase_ack_tries where platform = 'android' and transaction_id in (select transaction_id from purchases where user_id = ? and platform = 'android')").bind(me.id));
+  }
   stmts.push(db.prepare("delete from purchases where user_id = ?").bind(me.id));
   return stmts;
 }
@@ -607,15 +629,18 @@ export async function purchaseDeleteStatements(db, me) {
 // Hourly job (sixth audit L5): acknowledge Android purchases granted in the last 3 days that have no acknowledge on
 // record (Google auto refunds unacknowledged purchases after 3 days). At most `limit` a run; best effort.
 // At most 12 purchases a run: each takes up to 3 Google calls (v2, legacy, acknowledge) plus one token call, inside the
-// free plan's 50 outside calls per invocation (seventh audit A7-5). Newest first, so a row that keeps failing never
-// holds back the newer ones.
+// free plan's 50 outside calls per invocation (seventh audit A7-5). Least tried first, then oldest (eighth audit A8-3),
+// so every row gets its turn and the ones nearest to Google's 3 day refund go first among equals.
 export async function retryAcknowledgements(env, limit = 12) {
   if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT) return 0;
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
-  const { results } = await env.DB.prepare(`select p.transaction_id, p.product_id from purchases p
+  const pick = (withTries) => env.DB.prepare(`select p.transaction_id, p.product_id from purchases p
+    ${withTries ? "left join purchase_ack_tries t on t.platform = 'android' and t.transaction_id = p.transaction_id" : ""}
     where p.platform = 'android' and p.status = 'granted' and p.created_at > ?
       and not exists (select 1 from purchase_acks a where a.platform = 'android' and a.transaction_id = p.transaction_id)
-    order by p.created_at desc limit ?`).bind(since, limit).all();
+    order by ${withTries ? "coalesce(t.tries, 0) asc, p.created_at asc" : "p.created_at asc"} limit ?`).bind(since, limit).all();
+  // least tried first, then oldest (closest to Google's 3 day refund); without 0008 just oldest first
+  const { results } = await pick(true).catch(() => pick(false));
   for (const r of results) await retryAcknowledge(env, env.DB, r, r.transaction_id);
   return results.length;
 }

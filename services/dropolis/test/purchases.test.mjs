@@ -44,7 +44,7 @@ class FakeD1 {
     this.raw = new DatabaseSync(":memory:");
     this.raw.exec("PRAGMA foreign_keys = ON");
     const dir = join(SERVICE, "migrations");
-    for (const f of readdirSync(dir).filter((n) => /^000[1-7].*\.sql$/.test(n)).sort()) {
+    for (const f of readdirSync(dir).filter((n) => /^000[1-8].*\.sql$/.test(n)).sort()) {
       this.raw.exec(readFileSync(join(dir, f), "utf8"));
     }
   }
@@ -1241,17 +1241,41 @@ test("A7-3: a gem pack granted to another account over a day ago says grantedEls
   assert.deepEqual(old.body, { error: "owned_by_other", grantedElsewhere: true });
 });
 
-test("A7-5: the job takes at most 12 a run, newest first", async () => {
-  stubFetch(googleHandler(goodPurchase()));
+test("A8-3: the job takes at most 12 a run, least tried first, so no row starves", async () => {
+  stubFetch(googleHandler(goodPurchase({ acknowledgementState: 1 })));
   const me = makeUser(db);
   for (let i = 0; i < 14; i++) await verify(env, me, android({ purchaseToken: `many-${i}` }));
   db.raw.exec("delete from purchase_acks");
   db.raw.exec("update purchases set created_at = '2099-01-01T00:00:' || printf('%02d', id) || 'Z'");
-  const ids = rows(db, "select transaction_id from purchases order by created_at desc").map((r) => r.transaction_id);
-  stubFetch(googleHandler(goodPurchase()));
-  // created_at in the future still counts as recent (> 3 days ago)
+  const oldestFirst = rows(db, "select transaction_id from purchases order by created_at").map((r) => r.transaction_id);
+  // acknowledge keeps failing: nothing gets done, tries count up
+  stubFetch((url) => {
+    if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) return json({}, 503);
+    return json({ ...goodPurchase(), productId: productOfUrl(url) });
+  });
   assert.equal(await retryAcknowledgements(env), 12);
-  const acked = new Set(rows(db, "select transaction_id from purchase_acks").map((r) => r.transaction_id));
-  assert.deepEqual(ids.slice(0, 12).every((t) => acked.has(t)), true);
-  assert.equal(acked.has(ids[13]), false);
+  const tried1 = new Set(rows(db, "select transaction_id from purchase_ack_tries").map((r) => r.transaction_id));
+  assert.deepEqual(oldestFirst.slice(0, 12).every((t) => tried1.has(t)), true, "oldest twelve first");
+  assert.equal(await retryAcknowledgements(env), 12);
+  const t = Object.fromEntries(rows(db, "select transaction_id, tries from purchase_ack_tries").map((r) => [r.transaction_id, r.tries]));
+  assert.equal(t[oldestFirst[13]], 1, "the two untried rows came first on the second run");
+  assert.equal(t[oldestFirst[12]], 1);
+});
+
+test("A8-3: a purchase consumed or cancelled at Google counts as done and leaves the queue", async () => {
+  stubFetch(googleHandler(goodPurchase({ acknowledgementState: 1 })));
+  const me = makeUser(db);
+  await verify(env, me, android({ purchaseToken: "gone-1" }));
+  await verify(env, me, android({ purchaseToken: "gone-2" }));
+  db.raw.exec("delete from purchase_acks");
+  stubFetch((url) => {
+    if (url === TOKEN_URI) return json({ access_token: "t", expires_in: 3600 });
+    if (url.endsWith(":acknowledge")) throw new Error("must not acknowledge");
+    const consumed = url.includes("gone-1");
+    return json({ purchaseState: consumed ? 0 : 1, consumptionState: consumed ? 1 : 0, acknowledgementState: 0, productId: productOfUrl(url) });
+  });
+  assert.equal(await retryAcknowledgements(env), 2);
+  assert.equal(rows(db, "select count(*) as n from purchase_acks")[0].n, 2);
+  assert.equal(await retryAcknowledgements(env), 0);
 });

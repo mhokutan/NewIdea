@@ -487,8 +487,11 @@ export default {
 // Also the hourly job runner (no cron: the account's free plan has no cron slot left, owner keeps the free plan): a
 // heartbeat makes sure an alarm is set; the alarm acknowledges Android purchases whose acknowledge failed (sixth audit
 // L5) and sets the next one an hour later. With no players online no alarm is needed (no new purchases either).
-export const JOB_EVERY_MS = 3600e3;
+// Only the default handler and Durable Object classes may be exported from this entry module: workerd refuses any
+// other export (eighth audit A8-1: a plain `export const` made the Worker fail to start).
+const JOB_EVERY_MS = 3600e3;
 export class Presence {
+  static JOB_EVERY_MS = JOB_EVERY_MS;
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;

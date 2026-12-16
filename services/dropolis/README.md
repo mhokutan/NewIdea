@@ -186,10 +186,15 @@ How a purchase is checked:
   Google says it is not yet, so Google never auto refunds it after 3 days while its gems stay. Safe since the 1.2
   game lists owned gem packs as unfinished whatever their acknowledge state (`listUnfinishedPurchases`); the game
   still consumes them. A failed acknowledge is retried on repeats and by the hourly job (an alarm of the `Presence` Durable Object, set by player heartbeats; no cron, the free plan has no cron slot left; purchases
-  of the last 3 days without a `purchase_acks` row). Needs the "Manage orders" permission. Google timeouts: token 4 s,
-  get 5 s, acknowledge 3 s (inside the game's 15 s).
-  Field names from Google's ProductPurchase resource as known to this session; the docs host was not reachable from
-  here, so check once against developers.google.com before release. `purchaseType` 0 (test) is stored with `sandbox = 1`, 1 (promo code) with price 0. The
+  of the last 3 days without a `purchase_acks` row; least tried first, 12 a run, a purchase consumed or cancelled at
+  Google counts as done; tries in `purchase_ack_tries`, migration 0008). Needs the "Manage orders" permission.
+  Google timeouts: token 4 s, v2 read 3 s, legacy read 3 s, acknowledge 3 s: 13 s worst case, inside the game's 15 s.
+  Logs (never the token): `iap_google_read v2|v1 <product>` on each grant, `iap_google_http <status> <call> <why>`
+  and `iap_store_invalid <platform> <product> <reason>` on each refusal.
+  Field names match Google's discovery document (checked by the eighth audit) and the owner's working Play
+  integration. Test purchases are `sandbox = 1` (v1 `purchaseType` 0, v2 `testPurchaseContext`). Promo code purchases
+  are priced 0 only when the legacy read decides (`purchaseType` 1); a v2 read has no promo flag, so they are stored at
+  list price (revenue reports only). The
   ledger key is `purchaseToken`; the order id is kept in `order_id`; the answer echoes the `transactionId` the game sent.
 
 Account binding (2026-11-26): the game passes the player id (`user.id` from `/v1/me`, also `accountToken` in

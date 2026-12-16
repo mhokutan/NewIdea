@@ -29,7 +29,7 @@ class FakeD1 {
   prepare(sql) { return new Stmt(this.raw, sql); }
   async batch(stmts) { this.raw.exec("BEGIN"); try { const o = stmts.map((s) => s._exec()); this.raw.exec("COMMIT"); return o; } catch (e) { this.raw.exec("ROLLBACK"); throw e; } }
 }
-const MIGRATIONS = readdirSync(join(SERVICE, "migrations")).filter((n) => /^000[1-7].*\.sql$/.test(n)).sort().map((f) => readFileSync(join(SERVICE, "migrations", f), "utf8"));
+const MIGRATIONS = readdirSync(join(SERVICE, "migrations")).filter((n) => /^000[1-8].*\.sql$/.test(n)).sort().map((f) => readFileSync(join(SERVICE, "migrations", f), "utf8"));
 const OFFICE_SQL = `create table office_messages (id text primary key check (length(id) between 8 and 64), from_id text not null, to_id text not null default 'all',
   kind text not null default 'info' check (kind in ('info','done','question','answer','blocked','owner')), text text not null check (length(text) between 1 and 1500),
   reply_to text, created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))`;

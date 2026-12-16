@@ -12,7 +12,8 @@ before(async () => {
     if (url.endsWith(".txt")) return { format: "module", source: "export default ''", shortCircuit: true };
     return next(url, ctx);
   }`));
-  ({ Presence, JOB_EVERY_MS } = await import("../src/index.js"));
+  ({ Presence } = await import("../src/index.js"));
+  ({ JOB_EVERY_MS } = Presence);
 });
 
 function fakeCtx() {
@@ -51,4 +52,12 @@ test("no players in the last hour: the alarm runs once and stops", async () => {
   const p = new Presence(ctx, { DB: null });
   await p.alarm(); // no key: the job returns at once, a failure would be caught
   assert.equal(ctx.alarmAt, null);
+});
+
+test("the entry module exports only the default handler and Durable Object classes (workerd refuses anything else)", async () => {
+  const mod = await import("../src/index.js");
+  for (const [name, value] of Object.entries(mod)) {
+    const ok = name === "default" ? typeof value === "object" && typeof value.fetch === "function" : typeof value === "function";
+    assert.ok(ok, `export ${name} is a ${typeof value}`);
+  }
 });
