@@ -3,7 +3,7 @@
 import * as Network from 'expo-network';
 import { AppState, Platform } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, type Me } from './api';
+import { api, ApiError, setUnauthorizedHandler, type Me } from './api';
 import { authClient } from './auth';
 import { chainOwnerInput, decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
@@ -57,6 +57,10 @@ export async function signOut() {
   } finally { signingOut = false; seq++; }
   set({ loading: false, me: null, offline: false });
 }
+
+// A 401 anywhere while an account is shown: read the account again at once (one read at a time); /v1/me answering 401
+// clears it (decideMe 'clear', chain copies too) and every screen falls back to guest (Mac retest R9, privacy).
+setUnauthorizedHandler(() => { if (state.me && !signingOut) readAgain(); });
 
 let started = false;
 let retries: ReturnType<typeof setTimeout>[] = [];

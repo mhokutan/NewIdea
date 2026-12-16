@@ -79,6 +79,12 @@ export class ApiError extends Error {
  * body, null, an HTML error page or wrong types never reach a screen; Mac mini test 6 crashed on Explore). An answer
  * that is unusable as a whole becomes ApiError 502 "bad_response", like a server failure.
  */
+// Mac retest R9 (iOS, privacy): when the server ended the session (any 401), the Profile tab kept the previous
+// account's header, score and calls until another sign in. A 401 on a request that carried a session now tells
+// lib/use-me, which reads the account again; its 401 answer clears the account and the screens go back to guest.
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized = fn; }
+
 export async function call<T>(path: string, init: RequestInit = {}, parse?: (body: unknown) => T): Promise<T> {
   // Native apps send the stored session cookie; the web build relies on the browser's own cookies.
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
@@ -88,7 +94,10 @@ export async function call<T>(path: string, init: RequestInit = {}, parse?: (bod
     credentials: Platform.OS === 'web' ? 'include' : 'omit',
   });
   const body = readJson(await res.text().catch(() => ''));
-  if (!res.ok) { const e = errorOf(body); throw new ApiError(res.status, e.code, e.message, body); }
+  if (!res.ok) {
+    if (res.status === 401 && cookie) { try { onUnauthorized?.(); } catch { /* never breaks the request */ } }
+    const e = errorOf(body); throw new ApiError(res.status, e.code, e.message, body);
+  }
   if (!parse) return body as T;
   // Any parser failure (BadResponse, or a slip in a parser) is a failed request, never a crash. The message may reach
   // the screen (some show ApiError messages), so it is the plain failure text.

@@ -29,6 +29,13 @@ const uuid = () => crypto.randomUUID();
 const json = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
 // ------------------------------------------------------------------ setup
+// Slow network for the Mac test rounds (R10): only when the Worker runs with the TEST_DELAY_MS var, which exists only
+// in local dev (`npx wrangler dev --var TEST_DELAY_MS:3000`). Never set in wrangler.jsonc or on the live Worker.
+app.use("/v1/*", async (c, next) => {
+  const ms = Number(c.env?.TEST_DELAY_MS);
+  if (Number.isFinite(ms) && ms > 0) await new Promise((r) => setTimeout(r, Math.min(ms, 15000)));
+  await next();
+});
 app.use("*", async (c, next) => {
   await next();
   c.header("X-Content-Type-Options", "nosniff");

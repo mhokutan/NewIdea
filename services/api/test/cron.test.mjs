@@ -61,3 +61,15 @@ test("wrangler.jsonc has two triggers: daily and 0,7", () => {
   const w = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
   assert.match(w, /"triggers": \{ "crons": \["17 4 \* \* \*", "0,7 \* \* \* \*"\] \}/);
 });
+
+test("TEST_DELAY_MS slows /v1 only when set (local Mac rounds), never in wrangler.jsonc", async () => {
+  const w = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  assert.doesNotMatch(w, /TEST_DELAY_MS/);
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const t0 = Date.now();
+  await worker.fetch(new Request("https://api.test/v1/flags"), { TEST_DELAY_MS: "300" }, ctx).catch(() => {});
+  assert.ok(Date.now() - t0 >= 280, "delayed");
+  const t1 = Date.now();
+  await worker.fetch(new Request("https://api.test/v1/flags"), {}, ctx).catch(() => {});
+  assert.ok(Date.now() - t1 < 280, "not delayed without the var");
+});

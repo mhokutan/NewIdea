@@ -133,3 +133,11 @@ b) SOĞUK açılış davet linkiyle, davet ekranı açıkken kapat, aç: "Take y
 a-sıcak) Uygulama açıkken davet linki, geri, Later, kapat, aç: "Take your seat" gelir.
 e) Uçak modunda soğuk davet linki (davet ekranı hata gösterir), geri, uçak modunu kapat, kapat-aç: "Take your seat" gelir.
 iOS ve Android ayrı satır.
+
+## R10 (CEO 2026-12-16, R9 bulguları ve kalan DENENMEDİ satırlar)
+Dal en son commit, test paketi (EXPO_PUBLIC_TEST_DEVICE=1), yerel API aynı commit'ten. iOS ve Android ayrı satır.
+a) Ağ yokken soğuk davet linki (uçak modu): davet ekranı "WE COULD NOT CONNECT" (tr "BAĞLANAMADIK", 6 dilde uygulamanın bağlantı hatası metni), altında "Check your connection and try again." ve "Retry" düğmesi; "INVITE NOT FOUND" ÇIKMAZ. Uçak modunu kapat, Retry: davet görünür. Gerçekten olmayan bir kodla (`/z/ZZZZZZZZ`, ağ açık) "INVITE NOT FOUND" çıkar.
+b) GİZLİLİK, 401: A ile gir, Profil'de başlık, puan ve tahminler görünsün. Yerel D1'de A'nın oturumunu sil (`delete from session where userId = '<A>'`). Uygulamada herhangi bir istek yap (Profil'i aşağı çekip yenile, ya da Akış'ta bir tahmin dene). Beklenen: en geç birkaç saniyede Profil misafir kartına döner ("You are watching as a guest"); A'nın adı, puanı, tahminleri, zincir kartı hiç kalmaz; Akış'taki puan şeridi de gider. Sonra B ile gir: A'dan hiçbir şey görünmez. iOS ve Android.
+c) Yavaş ağ (iOS-c ve Android, önceki R8c): yerel API'yi gecikmeyle başlat: `cd services/api && npx wrangler dev --var TEST_DELAY_MS:3000` (her /v1 isteği 3 sn bekler; yalnız yerelde, canlıda bu değişken yok). A ile Zincir sekmesini aç, çık, B ile gir, Zincir sekmesine geç: 3 sn boyunca yalnız "yükleniyor" görünür, A'nın zincir adı, üyeleri, davet linki bir an bile görünmez. Bitince API'yi gecikmesiz yeniden başlat.
+d) iOS-a üretici kısmı (önceki R8a): üretici test hesabıyla gir (yerel D1'de type='creator' bir profil; yoksa: kaşif olmayan yeni hesapla girip onboarding'de "Creator" seç). Profili düzenle: kategori, ana düğme ve bir link satırını değiştir, KAYDETME; kapak yükle. Beklenen: üç değişiklik de yerinde; Kaydet ile kaydedilir, yeniden açınca görünür.
+Sonuç: her satır GEÇTİ / GEÇMEDİ; DENENMEDİ kalırsa nedeni.

@@ -492,3 +492,25 @@ test("dev-notify is inert in store builds", async () => {
   assert.match(f, /if \(!IS_TEST_BUILD\) return <Redirect href="\/" \/>;/);
   assert.match(f, /data: \{ url: '\/chain' \}/);
 });
+
+// Mac retest R9: (1) no network on a cold invite link is not "invite not found"; (2) privacy: a 401 anywhere clears
+// the account at once (Profile header, score and calls of the previous account never stay).
+test("R9: invite screen network error and 401 clears the account", async () => {
+  const z = readFileSync(new URL("../src/app/z/[code].tsx", import.meta.url), "utf8");
+  assert.match(z, /!inv && !gone \? \(/, "network error has its own state");
+  assert.match(z, /\{up\(t\('net_err_t'\)\)\}<\/Text><Text style=\{s\.p\}>\{t\('net_err_p'\)\}<\/Text><ArrowButton label=\{t\('retry'\)\}/);
+  assert.match(z, /\) : !inv \? \(\s*<><Text style=\{s\.h1\}>\{up\(t\('z_inv_missing'\)\)\}/, "not found only after a 4xx");
+  const api = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
+  assert.match(api, /if \(res\.status === 401 && cookie\) \{ try \{ onUnauthorized\?\.\(\); \}/);
+  const um = readFileSync(new URL("../src/lib/use-me.ts", import.meta.url), "utf8");
+  assert.match(um, /setUnauthorizedHandler\(\(\) => \{ if \(state\.me && !signingOut\) readAgain\(\); \}\);/);
+  const { decideMe, chainOwnerInput } = await import("../src/lib/me-cache.ts");
+  const out = decideMe({ ok: false, status: 401 }, { user: { id: "A" } }, true);
+  assert.equal(out.me, null, "a 401 never keeps the stored account");
+  assert.equal(out.store, "clear");
+  assert.equal(chainOwnerInput(out), null, "chain copies cleared too");
+  const me = readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
+  assert.match(me, /else if \(!me\) body = \(/, "no account: the guest card, nothing of the previous one");
+  const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  for (const k of ["net_err_t", "net_err_p", "retry"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, `${k} in 6 languages`);
+});

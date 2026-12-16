@@ -35,7 +35,8 @@ export default function InviteScreen() {
   // gone: the server said the invite does not exist (a 4xx). A network or server error is not "gone": the pending invite
   // is kept for the popup (Mac retest p+ third round; before, an offline cold start forgot it).
   const [gone, setGone] = useState(false);
-  useEffect(() => { api.invite(String(code || '')).then((r) => { setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch((e) => { setGone(e instanceof ApiError && e.status >= 400 && e.status < 500); setInv(null); }); }, [code]);
+  const [tryN, setTryN] = useState(0);
+  useEffect(() => { api.invite(String(code || '')).then((r) => { setGone(false); setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch((e) => { setGone(e instanceof ApiError && e.status >= 400 && e.status < 500); setInv(null); }); }, [code, tryN]);
   // The intro popup offers "take your seat" while this invite waits (kept on the phone for 48 hours, lib/chain-intro).
   useEffect(() => { setPendingInvite(String(code || '').toUpperCase()); }, [code]);
   useEffect(() => { if ((inv === null && gone) || (inv && (!inv.open || own))) setPendingInvite(null); }, [inv, own, gone]);
@@ -64,7 +65,10 @@ export default function InviteScreen() {
     // take or share button is never cut off at the bottom (Mac mini test 4, bottom buttons check).
     <ScrollView style={s.page} contentContainerStyle={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
       <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
-      {inv === undefined ? <ActivityIndicator color={Z.page} style={{ marginTop: 40 }} /> : !inv ? (
+      {inv === undefined ? <ActivityIndicator color={Z.page} style={{ marginTop: 40 }} /> : !inv && !gone ? (
+        // Mac retest R9: no network is not "invite not found". The invite is kept; the viewer can try again.
+        <><Text style={s.h1}>{up(t('net_err_t'))}</Text><Text style={s.p}>{t('net_err_p')}</Text><ArrowButton label={t('retry')} onPress={() => { setInv(undefined); setTryN((n) => n + 1); }} light /></>
+      ) : !inv ? (
         <><Text style={s.h1}>{up(t('z_inv_missing'))}</Text></>
       ) : !inv.open ? (
         <><Text style={s.h1}>{up(fill(t('z_inv_gone'), { chain: inv.chain }))}</Text><Text style={s.p}>{t('z_inv_gone_p')}</Text></>
