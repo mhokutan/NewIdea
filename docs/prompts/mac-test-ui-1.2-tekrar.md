@@ -48,3 +48,10 @@ a) Yarış satırı mantığı artık tek, saf bir fonksiyonda (`raceParts`, lib
    Beklenen: "1 link behind Fatma Ekibi. 1 ahead of Gece Kuşları." / tr "1 halka geride, Fatma Ekibi önde. 1 halka önde, Gece Kuşları geride."
    Yine beraberlik metni çıkarsa: `GET /v1/me/chain` yanıtındaki `race` alanını (ahead, behind) ve `chain.live` değerini rapora yaz.
 b) es 05: Benim zincirim, büyük sayının altında "enlaces activos" tam görünür. Sonra yalnız `store/assets/1.2.0/android/es/05-zincirim.png` yeniden çekilir (R5'teki geçici zincir verisiyle, 1344x2992, ham).
+
+## R7. Mağaza ham görüntüleri: ek çekimler (CEO 2026-12-16)
+R6 ile aynı oturumda. Ham, çerçevesiz, 9:41, pil dolu; iOS iPhone 16 Pro Max 1320x2868, Android Pixel 9 Pro XL 1344x2992. Eski dosyaların üstüne yaz.
+a) de 01 ve 02 (iOS ve Android): akışta İngilizce "Now Available" yazılı video karesi var. Almanca için videonun metinsiz ya da Almanca bir karesinde dur (ör. Nicheable "New year. New plan." değil, yazısız bir oyun karesi). Uygulama arayüzü Almanca kalsın. Diğer dillerde metinli kare varsa onları da yaz, ben karar veririm.
+b) 06 yarış (6 dil, iOS ve Android): yerel D1'de geçici 8 zincirli yarış kur, çubuklar dolu ve farklı uzunlukta olsun (ör. 64, 51, 47, 38, 30, 22, 15, 9 canlı halka); kaşifin zinciri 3. sırada (sarı satır ortada görünsün). Zincir adları nötr ve dile uygun değil, tek takım: North Star, Night Owls, Early Birds, Trailblazers, Night Shift, Blue Wave, Red Line, Summit. Çekimden sonra veriyi geri al.
+c) 03 drop sonu: değişmez (CEO ile karar bekliyor, aşağıdaki öneriye bak). Şimdilik yeniden çekme.
+Bitince yolları yaz; çerçeveyi ben `design-refs/2026-12-16-magaza-1.2/cerceve.cjs` ile yeniden üretirim (dal codex/ui-gorsel).
