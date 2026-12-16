@@ -15,11 +15,13 @@ import { lang } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Button } from '@/ui/Pill';
+import { useFormOpen } from '@/ui/chain/nav';
 
 const tx = (k: FbKey, vars?: Record<string, string | number>) => fbText(k, lang, vars);
 const shortDate = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleDateString(lang, { day: 'numeric', month: 'short' }); };
 
 export default function FeedbackScreen() {
+  useFormOpen(); // third audit G5: chain links and notifications never close this form
   const insets = useSafeAreaInsets();
   const [category, setCategory] = useState<FbCategory | null>(null);
   const [text, setText] = useState('');

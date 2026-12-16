@@ -39,3 +39,12 @@ export function decideMe<T>(r: { ok: true; me: T | null } | { ok: false; status?
   if (unreachable && stored && hasSession) return { me: stored, offline: true, store: 'keep', reason: r.status === undefined ? 'network' : 'server' };
   return { me: null, offline: false, store: 'keep' };
 }
+
+/** Which account the chain copies are checked against after a refresh (lib/store chainCopyFor, third audit G4):
+ * the account's id when there is one (online or the stored one offline), null when the server said there is no
+ * account (store 'clear'), undefined when the answer was not definite (leave the copies alone). */
+export function chainOwnerInput(out: { me: { user?: { id?: string } } | null; store: 'save' | 'clear' | 'keep' }): string | null | undefined {
+  const id = out.me?.user?.id;
+  if (id) return id;
+  return out.store === 'clear' ? null : undefined;
+}

@@ -111,7 +111,8 @@ export default function ChainScreen() {
       const [me, lb] = await Promise.all([api.myChain(), api.chainBoard()]);
       if (gen !== cache.gen) return; // signed out meanwhile (re-audit F4: checked before the board is written too)
       setBoard(lb); cache.board = lb;
-      if (!me.chain) { setData(me); setMode('none'); setBig(CHAIN_CACHE, null); return; }
+      // Third audit G2: an account without a chain also drops the chain copy kept in memory.
+      if (!me.chain) { Object.assign(cache, { data: null, tree: null, at: null }); setData(me); setTree(null); setMode('none'); setBig(CHAIN_CACHE, null); return; }
       const tr = await api.chainTree().catch(() => null);
       const at = new Date().toISOString();
       if (gen !== cache.gen) return;
@@ -140,6 +141,7 @@ export default function ChainScreen() {
       if (!cache.data) {
         // The saved copy goes through the same parsers as an answer (an old or damaged copy never crashes the screen).
         const raw = await getBig(CHAIN_CACHE).then((x) => obj(readJson(x))).catch(() => ({} as Record<string, unknown>));
+        if (gen !== cache.gen) return; // third audit G2: a sign out or account change while the file was read
         // An unreadable copy is no copy (parseMyChain throws on a broken answer).
         let data: MyChain | null = null;
         try { data = parseMyChain(raw.data); } catch { data = null; }
@@ -149,6 +151,7 @@ export default function ChainScreen() {
         }
       }
       const net = await Network.getNetworkStateAsync().catch(() => null);
+      if (gen !== cache.gen) return;
       const offline = !(e instanceof ApiError) || (net && net.isInternetReachable === false);
       if (offline && cache.data) return setMode('offline');
       if (!quiet) setMode('error');

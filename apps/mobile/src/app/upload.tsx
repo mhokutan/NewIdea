@@ -18,6 +18,7 @@ import { lang as appLang, t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
+import { useFormOpen } from '@/ui/chain/nav';
 
 const MIN_MS = 10000, MAX_MS = 30500, MAX_BYTES = 50 * 1024 * 1024;
 const LANGS = [['en', 'English'], ['es', 'Español'], ['tr', 'Türkçe'], ['pt', 'Português'], ['de', 'Deutsch'], ['fr', 'Français']] as const;
@@ -43,6 +44,7 @@ function waitReady(p: ReturnType<typeof createVideoPlayer>, ms: number): Promise
 }
 
 export default function UploadScreen() {
+  useFormOpen(); // third audit G5: chain links and notifications never close this form
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ fix?: string }>();
   const fixId = typeof params.fix === 'string' ? params.fix : null;

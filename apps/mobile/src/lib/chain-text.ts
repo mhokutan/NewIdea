@@ -84,7 +84,10 @@ export function backTarget(canGoBack: boolean): 'back' | '/' {
 // bar, every link added one more). With screens under it (the app was already open): close the root screens, then
 // switch tabs. Nothing under it: a link screen itself (cold start) replaces itself; a caller inside the tabs (the
 // intro popup, a notification) just switches tabs (replace would remount the tabs and restart the feed).
-export function chainTabMove(canDismiss: boolean, fromLinkScreen = false): 'dismiss-then-tab' | 'replace' | 'tab' {
+// Third audit G5: dismissAll() would throw away a form the viewer is filling in (edit profile, upload, feedback). While
+// such a form is open a notification does nothing and a link screen just steps back to the form ('back').
+export function chainTabMove(canDismiss: boolean, fromLinkScreen = false, formOpen = false): 'dismiss-then-tab' | 'replace' | 'tab' | 'back' | 'stay' {
+  if (canDismiss && formOpen) return fromLinkScreen ? 'back' : 'stay';
   return canDismiss ? 'dismiss-then-tab' : fromLinkScreen ? 'replace' : 'tab';
 }
 
@@ -123,9 +126,14 @@ export function raceParts(a: RaceNear, b: RaceNear, rank = 1): RacePart[] {
   return [first, tiedB ? { key: 'z_tied', name: b.name } : { key: 'z_ahead', n: b.gap, name: b.name }];
 }
 
-/** Who owns the saved chain copies (lib/store chainCopyFor, re-audit F3): clear when there is no account, or when the
- * copies belong to another account; an empty owner (copies from before this rule) stays with the account on the phone. */
-export function chainOwnerAction(owner: string, id: string | null): 'keep' | 'clear' {
-  if (!id) return 'clear';
-  return owner && owner !== id ? 'clear' : 'keep';
+/** Who owns the saved chain copies (lib/store chainCopyFor). `owner` is the stored owner: a user id, NO_OWNER after
+ * a clear (nothing to clear), or '' unknown: copies written by 1.1.x before this rule, which may belong to an account
+ * that ended with a 401 (third audit G3), so they are cleared once. 'clear' drops the copies, 'claim' only writes the
+ * owner (copies stay), 'keep' writes nothing (third audit G4: no storage writes when nothing changes). */
+export const NO_OWNER = '-';
+export function chainOwnerAction(owner: string, id: string | null): 'keep' | 'clear' | 'claim' {
+  if (owner === '') return 'clear';
+  if (!id) return owner === NO_OWNER ? 'keep' : 'clear';
+  if (owner === id) return 'keep';
+  return owner === NO_OWNER ? 'claim' : 'clear';
 }

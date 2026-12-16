@@ -1,5 +1,6 @@
 // Back from a chain page (invite link screen): back when there is a screen to go back to, else the feed.
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 
 import { backTarget, chainTabMove } from '@/lib/chain-text';
 
@@ -10,8 +11,16 @@ export function goBack() { if (backTarget(router.canGoBack()) === 'back') router
 // container updates after the child effects (re-audit F1).
 export function toChainTab(opts: { v?: string; fromLinkScreen?: boolean } = {}) {
   const href = (opts.v ? { pathname: '/chain', params: { v: opts.v } } : '/chain') as never;
-  const move = chainTabMove(router.canDismiss(), opts.fromLinkScreen);
+  const move = chainTabMove(router.canDismiss(), opts.fromLinkScreen, openForms.size > 0);
   if (move === 'dismiss-then-tab') { router.dismissAll(); setTimeout(() => router.navigate(href), 0); }
   else if (move === 'replace') router.replace(href);
-  else router.navigate(href);
+  else if (move === 'back') router.back();
+  else if (move === 'tab') router.navigate(href);
+}
+
+// Screens with a form the viewer fills in (edit profile, upload, feedback) register while they are open (third audit
+// G5), so a chain link or notification never closes them. useFormOpen() in each such screen.
+const openForms = new Set<symbol>();
+export function useFormOpen() {
+  useEffect(() => { const k = Symbol('form'); openForms.add(k); return () => { openForms.delete(k); }; }, []);
 }

@@ -17,10 +17,12 @@ import { refreshMe, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
 import { Button, Pill } from '@/ui/Pill';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
+import { useFormOpen } from '@/ui/chain/nav';
 
 type LinkRow = { url: string; label: string };
 
 export default function EditProfile() {
+  useFormOpen(); // third audit G5: chain links and notifications never close this form
   const insets = useSafeAreaInsets();
   const { me } = useMe();
   const isCreator = me?.profile?.type === 'creator';

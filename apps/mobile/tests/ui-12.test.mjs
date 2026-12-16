@@ -408,15 +408,32 @@ test("audit 2026-12-16: profile form, chain links, account switch, ?v= while ope
   assert.equal(introMove(introAction(null, false).href), "chain-tab");
   assert.match(readFileSync(new URL("../src/ui/chain/ChainIntro.tsx", import.meta.url), "utf8"), /introMove\(a\.href\) === 'chain-tab' \? toChainTab\(\) : router\.push\(a\.href as never\)/);
   // Re-audit F3: chain copies belong to one account.
-  const { chainOwnerAction } = await import("../src/lib/chain-text.ts");
-  assert.equal(chainOwnerAction("u1", "u1"), "keep");
+  const { chainOwnerAction, NO_OWNER, chainTabMove: move } = await import("../src/lib/chain-text.ts");
+  assert.equal(chainOwnerAction("u1", "u1"), "keep", "same account: no storage writes (G4)");
   assert.equal(chainOwnerAction("u1", "u2"), "clear", "another account");
-  assert.equal(chainOwnerAction("u1", null), "clear", "guest or a session that ended with 401");
-  assert.equal(chainOwnerAction("", "u1"), "keep", "copies from before the rule stay with the account on the phone");
-  assert.match(readFileSync(new URL("../src/lib/use-me.ts", import.meta.url), "utf8"), /if \(out\.me \|\| !out\.offline\) await chainCopyFor\(out\.me\?\.user\?\.id \?\? null\)/);
+  assert.equal(chainOwnerAction("u1", null), "clear", "a session that ended with 401 or no account");
+  assert.equal(chainOwnerAction("", "u1"), "clear", "G3: unknown owner (1.1.x copies) is cleared once");
+  assert.equal(chainOwnerAction("", null), "clear");
+  assert.equal(chainOwnerAction(NO_OWNER, null), "keep", "already empty: nothing to do (G4)");
+  assert.equal(chainOwnerAction(NO_OWNER, "u1"), "claim", "empty copies: only the owner is written");
+  const { chainOwnerInput } = await import("../src/lib/me-cache.ts");
+  assert.equal(chainOwnerInput({ me: { user: { id: "u1" } }, store: "save" }), "u1");
+  assert.equal(chainOwnerInput({ me: { user: { id: "u1" } }, store: "keep" }), "u1", "offline with the stored account");
+  assert.equal(chainOwnerInput({ me: null, store: "clear" }), null, "401 or no account");
+  assert.equal(chainOwnerInput({ me: null, store: "keep" }), undefined, "G4: other 4xx, keep for later");
+  assert.match(readFileSync(new URL("../src/lib/use-me.ts", import.meta.url), "utf8"), /const owner = chainOwnerInput\(out\);\s*if \(owner !== undefined\) await chainCopyFor\(owner\)/);
+  // G5: an open form is never closed by a chain link or notification.
+  assert.equal(move(true, false, true), "stay", "notification while a form is open");
+  assert.equal(move(true, true, true), "back", "link screen over a form steps back to it");
+  assert.equal(move(true, false, false), "dismiss-then-tab");
+  for (const f of ["edit-profile", "upload", "feedback"]) assert.match(readFileSync(new URL(`../src/app/${f}.tsx`, import.meta.url), "utf8"), /useFormOpen\(\);/, f);
   // Re-audit F4, F5, F6, F8.
   const ch = readFileSync(new URL("../src/app/(tabs)/chain.tsx", import.meta.url), "utf8");
   assert.match(ch, /\} catch \(e\) \{\s*if \(gen !== cache\.gen\) return;/);
+  // G2: the generation is checked again after each wait in the failure path; no chain clears the memory copy.
+  assert.match(ch, /const raw = await getBig\(CHAIN_CACHE\)[^\n]*\n\s*if \(gen !== cache\.gen\) return;/);
+  assert.match(ch, /const net = await Network\.getNetworkStateAsync\(\)[^\n]*\n\s*if \(gen !== cache\.gen\) return;/);
+  assert.match(ch, /if \(!me\.chain\) \{ Object\.assign\(cache, \{ data: null, tree: null, at: null \}\);/);
   assert.match(ch, /if \(!showTabs\) \{ pendingV\.current = target; return; \}/);
   const feed = readFileSync(new URL("../src/app/(tabs)/index.tsx", import.meta.url), "utf8");
   assert.match(feed, /if \(stripFor !== scoutFor\) \{ setStripFor\(scoutFor\); setScout\(null\); \}/);

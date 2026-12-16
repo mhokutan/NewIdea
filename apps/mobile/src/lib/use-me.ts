@@ -5,7 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Me } from './api';
 import { authClient } from './auth';
-import { decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
+import { chainOwnerInput, decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
 import { chainCopyFor, clearChainCopy, getLocal, setLocal } from './store';
@@ -37,9 +37,11 @@ export async function refreshMe() {
   const out = decideMe(r, stored, session);
   if (out.store === 'save' && out.me) setLocal(ME_KEY, meToStore(out.me));
   if (out.store === 'clear') setLocal(ME_KEY, '');
-  // Chain copies belong to one account (re-audit F3). Offline with the stored account keeps them; a 401, a guest or
-  // another account clears them before any screen can read them.
-  if (out.me || !out.offline) await chainCopyFor(out.me?.user?.id ?? null).catch(() => {});
+  // Chain copies belong to one account (re-audit F3). Only a definite answer touches them (third audit G4): an
+  // account (another one clears them), or the server saying there is none (a 401 or no account: store 'clear').
+  // Offline and the other 4xx answers ("keep for later") leave them alone.
+  const owner = chainOwnerInput(out);
+  if (owner !== undefined) await chainCopyFor(owner).catch(() => {});
   if (my !== seq || signingOut) return;
   set({ loading: false, me: out.me, offline: out.offline, why: out.reason });
 }
