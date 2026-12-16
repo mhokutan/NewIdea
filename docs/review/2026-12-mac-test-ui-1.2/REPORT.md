@@ -144,3 +144,34 @@ Yerel API, canlıya dokunulmadı. R6a paket 8183e26, R6b ve R7b paket d86422b.
 | R7a de 01 ve 02 | DENENMEDİ, karar gerekli | Bugünkü akıştaki 7 tanıtımın karelerinde (iOS, de) hep İngilizce yazı ya da İngilizce uygulama arayüzü var; tamamen yazısız bir kare bulunamadı. Kareler: `shots/r7a-kareler-ios-de.jpg` (satır başına bir tanıtım, 1,3 sn arayla 6 kare). Android emülatöründe Poleris videoları siyah görünüyor (yazılımla çizim). Hangi kare seçilsin? |
 | R7b 06 yarış | GEÇTİ | Geçici 8 zincir: North Star 64, Night Owls 51, Early Birds 47 (kaşif fatma, 3. sıra, sarı), Trailblazers 38, Night Shift 30, Blue Wave 22, Red Line 15, Summit 9. 6 dil iOS 1320x2868 ve Android 1344x2992, `06-yaris.png` üstüne yazıldı. Veri geri alındı. |
 | R7c 03 bilet | DENENMEDİ | R7a ile aynı video karesi kuralına bağlı; karar gelince çekilecek. |
+
+## R7 çekimleri ve R8 (16 Aralık gece, Masaüstü Claude)
+Paket 7d1c5b3 (658c17b dahil), yerel API, canlıya dokunulmadı. iOS: iPhone 18 Pro Max, iOS 27.0 (yeniden indirilen çalışma ortamı). Android: Pixel 9 Pro XL emülatörü. Test verisi işten sonra geri alındı.
+
+### R7 mağaza görselleri
+| Satır | Sonuç | Not |
+|---|---|---|
+| iOS de 01, 02, 03 | GEÇTİ | 1320x2868. 01: "One Map, Four Regions" harita karesi. 02 ve 03: aynı harita karesi, alt şeritte "Tipp gespeichert ... Du bist Scout Nr. 7 bei dieser Promo." |
+| iOS 03 bilet en, es, tr, fr, pt | GEÇTİ | Her dilde akıştaki ilk tanıtım: en ve pt "Truck Tycoon" (scout #8), es "tráiler en español" (n.º 8), tr Sarp Sınır Kapısı (7. kaşif), fr iPad tanıtımı (scout n° 8). |
+| Android en ve es 03 yeniden çekim | GEÇTİ | Başlığın daha net olduğu kare seçildi (en "You run the business", es "Elige cargas y rutas"). Videodaki başlık yazısı tasarım gereği yarı saydam. |
+| Eski 03-drop-sonu.png | Silindi | iOS ve Android, 6 dil. |
+
+### R8
+| Satır | iOS | Android | Not |
+|---|---|---|---|
+| a profil düzenle + foto | DENENMEDİ | GEÇTİ | Kaşif: ad ve bio değişti, foto seçilip kırpıldı ve yüklendi, ad ve bio yerinde kaldı, Kaydet ile yazıldı. Üretici (k8creator): kategori Apps, ana düğme App Store, link etiketi değişti, kapak yüklendi; hiçbiri silinmedi (kaydetmeden çıkıldı). |
+| b sıcak /z ve /zincir, soğuk | GEÇTİ (`promovote:///z/<kod>`, `promovote:///zincir`) | GEÇTİ | Koltuk alınınca yaklaşık 1,2 sn sonra Zincir sekmesi, tek sekme çubuğu. Android geri tuşu Akış'a döner, sekme çubuğu kalır, tek etkinlik. Soğuk /zincir Zincir sekmesi; soğuk /z davet ekranı, koltuk alınınca Zincir sekmesi. Zaten zincirdeki hesapta "You are already in a chain." Not: soğuk /z ekranından geri tuşu uygulamadan çıkar (davet ekranı kök). |
+| c hesap değişimi, yavaş ağ | DENENMEDİ | GEÇTİ | A fatma (Fatma Ekibi), B kkemal (zincirsiz), emülatör ağı GSM hızı ve GPRS gecikmesi. B'nin Zincir sekmesindeki ilk karede yalnız boş üye iskeleti ve "COUNTING LINKS" başlığı var; A'nın adı, üyeleri, davet linki hiç görünmedi, sonra "No chain yet". |
+| d açıkken ?v= | GEÇTİ | GEÇTİ | v=1 Davetler, v=2 Dal ayrıntısı, v=3 Yarış, v=4 Tırmanış. |
+| e kapalı zincir | DENENMEDİ | KISMEN | `status='closed'`: tablo yanıtı 60 sn önbellekte; süre dolunca Yarış'ta Fatma Ekibi ve "You lead the race." yok. AMA Benim zincirim'de "Rank 1 of 3" rozeti kalıyor (açıkken "1 of 4"). Sunucudaki sıra sorgusu (chains.js, My chain rank) zincir durumuna bakmıyor, sonuç yoksa 1 dönüyor. Geri alındı. |
+| f sıcak /zincir 3 kez | GEÇTİ | GEÇTİ | Her seferinde Zincir sekmesi, tek sekme çubuğu; Android'de tek görev, tek etkinlik. |
+| g bildirimden zincire | DENENMEDİ | DENENMEDİ | Yerelde `data.url='/chain'` test bildirimi gönderecek yol yok (uzak bildirim FCM/APNs ister). |
+| h 401 sonrası B çevrimdışı | DENENMEDİ | GEÇTİ | A'nın oturumu silindi, /v1/me 401. B girdi, API bağlantısı kesildi: Zincir'de "We could not connect / Try again", Profil'de B'nin kendi kartı ve genel "Chain race" kartı; A'nın zincir adı, üyeleri, davet linki, kart sayısı hiç görünmedi. |
+| i çevrimdışı Profili düzenle | DENENMEDİ | GEÇTİ | Hata satırı ve "Try again" (metin "Retry" değil), Kaydet gri. Ağ açılıp Try again: form doldu, Kaydet açık. |
+| j akış puan şeridi | DENENMEDİ | DENENMEDİ | A hesabında (fatma) akışta puan şeridi görünmüyor; karşılaştırma yapılamadı. |
+| k kök ekranda ?v= | GEÇTİ | GEÇTİ | Üretici sayfası açıkken v=3 Yarış, v=1 Davetler; üretici sayfası kapanıyor, tek sekme çubuğu, geri Akış. |
+| l tanıtım penceresi + bekleyen davet | Gözlendi | GEÇTİ | Yerel API'de `CHAIN_INTRO_ON:1` açıldı. Soğuk /z sonrası pencere 2 sn içinde DAVET EKRANININ ÜSTÜNDE açılıyor (akışa dönmeyi beklemiyor), düğme "Take your seat", dokununca aynı davet ekranı (iki davet ekranı üst üste, bir geri ilkine döner). Davetsiz zincirsiz kaşif (3 tahminden sonra): "Start your chain", Zincir sekmesi. Misafir: önce "tahminlerini sakla" sayfası, kapatınca pencere, düğme giriş ekranına götürür. iOS'ta da pencere davet ekranının üstünde açıldı. Not: bekleyen davet yalnız bellekte; soğuk davet ekranından geri tuşu uygulamadan çıkınca davet unutulur. |
+| m 1.1.x'ten yükseltme | DENENMEDİ | DENENMEDİ | Mac'te 1.1.x paketi yok. |
+| n açık form + link | GEÇTİ (link; Profili düzenle, Geri bildirim) | GEÇTİ (link; Profili düzenle, Yükle, Geri bildirim) | https ve promovote /zincir linki gelince form ve yazılan metin yerinde, ekran değişmedi. Bildirim kısmı DENENMEDİ (g ile aynı neden). iOS'ta AASA canlı değil, https linki Safari'ye gidiyor; promovote:/// kullanıldı. |
+
+Test sırasındaki bir hatam: dil döngüsünde zsh değişkeni bölmediği için fatma'nın yerel tahminleri bir kez toplu silindi. 15 Aralık'taki 5 tahmin bilinen alanlarla geri eklendi (promo, sıra numarası, zaman); seçim alanı "will_blow_up" varsayıldı, daha eski tahmin varsa geri gelmedi. Yalnız yerel test veritabanı.
