@@ -14,6 +14,7 @@ import { C, F, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
+import { onbStepEvent } from '@/lib/app-events';
 
 type Kind = 'scout' | 'creator';
 type Step = 'type' | 'basics' | 'about' | 'links' | 'interests';
@@ -46,7 +47,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // Mac test 1.2.0 note (iPhone SE): the keyboard covered Next. Return on the name goes to the handle, return on the
   // handle closes the keyboard so Next and the birth date are in view.
   const handleRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const [handleState, setHandleState] = useState<'idle' | 'ok' | 'bad'>('idle');
+  const [handleState, setHandleState] = useState<'idle' | 'ok' | 'bad' | 'error'>('idle');
+  const [handleTry, setHandleTry] = useState(0);
   const [handleEdited, setHandleEdited] = useState(false);
   const [dob, setDob] = useState<Date | null>(null);
   // Android date dialog: opened only by a tap on the date button, closed by every answer (lib/date-pick).
@@ -86,9 +88,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         return;
       }
       setHandleState(r.available ? 'ok' : 'bad');
-    }).catch(() => {}), 300);
+    }).catch(() => {
+      // CEO 2026-12-16 (Google sign ups never finished): a failed handle check left Next off with no word. Now the
+      // field says so and the check runs again (handleTry).
+      setHandleState('error');
+      setTimeout(() => setHandleTry((n) => n + 1), 3000);
+    }), 300);
     return () => clearTimeout(id);
-  }, [handle, handleEdited]);
+  }, [handle, handleEdited, handleTry]);
   const handleStatus = handle.length < 3 ? 'idle' : handleState;
   const onName = (v: string) => {
     setName(v);
@@ -114,11 +121,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     links: cleanLinks.length > 0 && cleanLinks.every(linkOk),
     interests: interests.length > 0,
   };
+  // Funnel (lib/app-events, CEO 2026-12-16: 11 of 11 Google accounts never finished): where people stop.
+  useEffect(() => { api.event('onb_view'); }, []);
+  useEffect(() => { const n = onbStepEvent(step); if (n) api.event(n); }, [step]);
   const go = (to: number) => { setErr(''); setStep(steps[to]); };
   const toggle = (list: string[], id: string, max: number) => (list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list);
 
   const submit = async () => {
     setBusy(true); setErr('');
+    api.event('onb_submit');
     try {
       await api.onboarding({
         accountType: kind, handle, displayName: name.trim(), birthDay: birth!.day, birthMonth: birth!.month, birthYear: birth!.year,
@@ -130,6 +141,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       api.event('onboarding_done');
       onDone();
     } catch (e) {
+      api.event('onb_fail');
       setErr(e instanceof ApiError ? e.message : t('error'));
     } finally { setBusy(false); }
   };
@@ -166,7 +178,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <TextInput ref={handleRef} returnKeyType="done" submitBehavior="blurAndSubmit" value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
               autoCapitalize="none" autoCorrect={false} placeholder="yourname" placeholderTextColor={C.muted} accessibilityLabel={t('handle')} />
             <Text style={{ color: handleStatus === 'ok' ? C.lime : handleStatus === 'bad' ? C.danger : C.muted }}>
-              {handleStatus === 'bad' ? t('handle_taken') : `${t('handle_hint')}${handle || 'yourname'}`}
+              {handleStatus === 'bad' ? t('handle_taken') : handleStatus === 'error' ? t('net_err_p') : `${t('handle_hint')}${handle || 'yourname'}`}
             </Text>
           </Field>
           <Field label={kind === 'creator' ? t('onb_owner_birth') : t('birth')}>

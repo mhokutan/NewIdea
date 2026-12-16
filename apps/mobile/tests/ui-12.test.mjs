@@ -514,3 +514,25 @@ test("R9: invite screen network error and 401 clears the account", async () => {
   const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   for (const k of ["net_err_t", "net_err_p", "retry"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, `${k} in 6 languages`);
 });
+
+// CEO 2026-12-16 (first read of real usage): the 1.2 event set, every name on the API allow list; one device id per run.
+test("app events: names on the API allow list, screen and step mapping, one device id", async () => {
+  const { NEW_EVENTS, screenEvent, platformEvent, onbStepEvent } = await import("../src/lib/app-events.ts");
+  const api = readFileSync(new URL("../../../services/api/src/index.js", import.meta.url), "utf8");
+  const list = api.slice(api.indexOf("const APP_EVENTS"), api.indexOf("]);", api.indexOf("const APP_EVENTS")));
+  for (const n of [...NEW_EVENTS, "app_open", "sign_in_done", "onboarding_done", "first_call", "chain_invite_share"]) assert.match(list, new RegExp(`"${n}"`), n);
+  assert.equal(screenEvent("/"), "tab_feed");
+  assert.equal(screenEvent("/me"), "tab_profile");
+  assert.equal(screenEvent("/z/ABCD2345"), "invite_view");
+  assert.equal(screenEvent("/creator/x"), null);
+  assert.equal(platformEvent("android"), "platform_android");
+  assert.equal(onbStepEvent("basics"), "onb_step_basics");
+  assert.equal(onbStepEvent("type"), null);
+  const a = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
+  assert.match(a, /if \(!devicePromise\) devicePromise = readDeviceId\(\)/, "concurrent first requests share one id");
+  assert.match(a, /Device\.isDevice === false \? \{ 'X-PromoVote-Test': '1' \} : \{\}/, "emulators are marked as tests");
+  const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
+  assert.match(o, /handleStatus === 'error' \? t\('net_err_p'\)/, "a failed handle check is visible");
+  assert.match(o, /api\.event\('onb_fail'\);/);
+  assert.doesNotMatch(api, /like to discover/, "route A: the API error text too");
+});

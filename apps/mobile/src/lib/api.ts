@@ -1,6 +1,7 @@
 // Small typed client for https://api.promovote.com (services/api).
 import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
+import * as Device from 'expo-device';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -85,12 +86,16 @@ export class ApiError extends Error {
 let onUnauthorized: (() => void) | null = null;
 export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized = fn; }
 
+// An emulator or simulator is never a real user (CEO 2026-12-16): its requests carry the same test mark as test builds,
+// so the admin counts only real phones (services/api/src/real-users.js isTestRequest).
+const EMULATOR_HEADERS: Record<string, string> = Platform.OS !== 'web' && Device.isDevice === false ? { 'X-PromoVote-Test': '1' } : {};
+
 export async function call<T>(path: string, init: RequestInit = {}, parse?: (body: unknown) => T): Promise<T> {
   // Native apps send the stored session cookie; the web build relies on the browser's own cookies.
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
   const res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...EMULATOR_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
     credentials: Platform.OS === 'web' ? 'include' : 'omit',
   });
   const body = readJson(await res.text().catch(() => ''));
@@ -270,11 +275,16 @@ export async function fileSize(uri: string): Promise<number | null> {
 }
 
 // Random id for guest view counting. Not linked to the person, reset by reinstalling.
-let cachedDevice: string | null = null;
-async function deviceId() {
-  if (cachedDevice) return cachedDevice;
-  if (Platform.OS === 'web') return (cachedDevice = Crypto.randomUUID());
+// CEO 2026-12-16 (99 guest devices for about 6 installs): the first requests of a fresh install all ran at once, each
+// found no stored id and made its own, so one phone counted as several devices. Now one read and one id per run.
+let devicePromise: Promise<string> | null = null;
+function deviceId(): Promise<string> {
+  if (!devicePromise) devicePromise = readDeviceId().catch((e) => { devicePromise = null; throw e; });
+  return devicePromise;
+}
+async function readDeviceId(): Promise<string> {
+  if (Platform.OS === 'web') return Crypto.randomUUID();
   let id = await SecureStore.getItemAsync('pv_device');
   if (!id) { id = Crypto.randomUUID(); await SecureStore.setItemAsync('pv_device', id); }
-  return (cachedDevice = id);
+  return id;
 }

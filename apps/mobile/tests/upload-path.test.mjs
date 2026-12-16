@@ -62,7 +62,7 @@ test("the poster waits for the player before taking the first frame, and a missi
   assert.match(up, /api\.event\(poster\.uri \? 'poster_upload_failed' : 'poster_make_failed'\)/);
   assert.match(up, /posterMissing \? <Text[^>]*>\{t\('up_poster_missing'\)\}/);
   const server = readFileSync(new URL("../../../services/api/src/index.js", import.meta.url), "utf8");
-  assert.match(server, /"poster_make_failed", "poster_upload_failed"\]/);
+  assert.match(server, /"poster_make_failed", "poster_upload_failed"[,\]]/);
 });
 
 test("photo errors show at the top of Edit profile, next to the photos", () => {

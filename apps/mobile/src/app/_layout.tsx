@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -15,6 +15,7 @@ import { ChainIntroHost } from '@/ui/chain/ChainIntro';
 import { APP_FONTS } from '@/ui/app-fonts';
 import { fontGate } from '@/lib/font-gate';
 import { toChainTab } from '@/ui/chain/nav';
+import { platformEvent, screenEvent } from '@/lib/app-events';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,7 +27,14 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ ...APP_FONTS });
   const ready = fontGate(fontsLoaded, fontError);
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
-  useEffect(() => { api.event('app_open'); reportInstallSource(); }, []);
+  useEffect(() => { api.event('app_open'); const pe = platformEvent(Platform.OS); if (pe) api.event(pe); reportInstallSource(); }, []);
+  // Tabs and the invite screen seen (lib/app-events): one request per name and app run, the server keeps one a day.
+  const path = usePathname();
+  const sentScreens = useRef(new Set<string>());
+  useEffect(() => {
+    const n = screenEvent(path);
+    if (n && !sentScreens.current.has(n)) { sentScreens.current.add(n); api.event(n); }
+  }, [path]);
   // A race news notification opens the chain screen (also when it started the app).
   // Waits for the first render of the navigator (ready); the launch response is cleared once used, and a response
   // that comes both ways (launch and listener) is handled once.

@@ -35,6 +35,7 @@ export default function SignIn() {
       // Dismiss first, then load the account once the modal is gone: the account update can open the
       // onboarding sheet, and iOS refuses to show a sheet while this modal is still closing.
       api.event('sign_in_done');
+      api.event(provider === 'apple' ? 'sign_in_apple' : provider === 'google' ? 'sign_in_google' : 'sign_in_email'); // lib/app-events
       if (router.canDismiss()) router.dismiss(); else router.navigate('/');
       setTimeout(() => { refreshMe(); }, 600);
       return;
