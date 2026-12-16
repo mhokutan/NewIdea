@@ -43,32 +43,14 @@ BİLGİLER
 - Repo: https://github.com/mhokutan/NewIdea, branch claude/gracious-pasteur-nu8ssc. Yerel klasör: D:\PromoVote\repo (sadece store/ ve apps/mobile/)
 - Mağaza görselleri: store/assets/ (app-store-icon-1024.png, play-icon-512.png, feature-graphic-1024x500.png)
 - Expo projesi: @mhokutan/promovote (https://expo.dev/accounts/mhokutan/projects/promovote)
-- Kısa açıklama: "Discover new game trailers and app promos. Call which ones will blow up."
+- Kısa açıklama (Google Play, 80): "Watch promos, call which ones blow up, and build your Scout Score." Mağaza metinlerinin tek kaynağı store/route-a-metadata.md (route A); bu dosyada metin farklıysa route-a-metadata.md geçerlidir.
 - Yaş sınırı: 18+. Kumar yok, parayla ödül yok, kullanıcılara para verilmez.
 - Sürüm 1 tamamen ücretsiz: uygulama içi satın alma YOK, abonelik YOK. App Store Connect'te "In-App Purchases" boş kalır. (Boost ve Trailer Test sürüm 2'de, creator Pro aboneliği v1.1'de gelecek.)
 - Giriş: Sign in with Apple ve Google ile giriş. Kullanıcılar henüz video YÜKLEYEMEZ (bu build'deki bütün tanıtımlar kurucunun 3 stüdyosuna ait). Şikayet etme ve engelleme her tanıtımda ve firma sayfasında var, hesap silme uygulama içinde var (Profil > sağ üstteki ... > Hesabı sil).
-- Metinlerde şu kelimeler KULLANILMAZ: "watch ads", "ad network", "earn", "For you". (Apple 3.2.2(iii): reklam göstermek için yapılmış uygulama gibi görünmemeli.)
+- Metinlerde şu kelimeler KULLANILMAZ (iki mağazada da, CEO kararı 2026-12-16): "watch ads", "ad network", "earn", "For you", "discover", "new apps", "indie games". Gerekçe: Apple 3.2.2(i) reddi (28 Ekim 2026, "App Store'a benziyor") ve 3.2.2(iii) (reklam göstermek için yapılmış uygulama gibi görünmemeli). Diğer dillerde karşılıkları da kullanılmaz (keşfet, descubrir, entdecken, découvrir, descobrir).
 
-APP REVIEW NOTES (App Store Connect > App Review Information > Notes, İngilizce, aynen yapıştır; kod satırını yazma, kodu kurucu ayrı alana girer)
-PromoVote is a community where scouts discover game trailers, app promos and creator videos and call which ones will blow up. Calls resolve after 7 days and build a Scout Score, a reputation score with no cash value. Creators are separate accounts and cannot vote. All promos in this build are posted by the founder's three studios and are labeled "Made by the PromoVote founder". User video upload is not open yet. Report and Block are under the "..." button on every promo and on every creator page. Account deletion: Profile, the "..." button at the top right, Delete account. Review account: tap Profile, Sign in, Continue with email, enter review@promovote.com and the code from the sign in information field. The app is free; there are no purchases in this version.
-
-UZUN AÇIKLAMA (App Store ve Google Play, İngilizce)
-PromoVote is where new games, apps and shops get discovered first.
-
-Every day you get Today's Drop: 7 fresh trailers and promos from indie studios and new creators. Watch, then make your call: Will blow up, or Not for me. Seven days later the crowd decides, and right calls grow your Scout Score. Early scouts who spot a hit first get the most credit.
-
-What you can do:
-- Watch Today's Drop, New and Team picks, all free
-- Call which promos will blow up and see your results
-- Keep a weekly streak and track your accuracy
-- Save promos and follow the creators you like
-- Get gifts and codes from creators (they never ask for your calls or follows)
-
-Fair by design: paying never buys a spot on the charts, Team picks are never paid, and your Scout Score is a reputation score with no cash value.
-
-For creators: build a page with your logo, banner, links and main button, see free stats for every promo, and offer gifts to scouts.
-
-PromoVote is for people 18 and older.
+APP REVIEW NOTES, UZUN AÇIKLAMA, ANAHTAR KELİMELER
+Tek kaynak store/route-a-metadata.md ("App Review notes", "Description", "Keywords" bölümleri). Oradan aynen kopyala; buraya ayrı metin yazılmaz (eski metinler route A ile çelişiyordu ve yasak kelimeler içeriyordu, ASO taraması 2026-12-16). Google Play uzun açıklaması da aynı Description metnidir.
 
 ====================
 BÖLÜM A. iOS SERTİFİKASI (EAS, terminal)
@@ -190,12 +172,12 @@ G1. App Store (iOS build 12)
 2. Build: "+" ile 1.0.0 (12) seç. TestFlight'ta 12 görünmüyorsa veya "Processing" ise bekle; 11 veya 10'u SEÇME. Export compliance sorulursa: sadece standart HTTPS şifreleme, muaf (app.json içinde ITSAppUsesNonExemptEncryption false zaten var).
 3. iPhone 6.9" Display ekran görüntüleri: store/assets/screens/ios/en/1-feed.png, 2-ticket.png, 3-reveal.png, 4-profile.png, 5-creator.png (bu sırayla). Daha küçük iPhone boyutlarını Apple bundan üretir. iPad yok (uygulama sadece iPhone).
 4. Promotional Text: "Today's Drop is 7 fresh promos a day. Call the next big hit."
-   Description: yukarıdaki UZUN AÇIKLAMA, aynen.
-   Keywords: indie games,game trailers,new apps,discover,predict,hits,promos,creators,scout,trends
+   Description: store/route-a-metadata.md "Description", aynen.
+   Keywords: predict,call,scout,streak,duel,creators,promos,trailers,videos,community,score (store/route-a-metadata.md)
    Support URL: https://promovote.com/support  Marketing URL: https://promovote.com
    Copyright: 2026 Hazim Okutan
 5. Ürün sayfası header ve arama sonucu görseli (API ile yüklenemiyor, tarayıcıdan): Product Page Information > "Header and Search Results" > Header = store/assets/header/header-3840x1646.png, Search Results = store/assets/header/search-3840x2560.png. Sürüm kilitliyse Asset Library üzerinden ayrı gönder. Preview ile iPhone görünümünü kontrol et.
-6. App Review Information: Sign-in required evet, User name review@promovote.com, Password alanını kurucu girer (kodu kimseye yazma). Notes: yukarıdaki APP REVIEW NOTES, aynen. İletişim bilgileri zaten girili.
+6. App Review Information: Sign-in required evet, User name review@promovote.com, Password alanını kurucu girer (kodu kimseye yazma). Notes: store/route-a-metadata.md "App Review notes", aynen. İletişim bilgileri zaten girili.
 7. Version Release: "Manually release this version" (onaydan sonra yayın tarihini kurucu seçer).
 8. "Add for Review" > "Submit to App Review". Sonucu status.md'ye yaz.
 İspanyolca (es-MX) ve Türkçe (tr) ekran görüntüleri store/assets/screens/ios/es ve tr klasörlerinde hazır. Şimdilik sadece en-US listing; o dillerde listing açılırsa metinleri bulut Claude çevirir.

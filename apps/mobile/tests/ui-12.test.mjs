@@ -313,10 +313,13 @@ test("chain score label: simple line breaking and slack on Android", () => {
   assert.match(v, /st\.plate, st\.plateSlack, \{ color: Z\.white, fontFamily: FONT\.b7 \}\]\} textBreakStrategy="simple">\{tn\('z_live_links'/);
 });
 
-// Route A (store/route-a-metadata.md, CEO 2026-12-16): app text never says "discover" in any of the 6 languages.
-// Tab names Keşfet (tr) and Entdecken (de) mean Explore and stay.
-test("app text: no 'discover' word in any language", () => {
+// Route A (store/route-a-metadata.md, CEO 2026-12-16, both stores): app text never uses the banned words "watch ads",
+// "ad network", "earn", "For you", "discover", "new apps", "indie games" or their es, tr, pt, de, fr forms.
+// Tab names Keşfet (tr) and Entdecken (de) mean Explore and stay (approved since 1.0.2).
+const BANNED = /watch(ing)? ads|ad network|\bearn|for you\b|discover|new apps|indie|ver anuncios|red publicitaria|\bgan(ar|as|a|á)\b|para ti\b|apps? nuevas|nuevas apps|juegos indie|reklam izle|reklam ağı|kazan|senin için|yeni uygulama|assistir an|rede de an|\bganh|para você|novos apps|apps novos|jogos indie|werbung ansehen|werbenetzwerk|verdien|für dich|neue apps|regarder des pub|réseau publicitaire|\bgagn|pour toi\b|nouvelles apps|jeux ind|descubr|entdeck|découvr|descobr|keşf/i;
+test("app text: no banned store words in any language", () => {
   const i = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
-  const hits = [...i.matchAll(/(\w+): ["'][^"'\n]*(discover|descubr|entdeck|découvr|keşfet)[^"'\n]*["']/gi)].map((m) => m[1]).filter((k) => k !== "tab_explore");
+  const hits = [...i.matchAll(/(\w+): (["'])((?:(?!\2).)*)\2/g)].filter((m) => m[1] !== "tab_explore" && BANNED.test(m[3])).map((m) => `${m[1]}: ${m[3]}`);
   assert.deepEqual(hits, []);
+  assert.ok(BANNED.test("Discover new promos") && BANNED.test("Indie game hunter") && BANNED.test("earn Scout Score"), "the guard itself works");
 });
