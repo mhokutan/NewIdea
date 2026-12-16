@@ -119,9 +119,10 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
           <Text style={st.name} numberOfLines={2} maxFontSizeMultiplier={1.3}>{up(c.name)}</Text>
           <Animated.Text allowFontScaling={false} style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
           {/* Mac retest 1.2.0 (Android es, store shot 05): "enlaces activos" showed as "enlaces": Android measured the
-              bold label a little narrow, wrapped the last word and kept one line of height. Simple line breaking and a
-              little slack on the plate keep it on one line. */}
-          <Text style={[st.sub, st.plate, st.plateSlack, { color: Z.white, fontFamily: FONT.b7 }]} textBreakStrategy="simple">{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
+              bold label narrower than it draws it (a 302 px box on a Pixel 9 Pro XL) and cut the last word. The label
+              takes the full width of the score box instead of its own measured width; the drawing already keeps out of
+              that box. */}
+          <Text style={[st.sub, st.plate, st.plateFull, { color: Z.white, fontFamily: FONT.b7 }]} textBreakStrategy="simple">{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
           {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
@@ -417,7 +418,7 @@ const st = StyleSheet.create({
   big: { fontFamily: FONT.d9, color: Z.white, lineHeight: undefined, marginLeft: -4, includeFontPadding: false },
   sub: { fontFamily: FONT.b6, fontSize: 13, color: Z.muted, lineHeight: 18 },
   plate: { alignSelf: 'flex-start', backgroundColor: Z.page },
-  plateSlack: { paddingRight: 6 },
+  plateFull: { alignSelf: 'stretch' },
   foot: { paddingHorizontal: 16, paddingBottom: 14 },
   rank: { position: 'absolute', right: 16, top: -34, alignItems: 'flex-end' },
   rankLabel: { fontFamily: FONT.b6, fontSize: 12, color: Z.muted },

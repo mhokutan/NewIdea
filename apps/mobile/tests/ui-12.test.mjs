@@ -308,9 +308,10 @@ test("creator page: the name starts under the cover; onboarding return keys clos
 });
 
 // Mac retest 1.2.0 (Android es, store shot 05): the live links label keeps its last word.
-test("chain score label: simple line breaking and slack on Android", () => {
+test("chain score label: full width of the score box on Android", () => {
+  assert.match(readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8"), /plateFull: \{ alignSelf: 'stretch' \}/);
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
-  assert.match(v, /st\.plate, st\.plateSlack, \{ color: Z\.white, fontFamily: FONT\.b7 \}\]\} textBreakStrategy="simple">\{tn\('z_live_links'/);
+  assert.match(v, /st\.plate, st\.plateFull, \{ color: Z\.white, fontFamily: FONT\.b7 \}\]\} textBreakStrategy="simple">\{tn\('z_live_links'/);
 });
 
 // Route A (store/route-a-metadata.md, CEO 2026-12-16, both stores): app text never uses the banned words "watch ads",
