@@ -304,7 +304,8 @@ function answer(json, row, product, again, { firstTime, accountGems, restored = 
   const gems = accountGems ?? row.gems;
   return json({
     ok: true, transactionId: transactionId ?? row.client_transaction_id, productId: row.product_id, again,
-    grant: grantOf(product), sandbox: row.sandbox === 1,
+    // 1.1 clients know only grant.gems: it says 0 whenever this account gets no gems (restores and copies too).
+    grant: { ...grantOf(product), gems }, sandbox: row.sandbox === 1,
     accountGems: gems, gemsGrantedNow: gems > 0 && firstTime === true, gemsAlreadyGranted: gems > 0 && firstTime !== true, restored,
   });
 }
@@ -426,26 +427,32 @@ const refundedKey = async (db, platform, key) => !!(await db.prepare(`select 1 a
 async function restoreTo(json, db, me, { platform, v, product, transactionId }) {
   if (await refundedKey(db, platform, v.key)) return ERR(json, 402, "not_valid", "refunded");
   const pkey = purchaseKeyOf(platform, v);
-  // Accounts this purchase already reached: its ledger owner (if any) and every restore.
-  const owners = await db.prepare(`select count(distinct user_id) as n, coalesce(sum(user_id = ?3), 0) as mine, coalesce(sum(src = 'p'), 0) as rows from (
-      select user_id, 'r' as src from purchase_restores where platform = ?1 and purchase_key = ?2
-      union all select user_id, 'p' from purchases where platform = ?1 and (transaction_id = ?4 or (?1 = 'ios' and original_transaction_id = ?2)))`)
-    .bind(platform, pkey, me.id, v.key).first();
-  const first = !owners.mine;
-  // A purchase the store signed for another account that never checked it still has that owner: count it too.
-  const unseenOwner = !owners.rows && v.accountToken && v.accountToken.toLowerCase() !== String(me.id).toLowerCase() ? 1 : 0;
-  if (first && owners.n + unseenOwner >= RESTORE_ACCOUNTS) {
-    console.error("iap_restore_limit", platform);
-    return ERR(json, 409, "restore_limit");
-  }
   const t = new Date().toISOString();
   const productId = Object.keys(PRODUCTS).find((k) => PRODUCTS[k] === product);
-  await db.prepare(`insert into purchase_restores (platform, purchase_key, user_id, product_id, transaction_id, client_transaction_id, sandbox, created_at, last_at, times)
-      values (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-      on conflict (platform, purchase_key, user_id) do update set last_at = excluded.last_at, times = times + 1, transaction_id = excluded.transaction_id`)
-    .bind(platform, pkey, me.id, productId, v.key, transactionId, v.sandbox ? 1 : 0, t, t).run();
   const row = { client_transaction_id: transactionId, product_id: productId, sandbox: v.sandbox ? 1 : 0, gems: 0 };
-  return answer(json, row, product, true, { firstTime: first, accountGems: 0, restored: true, transactionId });
+  const reply = (firstTime) => answer(json, row, product, true, { firstTime, accountGems: 0, restored: true, transactionId });
+  // Already restored to this account: count it, answer the same.
+  const again = await db.prepare("update purchase_restores set last_at = ?, times = times + 1, transaction_id = ? where platform = ? and purchase_key = ? and user_id = ?")
+    .bind(t, v.key, platform, pkey, me.id).run();
+  if (again.meta.changes === 1) return reply(false);
+  // First restore for this account: ONE statement checks the cap and inserts, so parallel requests can not pass the
+  // cap together (D1 runs each statement alone). Accounts counted: the ledger owner(s), every restore, and the account
+  // the store signed the purchase for when it never checked it (unseenOwner).
+  const unseenOwner = v.accountToken && v.accountToken.toLowerCase() !== String(me.id).toLowerCase() ? v.accountToken : null;
+  const ins = await db.prepare(`insert into purchase_restores (platform, purchase_key, user_id, product_id, transaction_id, client_transaction_id, sandbox, created_at, last_at, times)
+      select ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, 1
+      where (select count(distinct user_id) from (
+          select user_id from purchase_restores where platform = ?1 and purchase_key = ?2
+          union select user_id from purchases where platform = ?1 and (transaction_id = ?5 or (?1 = 'ios' and original_transaction_id = ?2))
+          union select ?9 where ?9 is not null and not exists (select 1 from purchases where platform = ?1 and (transaction_id = ?5 or (?1 = 'ios' and original_transaction_id = ?2))))
+        ) < ?10
+      on conflict (platform, purchase_key, user_id) do nothing`)
+    .bind(platform, pkey, me.id, productId, v.key, transactionId, v.sandbox ? 1 : 0, t, unseenOwner, RESTORE_ACCOUNTS).run();
+  if (ins.meta.changes === 1) return reply(true);
+  // Not inserted: a parallel call of this same account won (answer the same), or the cap is reached.
+  if (await db.prepare("select 1 as x from purchase_restores where platform = ? and purchase_key = ? and user_id = ?").bind(platform, pkey, me.id).first()) return reply(false);
+  console.error("iap_restore_limit", platform);
+  return ERR(json, 409, "restore_limit");
 }
 
 function ledgerAnswer(json, row, me, productId) {

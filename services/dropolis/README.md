@@ -119,6 +119,8 @@ Gem fields (Dropolis 1.2, 2026-12-16; `grant` stays the product table, `again` k
 * `gemsGrantedNow`: true only on the one call that recorded these gems (also when two calls race: exactly one).
 * `gemsAlreadyGranted`: true when an earlier call recorded them. Both false when `accountGems` is 0.
 * `restored`: true when the account got a one time item another account of the same store buyer bought.
+* `grant.gems` equals `accountGems` (audit Z3, so 1.1 clients that only read `grant` never add gems for a restore
+  or a copy); `grant.skin` and `grant.cityCard` still name the item.
 
 Restores (Dropolis 1.2, audit D2, branch `claude/dropolis-1.2-server`, migration 0006): a one time item follows the
 store buyer. A game account that shows the store's own record (Apple signed JWS, or a Google purchase token checked with

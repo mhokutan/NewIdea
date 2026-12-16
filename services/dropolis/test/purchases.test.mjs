@@ -376,7 +376,8 @@ test("one time item: a second token for starter_pack is stored without gems and 
   const r2 = await verify(env, me, body("sp-2"));
   assert.equal(r2.status, 200);
   assert.equal(r2.body.again, true);
-  assert.deepEqual(r2.body.grant, r1.body.grant);
+  // Z3: a 1.1 client reads grant.gems, so it is 0 when this account gets no gems
+  assert.deepEqual(r2.body.grant, { ...r1.body.grant, gems: 0 });
   const all = rows(db, "select * from purchases order by id");
   assert.equal(all.length, 2);
   assert.equal(all[0].gems, 150);
@@ -449,7 +450,7 @@ test("account deletion keeps anonymous totals and tombstones; a new account rest
   const r = await buy(fresh, "dropolis.gems_m", "d2");
   assert.equal(r.status, 200);
   assert.equal(r.body.again, true);
-  assert.deepEqual(r.body.grant, { gems: 450, skin: null, cityCard: false });
+  assert.deepEqual(r.body.grant, { gems: 0, skin: null, cityCard: false });
   const row = rows(db, "select * from purchases where user_id = ?", fresh.id)[0];
   assert.equal(row.gems, 0);
   assert.equal(row.restored, 1);
@@ -859,7 +860,7 @@ test("1.2 restore: Android one time item reaches a new account without gems, the
   assert.equal(r.body.accountGems, 0);
   assert.equal(r.body.gemsGrantedNow, false);
   assert.equal(r.body.gemsAlreadyGranted, false);
-  assert.deepEqual(r.body.grant, { gems: 150, skin: "sky", cityCard: false });
+  assert.deepEqual(r.body.grant, { gems: 0, skin: "sky", cityCard: false }, "Z3: no gems in grant for a 1.1 client either");
   assert.equal(rows(db).length, 1);
   assert.equal(rows(db)[0].user_id, old.id, "the row and its gems stay with the buyer's first account");
   const [rr] = restoreRows();
@@ -975,4 +976,36 @@ test("1.2 deletion removes the account's restore rows", async () => {
   await db.batch([...await purchaseDeleteStatements(db, fresh), db.prepare("delete from users where id = ?").bind(fresh.id)]);
   assert.equal(restoreRows().length, 0);
   assert.equal(rows(db).length, 1);
+});
+
+// ---------- audit Z3 and Z4 (2026-12-16) ----------
+test("Z3: every answer with accountGems 0 also says grant.gems 0; the owner's repeat keeps the gems", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const owner = makeUser(db), other = makeUser(db);
+  const body = android({ productId: "dropolis.starter_pack", purchaseToken: "z3" });
+  const first = await verify(env, owner, body);
+  assert.equal(first.body.grant.gems, 150);
+  const repeat = await verify(env, owner, body);
+  assert.deepEqual([repeat.body.grant.gems, repeat.body.accountGems], [150, 150]);
+  const restored = await verify(env, other, body);
+  assert.deepEqual([restored.body.grant.gems, restored.body.accountGems, restored.body.grant.skin], [0, 0, "sky"]);
+  const fam = await verify(env, makeUser(db), ios(makeJws(goodTx({ productId: "dropolis.city_card", inAppOwnershipType: "FAMILY_SHARED" })), { productId: "dropolis.city_card" }), appleOpts());
+  assert.deepEqual([fam.body.grant.gems, fam.body.grant.cityCard], [0, true]);
+});
+
+test("Z4: parallel restores from many accounts never pass the 5 account cap", async () => {
+  stubFetch(googleHandler(goodPurchase()));
+  const body = android({ productId: "dropolis.city_card", purchaseToken: "z4" });
+  await verify(env, makeUser(db), body);
+  const crowd = Array.from({ length: 10 }, () => makeUser(db));
+  const res = await Promise.all(crowd.map((u) => verify(env, u, body)));
+  assert.equal(res.filter((r) => r.status === 200).length, 4);
+  assert.equal(res.filter((r) => r.status === 409 && r.body.error === "restore_limit").length, 6);
+  assert.equal(restoreRows().length, 4);
+  // the same account twice in parallel: one row, both 200, times counts both
+  const twice = makeUser(db);
+  db.raw.exec("delete from purchase_restores where rowid = (select min(rowid) from purchase_restores)");
+  const [a, b] = await Promise.all([verify(env, twice, body), verify(env, twice, body)]);
+  assert.deepEqual([a.status, b.status], [200, 200]);
+  assert.equal(restoreRows().filter((r) => r.user_id === twice.id).length, 1);
 });
