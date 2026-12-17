@@ -1478,7 +1478,9 @@ async function callInfo(db, promoId, profileId) {
     rank: m.voter_ordinal,
     resolvesAt: new Date(new Date(m.created_at).getTime() + CALL_DAYS * 864e5).toISOString(),
     outcome: m.outcome,
-    split: { total: s.n || 0, blowUpPct: s.n ? Math.round((100 * (s.up || 0)) / s.n) : 0 },
+    // Audit 2026-12-17 L2 (privacy): the direction of the crowd only from SPLIT_MIN valid calls, as in /v1/me/state;
+    // below that one person's call could be read. The count stays (old apps read total and show the split from 5).
+    split: { total: s.n || 0, blowUpPct: (s.n || 0) >= SPLIT_MIN ? Math.round((100 * (s.up || 0)) / s.n) : 0 },
     // PV-3 (2026-12-15): how many valid calls came after mine; a count only, never their direction.
     after: m.after || 0,
   };
@@ -1510,7 +1512,8 @@ app.get("/v1/me/state", async (c) => {
   const db = c.env.DB;
   const [calls, saves, follows, blocks] = await db.batch([
     // PV-3 (2026-12-15): per call, the valid calls that came after it (count only) and the crowd split once 5 or more
-    // valid calls exist (shown after voting only, as on POST /v1/calls; below 5 one person's call could be read).
+    // valid calls exist (shown after voting only; POST /v1/calls applies the same SPLIT_MIN since 2026-12-17, below 5
+    // one person's call could be read).
     db.prepare(`select c.promo_id, c.choice, c.voter_ordinal, c.created_at, c.outcome, c.score_delta,
       (select count(*) from calls c2 where c2.promo_id = c.promo_id and c2.is_valid = 1 and c2.voter_ordinal > c.voter_ordinal) as after,
       (select count(*) from calls c3 where c3.promo_id = c.promo_id and c3.is_valid = 1) as n,

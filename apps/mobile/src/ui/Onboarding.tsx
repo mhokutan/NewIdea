@@ -83,7 +83,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // Audit 2026-12-17 F2, F4 (lib/handle-check): an answer only counts for the username it was asked for; failed checks
   // try again after 3, 6, 12 and 30 seconds (one timer, cleared on every change), then a Retry button.
   const fails = useRef(0);
+  // Audit 2026-12-17 L5: a new username starts with a clean failure count (its own 3, 6, 12, 30 seconds).
+  const failsFor = useRef(handle);
   useEffect(() => {
+    if (failsFor.current !== handle) { failsFor.current = handle; fails.current = 0; }
     if (handle.length < 3) return;
     let alive = true;
     let again: ReturnType<typeof setTimeout> | undefined;
@@ -151,11 +154,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       onDone();
     } catch (e) {
       // Audit 2026-12-17 F3: the profile was made but the answer was lost; the next Create gets 409 already_onboarded.
-      // That is a success. After a network failure the account is read again, so a profile that was made shows.
+      // That is a success. A network failure keeps the form as it is (audit 2026-12-17 M1: reading the account offline
+      // switched the Profile tab to the offline card and the form was lost); Create again lands on the 409 path.
       if (onboardingDoneAnyway(e instanceof ApiError ? { status: e.status, code: e.code } : null)) { api.event('onboarding_done'); onDone(); return; }
       api.event('onb_fail');
       setErr(e instanceof ApiError ? e.message : t('net_err_p'));
-      if (!(e instanceof ApiError)) onDone();
     } finally { setBusy(false); }
   };
 

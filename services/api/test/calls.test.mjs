@@ -143,6 +143,11 @@ test("PV-3: 'after' counts later valid calls; split only from 5 calls; me/state 
   assert.equal(first.status, 201);
   assert.equal(first.body.call.after, 0);
   for (let i = 0; i < 3; i++) { w.person("sct" + i, "scout", "sct" + i); assert.equal((await w.vote("sct" + i, { promoId: "live1", choice: "not_for_me" })).status, 201); }
+  // Audit 2026-12-17 L2: the vote answer itself never shows the direction below 5 calls (count only).
+  w.person("sct8", "scout", "sct8");
+  const fifthBefore = await w.vote("sct8", { promoId: "live2", choice: "will_blow_up" });
+  if (fifthBefore.status === 201) assert.equal(fifthBefore.body.call.split.blowUpPct, 0, "1 call on live2: no direction");
+  assert.equal(first.body.call.split.blowUpPct, 0, "the first call: no direction");
   let st = await state("scout");
   assert.equal(st.calls.live1.after, 3, "three later calls");
   assert.equal(st.calls.live1.split, undefined, "4 calls: no split (one person's call could be read)");

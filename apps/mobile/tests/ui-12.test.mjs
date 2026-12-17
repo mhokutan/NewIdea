@@ -563,3 +563,16 @@ test("audit 2026-12-17: time limit, handle check, profile create", async () => {
   const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   for (const k of ["handle_checking", "handle_format"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);
 });
+
+// Audit 2026-12-17 (105efce): M1 a network failure on Create keeps the form; L5 a new username resets the failure
+// count; an account without a finished profile can still delete itself, sign out and see the legal pages (6 languages).
+test("audit 2026-12-17 second pass: form kept offline, retry count per username, delete before the profile", () => {
+  const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(o, /if \(!\(e instanceof ApiError\)\) onDone\(\);/, "no account read after a network failure");
+  assert.match(o, /if \(failsFor\.current !== handle\) \{ failsFor\.current = handle; fails\.current = 0; \}/);
+  const me = readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
+  assert.match(me, /\{me\?\.needsOnboarding && !offline \? \(\s*<View[^>]*>\s*<Button label=\{t\('sign_out'\)\}[^\n]*\n\s*<Button label=\{t\('delete_account'\)\} ghost onPress=\{confirmDelete\} \/>/);
+  assert.match(me, /\) : null\}\s*<LegalLinks \/>/, "legal links for everyone");
+  const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  for (const k of ["sign_out", "delete_account", "delete_q", "delete_done"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);
+});

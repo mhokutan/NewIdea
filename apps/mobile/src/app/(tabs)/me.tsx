@@ -107,7 +107,15 @@ export default function MeScreen() {
       {me?.profile && !me.needsOnboarding ? <ChainEntry key={me.user.id} /> : null}
       {body}
       {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
-      {me?.needsOnboarding ? null : <LegalLinks />}
+      {/* Audit 2026-12-17 (store review risk): a signed in account that has not finished its profile can still delete
+          the account, sign out and read the privacy and terms pages; before, all of it was hidden until the profile. */}
+      {me?.needsOnboarding && !offline ? (
+        <View style={{ gap: 8, marginTop: 24 }}>
+          <Button label={t('sign_out')} ghost onPress={async () => { await signOut(); refresh(); }} />
+          <Button label={t('delete_account')} ghost onPress={confirmDelete} />
+        </View>
+      ) : null}
+      <LegalLinks />
       <Sheet visible={settings} title={t('settings')} onClose={() => closeSettings()}
         onDismissed={() => { const n = next.current; next.current = null; n?.(); }} actions={[
         { label: t('edit_profile'), tone: 'primary', onPress: () => closeSettings(() => router.push('/edit-profile')) },
