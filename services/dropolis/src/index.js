@@ -18,6 +18,25 @@ const MAX_EVENTS = 200;
 // 256 KB (ninth audit A9-1): a 200 event batch of 1.2 is about 107 KB; at 64 KB such a batch got 413 forever and the
 // game kept retrying it (1.0.6 installs included). D1 rows take up to 2 MB.
 const MAX_BATCH = 256 * 1024;
+// Event storage per player and day (tenth audit A10-3): about 10 full batches; a real day is far below.
+const EVENTS_DAY_BYTES = 2 * 1024 * 1024;
+// Event props are FLAT (the game sends Record<string, number | string>): keys [A-Za-z0-9_] up to 40, at most 50 keys,
+// strings cut at 300, finite numbers and booleans; anything nested is dropped (tenth audit A10-2: a 1,500 deep props
+// object was stored and then broke every json_each over the table).
+function flatProps(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const out = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(p)) {
+    if (n >= 50 || !/^[A-Za-z0-9_]{1,40}$/.test(k)) continue;
+    if (typeof v === "string") out[k] = v.slice(0, 300);
+    else if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === "boolean") out[k] = v;
+    else continue;
+    n += 1;
+  }
+  return n ? out : null;
+}
 // Friend invites (founder approved 2026-11-04): codes use A-Z and 2-9 without 0 O 1 I.
 const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const REDEEM_GEMS = 10, INVITE_COINS = 500, INVITE_GEMS = 20, INVITE_CAP = 50, REDEEM_DAYS = 7;
@@ -41,12 +60,28 @@ const fromB64url = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g
 async function sha256(text) { return b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))); }
 async function sha256hex(text) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
+// Reads a JSON body with a BYTE cap, also when there is no Content-Length (a chunked body is read only up to the cap,
+// tenth audit A10-4). A JSON value that is not an object (null, a number, an array) gives {}.
 async function body(req, max = MAX_SAVE + 4096) {
+  const tooLarge = () => Object.assign(new Error("too_large"), { status: 413 });
   const len = Number(req.headers.get("Content-Length") || 0);
-  if (len > max) throw Object.assign(new Error("too_large"), { status: 413 });
-  const text = await req.text();
-  if (text.length > max) throw Object.assign(new Error("too_large"), { status: 413 });
-  try { return text ? JSON.parse(text) : {}; } catch { throw Object.assign(new Error("bad_json"), { status: 400 }); }
+  if (len > max) throw tooLarge();
+  let text = "";
+  if (req.body) {
+    const reader = req.body.getReader(), dec = new TextDecoder();
+    let bytes = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > max) { await reader.cancel().catch(() => {}); throw tooLarge(); }
+      text += dec.decode(value, { stream: true });
+    }
+    text += dec.decode();
+  }
+  let v;
+  try { v = text ? JSON.parse(text) : {}; } catch { throw Object.assign(new Error("bad_json"), { status: 400 }); }
+  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
 }
 
 // ---------- test accounts (founder decision 2026-11-14: flagged, never deleted) ----------
@@ -346,15 +381,21 @@ async function route(req, env, url) {
 
   // Behaviour events, batched on the phone: one D1 row per batch.
   if (p === "/v1/events" && m === "POST") {
+    // Per player limits (tenth audit A10-3): a free guest token must not fill the database. 6 batches a minute (the game
+    // sends one every 5 minutes or at session end) and EVENTS_DAY_BYTES a day; over either: 429, the game keeps the batch.
+    if (env.EVENTS_LIMIT && !(await env.EVENTS_LIMIT.limit({ key: `events:${me.id}` })).success) return fail(429, "rate_limited", "Too many event batches, try later.");
     const b = await body(req, MAX_BATCH + 1024);
     const list = Array.isArray(b.events) ? b.events.slice(0, MAX_EVENTS) : [];
-    const clean = list.filter((e) => e && /^[a-z][a-z0-9_]{1,40}$/.test(e.name || "")).map((e) => ({
-      name: e.name, at: typeof e.at === "string" ? e.at.slice(0, 30) : now(),
-      ...(e.props && typeof e.props === "object" ? { props: e.props } : {}),
-    }));
+    const clean = list.filter((e) => e && /^[a-z][a-z0-9_]{1,40}$/.test(e.name || "")).map((e) => {
+      const props = flatProps(e.props);
+      return { name: e.name, at: typeof e.at === "string" ? e.at.slice(0, 30) : now(), ...(props ? { props } : {}) };
+    });
     if (!clean.length) return json({ ok: true, stored: 0 });
     const payload = JSON.stringify(clean);
-    if (payload.length > MAX_BATCH) return fail(413, "too_large", "Event batch is larger than 256 KB.");
+    const size = new TextEncoder().encode(payload).byteLength;
+    if (size > MAX_BATCH) return fail(413, "too_large", "Event batch is larger than 256 KB.");
+    const used = await db.prepare("select coalesce(sum(length(cast(payload as blob))), 0) as n from event_batches where user_id = ? and day = ?").bind(me.id, today()).first();
+    if ((used?.n || 0) + size > EVENTS_DAY_BYTES) return fail(429, "daily_limit", "Event limit for today reached.");
     await db.prepare("insert into event_batches (user_id, day, received_at, payload) values (?, ?, ?, ?)").bind(me.id, today(), now(), payload).run();
     // a batch from the hidden test switch or a virtual device marks the player as a test account (real player rule)
     if (me.is_test !== 1 && eventsSayTest(clean)) await db.prepare("update users set is_test = 1 where id = ? and is_test = 0").bind(me.id).run();

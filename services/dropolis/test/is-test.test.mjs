@@ -157,6 +157,11 @@ test("CORS: real preflights from the game's origins allow every header it sends,
     const allowed = pre.headers.get("access-control-allow-headers").toLowerCase();
     for (const h of ["content-type", "authorization", "x-device-id", "x-dropolis-test"]) assert.ok(allowed.includes(h), `${origin}: ${h}`);
     assert.equal(pre.headers.get("access-control-allow-origin"), "*");
+    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+      const pm = await fetch(GAME + "/v1/me", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": method, "Access-Control-Request-Headers": "authorization, x-dropolis-test" } });
+      assert.equal(pm.status, 204, `${origin} ${method}`);
+      assert.ok(pm.headers.get("access-control-allow-methods").split(",").map((x) => x.trim()).includes(method), `${origin}: ${method}`);
+    }
   }
   const g = await fetch(GAME + "/v1/auth/guest", { method: "POST", headers: { Origin: "https://localhost", "Content-Type": "application/json", "X-Device-Id": "cors-dev", "X-Dropolis-Test": "1", "User-Agent": UA }, body: JSON.stringify({ deviceId: "cors-dev" }) });
   assert.equal(g.status, 200);

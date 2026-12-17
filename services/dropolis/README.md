@@ -104,6 +104,10 @@ or a virtual `device_model` sets `users.is_test = 1`; a guest made from Apple's 
 (the IP is never stored). Read only check on live data, 2026-12-16 (before `team_users` is filled): 10 real Android
 players, 2 back on 2+ days; the rule document counted 9 with three team phones removed.
 
+Event limits (tenth audit): batches up to 256 KB, 6 batches a minute and 2 MB a day per player (429 `rate_limited`
+or `daily_limit`; the game keeps the batch), props flat only (keys `[A-Za-z0-9_]` up to 40, at most 50, strings cut at
+300, numbers and booleans; nested values dropped), bodies read with a byte cap even without Content-Length.
+
 Cost and size (ninth audit A9-5): the view reads every event batch on each call (about 2 s at 500,000 events), so the
 weekly endpoint caches its answer 10 minutes per isolate (`?fresh=1` skips it). `event_batches` has no retention yet
 (about 108 KB per active player day; D1's free plan caps the database size). Next steps, owner decision: keep a

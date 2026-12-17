@@ -41,7 +41,8 @@ with ev as (
          json_extract(j.value, '$.props.device_model') as m,
          json_extract(j.value, '$.props.app_version') as v,
          json_extract(j.value, '$.props.is_test') as t
-  from event_batches b, json_each(b.payload) j
+  -- a malformed batch never breaks the view (tenth audit A10-2)
+  from event_batches b, json_each(case when json_valid(b.payload) then b.payload else '[]' end) j
 ),
 per as (
   select u.id, u.created_at, u.is_test,
@@ -50,7 +51,7 @@ per as (
          count(distinct ev.day) as days,
          coalesce(max(ev.m like 'sdk_gphone%' or ev.m like 'Android SDK built for%' or ev.m like '%mulator%' or ev.m like 'iPhone99,%'), 0) as virt,
          -- the version of the player's EARLIEST batch (ninth audit A9-4: min() on text put 1.0.10 before 1.0.6)
-         (select json_extract(j2.value, '$.props.app_version') from event_batches b2, json_each(b2.payload) j2
+         (select json_extract(j2.value, '$.props.app_version') from event_batches b2, json_each(case when json_valid(b2.payload) then b2.payload else '[]' end) j2
            where b2.user_id = u.id and json_extract(j2.value, '$.props.app_version') is not null
            order by b2.id, cast(j2.key as integer) limit 1) as first_v,
          count(ev.user_id) as n_events
