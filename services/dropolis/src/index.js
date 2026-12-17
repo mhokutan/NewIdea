@@ -3,6 +3,7 @@ import APP_ADS from "./app-ads.txt"; // copied as is from mhokutan/NewRoboticGam
 import { verifyPurchase, listPurchases, purchaseDeleteStatements, retryAcknowledgements } from "./purchases.js";
 import { appleNotification, googleNotification } from "./notifications.js";
 import { liveConfig } from "./config.js";
+import { CORS } from "./cors.js";
 import { weeklyPlayers, eventsSayTest, fromApple } from "./players.js";
 import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
 // Auth: every player starts as a guest (bearer token). Apple (iOS) and Google (Android) sign in verify the ID token
@@ -25,15 +26,6 @@ const PLAY_URL = "https://play.google.com/store/apps/details?id=com.promovote.dr
 const APPSTORE_URL = "https://apps.apple.com/app/id6829947695";
 
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-  // X-Device-Id: the iOS app sends it (2026-11-16). Date is exposed so the app can
-  // read the server time.
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Device-Id",
-  "Access-Control-Expose-Headers": "Date",
-  "Access-Control-Max-Age": "86400",
-};
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } });
 const fail = (status, code, message) => json({ error: { code, message } }, status);
 

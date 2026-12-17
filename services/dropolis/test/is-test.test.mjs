@@ -150,6 +150,21 @@ test("admin page numbers leave test players out", async () => {
   assert.match(html, /<b>1<\/b><span>Kodla gelen oyuncu<\/span>/);
 });
 
+test("CORS: real preflights from the game's origins allow every header it sends, and a tester guest sign in works", async () => {
+  for (const origin of ["https://localhost", "capacitor://localhost"]) {
+    const pre = await fetch(GAME + "/v1/auth/guest", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type, authorization, x-device-id, x-dropolis-test" } });
+    assert.equal(pre.status, 204, origin);
+    const allowed = pre.headers.get("access-control-allow-headers").toLowerCase();
+    for (const h of ["content-type", "authorization", "x-device-id", "x-dropolis-test"]) assert.ok(allowed.includes(h), `${origin}: ${h}`);
+    assert.equal(pre.headers.get("access-control-allow-origin"), "*");
+  }
+  const g = await fetch(GAME + "/v1/auth/guest", { method: "POST", headers: { Origin: "https://localhost", "Content-Type": "application/json", "X-Device-Id": "cors-dev", "X-Dropolis-Test": "1", "User-Agent": UA }, body: JSON.stringify({ deviceId: "cors-dev" }) });
+  assert.equal(g.status, 200);
+  assert.equal(g.headers.get("access-control-allow-origin"), "*");
+  const j = await g.json();
+  assert.equal(flag(j.user.id), 1, "the tester header still marks the player");
+});
+
 test("CORS: preflight allows X-Device-Id and the Date header is exposed", async () => {
   const pre = await fetch(GAME + "/v1/auth/guest", { method: "OPTIONS", headers: { Origin: "https://example.com", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type, x-device-id" } });
   assert.equal(pre.status, 204);

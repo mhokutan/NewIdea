@@ -5,7 +5,11 @@ Base URL: `https://dropolis-api.promovote.com` (Cloudflare Worker `dropolis-api`
 `npx wrangler d1 migrations apply dropolis-db --remote`. Admin view: promovote.com/admin/dropolis/oyun.
 
 All bodies are JSON. Auth is a bearer token: `Authorization: Bearer <token>`. CORS is open (no cookies), so the
-Capacitor app (`capacitor://localhost`, `https://localhost`) can call it directly. Rate limit: 120 requests a minute
+Capacitor app (`capacitor://localhost`, `https://localhost`) can call it directly. Allowed request headers: `Content-Type`, `Authorization`,
+`X-Device-Id`, `X-Dropolis-Test` (`src/cors.js`; `test/cors.test.mjs` keeps it equal to the game's list). A header
+the game sends that is not on this list blocks EVERY request carrying it in the WebView (2026-12-16: `X-Dropolis-Test`
+was missing, so emulators and tester phones reached nothing since 2026-12-12; fixed on branch
+`claude/dropolis-1.2-server`, not live yet). Rate limit: 120 requests a minute
 per IP. Errors: `{ "error": { "code", "message" } }`.
 
 ## Auth
