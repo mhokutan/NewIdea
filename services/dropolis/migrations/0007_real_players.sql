@@ -1,5 +1,5 @@
 -- dropolis-db, migration 0007 (CEO request 2026-12-16): the "real player" rule in one place on the server.
--- NOT applied on the live database yet (owner's yes). Safe to run twice. With the D1 tool also run:
+-- APPLIED on the live dropolis-db on 2026-12-17 (owner yes) with the D1 tool, d1_migrations row 7. Safe to run twice. With the D1 tool also run:
 --   insert into d1_migrations (name) values ('0007_real_players.sql');
 -- Rule (game repo docs/inceleme/GERCEK-OYUNCU-KURALI.md): a player is real unless one of these is true:
 --   test_flag   users.is_test = 1, or any of the player's events says is_test = 1
