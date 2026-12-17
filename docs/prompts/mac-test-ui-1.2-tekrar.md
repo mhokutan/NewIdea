@@ -154,3 +154,8 @@ Dal en son commit, test paketi. R10 ve R11 ile aynı turda yapılabilir.
 a) Kullanıcı adı kontrolü (Android ve iOS): profil temel bilgiler adımında kullanıcı adını değiştir: yazarken "Checking this username…" görünür, cevap gelene kadar Next kapalı. Rakamla başlayan ad (`1abc`): "Use 3 to 24 letters, numbers or _, starting with a letter." ("taken" DEĞİL). Uçak modunda: "Check your connection and try again.", 3, 6, 12, 30 sn aralıkla kendisi dener, sonra "Retry" düğmesi çıkar; uçak modunu kapatıp Retry: kontrol geçer.
 b) Takılan ağ (Android): yerel API'yi `npx wrangler dev --var TEST_DELAY_MS:15000` ile başlat (15 sn gecikme): kullanıcı adı kontrolü 10 sn sonra bırakır ve bağlantı hatası yazar, kilitlenmez. Bitince gecikmesiz başlat.
 c) Profil oluştur cevabı kaybolursa (isteğe bağlı): Oluştur'a basınca hemen uçak moduna al; uçak modunu kapatıp tekrar Oluştur: profil oluşmuşsa ekran kapanır ve profil görünür ("already exists" hatası çıkmaz).
+
+## R13 (denetim 2026-12-17 ikinci geçiş, 4666dcb)
+a) Profili bitmemiş girişli hesap (yeni hesapla giriş, profil adımlarında dur): Profil sekmesinin altında "Sign out", "Delete account" ve gizlilik/şartlar bağlantıları görünür; Delete account onay sorar, onaylayınca hesap silinir ve misafire dönülür. iOS ve Android.
+b) Profil adımlarında Oluştur'a basmadan hemen önce uçak modu: hata yazar, form ve yazılanlar YERİNDE kalır (çevrimdışı karta geçmez). Uçak modunu kapat, Oluştur: profil oluşur.
+c) Bir tahminden sonra (tanıtımda 5'ten az tahmin varken) bilette topluluk yüzdesi görünmez.
