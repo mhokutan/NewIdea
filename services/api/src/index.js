@@ -113,6 +113,22 @@ app.post("/api/auth/email-otp/send-verification-otp", async (c) => {
 });
 app.on(["GET", "POST"], "/api/auth/*", (c) => authFor(c).handler(c.req.raw));
 
+// Cancels a pending account deletion for this user (see viewer). Returns true when something was cancelled. The
+// profile check costs nothing; an account without a profile needs one small query.
+// Only a session made AFTER the delete request counts (a new sign in); deleting ends every session that existed.
+async function cancelPendingDeletion(db, userId, profile, sessionCreatedAt) {
+  if (profile && profile.status !== "pending_deletion") return false;
+  const pending = await db.prepare("select max(created_at) as at from data_requests where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(userId).first();
+  const requestedAt = pending?.at || (profile && profile.status === "pending_deletion" ? profile.deletion_requested_at : null);
+  if (!requestedAt) return false;
+  const signedInAt = sessionCreatedAt ? new Date(sessionCreatedAt).getTime() : NaN;
+  if (!(signedInAt > new Date(requestedAt).getTime())) return false;
+  const stmts = [db.prepare("update data_requests set status = 'cancelled' where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(userId)];
+  if (profile && profile.status === "pending_deletion") stmts.push(db.prepare("update profiles set status = 'active', deletion_requested_at = null, updated_at = ? where id = ?").bind(now(), profile.id));
+  await db.batch(stmts);
+  return true;
+}
+
 // Loads the signed in user, their private row and profile. Returns null for guests.
 async function viewer(c) {
   if (c.get("viewer") !== undefined) return c.get("viewer");
@@ -127,6 +143,13 @@ async function viewer(c) {
     v = { user: s.user, priv: priv.results[0] || null, profile: profile.results[0] || null };
     // Test builds and headless browsers mark the account as a test account (never back to 0), docs/gercek-kullanici.md.
     await markTestUser(db, c.req.raw, s.user.id, s.user.email);
+    // Audit 2026-12-17 M-A: the delete text promises "sign in again within 30 days to keep it". Deleting ends every
+    // session, so a request with a session means the person signed in again: the pending delete is cancelled (the
+    // data_requests row stays as 'cancelled') and a profile waiting for deletion is active again. Accounts with and
+    // without a profile alike.
+    if (await cancelPendingDeletion(db, s.user.id, v.profile, s.session?.createdAt)) {
+      if (v.profile) v.profile = { ...v.profile, status: "active", deletion_requested_at: null };
+    }
   }
   c.set("viewer", v);
   return v;
@@ -1405,16 +1428,17 @@ app.delete("/v1/me", async (c) => {
 });
 
 // Signing in during the 30 day grace period offers this.
+// Since 2026-12-17 the viewer itself cancels a pending deletion on the first signed in request, so this answers
+// restored: true when that just happened for this request, and works for accounts with or without a profile.
 app.post("/v1/me/restore", async (c) => {
-  const v = await viewer(c);
-  if (!v?.profile) return fail(c, 401, "auth_required", "Sign in first.");
-  if (v.profile.status !== "pending_deletion") return c.json({ ok: true, restored: false });
   const db = c.env.DB;
-  await db.batch([
-    db.prepare("update profiles set status = 'active', deletion_requested_at = null, updated_at = ? where id = ?").bind(now(), v.profile.id),
-    db.prepare("update data_requests set status = 'cancelled' where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(v.user.id),
-  ]);
-  return c.json({ ok: true, restored: true });
+  const s = await authFor(c).api.getSession({ headers: c.req.raw.headers });
+  if (!s?.user) return fail(c, 401, "auth_required", "Sign in first.");
+  const pendingNow = () => db.prepare("select (select count(*) from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending') + (select count(*) from profiles where owner_user_id = ?1 and status = 'pending_deletion') as n").bind(s.user.id).first();
+  const before = (await pendingNow())?.n || 0;
+  await viewer(c); // cancels it when this session is a new sign in
+  const after = (await pendingNow())?.n || 0;
+  return c.json({ ok: true, restored: before > 0 && after === 0 });
 });
 
 // ------------------------------------------------------------------ social actions
