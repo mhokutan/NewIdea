@@ -11,7 +11,7 @@ import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback
 import { cors } from "hono/cors";
 import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
 import { createAuth } from "./auth.js";
-import { markTestUser, isTestRequest, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
+import { markTestUser, isTestRequest, isRobotEmail, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -1604,7 +1604,7 @@ app.post("/v1/events/app", async (c) => {
   let r;
   try {
     r = await c.env.DB.prepare("insert into app_events (name, viewer_key, day, is_test, app_version) values (?, ?, ?, ?, ?) on conflict (name, day, viewer_key) do update set is_test = 1 where excluded.is_test = 1 and app_events.is_test = 0")
-      .bind(b.name, key, today(), isTestRequest(c.req.raw) ? 1 : 0, cleanVersion(b.appVersion)).run();
+      .bind(b.name, key, today(), isTestRequest(c.req.raw) || isRobotEmail(v?.user?.email) ? 1 : 0, cleanVersion(b.appVersion)).run();
   } catch {
     r = await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(b.name, key, today()).run();
   }

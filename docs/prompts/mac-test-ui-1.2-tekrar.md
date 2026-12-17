@@ -148,3 +148,9 @@ b) iOS'ta aynısı Google ile (Google hesabı simülatörde girilebiliyorsa), yo
 c) Olaylar: yerel API'de `select name, count(*) from app_events group by name` ile şunların düştüğünü gör: platform_android/ios, tab_feed, tab_profile, sign_in_google, onb_view, onb_step_basics, onb_step_interests, onb_submit, onboarding_done, first_call; davet linki açınca invite_view, koltuk alınca invite_accept.
 d) Emülatörde istekler test işaretli: yerel D1'de bu emülatörden gelen app_events satırlarında is_test = 1.
 R11a ek (CEO 2026-12-16): profil adımlarının HER ekranında bir ekran görüntüsü al (`shots/r11-android-<adım>.jpg`: tür, temel bilgiler, doğum tarihi penceresi açıkken, ilgi alanları, şartlar, bitti) ve takıldığın ya da zorlandığın yeri gözle not et: doğum tarihi penceresinde 18 yaş için kaç kez kaydırmak gerekti, hangi adım uzun geldi, klavye bir düğmeyi kapattı mı. Aynısını iOS için (`shots/r11-ios-<adım>.jpg`).
+
+## R12 (denetim 2026-12-17, uç 75563e9 sonrası düzeltmeler)
+Dal en son commit, test paketi. R10 ve R11 ile aynı turda yapılabilir.
+a) Kullanıcı adı kontrolü (Android ve iOS): profil temel bilgiler adımında kullanıcı adını değiştir: yazarken "Checking this username…" görünür, cevap gelene kadar Next kapalı. Rakamla başlayan ad (`1abc`): "Use 3 to 24 letters, numbers or _, starting with a letter." ("taken" DEĞİL). Uçak modunda: "Check your connection and try again.", 3, 6, 12, 30 sn aralıkla kendisi dener, sonra "Retry" düğmesi çıkar; uçak modunu kapatıp Retry: kontrol geçer.
+b) Takılan ağ (Android): yerel API'yi `npx wrangler dev --var TEST_DELAY_MS:15000` ile başlat (15 sn gecikme): kullanıcı adı kontrolü 10 sn sonra bırakır ve bağlantı hatası yazar, kilitlenmez. Bitince gecikmesiz başlat.
+c) Profil oluştur cevabı kaybolursa (isteğe bağlı): Oluştur'a basınca hemen uçak moduna al; uçak modunu kapatıp tekrar Oluştur: profil oluşmuşsa ekran kapanır ve profil görünür ("already exists" hatası çıkmaz).

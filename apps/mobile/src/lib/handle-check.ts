@@ -1,0 +1,28 @@
+// The username check in the profile steps (audit 2026-12-17 F2, F4). Pure: tests/ui-12 runs it.
+export type HandleState = 'idle' | 'checking' | 'ok' | 'bad' | 'format' | 'error' | 'stopped';
+export type HandleResult = { for: string; state: Exclude<HandleState, 'idle' | 'checking'> };
+
+/** What the field shows. An answer for another (older) username never counts: until the answer for the current one
+ * comes, the field says checking and Next stays off. */
+export function handleStatus(handle: string, result: HandleResult | null): HandleState {
+  if (handle.length < 3) return 'idle';
+  if (!result || result.for !== handle) return 'checking';
+  return result.state;
+}
+
+/** The server answer as a state: a name that breaks the rules is a format problem, not "taken". */
+export function handleAnswer(r: { available: boolean; reason: string | null }): 'ok' | 'bad' | 'format' {
+  return r.available ? 'ok' : r.reason === 'format' ? 'format' : 'bad';
+}
+
+/** Wait before the next automatic try after `fails` failed checks: 3, 6, 12, 30 seconds, then null (the viewer taps
+ * Retry). */
+export const HANDLE_RETRY_MS = [3000, 6000, 12000, 30000];
+export function handleRetryDelay(fails: number): number | null {
+  return fails >= 1 && fails <= HANDLE_RETRY_MS.length ? HANDLE_RETRY_MS[fails - 1] : null;
+}
+
+/** A failed profile Create that really means "done": the server already has the profile (409 already_onboarded). */
+export function onboardingDoneAnyway(e: { status: number; code?: string | null } | null): boolean {
+  return !!e && e.status === 409 && e.code === 'already_onboarded';
+}

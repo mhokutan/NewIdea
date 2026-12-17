@@ -532,7 +532,34 @@ test("app events: names on the API allow list, screen and step mapping, one devi
   assert.match(a, /if \(!devicePromise\) devicePromise = readDeviceId\(\)/, "concurrent first requests share one id");
   assert.match(a, /Device\.isDevice === false \? \{ 'X-PromoVote-Test': '1' \} : \{\}/, "emulators are marked as tests");
   const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
-  assert.match(o, /handleStatus === 'error' \? t\('net_err_p'\)/, "a failed handle check is visible");
+  assert.match(o, /handleState === 'error' \|\| handleState === 'stopped' \? t\('net_err_p'\)/, "a failed handle check is visible");
   assert.match(o, /api\.event\('onb_fail'\);/);
   assert.doesNotMatch(api, /like to discover/, "route A: the API error text too");
+});
+
+// Audit 2026-12-17 (75563e9): F1 call time limit, F2 handle retry backoff, F3 409 already_onboarded is success,
+// F4 stale handle answers ignored and a format answer is not "taken".
+test("audit 2026-12-17: time limit, handle check, profile create", async () => {
+  const api = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
+  assert.match(api, /export const CALL_TIMEOUT_MS = 10_000;/);
+  assert.match(api, /const timer = setTimeout\(\(\) => ctrl\.abort\(\), CALL_TIMEOUT_MS\);/);
+  assert.match(api, /signal: init\.signal \?\? ctrl\.signal,/);
+  assert.match(api, /\} finally \{ clearTimeout\(timer\); \}/);
+  const h = await import("../src/lib/handle-check.ts");
+  assert.equal(h.handleStatus("ab", null), "idle");
+  assert.equal(h.handleStatus("alice", null), "checking", "no answer yet: Next stays off");
+  assert.equal(h.handleStatus("alice2", { for: "alice", state: "ok" }), "checking", "an old answer never counts");
+  assert.equal(h.handleStatus("alice", { for: "alice", state: "ok" }), "ok");
+  assert.equal(h.handleAnswer({ available: false, reason: "format" }), "format");
+  assert.equal(h.handleAnswer({ available: false, reason: null }), "bad");
+  assert.deepEqual([1, 2, 3, 4, 5].map(h.handleRetryDelay), [3000, 6000, 12000, 30000, null], "then Retry");
+  assert.equal(h.onboardingDoneAnyway({ status: 409, code: "already_onboarded" }), true);
+  assert.equal(h.onboardingDoneAnyway({ status: 409, code: "handle_unavailable" }), false);
+  assert.equal(h.onboardingDoneAnyway(null), false);
+  const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
+  assert.match(o, /return \(\) => \{ alive = false; clearTimeout\(id\); if \(again\) clearTimeout\(again\); \};/, "one timer, cleared on change");
+  assert.match(o, /basics: !!name\.trim\(\) && handleState === 'ok' && birthOk,/);
+  assert.match(o, /handleState === 'stopped' \? <Button label=\{t\('retry'\)\}/);
+  const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
+  for (const k of ["handle_checking", "handle_format"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);
 });

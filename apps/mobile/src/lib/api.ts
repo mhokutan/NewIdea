@@ -90,15 +90,28 @@ export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized
 // so the admin counts only real phones (services/api/src/real-users.js isTestRequest).
 const EMULATOR_HEADERS: Record<string, string> = Platform.OS !== 'web' && Device.isDevice === false ? { 'X-PromoVote-Test': '1' } : {};
 
+/** No API call waits longer than this (audit 2026-12-17 F1). Uploads use their own path and limits. */
+export const CALL_TIMEOUT_MS = 10_000;
+
 export async function call<T>(path: string, init: RequestInit = {}, parse?: (body: unknown) => T): Promise<T> {
   // Native apps send the stored session cookie; the web build relies on the browser's own cookies.
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...EMULATOR_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
-    credentials: Platform.OS === 'web' ? 'include' : 'omit',
-  });
-  const body = readJson(await res.text().catch(() => ''));
+  // Audit 2026-12-17 F1: React Native's fetch (OkHttp on Android) has no time limit, so a captive portal or a lost
+  // packet left a request (the username check) waiting forever. Every call gives up after CALL_TIMEOUT_MS; the
+  // caller sees the same failure as no network.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CALL_TIMEOUT_MS);
+  let res: Response, text: string;
+  try {
+    res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...EMULATOR_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
+      credentials: Platform.OS === 'web' ? 'include' : 'omit',
+      signal: init.signal ?? ctrl.signal,
+    });
+    text = await res.text().catch(() => '');
+  } finally { clearTimeout(timer); }
+  const body = readJson(text);
   if (!res.ok) {
     if (res.status === 401 && cookie) { try { onUnauthorized?.(); } catch { /* never breaks the request */ } }
     const e = errorOf(body); throw new ApiError(res.status, e.code, e.message, body);
@@ -274,7 +287,8 @@ export async function fileSize(uri: string): Promise<number | null> {
   return info && info.exists && typeof info.size === 'number' ? info.size : null;
 }
 
-// Random id for guest view counting. Not linked to the person, reset by reinstalling.
+// Random id for guest view counting. Not linked to the person. Android: a reinstall makes a new one. iOS: the id lives
+// in the Keychain (SecureStore), which usually survives a reinstall, so it stays (audit 2026-12-17).
 // CEO 2026-12-16 (99 guest devices for about 6 installs): the first requests of a fresh install all ran at once, each
 // found no stored id and made its own, so one phone counted as several devices. Now one read and one id per run.
 let devicePromise: Promise<string> | null = null;

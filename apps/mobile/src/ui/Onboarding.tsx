@@ -15,6 +15,7 @@ import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
 import { onbStepEvent } from '@/lib/app-events';
+import { handleAnswer, handleRetryDelay, handleStatus, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
 
 type Kind = 'scout' | 'creator';
 type Step = 'type' | 'basics' | 'about' | 'links' | 'interests';
@@ -47,7 +48,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // Mac test 1.2.0 note (iPhone SE): the keyboard covered Next. Return on the name goes to the handle, return on the
   // handle closes the keyboard so Next and the birth date are in view.
   const handleRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const [handleState, setHandleState] = useState<'idle' | 'ok' | 'bad' | 'error'>('idle');
+  const [handleResult, setHandleResult] = useState<HandleResult | null>(null);
   const [handleTry, setHandleTry] = useState(0);
   const [handleEdited, setHandleEdited] = useState(false);
   const [dob, setDob] = useState<Date | null>(null);
@@ -79,24 +80,32 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // Handle check: the clean name first, then a short number if it is taken.
   const base = useRef(handleFrom(given));
   const tries = useRef(0);
+  // Audit 2026-12-17 F2, F4 (lib/handle-check): an answer only counts for the username it was asked for; failed checks
+  // try again after 3, 6, 12 and 30 seconds (one timer, cleared on every change), then a Retry button.
+  const fails = useRef(0);
   useEffect(() => {
     if (handle.length < 3) return;
+    let alive = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const id = setTimeout(() => api.handle(handle).then((r) => {
-      if (!r.available && !handleEdited && base.current.length >= 3 && tries.current < 4) {
+      if (!alive) return;
+      if (!r.available && r.reason !== 'format' && !handleEdited && base.current.length >= 3 && tries.current < 4) {
         tries.current += 1;
         setHandle(`${base.current.slice(0, 20)}${10 + Math.floor(Math.random() * 90)}`);
         return;
       }
-      setHandleState(r.available ? 'ok' : 'bad');
+      fails.current = 0;
+      setHandleResult({ for: handle, state: handleAnswer(r) });
     }).catch(() => {
-      // CEO 2026-12-16 (Google sign ups never finished): a failed handle check left Next off with no word. Now the
-      // field says so and the check runs again (handleTry).
-      setHandleState('error');
-      setTimeout(() => setHandleTry((n) => n + 1), 3000);
+      if (!alive) return;
+      fails.current += 1;
+      const wait = handleRetryDelay(fails.current);
+      setHandleResult({ for: handle, state: wait === null ? 'stopped' : 'error' });
+      if (wait !== null) again = setTimeout(() => setHandleTry((n) => n + 1), wait);
     }), 300);
-    return () => clearTimeout(id);
+    return () => { alive = false; clearTimeout(id); if (again) clearTimeout(again); };
   }, [handle, handleEdited, handleTry]);
-  const handleStatus = handle.length < 3 ? 'idle' : handleState;
+  const handleState = handleStatus(handle, handleResult);
   const onName = (v: string) => {
     setName(v);
     if (handleEdited) return;
@@ -116,7 +125,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const last = index === steps.length - 1;
   const ready: Record<Step, boolean> = {
     type: !!kind,
-    basics: !!name.trim() && handleStatus === 'ok' && birthOk,
+    basics: !!name.trim() && handleState === 'ok' && birthOk,
     about: !!category && bio.trim().length >= 20,
     links: cleanLinks.length > 0 && cleanLinks.every(linkOk),
     interests: interests.length > 0,
@@ -141,8 +150,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       api.event('onboarding_done');
       onDone();
     } catch (e) {
+      // Audit 2026-12-17 F3: the profile was made but the answer was lost; the next Create gets 409 already_onboarded.
+      // That is a success. After a network failure the account is read again, so a profile that was made shows.
+      if (onboardingDoneAnyway(e instanceof ApiError ? { status: e.status, code: e.code } : null)) { api.event('onboarding_done'); onDone(); return; }
       api.event('onb_fail');
-      setErr(e instanceof ApiError ? e.message : t('error'));
+      setErr(e instanceof ApiError ? e.message : t('net_err_p'));
+      if (!(e instanceof ApiError)) onDone();
     } finally { setBusy(false); }
   };
 
@@ -177,9 +190,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Field label={t('handle')}>
             <TextInput ref={handleRef} returnKeyType="done" submitBehavior="blurAndSubmit" value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
               autoCapitalize="none" autoCorrect={false} placeholder="yourname" placeholderTextColor={C.muted} accessibilityLabel={t('handle')} />
-            <Text style={{ color: handleStatus === 'ok' ? C.lime : handleStatus === 'bad' ? C.danger : C.muted }}>
-              {handleStatus === 'bad' ? t('handle_taken') : handleStatus === 'error' ? t('net_err_p') : `${t('handle_hint')}${handle || 'yourname'}`}
+            <Text style={{ color: handleState === 'ok' ? C.lime : handleState === 'bad' || handleState === 'format' ? C.danger : C.muted }}>
+              {handleState === 'bad' ? t('handle_taken') : handleState === 'format' ? t('handle_format') : handleState === 'checking' ? t('handle_checking')
+                : handleState === 'error' || handleState === 'stopped' ? t('net_err_p') : `${t('handle_hint')}${handle || 'yourname'}`}
             </Text>
+            {handleState === 'stopped' ? <Button label={t('retry')} ghost onPress={() => { fails.current = 0; setHandleTry((n) => n + 1); }} /> : null}
           </Field>
           <Field label={kind === 'creator' ? t('onb_owner_birth') : t('birth')}>
             {web ? (
