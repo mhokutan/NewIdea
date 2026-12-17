@@ -102,3 +102,29 @@ test("events from a virtual device mark the player as a test account", async () 
   await call("/v1/events", { method: "POST", token: t, body: { events: [ev(1, { device_model: "sdk_gphone64_arm64" })] } });
   assert.equal(raw.prepare("select is_test from users").get().is_test, 1);
 });
+
+// ---------- eleventh audit ----------
+test("guest sign in: is_test in the body flags the player at once", async () => {
+  for (const body of [{ isTest: true }, { is_test: 1 }, { is_test: true }]) {
+    const r = await call("/v1/auth/guest", { method: "POST", body: { deviceId: `t-${Math.random()}`, ...body } });
+    assert.equal(r.status, 200);
+    assert.equal(raw.prepare("select is_test from users where id = ?").get(r.body.user.id).is_test, 1, JSON.stringify(body));
+  }
+  const plain = await call("/v1/auth/guest", { method: "POST", body: { deviceId: "real-1", is_test: 0 } });
+  assert.equal(raw.prepare("select is_test from users where id = ?").get(plain.body.user.id).is_test, 0);
+});
+
+test("errors carry a flat code next to error.code (one shape for the game)", async () => {
+  const t = await guest();
+  const r = await call("/v1/events", { method: "POST", token: t, body: "{bad json" });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, "bad_json");
+  assert.equal(r.body.error.code, "bad_json");
+  const big = await call("/v1/events", { method: "POST", token: t, body: { events: Array.from({ length: 200 }, (_, i) => ev(i, { pad: "é".repeat(299), b: "x".repeat(300), c: "y".repeat(300) })) } });
+  assert.deepEqual([big.status, big.body.code], [413, "too_large"]);
+});
+
+test("0009: the (user_id, day) index exists and the daily check uses it", () => {
+  const plan = raw.prepare("explain query plan select coalesce(sum(length(cast(payload as blob))), 0) as n from event_batches where user_id = ? and day = ?").all("u", "2026-12-17").map((r) => r.detail).join(" ");
+  assert.match(plan, /event_batches_user_day/);
+});

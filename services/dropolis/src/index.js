@@ -46,7 +46,9 @@ const APPSTORE_URL = "https://apps.apple.com/app/id6829947695";
 
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } });
-const fail = (status, code, message) => json({ error: { code, message } }, status);
+// Errors: { error: { code, message }, code }. `code` is also a top level string (eleventh audit) so a client can read
+// one flat field; `error.code` stays for older clients. Purchase and feedback contracts keep their own shapes.
+const fail = (status, code, message) => json({ error: { code, message }, code }, status);
 
 // Monday (UTC) of the current week, the key of weekly leaderboards.
 function weekKey(d = new Date()) {
@@ -267,6 +269,12 @@ async function route(req, env, url) {
     let user = deviceId ? await db.prepare("select u.* from users u where u.device_id = ? and not exists (select 1 from identities i where i.user_id = u.id) order by u.created_at desc limit 1").bind(deviceId).first() : null;
     if (!user) user = await createUser(db, deviceId, countryOf(req));
     user = await markTest(db, req, user);
+    // the game can also say it in the body ({ isTest: true } or { is_test: 1 }): a test device is flagged from its
+    // first request, before any event batch (eleventh audit)
+    if (user.is_test !== 1 && (b.isTest === true || b.is_test === 1 || b.is_test === true)) {
+      await db.prepare("update users set is_test = 1 where id = ? and is_test = 0").bind(user.id).run();
+      user = { ...user, is_test: 1 };
+    }
     // Apple's network (App Review, Apple's own checks): a test account (real player rule 5; the IP is not stored)
     if (user.is_test !== 1 && fromApple(req.headers.get("CF-Connecting-IP"))) {
       await db.prepare("update users set is_test = 1 where id = ? and is_test = 0").bind(user.id).run();

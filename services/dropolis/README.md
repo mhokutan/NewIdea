@@ -10,12 +10,13 @@ Capacitor app (`capacitor://localhost`, `https://localhost`) can call it directl
 the game sends that is not on this list blocks EVERY request carrying it in the WebView (2026-12-16: `X-Dropolis-Test`
 was missing, so emulators and tester phones reached nothing since 2026-12-12; fixed on branch
 `claude/dropolis-1.2-server`, not live yet). Rate limit: 120 requests a minute
-per IP. Errors: `{ "error": { "code", "message" } }`.
+per IP. Errors: `{ "error": { "code", "message" }, "code" }` (the flat `code` since the eleventh audit, so a client
+reads one string; `error.code` stays for older clients). Purchases and feedback keep their own `{ "error": "<code>" }`.
 
 ## Auth
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/v1/auth/guest` | `{ deviceId }` | `{ token, user }` new guest; the same `deviceId` gets its old guest back if it never linked Apple/Google |
+| POST | `/v1/auth/guest` | `{ deviceId, isTest? }` | `{ token, user }` new guest; the same `deviceId` gets its old guest back if it never linked Apple/Google |
 | POST | `/v1/auth/apple` | `{ idToken, nonce?, deviceId? }` + guest token if any | `{ token, user, switched }` |
 | POST | `/v1/auth/google` | `{ idToken, nonce?, deviceId? }` + guest token if any | `{ token, user, switched }` |
 | POST | `/v1/auth/logout` | | `{ ok }` |
