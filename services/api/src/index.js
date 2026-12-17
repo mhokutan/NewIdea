@@ -7,7 +7,7 @@ import { runCron } from "./cron.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
-import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
+import { mountFeedback, deleteFeedbackOf, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
 import { createAuth } from "./auth.js";
@@ -117,7 +117,8 @@ app.on(["GET", "POST"], "/api/auth/*", (c) => authFor(c).handler(c.req.raw));
 // profile check costs nothing; an account without a profile needs one small query.
 // Only a session made AFTER the delete request counts (a new sign in); deleting ends every session that existed.
 async function cancelPendingDeletion(db, userId, profile, sessionCreatedAt) {
-  if (profile && profile.status !== "pending_deletion") return false;
+  // Any profile status: a pending request is cancelled even when the profile is active (audit 2026-12-17: a sign in
+  // that began before the delete and wrote its session after it), only the profile row needs pending_deletion.
   const pending = await db.prepare("select max(created_at) as at from data_requests where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(userId).first();
   const requestedAt = pending?.at || (profile && profile.status === "pending_deletion" ? profile.deletion_requested_at : null);
   if (!requestedAt) return false;
@@ -1416,8 +1417,11 @@ app.delete("/v1/me", async (c) => {
   if (!v) return fail(c, 401, "auth_required", "Sign in first.");
   const db = c.env.DB, t = now();
   const stmts = [db.prepare('delete from "session" where userId = ?').bind(v.user.id)];
-  if (v.profile) stmts.unshift(db.prepare("update profiles set status = 'pending_deletion', deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
-  stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) values (?, ?, 'delete_account')").bind(uuid(), v.user.id));
+  // Only an active profile turns pending_deletion (audit 2026-12-17: a suspended or limited profile keeps its status,
+  // so signing in again never lifts it); deletion_requested_at is set either way.
+  if (v.profile) stmts.unshift(db.prepare("update profiles set status = case when status = 'active' then 'pending_deletion' else status end, deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
+  // A second tap makes no second pending request.
+  stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) select ?1, ?2, 'delete_account' where not exists (select 1 from data_requests where user_id = ?2 and kind = 'delete_account' and status = 'pending')").bind(uuid(), v.user.id));
   await db.batch(stmts);
   // Race news stops at once: the push tokens go now, not after the 30 day grace. Apart from the batch, so the
   // deletion never fails on a database without migration 0042.
@@ -1956,16 +1960,28 @@ async function daily(env) {
   const { results } = await db.prepare(
     "select dr.user_id from data_requests dr where dr.kind = 'delete_account' and dr.status = 'pending' and dr.created_at < ?",
   ).bind(cutoff).all();
+  // Audit 2026-12-17: every step is guarded by the same check in ONE batch, so a person who signs in again while this
+  // job runs (their request turns cancelled) is never deleted; deletion_log gets the first PENDING request time.
+  const PENDING = "exists (select 1 from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending' and created_at < ?2)";
   for (const r of results) {
-    const req = await db.prepare("select min(created_at) as at from data_requests where user_id = ? and kind = 'delete_account'").bind(r.user_id).first();
-    // Push tokens also go by the profile cascade; deleted by name so it never depends on it (and apart from the batch,
-    // so a database without migration 0042 still deletes the account).
-    await db.prepare("delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?)").bind(r.user_id).run().catch(() => {});
-    await deleteFeedbackOfUser(db, r.user_id); // with the guest items from the same phone (the cascade only takes the account's)
-    await db.batch([
-      db.prepare("insert into deletion_log (user_id, requested_at, completed_at) values (?, ?, ?)").bind(r.user_id, req?.at || null, now()),
-      db.prepare('delete from "user" where id = ?').bind(r.user_id),
-    ]);
+    const u = r.user_id, done = now();
+    const logAndDelete = [
+      db.prepare(`insert into deletion_log (user_id, requested_at, completed_at) select ?1, (select min(created_at) from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending'), ?3 where ${PENDING}`).bind(u, cutoff, done),
+      db.prepare(`delete from "user" where id = ?1 and ${PENDING}`).bind(u, cutoff),
+    ];
+    const extras = [
+      // Push tokens also go by the profile cascade; deleted by name so it never depends on it.
+      db.prepare(`delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
+      // Feedback with the guest items from the same phone (the cascade only takes the account's).
+      db.prepare(`delete from feedback where profile_id is null and device_hash in (select device_hash from feedback where device_hash is not null and profile_id in (select id from profiles where owner_user_id = ?1)) and ${PENDING}`).bind(u, cutoff),
+      db.prepare(`delete from feedback where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
+    ];
+    try { await db.batch([...extras, ...logAndDelete]); }
+    catch (e) {
+      // A database without the push or feedback tables (older migrations) still deletes the account.
+      if (!/no such table/i.test(String(e?.message || e))) throw e;
+      await db.batch(logAndDelete);
+    }
   }
   await db.batch([
     db.prepare("update boosts set status = 'done' where status = 'running' and ends_at < ?").bind(now()),

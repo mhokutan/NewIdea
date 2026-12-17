@@ -43,7 +43,7 @@ function world() {
     await job;
   };
   const exists = (id) => rows(`select 1 from user where id = '${id}'`).length === 1;
-  return { q, rows, user, signIn, call, onboard, after30Days, exists };
+  return { q, rows, user, signIn, call, onboard, after30Days, exists, env };
 }
 
 test("no profile: delete, sign in again, finish the profile, 30 days later the account and profile stay", async () => {
@@ -92,4 +92,65 @@ test("an account that never signs in again is deleted after 30 days; restore wor
   const r = await w.call(t2, "POST", "/v1/me/restore");
   assert.deepEqual(r.body, { ok: true, restored: true });
   assert.deepEqual((await w.call(t2, "POST", "/v1/me/restore")).body, { ok: true, restored: false }, "nothing left to restore");
+});
+
+// Audit 2026-12-17 second pass.
+test("day 30 race: a sign in while the daily job runs keeps the account", async () => {
+  const w = world();
+  w.user("race");
+  const tok = w.signIn("race");
+  await w.call(tok, "DELETE", "/v1/me");
+  w.q(`update data_requests set created_at = '${new Date(Date.now() - 31 * 864e5).toISOString()}' where user_id = 'race'`);
+  // The job has read its list; just before it deletes, the person signs in again (their request turns cancelled).
+  const env = w.env;
+  const real = env.DB.batch.bind(env.DB);
+  let once = false;
+  env.DB.batch = async (stmts) => {
+    if (!once && stmts.some((x) => /deletion_log/.test(x.sql || x.query || ""))) {
+      once = true;
+      w.q("update data_requests set status = 'cancelled' where user_id = 'race'");
+    }
+    return real(stmts);
+  };
+  let job;
+  await worker.scheduled({ cron: "17 4 * * *", scheduledTime: Date.now() }, env, { waitUntil(p) { job = p; } });
+  await job;
+  env.DB.batch = real;
+  assert.equal(once, true, "the hook ran");
+  assert.equal(w.exists("race"), true, "kept");
+  assert.equal(w.rows("select 1 from deletion_log where user_id = 'race'").length, 0, "no log row for a kept account");
+});
+
+test("an old session (from before the delete) never restores; a second tap makes one request; a suspended profile stays suspended", async () => {
+  const w = world();
+  w.user("old");
+  const before = new Date(Date.now() - 3600e3).toISOString();
+  w.q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-old-x', '${new Date(Date.now() + 864e5).toISOString()}', 'tok-old-x', '${before}', '${before}', 'old')`);
+  let tok = w.signIn("old");
+  assert.equal((await w.onboard(tok, "oldprof")).status, 201);
+  await w.call(tok, "DELETE", "/v1/me");
+  // A stolen or old session that existed before the delete (put back in place, as if the delete had missed it).
+  w.q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-old-y', '${new Date(Date.now() + 864e5).toISOString()}', 'tok-old-y', '${before}', '${before}', 'old')`);
+  await w.call("tok-old-y", "GET", "/v1/me");
+  assert.equal(w.rows("select status from data_requests where user_id = 'old'")[0].status, "pending", "old session: still pending");
+  assert.equal(w.rows("select status from profiles where owner_user_id = 'old'")[0].status, "pending_deletion");
+  // Two taps, one request: the second DELETE comes on a second session that existed before the first one finished.
+  w.user("twice");
+  const t2 = w.signIn("twice");
+  w.q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-tw-b', '${new Date(Date.now() + 864e5).toISOString()}', 'tok-tw-b', '${before}', '${before}', 'twice')`);
+  await w.call(t2, "DELETE", "/v1/me");
+  w.q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s-tw-c', '${new Date(Date.now() + 864e5).toISOString()}', 'tok-tw-c', '${before}', '${before}', 'twice')`);
+  await w.call("tok-tw-c", "DELETE", "/v1/me");
+  assert.equal(w.rows("select count(*) n from data_requests where user_id = 'twice' and status = 'pending'")[0].n, 1, "no second pending row");
+  // Suspended stays suspended through delete and sign in again.
+  w.user("susp");
+  tok = w.signIn("susp");
+  assert.equal((await w.onboard(tok, "suspprof")).status, 201);
+  w.q("update profiles set status = 'suspended' where owner_user_id = 'susp'");
+  await w.call(tok, "DELETE", "/v1/me");
+  assert.equal(w.rows("select status from profiles where owner_user_id = 'susp'")[0].status, "suspended");
+  tok = w.signIn("susp");
+  await w.call(tok, "GET", "/v1/me");
+  assert.equal(w.rows("select status from profiles where owner_user_id = 'susp'")[0].status, "suspended", "never lifted by a sign in");
+  assert.equal(w.rows("select status from data_requests where user_id = 'susp'")[0].status, "cancelled", "the delete is cancelled though");
 });

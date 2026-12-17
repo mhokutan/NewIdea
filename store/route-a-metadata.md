@@ -40,7 +40,7 @@ PromoVote is a short video community built around one game: a scout watches a pr
 
 In this build every promo (23 promos from 3 creators) belongs to the developer's own studios and is labeled "Made by the PromoVote founder". No third party app is offered. Store links are not on the videos; a creator's links live on the creator's profile page, like a link in bio. Creators are separate accounts and cannot vote. User video upload is not open.
 
-Report and Block are under the "..." button on every promo and creator page. Account deletion: Profile, "..." at the top right, Delete account. Review account: Profile, Sign in, Continue with email, review@promovote.com, then the code from the sign in information field. The app is free; there are no purchases in this version.
+Report and Block are under the "..." button on every promo and creator page. Account deletion: Profile, "..." at the top right, Delete account (also available before the profile is finished, at the bottom of the Profile tab). Deletion has a 30 day grace period: signing in again within 30 days keeps the account; after 30 days the account and its data are deleted. Review account: Profile, Sign in, Continue with email, review@promovote.com, then the code from the sign in information field. The app is free; there are no purchases in this version.
 ```
 
 ## Reply to App Review (DRAFT, founder sends it, not Claude)
