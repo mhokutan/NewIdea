@@ -118,6 +118,9 @@ The same 1080p files can also go to X (video posts) and, later, TikTok.
    Dec 16, 17, 19 at 15 UTC. Since 2026-12-13 promovote-landing is deployed by another session from branch
    `legal/terms-oneri` (live 2101503 then): for a weekly promo, make a worktree at the live commit, copy the batch json and
    media, run add_promos.py and build.py there, deploy (promovote-landing 3b20fe8f). Never deploy this branch over it.
+   Week 52: `nicheable-fresh-pages` in the app only, no site deploy (the landing deploy rule of 2026-12-14 asks for the
+   CEO's yes on content deploys): media uploaded to R2 `daily/2026-12-20/` through the ingest endpoint, promo row and
+   2 X video posts (Dec 22 and 26 at 15 UTC) written by a one off script that reuses `daily_ingest.py`. X queue to 2026-12-28.
 
 ## 8. TikTok (account "promovote", connected 2026-11-17, sandbox until TikTok approves the app)
 * promovote-landing runs `tiktokCron` every day at 15:17 UTC (`src/tiktok.js`): it sends up to 2 founder promos that were

@@ -46,10 +46,10 @@ P = {
         beat=0, chord=(196.0, 246.94, 293.66)),
     "nicheable": dict(
         ground="#16181c", ink="#f5f5f7", muted="#a3a8b1", accent="#c8f560", pill_ink="#16181c", font="geist", mode="card",
-        hook=["Taxes.", "January.", "<b>Sorted.</b>"],
-        items=[("Rental tax tracker", "Pick a category, Schedule E adds up"),
-               ("Monthly pages", "January, or any month you start"),
-               ("E-Ink planners", "Tap to navigate")],
+        hook=["New year.", "Fresh pages.", "<b>Start any day.</b>"],
+        items=[("Undated pages", "Start any day, any month"),
+               ("The ADHD Planner", "Brain dump, today page, done list"),
+               ("Grade tracker", "What you need on the final")],
         name="Nicheable", sub="Digital planners and trackers on Etsy", pill="Find Nicheable on Etsy",
         beat=70, chord=(220, 277.18, 329.63)),
 }
