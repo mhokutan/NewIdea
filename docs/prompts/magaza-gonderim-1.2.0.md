@@ -82,7 +82,7 @@ Not: sekme adları uygulamanın i18n metinleriyle aynı (2026-12-21 karşılaşt
 
 ## Not: davet akışı çürütme denetimi (2026-12-21, ana model, ayrı ajan; cihaz turu yerine)
 Düzeltilen 7 bulgu: (1) koltuk yalnız bu uygulama açılışında "Koltuğunu al"a basılmışsa ve 30 dakika içindeyse kendiliğinden alınır; telefonda bekleyen davet ya da kod yazmak tek başına koltuk almaz; çıkışta bekleyen davet ve istek silinir (başka hesaba geçmez). (2) Profil sonrası dönüşte hesap okunmadan davet ekranı açılmaz; kısa süre "eksik" görünse de beklenir. (3) Kapanmış davet "koltuk gitti" ekranını, zaten zincirde ve kendi davetin kendi cümlesini gösterir; ölü davet pencerede tekrar önerilmez. (4) Arkada kalan davet ekranı koltuk almaz (yalnız öndeyken). (5) Pencereden kod açarken kapanma bitince geçilir. (6) Üretici hesabı düğme yerine "Yalnızca Kaşif" notunu görür. (8) Çevrimdışı kopya hesapla istek gönderilmez.
-Açık kalan (zararsız, cihazda bakılır): "Profilimi bitir" sonrası yığında eski bir davet ekranı kalabilir; geri tuşu onu gösterir.
+(7) "Profilimi bitir" artık Profil sekmesine zincir sekmesiyle aynı yoldan gidiyor (nav.ts toProfileTab), eski davet ekranı yığında kalmaz.
 
 ## F. Rapor (tek mesaj, CEO'ya ve `office_messages`)
 * iOS: build numarası, App Privacy değişti mi, manuel ya da otomatik yayın, gönderim saati, durum.

@@ -24,3 +24,13 @@ const openForms = new Set<symbol>();
 export function useFormOpen() {
   useEffect(() => { const k = Symbol('form'); openForms.add(k); return () => { openForms.delete(k); }; }, []);
 }
+
+// From the invite screen to the Profile tab ("Finish my profile", 1.2.0): the same moves as toChainTab, so the old invite
+// screen does not stay in the stack under the one that opens again after the profile (audit 2026-12-21, finding 7).
+export function toProfileTab() {
+  const move = chainTabMove(router.canDismiss(), true, openForms.size > 0);
+  if (move === 'dismiss-then-tab') { router.dismissAll(); setTimeout(() => router.navigate('/me'), 0); }
+  else if (move === 'replace') router.replace('/me');
+  else if (move === 'back') { router.back(); setTimeout(() => router.navigate('/me'), 0); }
+  else router.navigate('/me');
+}

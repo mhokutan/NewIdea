@@ -41,7 +41,7 @@ test("the chain is a tab and every old link still reaches it", () => {
   assert.equal(chainHref(false), "/chain", "intro popup, strip, drop end card, profile card");
   assert.equal(chainHref(true), "/sign-in");
   assert.match(src("app/z/[code].tsx"), /toChainTab\(\{ fromLinkScreen: true \}\)/, "invite accepted: to the Chain tab without a second tabs navigator (audit P2)");
-  assert.match(src("app/z/[code].tsx"), /import \{ goBack(, toChainTab)? \} from '@\/ui\/chain\/nav'/);
+  assert.match(src("app/z/[code].tsx"), /import \{ goBack(, toChainTab)?(, toProfileTab)? \} from '@\/ui\/chain\/nav'/);
   assert.match(src("app/_layout.tsx"), /toChainTab\(\)/, "race news notification (re-audit F2)");
 });
 

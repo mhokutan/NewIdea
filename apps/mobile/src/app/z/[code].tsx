@@ -19,7 +19,7 @@ import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
-import { goBack, toChainTab } from '@/ui/chain/nav';
+import { goBack, toChainTab, toProfileTab } from '@/ui/chain/nav';
 
 const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, lang);
 
@@ -136,7 +136,7 @@ export default function InviteScreen() {
       {needProfile ? (
         <>
           <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{t('z_inv_profile')}</Text>
-          <ArrowButton label={t('z_inv_profile_btn')} onPress={() => router.navigate('/me')} light />
+          <ArrowButton label={t('z_inv_profile_btn')} onPress={toProfileTab} light />
         </>
       ) : null}
       {msg ? <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
