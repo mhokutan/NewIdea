@@ -209,6 +209,22 @@ test("invite links: messy codes move to the clean address, the page gets the sma
   assert.equal(served.headers.get("Cache-Control"), "no-store");
 });
 
+test("invite page: a conditional request still gets the full page with the banner, never a 304", async () => {
+  let asked = null;
+  const assets = { fetch: async (req) => {
+    asked = req;
+    if (req.headers.get("If-None-Match") || req.headers.get("If-Modified-Since")) return new Response(null, { status: 304, headers: { ETag: '"abc"' } });
+    return new Response("<html><head><title>x</title></head><body></body></html>", { headers: { "Content-Type": "text/html", ETag: '"abc"', "Last-Modified": "Mon, 07 Dec 2026 10:00:00 GMT", "Content-Length": "55" } });
+  } };
+  const r = await worker.fetch(new Request("https://promovote.com/z/K7QX4M2PZA", { headers: { "If-None-Match": '"abc"', "If-Modified-Since": "Mon, 07 Dec 2026 10:00:00 GMT" } }), { ASSETS: assets, CHAINS_ON: "1" }, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(asked.headers.get("If-None-Match"), null);
+  assert.equal(asked.headers.get("If-Modified-Since"), null);
+  assert.equal(asked.method, "GET");
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /apple-itunes-app/);
+  for (const k of ["ETag", "Last-Modified", "Content-Length"]) assert.equal(r.headers.get(k), null, k);
+});
+
 test("invite page: 'I have the app' first, the code big with copy, honest steps, 1,000 not one million, 6 languages", () => {
   const html = pub("z.html"), js = pub("z.js"), i18n = pub("race-i18n.js");
   assert.ok(html.indexOf('id="open-app"') < html.indexOf('id="ios"'), "open the invite comes before the store");
