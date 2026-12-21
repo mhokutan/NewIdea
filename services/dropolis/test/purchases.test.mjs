@@ -1279,3 +1279,38 @@ test("A8-3: a purchase consumed or cancelled at Google counts as done and leaves
   assert.equal(rows(db, "select count(*) as n from purchase_acks")[0].n, 2);
   assert.equal(await retryAcknowledgements(env), 0);
 });
+
+// ---------- review 2026-12-21: a paid gem pack whose game account changed before the first check ----------
+test("a gem pack signed for another account that never checked it: 409 on the first day, then the store buyer gets it once", async () => {
+  const lost = makeUser(db), now = makeUser(db), third = makeUser(db);
+  const day = 864e5;
+  const at = (ms) => goodPurchase({ obfuscatedExternalAccountId: lost.id, purchaseTimeMillis: String(Date.now() - ms) });
+  const body = android({ productId: "dropolis.gems_m", purchaseToken: "paid-unseen" });
+  stubFetch(googleHandler(at(day / 2)));
+  assert.equal((await verify(env, now, body)).status, 409, "the signed account has a day to check it first");
+  assert.equal(rows(db).length, 0);
+  stubFetch(googleHandler(at(2 * day)));
+  const r = await verify(env, now, body);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.gemsGrantedNow, true);
+  assert.ok(r.body.accountGems > 0);
+  assert.equal((await verify(env, lost, body)).status, 409, "never twice");
+  assert.equal((await verify(env, third, body)).status, 409);
+  assert.equal(rows(db).length, 1);
+});
+test("the same on iPhone with the signed purchase; a guessed transaction id (receipt path) never gets it", async () => {
+  const lost = makeUser(db), now = makeUser(db);
+  const tx = goodTx({ appAccountToken: lost.id, purchaseDate: Date.now() - 2 * 864e5 });
+  const e = appleEnv();
+  stubFetch(appleApi(tx));
+  assert.equal((await verify(e, now, receiptBody(), appleOpts())).status, 409);
+  const r = await verify(env, now, ios(makeJws(tx)), appleOpts());
+  assert.equal(r.status, 200);
+  assert.equal(r.body.accountGems, 1000);
+  assert.equal(rows(db).length, 1);
+});
+test("no purchase time from the store: the old answer stays (409)", async () => {
+  const lost = makeUser(db), now = makeUser(db);
+  stubFetch(googleHandler(goodPurchase({ obfuscatedExternalAccountId: lost.id })));
+  assert.equal((await verify(env, now, android({ purchaseToken: "no-time" }))).status, 409);
+});

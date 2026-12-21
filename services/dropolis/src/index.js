@@ -210,6 +210,47 @@ async function ensureCode(db, userId) {
   }
   throw new Error("code_generation_failed");
 }
+// Chapter 1 of an invited friend is paid from what the server itself has seen: an account a few minutes old, at least
+// two event batches from the game, and missions done up to the end of chapter 1. Real players needed 10 minutes and 3
+// batches at the least (live numbers, 2026-12-21); the 12th mission may still wait on the phone, so 10 is enough.
+const CH1_MIN_AGE_MS = 5 * 60e3, CH1_MIN_BATCHES = 2, CH1_MIN_MISSION = 10;
+async function sawChapter1(db, userId, createdAt) {
+  if (!(Date.now() - Date.parse(createdAt) >= CH1_MIN_AGE_MS)) return false;
+  const r = await db.prepare(`select count(distinct b.id) as batches,
+      max(case when json_extract(e.value, '$.name') = 'mission_done' then cast(json_extract(e.value, '$.props.mission') as integer) end) as mission
+    from event_batches b, json_each(b.payload) e
+    where b.user_id = ? and coalesce(json_extract(e.value, '$.props.source'), '') <> 'server'`).bind(userId).first();
+  return (r?.batches || 0) >= CH1_MIN_BATCHES && (r?.mission || 0) >= CH1_MIN_MISSION;
+}
+// One reward per friend. The cap is counted inside the insert, over every reward, so two friends finishing at the same
+// moment never pass it. Returns whether a reward was made.
+async function payChapter1(db, inviterId, inviteeId) {
+  const t = now();
+  const res = await db.batch([
+    db.prepare(`insert or ignore into referral_rewards (id, inviter_id, invitee_id, milestone, coins, gems, created_at)
+      select ?1, ?2, ?3, 'chapter1', ?4, ?5, ?6
+      where (select count(*) from referral_rewards where inviter_id = ?2) < ?7
+        and exists (select 1 from referrals where invitee_id = ?3 and inviter_id = ?2 and chapter1_at is null)`)
+      .bind(crypto.randomUUID(), inviterId, inviteeId, INVITE_COINS, INVITE_GEMS, t, INVITE_CAP),
+    db.prepare("update referrals set chapter1_at = ? where invitee_id = ? and chapter1_at is null").bind(t, inviteeId),
+  ]);
+  return { created: res[0].meta.changes === 1, first: res[1].meta.changes === 1 };
+}
+// Friends whose phone never got through (closed the game right after chapter 1): paid when the inviter looks.
+async function settleFriends(db, inviterId) {
+  const { results } = await db.prepare(`select r.invitee_id as id, u.created_at from referrals r join users u on u.id = r.invitee_id
+    where r.inviter_id = ? and r.chapter1_at is null and u.is_test = 0 order by u.last_seen desc limit 10`).bind(inviterId).all();
+  for (const f of results) if (await sawChapter1(db, f.id, f.created_at)) await payChapter1(db, inviterId, f.id);
+}
+// The network a request comes from, as a rate limit key only (never stored): the address, or the /64 for IPv6.
+function networkKey(req) {
+  const ip = req.headers.get("CF-Connecting-IP") || "ip";
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.toLowerCase().split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
 // Server side analytics event in the same batch table the game uses.
 const serverEvent = (db, userId, name, props) => db.prepare("insert into event_batches (user_id, day, received_at, payload) values (?, ?, ?, ?)")
   .bind(userId, today(), now(), JSON.stringify([{ name, at: now(), props: { ...props, source: "server" } }]));
@@ -246,7 +287,11 @@ async function route(req, env, url) {
     const deviceId = b.deviceId ? String(b.deviceId).slice(0, 100) : null;
     // Reinstall on the same phone: give the old guest back if it never linked Apple / Google.
     let user = deviceId ? await db.prepare("select u.* from users u where u.device_id = ? and not exists (select 1 from identities i where i.user_id = u.id) order by u.created_at desc limit 1").bind(deviceId).first() : null;
-    if (!user) user = await createUser(db, deviceId, countryOf(req));
+    if (!user) {
+      // Only a new account counts: a phone that already has its guest is never refused.
+      if (env.GUEST_LIMIT && !(await env.GUEST_LIMIT.limit({ key: `guest:${networkKey(req)}` })).success) return fail(429, "rate_limited", "Too many new players from this network, try again in a minute.");
+      user = await createUser(db, deviceId, countryOf(req));
+    }
     user = await markTest(db, req, user);
     // the game can also say it in the body ({ isTest: true } or { is_test: 1 }): a test device is flagged from its
     // first request, before any event batch (eleventh audit)
@@ -381,6 +426,11 @@ async function route(req, env, url) {
     const payload = JSON.stringify(clean);
     const size = new TextEncoder().encode(payload).byteLength;
     if (size > MAX_BATCH) return fail(413, "too_large", "Event batch is larger than 256 KB.");
+    // Per network too, by size: one unit for every 32 KB (many accounts on one network must not fill the database).
+    if (env.EVENTS_IP_LIMIT) {
+      const key = `events:${networkKey(req)}`;
+      for (let i = 0; i < Math.ceil(size / 32768); i++) if (!(await env.EVENTS_IP_LIMIT.limit({ key })).success) return fail(429, "rate_limited", "Too many event batches, try later.");
+    }
     const used = await db.prepare("select coalesce(sum(length(cast(payload as blob))), 0) as n from event_batches where user_id = ? and day = ?").bind(me.id, today()).first();
     if ((used?.n || 0) + size > EVENTS_DAY_BYTES) return fail(429, "daily_limit", "Event limit for today reached.");
     await db.prepare("insert into event_batches (user_id, day, received_at, payload) values (?, ?, ?, ?)").bind(me.id, today(), now(), payload).run();
@@ -392,6 +442,7 @@ async function route(req, env, url) {
   // ---------- friend invites ----------
   if (p === "/v1/referral" && m === "GET") {
     const code = await ensureCode(db, me.id);
+    await settleFriends(db, me.id);
     const [inv, pend, redeemed] = await db.batch([
       db.prepare("select count(*) as n from referrals r join users u on u.id = r.invitee_id where r.inviter_id = ? and u.is_test = 0").bind(me.id),
       db.prepare("select r.id, r.coins, r.gems, u.name from referral_rewards r left join users u on u.id = r.invitee_id where r.inviter_id = ? and r.claimed_at is null order by r.created_at").bind(me.id),
@@ -438,27 +489,26 @@ async function route(req, env, url) {
     const ref = await db.prepare("select inviter_id, chapter1_at from referrals where invitee_id = ?").bind(me.id).first();
     if (!ref) return fail(404, "not_invited", "This player was not invited.");
     if (ref.chapter1_at) return json({ created: false });
-    const t = now();
-    // A test player finishing chapter 1 earns its inviter nothing, and rewards from test invitees do not use up the cap.
-    const paid = (await db.prepare("select count(*) as n from referral_rewards r left join users u on u.id = r.invitee_id where r.inviter_id = ? and coalesce(u.is_test, 0) = 0").bind(ref.inviter_id).first()).n;
-    const stmts = [db.prepare("update referrals set chapter1_at = ? where invitee_id = ? and chapter1_at is null").bind(t, me.id)];
+    // A test player finishing chapter 1 earns its inviter nothing.
     if (me.is_test === 1) {
-      await db.batch(stmts);
+      await db.prepare("update referrals set chapter1_at = ? where invitee_id = ? and chapter1_at is null").bind(now(), me.id).run();
       return json({ created: false, reason: "test_account" });
     }
-    if (paid < INVITE_CAP) stmts.push(db.prepare("insert or ignore into referral_rewards (id, inviter_id, invitee_id, milestone, coins, gems, created_at) values (?, ?, ?, 'chapter1', ?, ?, ?)").bind(crypto.randomUUID(), ref.inviter_id, me.id, INVITE_COINS, INVITE_GEMS, t));
-    const res = await db.batch(stmts);
-    const created = paid < INVITE_CAP && res[0].meta.changes === 1 && res[1].meta.changes === 1;
-    return json({ created, ...(paid >= INVITE_CAP ? { reason: "inviter_cap" } : {}) });
+    // Not seen yet: the game asks again after the next mission (it stops only on 200 and 404), so nothing is lost.
+    if (!await sawChapter1(db, me.id, me.created_at)) return fail(409, "not_ready", "Keep playing, this is checked again after the next mission.");
+    const { created, first } = await payChapter1(db, ref.inviter_id, me.id);
+    return json({ created, ...(!created && first ? { reason: "inviter_cap" } : {}) });
   }
   if (p === "/v1/referral/claim" && m === "POST") {
     const b = await body(req, 1024);
     const r = await db.prepare("select id, invitee_id, coins, gems, claimed_at from referral_rewards where id = ? and inviter_id = ?").bind(String(b.id || ""), me.id).first();
     if (!r) return fail(404, "not_found", "No such reward.");
-    if (r.claimed_at) return fail(409, "already_claimed", "This reward was already claimed.");
+    // The amounts are in the repeat too, so a game that lost the first answer can still learn them.
+    const claimed = () => json({ error: { code: "already_claimed", message: "This reward was already claimed." }, code: "already_claimed", coins: r.coins, gems: r.gems }, 409);
+    if (r.claimed_at) return claimed();
     const t = now();
     const upd = await db.prepare("update referral_rewards set claimed_at = ? where id = ? and claimed_at is null").bind(t, r.id).run();
-    if (upd.meta.changes !== 1) return fail(409, "already_claimed", "This reward was already claimed.");
+    if (upd.meta.changes !== 1) return claimed();
     await db.batch([
       db.prepare("insert into referral_ledger (at, kind, user_id, other_id, coins, gems) values (?, 'invite_reward', ?, ?, ?, ?)").bind(t, me.id, r.invitee_id, r.coins, r.gems),
       serverEvent(db, me.id, "referral_claim", { reward: r.id }),

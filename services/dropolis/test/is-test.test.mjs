@@ -127,6 +127,9 @@ test("invites: a test invitee earns its inviter nothing and is not counted", asy
   assert.deepEqual({ created: tp.created, reason: tp.reason }, { created: false, reason: "test_account" });
   // A real friend does the same: one reward.
   assert.equal((await call("/v1/referral/redeem", { token: P.real2.token, method: "POST", body: { code: ref.code } })).gems, 10);
+  // The reward needs play the server has seen (two batches, missions, an account a few minutes old).
+  sql(`update users set created_at = '${new Date(Date.now() - 20 * 60e3).toISOString()}' where id = '${P.real2.user.id}'`);
+  for (const m of [5, 12]) await call("/v1/events", { token: P.real2.token, method: "POST", body: { events: [{ name: "mission_done", props: { mission: m } }] } });
   assert.equal((await call("/v1/referral/progress", { token: P.real2.token, method: "POST", body: { milestone: "chapter1" } })).created, true);
   const after = await call("/v1/referral", { token: P.real.token });
   assert.equal(after.invited, 1, "only the real friend counts");

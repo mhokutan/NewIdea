@@ -19,7 +19,10 @@
     // purchase checks per player (sixth audit L6)
     { "name": "VERIFY_LIMIT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
     // event batches per player (tenth audit A10-3)
-    { "name": "EVENTS_LIMIT", "namespace_id": "1004", "simple": { "limit": 6, "period": 60 } }
+    { "name": "EVENTS_LIMIT", "namespace_id": "1004", "simple": { "limit": 6, "period": 60 } },
+    // new guest accounts per network, and event data per network (units of 32 KB)
+    { "name": "GUEST_LIMIT", "namespace_id": "1005", "simple": { "limit": 10, "period": 60 } },
+    { "name": "EVENTS_IP_LIMIT", "namespace_id": "1006", "simple": { "limit": 60, "period": 60 } }
   ],
   "vars": {
     // Public audience values for ID token checks (not secrets). Google (Cloud project "dropolis"): web, Play App

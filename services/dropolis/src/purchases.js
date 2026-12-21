@@ -240,6 +240,7 @@ export async function checkApple(env, b, opts = {}) {
     accountToken: tx.appAccountToken ? String(tx.appAccountToken).toLowerCase() : null, viaReceipt: !b.jws,
     quantity: Number.isInteger(tx.quantity) && tx.quantity >= 1 ? tx.quantity : 1,
     familyShared: tx.inAppOwnershipType === "FAMILY_SHARED",
+    boughtAt: Number(tx.purchaseDate) || null,
   };
 }
 
@@ -303,7 +304,7 @@ export async function googlePurchase(env, productId, purchaseToken, ms = 3000) {
         acknowledgementState: v2.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED" ? 1 : 0,
         orderId: v2.orderId, purchaseType: v2.testPurchaseContext ? 0 : undefined,
         obfuscatedExternalAccountId: v2.obfuscatedExternalAccountId,
-        quantity: od.quantity, productId: line.productId, source: "v2",
+        quantity: od.quantity, productId: line.productId, source: "v2", purchaseTimeMillis: Date.parse(v2.purchaseCompletionTime) || null,
         consumptionState: od.consumptionState === "CONSUMPTION_STATE_CONSUMED" ? 1 : 0,
       };
     }
@@ -330,6 +331,7 @@ export async function checkGoogle(env, b) {
     key: b.purchaseToken, orderId, originalTransactionId: null, sandbox: p.purchaseType === 0, promo: p.purchaseType === 1,
     accountToken: p.obfuscatedExternalAccountId ? String(p.obfuscatedExternalAccountId).toLowerCase() : null, viaReceipt: false,
     quantity, acknowledged: p.acknowledgementState === 1, productId: b.productId, purchaseToken: b.purchaseToken, googleRead: p.source,
+    boughtAt: Number(p.purchaseTimeMillis) || null,
   };
 }
 
@@ -440,8 +442,13 @@ export async function verifyPurchase(req, env, me, { json, readBody, appleOpts }
     // may verify later): 409, or a restore of a one time item. Signed for an account that is gone and never checked it
     // (no ledger row, no tombstone; audit N5): the caller is the same store buyer on a new account, the normal grant.
     const signedExists = !!await db.prepare("select 1 as x from users where id = ?").bind(v.accountToken).first();
-    if (signedExists && !canRestore) return ERR(json, 409, "owned_by_other");
-    if (signedExists) return restoreTo(json, db, me, { platform, v, product, transactionId });
+    // A gem pack nobody checked for a day (review 2026-12-21): the buyer's game account changed before the first check
+    // (a lost guest, a sign in to another account), so the paid gems would never arrive. Whoever holds the store's own
+    // record (Apple's signed purchase, Google's token; never a bare transaction id) is the buyer and gets the normal
+    // grant below: once, by the unique ledger row. The signed account has the first day for itself.
+    const unclaimed = !product.oneTime && !v.viaReceipt && v.boughtAt && Date.now() - v.boughtAt > GRANTED_ELSEWHERE_AFTER_MS;
+    if (signedExists && !canRestore && !unclaimed) return ERR(json, 409, "owned_by_other");
+    if (signedExists && canRestore) return restoreTo(json, db, me, { platform, v, product, transactionId });
   }
   if (bound === null && v.viaReceipt && !tombstoned && env.IAP_RECEIPT_TOKEN !== "optional") return ERR(json, 402, "not_valid", "account_token_required");
 

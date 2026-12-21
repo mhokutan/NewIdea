@@ -79,8 +79,8 @@ The server is the ledger: the game shows only what these endpoints return. Every
 |---|---|---|---|
 | GET | `/v1/referral` | | `{ code, link, invited, canRedeem, pending: [{ id, friendName, coins, gems }] }` (code made on first call) |
 | POST | `/v1/referral/redeem` | `{ code }` | `{ coins: 0, gems: 10 }` |
-| POST | `/v1/referral/progress` | `{ milestone: "chapter1" }` | `{ created }`; 404 `not_invited` for a player who used no code; a second call creates nothing |
-| POST | `/v1/referral/claim` | `{ id }` | `{ coins: 500, gems: 20 }`; 409 `already_claimed`; 404 for another player's reward |
+| POST | `/v1/referral/progress` | `{ milestone: "chapter1" }` | `{ created }`; 409 `not_ready` until the server has seen the play (the game asks again after the next mission); 404 `not_invited` for a player who used no code; a second call creates nothing |
+| POST | `/v1/referral/claim` | `{ id }` | `{ coins: 500, gems: 20 }`; 409 `already_claimed` with the same `coins` and `gems` (for a lost answer; never add them if already added); 404 for another player's reward |
 
 * Codes: 7 characters from `A-Z` and `2-9` without `0 O 1 I`, unique per player.
 * Link: `https://dropolis.promovote.com/i/<code>`: landing page with the code and both store buttons; the Google Play
