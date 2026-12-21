@@ -31,3 +31,10 @@ export function singleFlight<R>(job: () => Promise<R>) {
     return s.p;
   };
 }
+
+/** Kept guest calls go to one account (review 2026-12-21): the first account that starts receiving them owns them; a
+ * different account signing in later on the same phone never gets them ('drop'). */
+export function guestOwnerStep(owner: string | null, account: string): 'send' | 'drop' {
+  if (!owner) return 'send';
+  return owner === account ? 'send' : 'drop';
+}

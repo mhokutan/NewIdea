@@ -7,11 +7,12 @@ import * as SecureStore from 'expo-secure-store';
 
 import { api, ApiError, type Call } from './api';
 import { call as readCall } from './api-parse';
-import { retryLater, sendAll, singleFlight } from './guest-sync';
+import { guestOwnerStep, retryLater, sendAll, singleFlight } from './guest-sync';
 import { setCall } from './viewer-state';
 
 export const GUEST_FREE_CALLS = 3;
 const KEY = 'pv_guest_calls_v1';
+const OWNER_KEY = 'pv_guest_calls_owner_v1'; // the account the kept calls are going to (guest-sync guestOwnerStep)
 const MAX_AGE_MS = 24 * 3600 * 1000;
 
 type GuestCall = { promoId: string; choice: Call['choice']; at: number };
@@ -60,8 +61,20 @@ export async function showGuestCalls() {
  * A call that could not be sent (no connection, server error) stays kept and is tried again at the next sign in
  * check or app start, until it is 24 hours old. Overlapping runs (sign in plus a session refresh) share one run, so
  * a call is never sent twice at the same time. */
-export const syncGuestCalls = singleFlight(async () => {
+/** Forgets kept guest calls (sign out: they never move to the next account on this phone). */
+export async function clearGuestCalls() {
+  mem.list = []; mem.loaded = true;
+  try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ }
+}
+
+const syncOnce = singleFlight(async () => {
+  const account = pendingAccount.id;
   const list = await load();
+  if (!list.length) return 0;
+  let owner: string | null = null;
+  try { owner = await SecureStore.getItemAsync(OWNER_KEY); } catch { /* none */ }
+  if (guestOwnerStep(owner, account) === 'drop') { await clearGuestCalls(); return 0; }
+  if (!owner) { try { await SecureStore.setItemAsync(OWNER_KEY, account); } catch { /* kept in memory only */ } }
   const { saved, kept } = await sendAll(list, async (g) => {
     try {
       const r = await api.vote(g.promoId, g.choice);
@@ -75,7 +88,13 @@ export const syncGuestCalls = singleFlight(async () => {
   });
   mem.list = kept;
   if (kept.length) await save();
-  else { try { await SecureStore.deleteItemAsync(KEY); } catch { /* nothing kept */ } }
+  else { try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } }
   if (saved) api.event('guest_sync');
   return saved;
 });
+const pendingAccount: { id: string } = { id: '' };
+/** Sends the kept guest calls to this signed in scout account (its user id). */
+export function syncGuestCalls(accountId: string) {
+  pendingAccount.id = accountId;
+  return syncOnce();
+}

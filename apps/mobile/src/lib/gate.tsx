@@ -62,6 +62,7 @@ export function GateHost() {
   // The chain intro popup never opens over this sheet, nor right after it (lib/chain-intro introDue).
   useEffect(() => { setSheetOpen(!!reason, Date.now()); }, [reason]);
   const handle = me?.profile?.handle;
+  const uid = me?.user.id;
   const hasProfile = !!me?.profile;
 
   useEffect(() => {
@@ -83,9 +84,9 @@ export function GateHost() {
     if (loading) return;
     // Guests see the calls they made without signing in; a new scout gets them saved to the account.
     // Offline with the last known account: read again once the account answers (offline goes false).
-    if (handle) loadViewerState().then(() => { if (current.isScout && !offline) syncGuestCalls().catch(() => {}); });
+    if (handle) loadViewerState().then(() => { if (current.isScout && !offline) (uid ? syncGuestCalls(uid) : Promise.resolve(0)).catch(() => {}); });
     else { clearViewerState(); showGuestCalls().catch(() => {}); }
-  }, [handle, loading, offline]);
+  }, [handle, loading, offline, uid]);
   // Signed in and onboarded: go back to where the tap happened and run the call, save or follow.
   useEffect(() => {
     const a = queue.action;

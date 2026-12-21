@@ -9,6 +9,7 @@ import { chainOwnerInput, decideMe, ME_KEY, meToStore, readStoredMe } from './me
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
 import { googleSignOut } from './social-sign-in';
+import { clearGuestCalls } from './guest-calls';
 import { setPendingInvite } from './chain-intro';
 import { clearSeatAsk } from './seat-after-sign-in';
 import { chainCopyFor, clearChainCopy, getLocal, setLocal } from './store';
@@ -59,6 +60,7 @@ export async function signOut() {
     await turnOffRaceNews(true).catch(() => {});
     await authClient.signOut().catch(() => {});
     await googleSignOut();
+    await clearGuestCalls().catch(() => {});
     // The offline chain copy and the last known account belong to this account only.
     await Promise.all([clearChainCopy(), setLocal(ME_KEY, '')]);
     // A waiting invite and a seat ask belong to whoever was signed in: the next account never inherits them (audit 2026-12-21).

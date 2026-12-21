@@ -26,3 +26,20 @@ test("overlapping syncs share one run, so no call is sent twice", async () => {
   sync(); release(0);
   assert.equal(runs, 2); // a later sync (next sign in check) runs again
 });
+
+// Review 2026-12-21: kept guest calls go to one account only. Once an account started to receive them, another account
+// signing in later on the same phone never gets them; sign out forgets them.
+import { guestOwnerStep } from '../src/lib/guest-sync.ts';
+test('kept guest calls belong to the first account that receives them', () => {
+  assert.equal(guestOwnerStep(null, 'u1'), 'send');
+  assert.equal(guestOwnerStep('u1', 'u1'), 'send');
+  assert.equal(guestOwnerStep('u1', 'u2'), 'drop');
+  assert.equal(guestOwnerStep('u1', ''), 'drop');
+});
+test('sign out forgets kept guest calls, and the gate passes the account id', async () => {
+  const { readFileSync } = await import('node:fs');
+  const u = readFileSync(new URL('../src/lib/use-me.ts', import.meta.url), 'utf8');
+  assert.match(u.slice(u.indexOf('export async function signOut')), /clearGuestCalls\(\)/);
+  const g = readFileSync(new URL('../src/lib/gate.tsx', import.meta.url), 'utf8');
+  assert.match(g, /syncGuestCalls\(uid\)/); assert.match(g, /const uid = me\?\.user\.id;/);
+});

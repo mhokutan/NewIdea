@@ -128,7 +128,7 @@ test("bug 3: use-me keeps the copy, clears it on sign out, and the profile shows
   const m = src("app/(tabs)/me.tsx");
   assert.match(m, /else if \(offline\) body =/);
   assert.ok(m.indexOf("else if (offline)") < m.indexOf("else if (me.needsOnboarding)"));
-  assert.match(src("lib/gate.tsx"), /\[handle, loading, offline\]/);
+  assert.match(src("lib/gate.tsx"), /\[handle, loading, offline, uid\]/);
 });
 
 /* ---- bug 2: chain fonts on a cold start from a link ---- */
