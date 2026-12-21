@@ -37,6 +37,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 * Uygulama: başka giriş yöntemi bağlama (CEO onayladı, 2026-12-21), yaş kontrolünde yerel gün, girişten önce bekleyen işlem.
 * Sunucu denetiminin kalan küçük maddeleri (CEO listesinde).
 * Dropolis kutuları: `docs/ops/dropolis-google-iade-bildirimi.md` (sahip adımı), `docs/ops/dropolis-sandbox-testers-kutusu.md` (1.2 incelemesi bitince).
+* 1.2.0 iki mağazada yayılınca tanıtım penceresini yeniden aç (`CHAIN_INTRO_ON` 1, sahip onayıyla): `docs/ops/davet-penceresi-1.1.1-kutusu.md`.
 * 4 Ocak 2027 dolayında: her dilde aynı 7 tanıtım kararına sayılarla yeniden bak (beta için onaylı, CEO 2026-12-21). Bakılacak: dile göre drop gören cihaz, tahmin sayısı, 7 tanıtımı bitiren.
 * Steam, itch ve canlı yayın düğmeleri kendi adıyla saklansın (şimdi en yakın türle saklanıyor; tablo göçü ister).
 

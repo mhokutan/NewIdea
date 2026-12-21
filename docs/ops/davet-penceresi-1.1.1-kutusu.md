@@ -1,6 +1,6 @@
 # 1.1.1 davet girişi: tanıtım penceresini kapatma kutusu (promovote-dev, 2026-12-21)
 
-**UYGULANMADI**, sahibin onayı gerekir.
+**UYGULANDI** 2026-12-21 23:56 UTC, sahibin onayıyla. Yeni sürüm 887be840 (kod aynı). Canlı kontrol: `chainIntro` false, `chainRace` true.
 
 Sorun: 1.1.1'de davet linkiyle gelen kişi "Take the seat" deyince tek seferlik yarış penceresi giriş ekranının üstüne açılıyor. 1.2.0'da düzeldi.
 
