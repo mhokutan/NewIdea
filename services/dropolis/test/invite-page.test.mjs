@@ -77,3 +77,9 @@ test("well-known paths answer JSON, never the HTML page; 404 JSON until the owne
   // a wrong Team ID is not served
   assert.equal(wellKnown("/.well-known/apple-app-site-association", { APPLE_TEAM_ID: "short" }).status, 404);
 });
+
+test("Turkish page says elmas like the game, never taş", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../src/invitePage.js", import.meta.url), "utf8");
+  assert.match(src, /10 bedava elmas/);
+  assert.ok(!/bedava taş/.test(src));
+});

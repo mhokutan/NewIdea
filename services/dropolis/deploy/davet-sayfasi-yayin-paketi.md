@@ -9,7 +9,7 @@ Sahibin o günkü sözüyle (CEO toplar), Cloudflare yetkisi olan oturum (promov
 1. `cd services/dropolis && npx wrangler deployments list`: en üstteki sürüm `e9697c17-a4a0-4ea2-9660-427f6d7153a1` olmalı (yalnız secret değişikliği varsa o sürümün kodu yine e9697c17). Başka bir kod sürümü varsa DUR: önce onun kaynağını bu dala birleştir.
 2. `git log --oneline -2`: üstte bu dalın commit'i, altında fd29035.
 3. Testler, ağ ve wrangler olan bir ortamda (masaüstü; bulut oturumunda 8'i ortam yüzünden düşer):
-   `cd services/api && npm ci` (wrangler için), sonra `cd ../dropolis && node --test test/*.test.mjs` → hepsi geçmeli (148). Bulutta: `node --test test/invite-page.test.mjs` 8/8.
+   `cd services/api && npm ci` (wrangler için), sonra `cd ../dropolis && node --test test/*.test.mjs` → hepsi geçmeli (149). Bulutta: `node --test test/invite-page.test.mjs` 8/8.
 
 ## Yayın
 `cd services/dropolis && npx wrangler deploy --message "feat/dropolis-davet-sayfasi: invite page six languages, one store button, copy, app link files"`
