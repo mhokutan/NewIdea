@@ -335,6 +335,10 @@ app.get("/v1/home", async (c) => {
 // Viewer language first, then English; game promos lead so a first session opens on a trailer.
 const DROP_SIZE = 7;
 const DROP_POOL = 21;
+export const dropPool = (env) => {
+  const n = Number(env?.DROP_POOL);
+  return Number.isInteger(n) && n >= DROP_SIZE && n <= DROP_POOL ? n : DROP_POOL;
+};
 function seeded(seed) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -346,7 +350,11 @@ app.get("/v1/drop", async (c) => {
   const { results } = await c.env.DB.prepare(PROMO_SELECT + " order by pr.live_at desc limit 300").all();
   // Each promo gets its own random rank for the day (hash of day, language and promo id), so adding a new
   // promo never reshuffles the rest and the drop stays the same all day.
-  const rank = (r) => seeded(`${day}:${lang}:${r.id}`)();
+  // Same drop for everyone (CEO 2026-12-21, beta): the Worker var DROP_POOL (default DROP_POOL, 21) set to 7 gives
+  // every viewer the same 7 promos of the day, so calls gather on the same promos and can be scored. The rank then
+  // leaves the language out of the seed; the viewer's language still comes first within a creator.
+  const pool = dropPool(c.env);
+  const rank = pool <= DROP_SIZE ? (r) => seeded(`${day}:${r.id}`)() : (r) => seeded(`${day}:${lang}:${r.id}`)();
   const langRank = (r) => (r.lang === lang ? 0 : r.lang === "en" ? 1 : 2);
   const byCreator = new Map();
   for (const r of [...results].sort((a, b) => rank(a) - rank(b))) {
@@ -358,8 +366,8 @@ app.get("/v1/drop", async (c) => {
   // Round robin across creators, viewer language and English only. The app takes the first 7 the viewer has
   // not called yet, so a pool of up to DROP_POOL keeps tomorrow's drop fresh for returning scouts.
   const out = [];
-  for (let i = 0; out.length < DROP_POOL && lists.some((l) => l[i]); i++) {
-    for (const l of lists) if (l[i] && out.length < DROP_POOL && langRank(l[i]) < 2) out.push(l[i]);
+  for (let i = 0; out.length < pool && lists.some((l) => l[i]); i++) {
+    for (const l of lists) if (l[i] && out.length < pool && langRank(l[i]) < 2) out.push(l[i]);
   }
   c.header("Cache-Control", "public, max-age=300");
   return c.json({ day, size: DROP_SIZE, promos: out.map((r) => promoOut(r, lang)) });
@@ -1799,10 +1807,17 @@ const levelFor = (score) => 1 + Math.floor(Math.sqrt(Math.max(0, score) / 25));
 const nextLevelAt = (level) => 25 * level * level;
 const LEVEL_SQL = `(case ${Array.from({ length: 19 }, (_, i) => 20 - i).map((l) => `when scout_score >= ${25 * (l - 1) * (l - 1)} then ${l}`).join(" ")} else 1 end)`;
 const SCORED_CALLS_PER_DAY = 7;
-async function minLater(db) {
+// Beta threshold (CEO 2026-12-21): the Worker var CALL_MIN_LATER sets how many later calls a call needs while there
+// are fewer than BETA_SCOUTS scouts a week (default RESOLVE_MIN_LATER_BETA). One setting takes it back to 5 when
+// promos get about 5 calls each. Calls that already ended void are never scored again (the resolver reads pending only).
+export const betaMinLater = (env) => {
+  const n = Number(env?.CALL_MIN_LATER);
+  return Number.isInteger(n) && n >= 1 && n <= RESOLVE_MIN_LATER ? n : RESOLVE_MIN_LATER_BETA;
+};
+async function minLater(db, env) {
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const r = await db.prepare("select count(distinct scout_profile_id) as n from calls where created_at >= ?").bind(since).first();
-  return (r?.n || 0) < BETA_SCOUTS ? RESOLVE_MIN_LATER_BETA : RESOLVE_MIN_LATER;
+  return (r?.n || 0) < BETA_SCOUTS ? betaMinLater(env) : RESOLVE_MIN_LATER;
 }
 // The bar a "Will blow up" share must reach: the median share of promos called in the last 14 days, never below 50%.
 async function crowdBar(db, need) {
@@ -1819,10 +1834,10 @@ async function crowdBar(db, need) {
 // Set based so one run stays far under the Workers Free limit of 50 D1 queries per invocation:
 // about 10 queries per run whatever the number of due calls (up to RESOLVE_BATCH).
 const RESOLVE_BATCH = 500;
-async function resolveCalls(db) {
+async function resolveCalls(db, env) {
   const due = new Date(Date.now() - CALL_DAYS * 864e5).toISOString();
   const expire = new Date(Date.now() - RESOLVE_MAX_DAYS * 864e5).toISOString();
-  const need = await minLater(db);
+  const need = await minLater(db, env);
   const bar = await crowdBar(db, need);
   const t = now();
   // Lock (2026-11-26): only one run at a time. A run takes the lock unless another run took it in the last 15
@@ -2135,7 +2150,7 @@ export function cronJobs(env) {
       ["store_reviews", () => collectReviews(env)],
     ],
     seven_past: [
-      ["resolve_calls", () => resolveCalls(env.DB)],
+      ["resolve_calls", () => resolveCalls(env.DB, env)],
       ["chains", () => countChains(env)],
       ["race_push", () => sendRacePush(env)],
       ["social", () => postDueSocial(env, 5 * 60 * 1000)],
