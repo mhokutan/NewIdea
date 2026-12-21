@@ -80,6 +80,19 @@ Un nouveau look : Feed, Explorer, Chaîne et Profil dans le menu du bas, et Duel
 
 Not: sekme adları uygulamanın i18n metinleriyle aynı (2026-12-21 karşılaştırıldı: Feed, Explore/Explorar/Keşfet/Entdecken/Explorer, Chain/Cadena/Zincir/Corrente/Kette/Chaîne, Profile/Perfil/Profil). Ana dil kontrolü doğrulanmadı.
 
+## E2. Mağaza açıklaması: "7 gün" sözü (CEO 2026-12-21, 1.2.0 gönderimiyle birlikte)
+Bir çağrı 7. günden itibaren sonuçlanır, yeterli sonraki çağrı yoksa 21. güne kadar bekler; "7 gün sonra" kesin söz değildir. Uygulama metinleri 1.2.0'da "en erken" diline çevrildi.
+* **App Store ve Google Play, 6 dilin açıklamasında** (canlıdaki metin; İngilizce kaynak `store/route-a-metadata.md`): "Seven days later the crowd decides." cümlesini şununla değiştir:
+  * en: "From day seven, the crowd decides."
+  * es: "Desde el séptimo día, decide la comunidad."
+  * tr: "Yedinci günden itibaren kalabalık karar verir."
+  * pt (Brasil): "A partir do sétimo dia, a galera decide."
+  * de: "Ab dem siebten Tag entscheidet die Community."
+  * fr: "À partir du septième jour, la communauté décide."
+  Dillerde aynı cümlenin karşılığı farklı yazılmışsa, anlamı "7 gün sonra kesin sonuç" olan yeri bul ve yukarıdakiyle değiştir. Başka "7 gün"/"seven days"/"a week" sözü varsa rapora yaz, değiştirme.
+* Açıklamanın geri kalanına dokunma. Ana dil kontrolü yapılmadı.
+* App Review notu (bu kutunun D bölümü) zaten 7 gün sözü içermiyor; eski nottaki "seven days later the call is scored" cümlesi kullanılmaz.
+
 ## Not: davet akışı çürütme denetimi (2026-12-21, ana model, ayrı ajan; cihaz turu yerine)
 Düzeltilen 7 bulgu: (1) koltuk yalnız bu uygulama açılışında "Koltuğunu al"a basılmışsa ve 30 dakika içindeyse kendiliğinden alınır; telefonda bekleyen davet ya da kod yazmak tek başına koltuk almaz; çıkışta bekleyen davet ve istek silinir (başka hesaba geçmez). (2) Profil sonrası dönüşte hesap okunmadan davet ekranı açılmaz; kısa süre "eksik" görünse de beklenir. (3) Kapanmış davet "koltuk gitti" ekranını, zaten zincirde ve kendi davetin kendi cümlesini gösterir; ölü davet pencerede tekrar önerilmez. (4) Arkada kalan davet ekranı koltuk almaz (yalnız öndeyken). (5) Pencereden kod açarken kapanma bitince geçilir. (6) Üretici hesabı düğme yerine "Yalnızca Kaşif" notunu görür. (8) Çevrimdışı kopya hesapla istek gönderilmez.
 (7) "Profilimi bitir" artık Profil sekmesine zincir sekmesiyle aynı yoldan gidiyor (nav.ts toProfileTab), eski davet ekranı yığında kalmaz.
