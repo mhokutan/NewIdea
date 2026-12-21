@@ -213,6 +213,11 @@ const CTA_PLATFORMS = {
   watch_live: ["twitch", "kick", "youtube"], notify: [],
 };
 
+// The kinds promos.cta_kind can hold (migration 0002). Steam, itch and live stream buttons are stored as the closest
+// one; the address behind the button stays the creator's own link.
+const CTA_STORED = new Set(["app_store", "google_play", "shop", "etsy", "watch", "website", "notify"]);
+const storedCta = (kind) => (CTA_STORED.has(kind) ? kind : kind === "steam" || kind === "itch" ? "website" : kind === "watch_live" ? "watch" : null);
+
 function promoOut(r, lang) {
   const i = json(r.i18n) || {};
   const pi = json(r.p_i18n) || {};
@@ -1037,8 +1042,8 @@ app.post("/v1/me/promos", async (c) => {
     if (plats.length) {
       const link = await db.prepare(`select canonical_url from profile_links where profile_id = ? and safety_status = 'safe' and platform in (${plats.map(() => "?").join(",")}) order by position limit 1`).bind(v.profile.id, ...plats).first();
       if (!link) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
-      ctaKind = b.ctaKind; ctaUrl = link.canonical_url;
-    } else ctaKind = b.ctaKind;
+      ctaKind = storedCta(b.ctaKind); ctaUrl = link.canonical_url;
+    } else ctaKind = storedCta(b.ctaKind);
   }
   const id = uuid();
   await db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated) values (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)")
@@ -1052,6 +1057,9 @@ async function ownEditablePromo(c, v) {
   if (!(pr.status === "draft" || (pr.status === "rejected" && pr.fix_allowed))) return [null, fail(c, 409, "not_editable", "This promo can no longer be changed.")];
   return [pr, null];
 }
+
+// The same rule inside the write itself: a slow upload may end after the promo was sent for review or went live.
+const EDITABLE = "exists (select 1 from promos e where e.id = ?1 and (e.status = 'draft' or (e.status = 'rejected' and e.fix_allowed = 1)))";
 
 app.put("/v1/me/promos/:id/video", async (c) => {
   const [v, err] = await requireProfile(c, "creator");
@@ -1075,11 +1083,15 @@ app.put("/v1/me/promos/:id/video", async (c) => {
   const url = mediaBase(c) + key;
   const db = c.env.DB;
   const old = await db.prepare("select mp4_url from promo_videos where promo_id = ? and label = 'A'").bind(pr.id).first();
-  await db.batch([
-    db.prepare("delete from promo_videos where promo_id = ? and label = 'A'").bind(pr.id),
-    db.prepare("insert into promo_videos (id, promo_id, label, mp4_url, duration_ms, width, height) values (?, ?, 'A', ?, ?, ?, ?)").bind(uuid(), pr.id, url, durationMs, width, height),
-    db.prepare("update promos set updated_at = ? where id = ?").bind(now(), pr.id),
+  const wrote = await db.batch([
+    db.prepare(`delete from promo_videos where promo_id = ?1 and label = 'A' and ${EDITABLE}`).bind(pr.id),
+    db.prepare(`insert into promo_videos (id, promo_id, label, mp4_url, duration_ms, width, height) select ?2, ?1, 'A', ?3, ?4, ?5, ?6 where ${EDITABLE}`).bind(pr.id, uuid(), url, durationMs, width, height),
+    db.prepare(`update promos set updated_at = ?2 where id = ?1 and ${EDITABLE}`).bind(pr.id, now()),
   ]);
+  if (wrote[1].meta.changes !== 1) {
+    await c.env.MEDIA.delete(key).catch(() => {});
+    return fail(c, 409, "not_editable", "This promo can no longer be changed.");
+  }
   if (old?.mp4_url && old.mp4_url.startsWith(mediaBase(c))) await c.env.MEDIA.delete(old.mp4_url.slice(mediaBase(c).length)).catch(() => {});
   return c.json({ ok: true, url }, 201);
 });
@@ -1100,7 +1112,12 @@ app.put("/v1/me/promos/:id/poster", async (c) => {
   if (!row) return fail(c, 409, "video_first", "Upload the video first.");
   const key = `promos/${v.profile.id}/${pr.id}/${uuid()}.jpg`;
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" } });
-  await c.env.DB.prepare("update promo_videos set poster_url = ? where promo_id = ? and label = 'A'").bind(mediaBase(c) + key, pr.id).run();
+  const set = await c.env.DB.prepare(`update promo_videos set poster_url = ?2 where promo_id = ?1 and label = 'A' and ${EDITABLE}`).bind(pr.id, mediaBase(c) + key).run();
+  if (set.meta.changes !== 1) {
+    await c.env.MEDIA.delete(key).catch(() => {});
+    return fail(c, 409, "not_editable", "This promo can no longer be changed.");
+  }
+  await c.env.DB.prepare("update promos set updated_at = ? where id = ?").bind(now(), pr.id).run();
   if (row.poster_url && row.poster_url.startsWith(mediaBase(c))) await c.env.MEDIA.delete(row.poster_url.slice(mediaBase(c).length)).catch(() => {});
   return c.json({ ok: true, url: mediaBase(c) + key }, 201);
 });
@@ -1319,6 +1336,7 @@ app.post("/v1/admin/promos", async (c) => {
   if (durationMs < UPLOAD_MIN_MS || durationMs > 60500) return fail(c, 400, "bad_duration", "Videos must be 10 to 60 seconds.");
   const tags = [...new Set((Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).toLowerCase().replace(/^#/, "")))];
   if (tags.length > 5 || tags.some((t) => !/^[\p{L}\p{N}_]{2,30}$/u.test(t))) return fail(c, 400, "bad_tags", "Up to 5 tags, letters, digits or underscore.");
+  if (b.ctaKind && !storedCta(b.ctaKind)) return fail(c, 400, "bad_cta", "Unknown button kind.");
   const db = c.env.DB;
   const prof = await db.prepare("select p.id from profiles p join creator_details d on d.profile_id = p.id where p.handle = ? and p.type = 'creator' and p.status = 'active' and d.founder_owned = 1").bind(String(b.handle || "")).first();
   if (!prof) return fail(c, 404, "creator_not_found", "No active founder creator with that handle.");
@@ -1331,7 +1349,7 @@ app.post("/v1/admin/promos", async (c) => {
   const live = b.publish === true, t = now();
   const stmts = [
     db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated, submitted_at, approved_at, live_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, prof.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, live ? "live" : "draft", b.ctaKind || null, /^https:\/\//.test(b.ctaUrl || "") ? b.ctaUrl : null, b.ctaUrl ? "safe" : "pending", t, b.aiGenerated === true ? 1 : 0, t, live ? t : null, live ? t : null),
+      .bind(id, prof.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, live ? "live" : "draft", storedCta(b.ctaKind), /^https:\/\//.test(b.ctaUrl || "") ? b.ctaUrl : null, b.ctaUrl ? "safe" : "pending", t, b.aiGenerated === true ? 1 : 0, t, live ? t : null, live ? t : null),
     db.prepare("insert into promo_videos (id, promo_id, label, mp4_url, poster_url, duration_ms, width, height) values (?, ?, 'A', ?, ?, ?, ?, ?)").bind(uuid(), id, mediaBase(c) + vKey, mediaBase(c) + pKey, durationMs, Math.round(+b.width || 720), Math.round(+b.height || 1280)),
   ];
   tags.forEach((tag, i) => {
@@ -1983,8 +2001,8 @@ async function accountFiles(db, userId, base) {
 }
 async function daily(env) {
   const db = env.DB;
-  // Drafts that were never sent within 7 days are deleted with their files (uploads, founder decision 2026-10-16).
-  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.created_at < ? limit 200")
+  // Drafts nobody touched for 7 days and never sent (a founder draft waiting for a yes has a sent time) are deleted with their files (uploads, founder decision 2026-10-16).
+  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.submitted_at is null and pr.updated_at < ? limit 200")
     .bind(new Date(Date.now() - 7 * 864e5).toISOString()).all();
   const base = `${env.API_URL || "https://api.promovote.com"}/media/`;
   for (const r of oldDrafts.results) {
@@ -2140,6 +2158,10 @@ async function postDueSocial(env, graceMs = 0) {
   const due = new Date(Date.now() - graceMs).toISOString();
   const p = await db.prepare("select id, body, media_url from social_posts where status = 'queued' and network = 'x' and scheduled_at <= ? order by scheduled_at limit 1").bind(due).first();
   if (!p) return;
+  // Taken before posting, so overlapping runs, or a run that stops after X answered, never post it again. A post that
+  // stays on 'failed' with this note was maybe sent: look at the account before queueing it again.
+  const mine = await db.prepare("update social_posts set status = 'failed', error = 'sending, no answer recorded' where id = ? and status = 'queued'").bind(p.id).run();
+  if (mine.meta.changes !== 1) return;
   try {
     const id = await xPost(env, p.body, p.media_url);
     await db.prepare("update social_posts set status = 'posted', posted_at = ?, external_id = ?, error = null where id = ?").bind(now(), id || null, p.id).run();
