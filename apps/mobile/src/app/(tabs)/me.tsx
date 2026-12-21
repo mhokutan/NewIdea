@@ -19,6 +19,7 @@ import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme'
 import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
 import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, pendingInvite, showRaceNewsSwitch } from '@/lib/chain-intro';
+import { levelProgress } from '@/lib/level';
 import { inviteAfterProfile } from '@/lib/seat-after-sign-in';
 import { useFlags } from '@/lib/flags';
 import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
@@ -288,7 +289,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
     api.myPerks().then((r) => setWallet(r.wallet)).catch(() => setWallet([]));
   }, []));
 
-  const progress = data ? Math.min(1, (data.score - (data.level - 1) * 100) / 100) : 0;
+  const progress = data ? levelProgress(data.score, data.level, data.nextLevelAt) : 0;
   const tileW = (width - 32 - 16) / 3;
   return (
     <View style={{ gap: 16 }}>
