@@ -184,3 +184,38 @@ test("race page texts exist in all 6 languages, and the pages use them", async (
 test("terms and copyright carry no internal HTML comments", () => {
   for (const f of ["terms.html", "copyright.html"]) assert.ok(!/<!--/.test(pub(f)), f);
 });
+
+// Invite links that work for everyone (2026-12-21, owner request via CEO).
+test("invite links: messy codes move to the clean address, the page gets the smart banner and a preview", async () => {
+  const { cleanInvitePath, inviteHead } = await import("../src/index.js");
+  assert.equal(cleanInvitePath("/z/k7qx4m2pza"), "/z/K7QX4M2PZA");
+  assert.equal(cleanInvitePath("/z/K7QX4M2PZA."), "/z/K7QX4M2PZA");
+  assert.equal(cleanInvitePath("/z/K7QX4M2PZA)"), "/z/K7QX4M2PZA");
+  assert.equal(cleanInvitePath("/z/K7QX4M2PZA%E2%80%9D"), "/z/K7QX4M2PZA", "a closing quote from a chat");
+  assert.equal(cleanInvitePath("/z/K7QX4M2PZA"), "/z/K7QX4M2PZA");
+  assert.equal(cleanInvitePath("/z/short"), null);
+  assert.equal(cleanInvitePath("/zincir"), null);
+  const r = await go("/z/k7qx4m2pza.", { CHAINS_ON: "1" });
+  assert.equal(r.status, 301);
+  assert.equal(r.headers.get("Location"), "https://promovote.com/z/K7QX4M2PZA");
+  assert.equal((await go("/z/k7qx4m2pza", {})).status, 404, "race off: still hidden");
+  const head = inviteHead("K7QX4M2PZA");
+  assert.match(head, /<meta name="apple-itunes-app" content="app-id=6819894584, app-argument=https:\/\/promovote\.com\/z\/K7QX4M2PZA">/);
+  assert.match(head, /og:image" content="https:\/\/promovote\.com\/og\.png"/);
+  const page = { fetch: async () => new Response("<html><head><title>x</title></head><body></body></html>", { headers: { "Content-Type": "text/html" } }) };
+  const served = await worker.fetch(new Request("https://promovote.com/z/K7QX4M2PZA"), { ASSETS: page, CHAINS_ON: "1" }, { waitUntil() {}, passThroughOnException() {} });
+  const html = await served.text();
+  assert.match(html, /apple-itunes-app[^>]*app-argument=https:\/\/promovote\.com\/z\/K7QX4M2PZA/);
+  assert.equal(served.headers.get("Cache-Control"), "no-store");
+});
+
+test("invite page: 'I have the app' first, the code big with copy, honest steps, 1,000 not one million, 6 languages", () => {
+  const html = pub("z.html"), js = pub("z.js"), i18n = pub("race-i18n.js");
+  assert.ok(html.indexOf('id="open-app"') < html.indexOf('id="ios"'), "open the invite comes before the store");
+  assert.match(html, /<a class="btn" id="open-app"/);
+  assert.match(html, /id="code-box"/);
+  assert.match(js, /\$\("open-app"\)\.href = `promovote:\/\/z\/\$\{m\[1\]\}`/);
+  assert.match(js, /navigator\.clipboard\.writeText\(m\[1\]\)/);
+  for (const k of ["inv_have", "inv_code", "inv_copy", "inv_copied", "inv_steps"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);
+  assert.doesNotMatch(i18n, /one million|milyon|millón|milhão|eine Million|le million/, "the season goal is 1,000");
+});

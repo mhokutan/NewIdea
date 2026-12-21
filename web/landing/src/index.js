@@ -1998,6 +1998,32 @@ function withCounter(res) {
     .transform(res);
 }
 
+// /z/<code> as people paste it: small letters, a trailing dot, comma, bracket or quote. Returns the clean path, or
+// null when it is not an invite path (or the code still does not look like one).
+export function cleanInvitePath(path) {
+  const m = /^\/z\/([^/]+)\/?$/.exec(path);
+  if (!m) return null;
+  let code;
+  try { code = decodeURIComponent(m[1]); } catch { return null; }
+  code = code.replace(/[\s.,;:!?)\]}>'"\u2019\u201d]+$/u, "").toUpperCase();
+  return /^[A-Z2-9]{8,16}$/.test(code) ? `/z/${code}` : null;
+}
+// Head tags for one invite page: the iOS smart app banner with the invite as app-argument, and a link preview.
+export function inviteHead(code) {
+  const link = `https://promovote.com/z/${code}`;
+  return [
+    `<meta name="apple-itunes-app" content="app-id=6819894584, app-argument=${link}">`,
+    `<link rel="canonical" href="${link}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="PromoVote">`,
+    `<meta property="og:title" content="A friend saved you a seat on PromoVote">`,
+    `<meta property="og:description" content="Join their chain in the PromoVote chain race. Open the link on your phone.">`,
+    `<meta property="og:url" content="${link}">`,
+    `<meta property="og:image" content="https://promovote.com/og.png">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].join("");
+}
+
 const ASSET_LINKS = [{
   relation: ["delegate_permission/common.handle_all_urls"],
   target: { namespace: "android_app", package_name: "com.miapera.promovote", sha256_cert_fingerprints: ["89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F"] },
@@ -2053,11 +2079,20 @@ export default {
       return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
     }
 
+    // Invite links as people paste them (2026-12-21): a code in small letters or with a dot, comma or bracket after it
+    // moves to the clean address, so the app link and the page both work.
+    const zClean = cleanInvitePath(url.pathname);
+    if (zClean && zClean !== url.pathname) return Response.redirect(new URL(zClean + url.search, url).toString(), 301);
+
     // Chain race invite links: /z/<code> is served from /z.html, which reads the code from the path and asks the API.
     // Without the race switched on in the API the page says the invite was not found.
-    if (/^\/z\/[A-Z2-9]{8,16}\/?$/.test(url.pathname)) {
+    const zCode = /^\/z\/([A-Z2-9]{8,16})\/?$/.exec(url.pathname);
+    if (zCode) {
       const res = await env.ASSETS.fetch(new Request(new URL("/z", url), request));
-      const out = new Response(res.body, res);
+      // Safari's smart app banner carries the invite into the app ("Open" passes app-argument), plus a link preview
+      // for chats (2026-12-21). The code is [A-Z2-9] only, so it is safe inside the attributes.
+      const html = (await res.text()).replace("</head>", inviteHead(zCode[1]) + "</head>");
+      const out = new Response(html, { status: res.status, headers: res.headers });
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
       out.headers.set("Cache-Control", "no-store");
       return withCounter(out);
