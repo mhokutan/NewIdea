@@ -42,6 +42,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 * Steam, itch ve canlı yayın düğmeleri kendi adıyla saklansın (şimdi en yakın türle saklanıyor; tablo göçü ister).
 
 ## Sonraki sürümler
+* **Bilet arayüzü** (sahip yönü beğendi, 2026-12-21; 1.2.0'dan sonraki sürüm): önce kayıt ekranı ve tahmin bileti. Plan `docs/release/bilet/PLAN.md`.
 * (CEO 2026-12-21) Mağaza görseli çekim betiğinde tahmin bileti ve drop sonu tarihini örnek veriyle gönderim gününden sonraya al (1.2.0 kareleri "December 22/23" ile gitti).
 * (1.2.0 sonrası, davet denetimi 2026-12-21) "Profilimi bitir" sonrası eski ekran: 1.2.0 içinde düzeltildi (toProfileTab). Android intentFilters'a `/?v=` ve `/@handle`, masaüstü davet sayfasına QR.
 
