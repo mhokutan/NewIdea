@@ -1,5 +1,5 @@
 // Invite page for the chain race: /z/<code>. Asks GET /v1/invites/:code on the API; every text goes in through
-// textContent. iPhone sees only the App Store button, Android only Google Play.
+// textContent. iPhone sees only the App Store button, Android only Google Play. "I have the app" comes first.
 (() => {
   const m = /^\/z\/([A-Z2-9]{8,16})\/?$/.exec(location.pathname);
   const $ = (id) => document.getElementById(id);
@@ -13,6 +13,15 @@
   else if (/Android/.test(ua)) { $("ios").hidden = true; $("android").className = "btn"; }
   const closed = (title, text) => { $("title").textContent = title; $("text").textContent = text; $("stores").hidden = false; };
   if (m) $("open-app").href = `promovote://z/${m[1]}`; else $("open-app").hidden = true;
+  // The code, big and copyable (2026-12-21): if the store's Open button loses the invite, the person still has it.
+  if (m) {
+    $("code").textContent = m[1];
+    $("code-box").hidden = false;
+    $("copy").addEventListener("click", () => {
+      const done = () => { $("copy").textContent = t("inv_copied"); };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(m[1]).then(done).catch(() => {});
+    });
+  }
   if (!m) return closed(t("inv_incomplete_t"), t("inv_incomplete_p"));
   fetch(`https://api.promovote.com/v1/invites/${m[1]}`)
     .then((r) => (r.ok ? r.json() : null))
