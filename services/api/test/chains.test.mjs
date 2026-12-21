@@ -72,6 +72,8 @@ test("start a chain, 5 seats, invite, accept, seat taken, no 6th invite", async 
   }
   assert.equal((await w.call("ann", "POST", "/v1/chains/invites")).status, 409, "only 5 seats");
   // Public invite page data.
+  // A link with small letters is the same invite (review 2026-12-21).
+  assert.equal((await w.call(null, "GET", "/v1/invites/" + codes[0].toLowerCase())).status, 200, "small letters");
   const pub = await w.call(null, "GET", "/v1/invites/" + codes[0]);
   assert.equal(pub.body.invite.chain, "Trucker Gang");
   assert.equal(pub.body.invite.open, true);
