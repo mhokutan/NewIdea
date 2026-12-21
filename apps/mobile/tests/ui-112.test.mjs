@@ -202,7 +202,7 @@ test("PV-4: guest texts follow one rule (3 calls kept on this phone, they count 
     }
   });
   const en = blocks[0];
-  assert.match(val(en, "gate_keep_p"), /see your results in 7 days/);
+  assert.match(val(en, "gate_keep_p"), /see your results from 7 days on/);
   assert.doesNotMatch(val(en, "drop_done_guest"), /Sign in to make your calls/, "a guest can call without signing in");
 });
 

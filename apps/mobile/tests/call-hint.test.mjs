@@ -19,3 +19,12 @@ test('the line never promises a result in 7 days (calls wait up to 21 days for m
     assert.ok(!/[\u2013\u2014]/.test(l));
   }
 });
+
+test('no app text promises a result in exactly 7 days (gate_keep_p, drop_done_zero, value_result)', () => {
+  const i18n = readFileSync(new URL('../src/lib/i18n.ts', import.meta.url), 'utf8');
+  for (const key of ['gate_keep_p', 'drop_done_zero', 'value_result']) {
+    const lines = [...i18n.matchAll(new RegExp(`${key}: "([^"]+)"`, 'g'))].map((m) => m[1]);
+    assert.equal(lines.length, 6, key);
+    for (const l of lines) assert.match(l, /from 7 days on|earliest|como pronto|en erken|no mínimo|frühestens|au plus tôt/i, `${key}: ${l}`);
+  }
+});
