@@ -19,7 +19,7 @@ const SECURITY_HEADERS = {
     "default-src 'self'",
     "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
     "frame-src https://challenges.cloudflare.com",
-    "connect-src 'self' https://cloudflareinsights.com",
+    "connect-src 'self' https://cloudflareinsights.com https://api.promovote.com", // the race pages (/zincir, /z/<code>) read the API
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://api.promovote.com",
     "media-src 'self' https://api.promovote.com",
@@ -1168,7 +1168,7 @@ const OFFICE_STATUS = {
 async function officeAgents(env) {
   // Read through promovote-api (founder 2026-11-12): the API answers only with ADMIN_API_TOKEN, held by this admin site.
   const r = await reviewApi(env, "GET", "/v1/admin/office");
-  return r.ok ? { ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [] } : { ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], reason: r.reason };
+  return r.ok ? { ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [], messages: r.data.messages || [] } : { ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], messages: [], reason: r.reason };
 }
 // Writes from the office page (founder 2026-11-12 and 2026-11-13): a note to the CEO, and the owner's yes or no on one
 // task card. Basic auth is sent by the browser on cross site posts too, so only same origin JSON requests may write.
@@ -1186,6 +1186,15 @@ async function officeNote(request, env, url) {
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text || text.length > 1000) return officeJson({ ok: false, error: "bad_text" }, 400);
   const r = await reviewApi(env, "POST", "/v1/admin/office/notes", { text });
+  return r.ok ? officeJson({ ok: true }) : officeJson({ ok: false, error: r.reason }, 502);
+}
+// Meeting room (founder 2026-12-08): the founder writes as 'owner'; 1 to 1500 characters, optional reply.
+async function officeMessage(request, env, url) {
+  const { res, body } = await officeBody(request, url);
+  if (res) return res;
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > 1500) return officeJson({ ok: false, error: "bad_text" }, 400);
+  const r = await reviewApi(env, "POST", "/v1/admin/office/messages", { text, to: typeof body?.to === "string" ? body.to : "all", replyTo: typeof body?.replyTo === "string" ? body.replyTo : null });
   return r.ok ? officeJson({ ok: true }) : officeJson({ ok: false, error: r.reason }, 502);
 }
 async function officeTaskAnswer(request, env, url, id) {
@@ -1227,22 +1236,23 @@ ${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a
 .of-stage{position:relative;height:min(74vh,720px);min-height:340px;border-radius:18px;overflow:hidden;background:#e9e4dc;border:1px solid var(--line);display:none;contain:paint}
 .of-stage.on{display:block}.of-stage canvas{display:block;width:100%;height:100%;touch-action:manipulation}
 .of-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.of-dept{position:absolute;transform:translate(-50%,-50%);padding:5px 10px;border-radius:999px;background:rgba(24,24,28,.9);color:#fff;font:800 11px/1.1 system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap;display:flex;gap:6px;align-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-.of-dept i{width:8px;height:8px;border-radius:50%;background:var(--c)}
-.of-name{position:absolute;transform:translate(-50%,-100%);padding:4px 8px 4px 7px;border-radius:10px;background:#fff;color:#18181b;font:700 11px/1.15 system-ui,sans-serif;white-space:nowrap;display:flex;gap:5px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:auto;cursor:pointer;max-width:150px}
+.of-dept{position:absolute;transform:translate(-50%,-50%);padding:3px 7px;border-radius:999px;background:rgba(24,24,28,.78);color:#fff;font:700 11px/1.1 system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap;display:flex;gap:6px;align-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.of-dept i{width:8px;height:8px;border-radius:50%;background:var(--c)}.of-dept small{font:600 11px/1.1 system-ui,sans-serif;letter-spacing:0;opacity:.85}
+.of-name{position:absolute;transform:translate(-50%,-100%);padding:2px 6px 2px 5px;border-radius:8px;background:rgba(255,255,255,.94);color:#18181b;font:600 11px/1.15 system-ui,sans-serif;white-space:nowrap;display:flex;gap:4px;align-items:center;box-shadow:0 1px 5px rgba(0,0,0,.2);pointer-events:auto;cursor:pointer;max-width:130px}
 .of-name span{overflow:hidden;text-overflow:ellipsis}
-.of-name::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#fff}
-.of-name i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
-.of-name.mini span{display:none}.of-name.mini{padding:3px;gap:0;background:none;box-shadow:none;border-radius:50%}.of-name.mini::after{display:none}.of-name.mini i{width:10px;height:10px;box-shadow:0 0 0 1px rgba(24,24,27,.35)}.of-name.off.mini i{opacity:.5}.of-name.mini.sel{outline-offset:1px}.of-model{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em;vertical-align:middle}.of-name.off{background:#f1f1f3}.of-name.off span{color:#52525b}.of-name.sel{outline:2px solid #ffd60a}
-.of-name b{position:absolute;left:50%;top:-26px;margin-left:-11px;width:22px;height:22px;border-radius:50%;background:#ffd60a;color:#111;font:900 15px/22px system-ui;text-align:center;animation:of-bounce 1s ease-in-out infinite}
-.of-name em{font-style:normal;background:#ef4444;color:#fff;border-radius:6px;padding:1px 5px;font-size:10px}
+.of-name::after{content:"";position:absolute;left:50%;bottom:-4px;margin-left:-4px;border:4px solid transparent;border-bottom:0;border-top-color:#fff}
+.of-name i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
+.of-name.mini span{display:none}.of-name.mini{padding:3px;gap:0;background:none;box-shadow:none;border-radius:50%}.of-name.mini::after{display:none}.of-name.mini i{width:9px;height:9px;box-shadow:0 0 0 1px rgba(24,24,27,.35)}.of-name.off.mini i{opacity:.5}.of-name.mini.sel{outline-offset:1px}.of-model{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em;vertical-align:middle}.of-name.off{background:#f1f1f3}.of-name.off span{color:#52525b}.of-name.sel{outline:2px solid #ffd60a}
+.of-name b{position:absolute;left:50%;top:-22px;margin-left:-9px;width:18px;height:18px;border-radius:50%;background:#ffd60a;color:#111;font:900 12px/18px system-ui;text-align:center;animation:of-bounce 1s ease-in-out infinite}
+.of-name em{font-style:normal;background:#ef4444;color:#fff;border-radius:5px;padding:0 4px;font-size:11px}
+.of-name.mini:hover{z-index:5;padding:2px 6px 2px 5px;gap:4px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.2);border-radius:8px}.of-name.mini:hover span{display:inline}
 .of-pop{position:absolute;transform:translate(-50%,-100%);padding:5px 9px;border-radius:10px;background:#18181b;color:#fff;font:700 11px/1.2 system-ui;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;animation:of-pop 2.4s ease-out forwards}
 @keyframes of-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes of-pop{0%{opacity:0;margin-top:6px}12%{opacity:1;margin-top:0}80%{opacity:1}100%{opacity:0}}
 .of-say{position:absolute;transform:translate(-50%,-100%);padding:5px 9px;border-radius:12px;background:#fff;color:#18181b;font:600 11px/1.2 system-ui,sans-serif;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(0,0,0,.25);pointer-events:none;animation:of-pop 2.3s ease-out forwards;z-index:2}
 .of-clock{position:absolute;left:12px;bottom:12px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(24,24,27,.78);color:#fff;font:700 11px/1.2 system-ui,sans-serif;pointer-events:none}
 .of-persona small{display:block;margin-top:3px;color:var(--muted);font-size:12px;line-height:1.35}
-.of-mdl{flex:none;font:800 9px/1 system-ui,sans-serif;padding:2px 4px;border-radius:5px;background:#e4e4e7;color:#27272a}.of-mdl.opus{background:#fef3c7;color:#92400e}.of-mdl.sonnet{background:#dbeafe;color:#1e40af}.of-mdl.haiku{background:#dcfce7;color:#166534}.of-name.mini .of-mdl{display:none}
+.of-mdl{flex:none;font:800 11px/1 system-ui,sans-serif;padding:2px 4px;border-radius:5px;background:#e4e4e7;color:#27272a}.of-mdl.opus{background:#fef3c7;color:#92400e}.of-mdl.sonnet{background:#dbeafe;color:#1e40af}.of-mdl.haiku{background:#dcfce7;color:#166534}.of-mdl.fable{background:#0b1b3a;color:#ffd60a}.of-name.mini .of-mdl{display:none}
 @media (prefers-reduced-motion:reduce){.of-name b{animation:none}}
 .of-panel{position:absolute;top:12px;right:12px;width:min(320px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:14px 16px;border-radius:14px;background:rgba(16,16,20,.95);border:1px solid var(--line);display:none;z-index:3}
 .of-panel.on{display:block}.of-panel h2{font-size:18px;margin:0 44px 8px 0}.of-panel dl{margin:0;display:grid;gap:8px}.of-panel dt{color:var(--muted);font-size:13px}.of-panel dd{margin:0;overflow-wrap:anywhere}
@@ -1261,11 +1271,21 @@ ${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a
 .of-tools{position:absolute;top:10px;left:10px;z-index:4;display:flex;gap:6px;flex-wrap:wrap}
 .of-tool{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.92);color:#18181b;font:700 13px system-ui,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .of-tool:hover,.of-tool:focus-visible{background:#fff;outline:2px solid #ffd60a}.of-tool[hidden]{display:none}
+@media (max-width:599px){.of-tools{gap:5px;top:8px;left:8px;right:8px}.of-tool{position:relative;min-height:30px;padding:0 9px;font-size:11.5px}.of-tool::before{content:"";position:absolute;inset:-7px -3px}}
+.of-pad,.of-stick{display:none}
+.of-stage.walking .of-pad{position:absolute;right:14px;bottom:14px;z-index:4;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:6px}
+.of-pad button{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(11,27,58,.78);color:#fff;font:700 15px system-ui,sans-serif;touch-action:none;cursor:pointer}
+.of-pad button:active,.of-pad button:focus-visible{background:#0b1b3a;outline:2px solid #ffd60a}
+.of-pad [data-key=ArrowUp]{grid-column:2;grid-row:1}.of-pad [data-key=ArrowLeft]{grid-column:1;grid-row:2}.of-pad [data-key=ArrowDown]{grid-column:2;grid-row:2}.of-pad [data-key=ArrowRight]{grid-column:3;grid-row:2}
+@media (pointer:coarse),(max-width:599px){.of-stage.walking .of-stick{position:absolute;left:16px;bottom:16px;z-index:4;display:block;width:112px;height:112px;border-radius:50%;background:rgba(11,27,58,.35);border:2px solid rgba(255,255,255,.55);touch-action:none}.of-stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.3)}.of-stage.walking .of-pad{bottom:16px}.of-stage.walking .of-clock{display:none}}
+.of-stage.walking .of-mstrip{bottom:122px}
+.of-dept.of-place{background:rgba(250,250,249,.94);color:#1c1917;border:1px solid rgba(0,0,0,.12)}
 .of-stage.of-max{position:fixed!important;inset:0;z-index:60;height:100dvh!important;min-height:0;border-radius:0;border:0}
 .of-stage:fullscreen{height:100%!important;border-radius:0;border:0}
 body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:none}
 .of-fullpage>.top,.of-fullpage>.of-tabs,.of-fullpage>.of-note,.of-fullpage>.of-note-msg,.of-fullpage>.of-notes,.of-fullpage>.of-legend,.of-fullpage>.of-list{display:none!important}
 .of-fullpage>.of-top{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;margin:0;padding:6px 14px;border-radius:999px;background:rgba(16,16,20,.9);border:1px solid var(--line)}.of-fullpage>.of-top .dim{display:none}
+@media (max-width:599px){.of-fullpage>.of-top{top:auto;bottom:96px;left:12px;transform:none;padding:4px 10px}.of-fullpage>.of-top .of-ask{font-size:12px}}
 .of-main.full{position:fixed;inset:0;gap:0;grid-template-columns:minmax(0,1fr) 380px}
 .of-main.full.closed{grid-template-columns:minmax(0,1fr) 0}.of-main.full.closed .of-board{display:none}
 .of-main.full .of-stage{height:100dvh;max-height:none;border-radius:0;border:0}
@@ -1310,31 +1330,59 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-drawer textarea{width:100%;min-height:72px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg,#111);color:inherit;font:inherit;font-size:15px;box-sizing:border-box}
 .of-d-small{margin:6px 0 0;font-size:12px;color:var(--muted)}
 .of-notes{margin:14px 0 0}.of-notes h2{font-size:16px;margin:0 0 8px}
+.of-tab-link{display:inline-flex;align-items:center;padding:0 12px;min-height:36px;color:var(--muted);text-decoration:none;font-weight:600}
+.of-mtg{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.of-mb{position:absolute;left:0;top:0;width:220px;text-align:left;background:#fff;color:#111827;font:500 12px/1.35 system-ui,sans-serif;border:0;border-left:4px solid #94a3b8;border-radius:12px;padding:7px 10px;box-shadow:0 4px 14px rgba(0,0,0,.28);overflow-wrap:anywhere;pointer-events:auto;cursor:pointer;animation:of-mpop .35s ease-out}
+.of-mb[hidden]{display:none!important}
+.of-mb b{font-weight:700}
+.of-mb.k-blocked{border-left-color:#ef4444;background:#fef2f2}.of-mb.k-question{border-left-color:#eab308;background:#fefce8}.of-mb.k-done{border-left-color:#22c55e;background:#f0fdf4}
+.of-mb.k-owner{border-left-color:#7c3aed;background:#f5f3ff;box-shadow:0 0 0 2px #7c3aed,0 6px 18px rgba(124,58,237,.45)}
+@media (max-width:599px){.of-mb{width:160px;font-size:11px}}
+@keyframes of-mpop{from{opacity:0;transform:translateY(6px)}}
+.of-mstrip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;min-height:36px;max-width:calc(100% - 32px);padding:8px 14px;border:0;border-radius:999px;background:#1e1b4b;color:#fff;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+.of-mstrip[hidden]{display:none}
+.of-mstrip b{color:#ffd60a}
+.of-mstrip.k-blocked{background:#991b1b}.of-mstrip.k-question{background:#854d0e}.of-mstrip.k-done{background:#166534}.of-mstrip.k-owner{background:#6d28d9}
+@media (max-width:599px){.of-mstrip{bottom:52px;font-size:12px}}
+.of-mfull{white-space:pre-wrap;overflow-wrap:anywhere}
+.of-room{margin:18px 0 0}.of-room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.of-room-head h2{font-size:16px;margin:0}
+.of-room-f{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:36px}
+.of-room-list{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px;max-height:60vh;overflow:auto}
+.of-msg{padding:8px 10px;border-radius:10px;background:var(--surface-2,rgba(255,255,255,.04));border-left:3px solid var(--line);overflow-wrap:anywhere}
+.of-msg.reply{margin-left:22px}.of-msg.k-blocked{border-left-color:#ef4444}.of-msg.k-question{border-left-color:#facc15}.of-msg.k-done{border-left-color:#22c55e}.of-msg.k-owner{border-left-color:#60a5fa}
+.of-msg .meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}.of-msg .meta b{color:var(--text)}
+.of-msg .kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.08)}
+.of-msg.k-blocked .kind{color:#f87171}.of-msg.k-question .kind{color:#facc15}.of-msg.k-done .kind{color:#4ade80}
+.of-msg p{margin:4px 0 0;white-space:pre-wrap}.of-msg button{font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
 .of-notes-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .of-note-item{padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
 .of-note-item p{margin:0;white-space:pre-wrap;line-height:1.45}
 .of-note-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 6px;font-size:13px;color:var(--muted)}
 .of-note-ans{margin:8px 0 0!important;padding:8px 10px;border-left:3px solid var(--lime);border-radius:0 8px 8px 0;background:var(--surface-2)}
 .of-legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:13px;color:var(--muted)}.of-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--c)}
-@media (max-width:600px){.of-stage{height:min(58vh,105vw);min-height:300px}.of-panel{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:55%}.of-dept{font-size:8px;padding:3px 6px;gap:4px}.of-dept i{width:6px;height:6px}.of-name.quiet{padding:3px;gap:0;background:none;box-shadow:none;border-radius:50%}.of-name.quiet::after{display:none}.of-name.quiet i{width:10px;height:10px;box-shadow:0 0 0 1px rgba(24,24,27,.35)}.of-name.quiet.off i{opacity:.5}.of-name.quiet span{display:none}.of-name.quiet .of-mdl{display:none}.of-name em{font-size:8px}.of-name b{width:18px;height:18px;line-height:18px;font-size:12px;margin-left:-9px;top:-22px}}
+@media (max-width:600px){.of-stage{height:min(74vh,150vw);min-height:340px}.of-panel{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:55%}.of-dept{font-size:11px;padding:3px 6px;gap:4px}.of-dept i{width:6px;height:6px}.of-name.quiet{padding:3px;gap:0;background:none;box-shadow:none;border-radius:50%}.of-name.quiet::after{display:none}.of-name.quiet i{width:10px;height:10px;box-shadow:0 0 0 1px rgba(24,24,27,.35)}.of-name.quiet.off i{opacity:.5}.of-name.quiet span{display:none}.of-name.quiet .of-mdl{display:none}.of-name em{font-size:11px}.of-name b{width:18px;height:18px;line-height:18px;font-size:12px;margin-left:-9px;top:-22px}}
 </style>
 <div class="top"><h1>Ofis</h1></div>
 <div class="of-top"><p class="of-ask" id="of-ask" aria-live="polite">Senden beklenen: <b>${waiting}</b> evet</p><p class="dim" style="margin:0;font-size:13px">30 saniyede bir yenilenir. Karaktere dokun.</p></div>
-<div class="of-tabs" role="tablist" aria-label="Görünüm"><button type="button" role="tab" id="of-tab-office" aria-selected="true" aria-controls="of-stage">Ofis</button><button type="button" role="tab" id="of-tab-board" aria-selected="false" aria-controls="of-board">Görevler <span id="of-tab-count"></span></button></div>
+<div class="of-tabs" role="tablist" aria-label="Görünüm"><button type="button" role="tab" id="of-tab-office" aria-selected="true" aria-controls="of-stage">Ofis</button><button type="button" role="tab" id="of-tab-board" aria-selected="false" aria-controls="of-board">Görevler <span id="of-tab-count"></span></button><a class="of-tab-link" href="#of-room">Toplantı Odası</a></div>
 <div class="of-main${full ? " full" : ""}" id="of-main">
 <div class="of-stage" id="of-stage" aria-label="Claude oturumları ofisi, 3D görünüm"><div class="of-tags" id="of-tags" aria-hidden="true"></div><div class="of-tools">${full
-    ? '<a class="of-tool" href="/admin/office">‹ Panele dön</a><button type="button" class="of-tool" id="of-board-toggle" aria-controls="of-board" aria-expanded="true">Görevler</button>'
-    : '<button type="button" class="of-tool" id="of-full-btn">Tam ekran</button><a class="of-tool" href="/admin/office/full" target="_blank" rel="noopener">Yeni sekmede aç</a>'}<button type="button" class="of-tool of-tool-x" id="of-full-x" hidden>Kapat ×</button></div><div class="of-panel" id="of-panel" role="dialog" aria-modal="false" aria-labelledby="of-p-title"><button type="button" class="of-close" id="of-close" aria-label="Kapat">×</button><h2 id="of-p-title"></h2><dl id="of-p-body"></dl></div></div>
+    ? '<a class="of-tool" href="/admin/office">‹ Panele dön</a><button type="button" class="of-tool" id="of-walk" aria-pressed="false">360° gez</button><button type="button" class="of-tool" id="of-home">Ev görünümü</button><button type="button" class="of-tool" id="of-board-toggle" aria-controls="of-board" aria-expanded="true">Görevler</button>'
+    : '<button type="button" class="of-tool" id="of-full-btn">Tam ekran</button><a class="of-tool" href="/admin/office/full" target="_blank" rel="noopener">Yeni sekmede aç</a><button type="button" class="of-tool" id="of-walk" aria-pressed="false">360° gez</button><button type="button" class="of-tool" id="of-home">Ev görünümü</button>'}<button type="button" class="of-tool of-tool-x" id="of-full-x" hidden>Kapat ×</button></div><div class="of-panel" id="of-panel" role="dialog" aria-modal="false" aria-labelledby="of-p-title"><button type="button" class="of-close" id="of-close" aria-label="Kapat">×</button><h2 id="of-p-title"></h2><dl id="of-p-body"></dl></div></div>
 <section class="of-board" id="of-board" aria-label="Görevler ve beceriler"><div class="of-b-head"><div class="of-seg" role="tablist" aria-label="Pano"><button type="button" role="tab" id="of-seg-tasks" aria-selected="true" aria-controls="of-b-cols">Görevler</button><button type="button" role="tab" id="of-seg-skills" aria-selected="false" aria-controls="of-skills">Beceriler</button></div><p class="of-b-filter" id="of-b-filter" hidden></p></div><div id="of-b-cols"><p class="dim">Görev tablosu henüz yok.</p></div><div id="of-skills" hidden></div>
 <div class="of-drawer" id="of-drawer" role="dialog" aria-modal="false" aria-labelledby="of-d-title" hidden><button type="button" class="of-d-back" id="of-d-back">‹ Görevler</button><h3 id="of-d-title"></h3><dl id="of-d-meta"></dl><p class="of-d-detail" id="of-d-detail"></p><div id="of-d-answer"></div><section class="of-d-hist" id="of-d-hist" hidden><h4>Geçmiş</h4><ol class="of-d-log" id="of-d-log"></ol></section></div></section>
 </div>
 <form class="of-note" id="of-note"><label for="of-note-text">CEO'ya not bırak</label><textarea id="of-note-text" name="text" maxlength="1000" rows="1" placeholder="CEO'ya not bırak" required></textarea><button type="submit">Gönder</button></form>
 <p class="of-note-msg dim" id="of-note-msg" aria-live="polite"></p>
+<section class="of-room" id="of-room" aria-labelledby="of-room-h"><div class="of-room-head"><h2 id="of-room-h">Toplantı Odası</h2><label class="of-room-f"><input type="checkbox" id="of-room-mine"> Yalnız bana sorulanlar</label></div>
+<ol class="of-room-list" id="of-room-list" aria-live="polite"><li class="dim">Henüz mesaj yok.</li></ol>
+<form class="of-note" id="of-room-form"><label for="of-room-text">Toplantı odasına yaz</label><textarea id="of-room-text" maxlength="1500" rows="1" placeholder="Herkese yaz (bir mesaja cevap için satırdaki Cevapla)" required></textarea><button type="submit">Gönder</button></form>
+<p class="of-note-msg dim" id="of-room-msg" aria-live="polite"></p></section>
 <section class="of-notes" aria-labelledby="of-notes-h"><h2 id="of-notes-h">Notların</h2><ul class="of-notes-list" id="of-notes-list"><li class="dim">Henüz not yok.</li></ul></section>
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
 <ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul>
-<script type="application/json" id="of-data">${JSON.stringify({ agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse }).replace(/</g, "\\u003c")}</script>
-<script type="module" src="/admin-office.js?v=3"></script>`;
+<script type="application/json" id="of-data">${JSON.stringify({ agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages }).replace(/</g, "\\u003c")}</script>
+<script type="module" src="/admin-office.js?v=4"></script>`;
 }
 
 // Small Dropolis summary for the status page (dropolis-db through DROPOLIS_DB, online count through DROPOLIS).
@@ -1723,6 +1771,11 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     return officeTaskAnswer(request, env, url, path.slice("/admin/office/task/".length, -"/answer".length));
   }
   if (path === "/admin/office/note") return request.method === "POST" ? officeNote(request, env, url) : new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
+  if (path === "/admin/office/message") return request.method === "POST" ? officeMessage(request, env, url) : new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
+  if (path === "/admin/office/messages.json") {
+    const r = await reviewApi(env, "GET", "/v1/admin/office/messages");
+    return new Response(JSON.stringify(r.ok ? { ok: true, messages: r.data.messages || [] } : { ok: false, messages: [] }), { headers: { "Content-Type": "application/json; charset=utf-8", ...ADMIN_HEADERS } });
+  }
   if (path === "/admin/office") return adminPage(path, "Ofis", await officePage(env));
   // Big view (founder 2026-11-13): only the 3D office and the task board, filling the whole window.
   if (path === "/admin/office/full") return adminPage(path, "Ofis tam ekran", await officePage(env, true), { bare: true });
@@ -1884,14 +1937,46 @@ async function serveMedia(request, env) {
 }
 
 // Adds the visit counter script to every HTML page served from static assets.
-// Chain race banner on the home page (1.1.0): a slim link to /zincir, only while CHAINS_ON is "1" (the same switch as
-// the /zincir pages, so it never links to a 404). Injected here instead of build.py so it follows the switch without a
-// new build. English like the site; plain text, no script, styles inline (the CSP allows inline styles only).
-export const CHAIN_BANNER = '<a class="chain-banner" href="/zincir" data-chain-banner style="position:fixed;z-index:31;left:50%;transform:translateX(-50%);top:calc(max(12px, env(safe-area-inset-top)) + 60px);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:12px;background:#0B1B3A;border:1px solid rgba(255,255,255,0.28);color:#fff;font:600 14px/1.35 Geist,system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,0.35)">'
-  + '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="flex:none"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" fill="none" stroke="#FFD60A" stroke-width="3"/></svg>'
-  + '<span>The chain race is on. Invite 5 friends and race to 1,000 live members. <span style="text-decoration:underline;text-underline-offset:3px;white-space:nowrap">See the race</span></span></a>';
+// Chain race rules in the app's 6 languages (2026-12-12). English (/zincir-kurallar.html) is the canonical text; the
+// others are static files /zincir-kurallar-<lang>.html. /zincir-kurallar picks one: ?lang=xx first, then the browser's
+// Accept-Language (the app opens the page in the in-app browser without ?lang=), else English. Always public.
+export const RULES_LANGS = ["en", "es", "tr", "pt", "de", "fr"];
+const RULES_CONTENT_LANG = { en: "en", es: "es", tr: "tr", pt: "pt-BR", de: "de", fr: "fr" };
+const baseLang = (tag) => String(tag || "").trim().toLowerCase().split(/[-_]/)[0];
+export function rulesLang(url, request) {
+  const q = baseLang(url.searchParams.get("lang"));
+  if (RULES_LANGS.includes(q)) return q;
+  const header = (request.headers.get("Accept-Language") || "").slice(0, 512);
+  let best = null;
+  header.split(",").forEach((part, i) => {
+    const [tag, ...params] = part.split(";");
+    const l = baseLang(tag);
+    if (!RULES_LANGS.includes(l)) return;
+    const qp = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+    const w = qp ? Number(qp.slice(2)) : 1;
+    if (!(w > 0)) return;
+    if (!best || w > best.w || (w === best.w && i < best.i)) best = { l, w, i };
+  });
+  return best ? best.l : "en";
+}
+async function serveRules(request, env, url) {
+  const lang = rulesLang(url, request);
+  const file = lang === "en" ? "/zincir-kurallar" : `/zincir-kurallar-${lang}`;
+  let res = await env.ASSETS.fetch(new Request(new URL(file, url), request));
+  let served = lang;
+  if (res.status === 404 && lang !== "en") { res = await env.ASSETS.fetch(new Request(new URL("/zincir-kurallar", url), request)); served = "en"; }
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  out.headers.set("Content-Language", RULES_CONTENT_LANG[served]);
+  out.headers.append("Vary", "Accept-Language");
+  return withCounter(out);
+}
+
+// Chain race links on the home page: shown only while CHAINS_ON is "1" (the same switch as the /zincir pages, so
+// they never link to a 404). Done here instead of build.py so they follow the switch without a new build.
+// (Never export a string from this main module: every named export is read as an entrypoint and the runtime stops.)
 const isHome = (url) => url.pathname === "/" || url.pathname === "/index.html";
-export function withChainBanner(res, env, url) {
+export function withChainBanner(res, env, url, request) {
   if (!isHome(url)) return res;
   // The home page changes with the switch, so a browser must never keep an old copy by revalidation (a 304 would
   // keep a page without the banner, or one that links to a /zincir that is 404 again). No validators, always ask.
@@ -1900,7 +1985,10 @@ export function withChainBanner(res, env, url) {
   res.headers.set("Cache-Control", "no-cache");
   if (env.CHAINS_ON !== "1") return res;
   if (!(res.headers.get("Content-Type") || "").includes("text/html") || res.status !== 200) return res;
-  return new HTMLRewriter().on("body", { element: (el) => el.prepend(CHAIN_BANNER, { html: true }) }).transform(res);
+  // The home page of 2026-12-14 has its own "Chain race" links in the header and the footer (hidden in the HTML).
+  // With the switch on they are shown here; the old floating banner would cover the new headline, so it is no
+  // longer added (src/chain-banner.js stays for a page that wants it).
+  return new HTMLRewriter().on("[data-chain-link]", { element: (el) => el.removeAttribute("hidden") }).transform(res);
 }
 
 function withCounter(res) {
@@ -1909,6 +1997,11 @@ function withCounter(res) {
     .on("head", { element: (el) => el.append('<script src="/v.js" defer></script>', { html: true }) })
     .transform(res);
 }
+
+const ASSET_LINKS = [{
+  relation: ["delegate_permission/common.handle_all_urls"],
+  target: { namespace: "android_app", package_name: "com.miapera.promovote", sha256_cert_fingerprints: ["89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F"] },
+}];
 
 export default {
   // Daily TikTok drafts (founder 2026-11-17), see src/tiktok.js tiktokCron.
@@ -1926,11 +2019,20 @@ export default {
       url.hostname = "promovote.com";
       return Response.redirect(url.toString(), 301);
     }
+    if (url.pathname === "/zincir-kurallar" && (request.method === "GET" || request.method === "HEAD")) {
+      return serveRules(request, env, url);
+    }
 
     if (url.pathname === "/.well-known/security.txt") {
       // Wrangler does not upload dot folders, so serve the RFC 9116 path from /security.txt.
       const res = await env.ASSETS.fetch(new Request(new URL("/security.txt", url), request));
       return new Response(res.body, { status: res.status, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+    }
+
+    // Android App Links (2026-12-13): lets the app open promovote.com links it declares with autoVerify. Fingerprint is
+    // the Play app signing key certificate (public, from Play Console). Served from code: wrangler skips dot folders.
+    if (url.pathname === "/.well-known/assetlinks.json") {
+      return new Response(JSON.stringify(ASSET_LINKS), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     }
 
     // iOS universal links: shared promo links (promovote.com/?v=slug) open the app when it is installed.
@@ -2028,6 +2130,6 @@ export default {
     const res = await env.ASSETS.fetch(assetReq);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    return withCounter(withChainBanner(out, env, url));
+    return withCounter(withChainBanner(out, env, url, request));
   },
 };

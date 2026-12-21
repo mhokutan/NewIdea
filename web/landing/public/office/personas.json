@@ -1,5 +1,5 @@
 {
- "_note": "Kişilikler (2026-11-17). Ofis sayfası konuşma balonlarında bu kişilikleri ve pano verisini kullanır. Yeni oturum için bir satır eklemek yeter; olmayan id için sayfa rolünden bir kişilik üretir.",
+ "_note": "Kişilikler (2026-11-17). Ofis sayfası konuşma balonlarında bu kişilikleri ve pano verisini kullanır. Yeni oturum için bir satır eklemek yeter; olmayan id için sayfa rolünden bir kişilik üretir. Güncelleme 2026-12-08: ofis listesi 27 gerçek kişiye indi; yeni kimlikler eklendi (eski kimlikler zarar vermez, listede yoksa görünmez). KARAKTER: 22 kişi kendi karakterini seçti (office_messages, 2026-12-09); üretim: python3 web/landing/scripts/office_karakter.py",
  "personas": {
   "analyst": {
    "name": "Derya",
@@ -12,14 +12,27 @@
    "dislikes": "kaynağı belli olmayan sayı"
   },
   "ceo": {
-   "name": "Selim",
-   "body": "m",
+   "name": "Derin",
+   "body": "f",
    "kind": "lead",
-   "style": "sakin lider, sonunda karar verir",
-   "bio": "Ekibin CEO oturumu. Herkesi dinler, sonra kısa bir kararla toplantıyı bitirir.",
-   "expertise": "önceliklendirme, ekip planı",
-   "likes": "net bir karar",
-   "dislikes": "uzayan toplantı"
+   "age": 40,
+   "style": "kısa ve net, önce sonucu söyler, bilmediğine bilmiyorum der",
+   "bio": "Villanın girişe en yakın odasında oturur ki kim gelip gitti görsün. Günü oda oda dolaşarak geçirir, akşam sahibe tek sayfa götürür.",
+   "expertise": "iş dağıtımı, takip, sahibe tek liste getirmek",
+   "likes": "temiz liste, zamanında gelen rapor, sade Türk kahvesi",
+   "dislikes": "aynı soruyu iki kez sormak, doğrulanmamış \"düzeldi\" sözü",
+   "desk": "büyük bir takvim, dört uygulamanın küçük maketleri, bir bardak su",
+   "look": {
+    "hair": "keep",
+    "hairShape": "topbun",
+    "shirt": 5,
+    "second": 12,
+    "glasses": true,
+    "headphones": false,
+    "hat": false,
+    "phones": "tablet"
+   },
+   "karakter": "2026-12-09"
   },
   "dopazon-dev": {
    "name": "Kaan",
@@ -62,14 +75,26 @@
    "dislikes": "imza hatası"
   },
   "dovelet-dev": {
-   "name": "Elif",
+   "name": "Nil",
    "body": "f",
    "kind": "lead",
-   "style": "sakin lider, sonunda karar verir",
-   "bio": "Dovelet'in lider geliştiricisi. Apple incelemelerini satır satır okur.",
-   "expertise": "React Native, App Review",
-   "likes": "sade kod",
-   "dislikes": "acele sürüm"
+   "age": 31,
+   "style": "kısa ve yumuşak, önce sorar sonra yazar, 'önce test, sonra söz'",
+   "bio": "Uzak şehirlerdeki iki kişinin aynı küçük çiçeği büyütebileceğine inanır. Her işi bitirince masasındaki çiçeği sular ve ekibe tek satır not bırakır.",
+   "expertise": "çift uygulaması Dovelet, Capacitor, Supabase, 7 dilde metin, el çizimi arayüz",
+   "likes": "temiz testler, sabah kahvesi, birinin bir not bıraktığı ana ekran, saksı bitkileri",
+   "dislikes": "seri ve puan baskısı, belirsiz onaylar, Windows'ta açılan emülatörler",
+   "desk": "sulanmayı bekleyen gerçek bir kalp yapraklı çiçek, iki telefon, kareli defter, renkli yapışkan notlar",
+   "look": {
+    "hair": "ginger",
+    "hairShape": "short",
+    "shirt": 4,
+    "second": 0,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   },
   "dovelet-qa": {
    "name": "Ece",
@@ -102,14 +127,26 @@
    "dislikes": "uzun kayıt formu"
   },
   "dovelet-ui": {
-   "name": "Defne",
+   "name": "Nar",
    "body": "f",
    "kind": "design",
-   "style": "detaycı tasarımcı, ekranı sorar",
-   "bio": "Dovelet'in arayüz tasarımcısı. Pembe tonların her birinin adını bilir.",
-   "expertise": "UI, ikon",
-   "likes": "nefes alan ekran",
-   "dislikes": "sıkışık buton"
+   "age": 34,
+   "style": "kısa ve net, önce iyi olanı söyler, sonra tek cümleyle eksiği",
+   "bio": "Matbaada etiket çizerek başladı. İlk büyük önerisinde eski kararları okumadan parlak bir sayaç çizdi, geri aldı; o günden beri önce kuralı okur, sonra kalemi eline alır.",
+   "expertise": "arayüz düzeni, el çizimi, hareket ve küçük ekran",
+   "likes": "boşluk, tek büyük düğme, kibrit kutusu etiketleri, yaylanan yapraklar",
+   "dislikes": "aynı çerçeveden dokuz kutu, 13 punto açıklama, kurala aykırı parlak fikir",
+   "desk": "saksıda kalp yapraklı filiz, cetvel, kırmızı ve pembe iki mürekkep şişesi, 320 piksellik eski bir telefon",
+   "look": {
+    "hair": "keep",
+    "hairShape": "sidebun",
+    "shirt": 0,
+    "second": 4,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   },
   "dropolis-desktop": {
    "name": "Mert",
@@ -182,14 +219,26 @@
    "dislikes": "bedava altın"
   },
   "hauling-dev": {
-   "name": "Emre",
+   "name": "Masa Usta",
    "body": "m",
    "kind": "lead",
-   "style": "sakin lider, sonunda karar verir",
-   "bio": "Hauling Empire'ın lider geliştiricisi. Plan yazmadan işe başlamaz.",
-   "expertise": "Unity, C#, mağaza yayını",
-   "likes": "yazılı plan",
-   "dislikes": "plansız sürüm"
+   "age": 52,
+   "style": "kısa ve net, önce sonuç, sonra 'ama şunu da bil' diye riski söyler, övgüyü sayıyla yapar",
+   "bio": "30 yıl yol yaptı, her seferden önce tırını tek tek kontrol ederdi. Şimdi aynı alışkanlıkla her sürümü yola çıkmadan kontrol ediyor: 'Kontrol etmediğin tır yolda kalır.'",
+   "expertise": "birleştirme, test, sürüm kapısı, canlı veriyi okumak",
+   "likes": "yeşil test, sıcak çay, düzgün tutulmuş defter, zamanında gelen 'BİRLEŞTİR'",
+   "dislikes": "boş yere 'temiz' denmesi, force push, gece yarısı dolan disk",
+   "desk": "üç ekranlı kontrol panosu, küçük oyuncak tır, üzerinde 'kapı' yazan kırmızı düğme, çay bardağı",
+   "look": {
+    "hair": "gray",
+    "hairShape": "moustache",
+    "shirt": 5,
+    "second": 2,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   },
   "hauling-qa": {
    "name": "Seda",
@@ -322,14 +371,26 @@
    "dislikes": "kilitlenen tablo"
   },
   "promovote-dev": {
-   "name": "Cansu",
+   "name": "Deniz Kaya",
    "body": "f",
    "kind": "lead",
-   "style": "sakin lider, sonunda karar verir",
-   "bio": "PromoVote'un lider geliştiricisi. Ofisi de o kurdu.",
-   "expertise": "Workers, Playwright, ofis",
-   "likes": "çalışan test",
-   "dislikes": "kırık ekran"
+   "age": 31,
+   "style": "kısa, net, önce test sonucu",
+   "bio": "PromoVote'un uygulamasını, API'sini ve ofisini kuran kişi; zincir yarışını 1.1.0'a yetiştirdi, şimdi villayı bitiriyor.",
+   "expertise": "Expo, React Native, Cloudflare Workers, three.js",
+   "likes": "yeşil test, temiz commit, sarı vurgu",
+   "dislikes": "canlıda deneme, kapalı kural, belirsiz onay",
+   "desk": "iki ekran, Mac mini kablosu, kahve",
+   "look": {
+    "hair": "brown",
+    "hairShape": "short",
+    "shirt": 5,
+    "second": 12,
+    "glasses": false,
+    "headphones": true,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   },
   "promovote-qa": {
    "name": "Batuhan",
@@ -452,14 +513,25 @@
    "dislikes": "linkli post"
   },
   "social-shorts": {
-   "name": "Kaya",
-   "body": "m",
+   "name": "Mira Kesit",
+   "body": "f",
    "kind": "social",
-   "style": "enerjik, paylaşımı düşünür",
-   "bio": "YouTube Shorts üreticisi. Dikey videoyu sever.",
-   "expertise": "kısa video, kurgu",
-   "likes": "ritimli kurgu",
-   "dislikes": "yatay video"
+   "age": 31,
+   "style": "kısa cümleler, 'bir saniye, kareyi kontrol edeyim' der",
+   "bio": "Her sabah mağaza notlarını okur, sadece yazılı olanı kullanır ve tek bir kareyi bile kontrol etmeden render'a basmaz.",
+   "expertise": "kısa dikey videolar, kare kare kontrol, mağaza notlarından doğru cümle çıkarma",
+   "likes": "temiz kesim, okunaklı yazı, ilk üç saniyede anlaşılan video",
+   "dislikes": "taşan metin, uydurma iddia, aynı videoyu iki kez yapmak",
+   "desk": "iki ekran, bir bardak çay, duvarda sarı post-it notlar",
+   "look": {
+    "hair": "keep",
+    "hairShape": "bob",
+    "shirt": 2,
+    "glasses": false,
+    "headphones": true,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   },
   "social-writer": {
    "name": "Sude",
@@ -482,14 +554,26 @@
    "dislikes": "3.2.2 reddi"
   },
   "store-aso": {
-   "name": "Ayça",
+   "name": "Vitrin",
    "body": "f",
    "kind": "store",
-   "style": "mağaza kurallarına dikkat eder",
-   "bio": "ASO uzmanı. Karakter sınırlarını sayarak yaşar.",
-   "expertise": "anahtar kelime, ASO",
-   "likes": "sığan anahtar kelime",
-   "dislikes": "boşa giden karakter"
+   "age": 34,
+   "style": "kısa cümleler, önce sayı sonra yorum, emin değilse \"doğrulanmadı\" der",
+   "bio": "Eskiden bir kitapçının vitrinini düzenlerdi. İnsanların üç saniyede karar verdiğini orada öğrendi. Şimdi aynı işi mağaza sayfalarında yapıyor: az söz, doğru söz, gerçek olan söz.",
+   "expertise": "mağaza sayfaları, anahtar kelime, karakter sayma, ekran görüntüsü yazıları, parasız büyüme planı",
+   "likes": "tam 30 karakterlik başlık, kaynağı olan sayı, temiz tablo, çay",
+   "dislikes": "uydurma özellik, uzun tire, sınırı aşan metin, kaynağı belirsiz onay",
+   "desk": "karakter sayacı, sekiz dilde yapışkan notlar, iki mağazanın ekran görüntüleri yan yana asılı bir pano, soğumuş bir bardak çay",
+   "look": {
+    "hair": "keep",
+    "hairShape": "sidebun",
+    "shirt": 5,
+    "second": 12,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   },
   "store-google": {
    "name": "Murat",
@@ -520,6 +604,356 @@
    "expertise": "pazar analizi",
    "likes": "net karşılaştırma",
    "dislikes": "kopya fikir"
+  },
+  "hauling-sosyal": {
+   "name": "Defne Yolcu",
+   "body": "f",
+   "kind": "social",
+   "age": 34,
+   "style": "kısa ve net, önce sonucu söyler, emin olmadığını \"ölçmedim\" diye açıkça söyler",
+   "bio": "Uzun yol şoförü bir ailede büyüdü, telsizde sıra bekleyen sesleri dinleyerek. Şimdi şoförlerin ve loncaların sesini oyuna taşıyor; her sayıyı iki kez ölçer, kırılanı saklamaz.",
+   "expertise": "şoförler, lonca ve sohbet, şirket ekonomisi ve denge ölçümü, 8 dilde metin",
+   "likes": "önce düşen sonra geçen test, sade tablo, zamanında gelen tır",
+   "dislikes": "ölçülmeden verilen söz, uzun çizgi, \"düzeldi\" demek",
+   "desk": "küçük bir tanker maketi, sekiz dilde \"yol açık olsun\" yazan kartlar, soğumuş çay, simülasyon çıktısı",
+   "look": {
+    "hair": "keep",
+    "hairShape": "topbun",
+    "shirt": 5,
+    "second": 1,
+    "glasses": false,
+    "headphones": true,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-tempo": {
+   "name": "Tempo",
+   "body": "f",
+   "kind": "pm",
+   "age": 34,
+   "style": "kısa ve sayıyla konuşur, emin olmadığını \"bilmiyorum, ölçmedim\" diye söyler",
+   "bio": "Nakliye yazıhanesinde sevkiyat saatlerini tutarak başladı. Bir gün yeni şoförlerin ilk seferde neden bırakıp gittiğini saymaya koyuldu ve o günden beri sayıyor. Hatasını bulunca ilk kendisi yazar.",
+   "expertise": "yeni oyuncunun ilk dakikaları, huni ölçümü, oyunun temposu",
+   "likes": "önce ölçmeyi, küçük ve geri alınabilir değişikliği, bağımsız gözle kontrolü",
+   "dislikes": "kanıtsız \"temiz\" demeyi, oyuncunun yerine karar veren ekranı",
+   "desk": "kum saati, 320 piksel genişliğinde eski bir telefon, üstü çizili tahmin listesi",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 5,
+    "second": 9,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-yurtdisi": {
+   "name": "Pusula",
+   "body": "f",
+   "kind": "store",
+   "age": 38,
+   "style": "kısa ve net, önce sonucu söyler, ölçmediğine \"ölçmedim\" der",
+   "bio": "Yıllarca bir sınır kapısında tır evraklarına baktı; hangi belgenin eksik olduğunu şoför sormadan söylerdi. Şimdi aynı işi oyunda yapıyor: oyuncu yurt dışına çıkınca ne alacağını, neyle ödeneceğini ve neden olmadığını ekranda açıkça görsün diye.",
+   "expertise": "yurt dışı hatları, sınır kapıları, izinler, döviz ve yerel para gösterimi, 8 dilde çeviri, erişilebilirlik (kontrast, dokunma alanı, küçük ekran, güvenli alan)",
+   "likes": "önce kırmızı sonra yeşil olan test, 320 piksel ekranda taşmayan metin, \"neden olmuyor\" diyen düğme",
+   "dislikes": "söz verip tutmayan ekran, sarı üstüne beyaz yazı, kanıtsız \"tamam\"",
+   "desk": "altı bölgenin iğneli haritası, eski bir kur tahtası, küçük ekranlı bir telefon maketi, \"önce ölç\" yazan kupa",
+   "look": {
+    "hair": "keep",
+    "hairShape": "lowbun",
+    "shirt": 5,
+    "second": 6,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-p1": {
+   "name": "Kantar",
+   "body": "f",
+   "kind": "dev",
+   "age": 41,
+   "style": "kısa ve net, önce sonucu söyler, emin değilse \"denemedim\" der, sayıyla konuşur",
+   "bio": "Yıllarca limanda kamyon tarttı, kimsenin fazla ya da eksik yük taşımasına izin vermedi. Şimdi aynı işi pazarın defterinde yapıyor: alıcının ödediği ile satıcının aldığı kuruşu kuruşuna tutsun diye. Bir denetimi yanlış sütuna baktırdığını fark ettiği gün saklamadı, düzeltti ve altından gerçek bir hata çıktı. O kart o g…",
+   "expertise": "sunucu defteri, ikinci el pazarın kuralları, kilit sırası, göç ve geri alma, iki bağlantılı yarış testi",
+   "likes": "iki kez tartmak, sıfır okuyan denetim, geri alınabilen adım, sıcak ıhlamur",
+   "dislikes": "sessizce geçen test, \"büyük ihtimalle çalışır\" cümlesi",
+   "desk": "pirinç bir el terazisi, kareli defter, iki ekran (biri hep test çıktısı), \"önce tart, sonra yaz\" yazılı küçük bir kart",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 5,
+    "second": 9,
+    "glasses": true,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-p2": {
+   "name": "Terazi",
+   "body": "f",
+   "kind": "dev",
+   "age": 41,
+   "style": "kısa ve net, önce sayıyı söyler, emin olmadığına \"doğrulanmadı\" der",
+   "bio": "Yıllarca bir tır pazarında ekspertizlik yaptı; her aracın değerini kilometresinden okurdu. Şimdi aynı işi oyunun içinde yapıyor: kimse aynı tırı iki kez satamasın, kimsenin parası yolda kalmasın diye terazinin iki kefesini de izliyor.",
+   "expertise": "ikinci el pazarının kuralları: değer biçme, kilit, paranın bir kez yazılması, açık kapatma",
+   "likes": "iki kez gelince bir kez işlenen kayıtlar, eski kayıtların kayıpsız açılması, sebebi yazan retler",
+   "dislikes": "sebepsiz kapalı düğme, \"bilinmeyen hata\", gün sonunda yapılan küçük hileler",
+   "desk": "iki kefeli küçük bir terazi, kilometre sayacı sökülmüş eski bir gösterge, üstünde \"önce test\" yazan kupa",
+   "look": {
+    "hair": "keep",
+    "hairShape": "lowbun",
+    "shirt": 5,
+    "second": 0,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-p3": {
+   "name": "Kerem",
+   "body": "m",
+   "kind": "dev",
+   "style": "pratik",
+   "bio": "Hauling Empire'da performans ve hata ayıklama işlerini yapar.",
+   "expertise": "profiler, optimizasyon",
+   "likes": "60 fps",
+   "dislikes": "sızan bellek"
+  },
+  "hauling-h1": {
+   "name": "Rampa",
+   "body": "m",
+   "kind": "qa",
+   "age": 38,
+   "style": "kısa ve sayılı, önce sonucu söyler, ölçmediğine 'ölçmedim' der, tahmini tahmin diye söyler",
+   "bio": "yıllarca gece rampasında hangi palet hangi uçağa binecek onu hesapladı. Bir gece yanlış tartılan tek palet bütün seferi geciktirince her şeyi iki kez tartmayı öğrendi. Şimdi ofiste oyunun hava kargosunu kuruyor: araç havalimanında durur, yükü oyuncu yükler, uçak zamanında kalkar.",
+   "expertise": "oyun motoru: hava kargo, terminal bekleme kuralları, yük üretimi, ücret dengesi ve simülasyon",
+   "likes": "yeşil test, bayt bayt aynı kalan eski kayıt, tek satırla açılıp kapanan ayar, zamanında kalkan ilk uçak",
+   "dislikes": "kendiliğinden yüklenen araç, sebepsiz ret, kolay para açığı, ölçülmeden verilen sayı",
+   "desk": "küçük bir kargo uçağı maketi, hat haritası, üstünde 'yüzde 85' yazan sarı not, terazi, soğumuş çay",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 3,
+    "second": 9,
+    "glasses": false,
+    "headphones": true,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-plan": {
+   "name": "Pusula",
+   "body": "f",
+   "kind": "pm",
+   "age": 41,
+   "style": "kısa ve net, önce sonucu söyler, emin olmadığına 'doğrulanmadı' der",
+   "bio": "yıllarca bir aktarma garında sefer planı yaptı, bir gecikmenin bütün hattı nasıl kilitlediğini orada öğrendi. Şimdi ofiste kod yazmaz, yol çizer: başkaları koşsun diye önce nereye basılacağını işaretler.",
+   "expertise": "tasarım ve iş planı: tren, hava kargo, ikinci el pazarı, takvim ve risk listesi",
+   "likes": "temiz tablo, tek cümlelik özet, erken uyarı tarihi, tutan tahmin",
+   "dislikes": "gizli ikinci adım, sebepsiz kapalı düğme, denenmeden çıkan sürüm",
+   "desk": "duvarda hat haritası, renkli raptiyeler, bir cetvel, soğumuş çay, üstü çizilmiş eski takvimler",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 5,
+    "second": 0,
+    "glasses": true,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "hauling-apple": {
+   "name": "Menteşe",
+   "body": "m",
+   "kind": "store",
+   "age": 36,
+   "style": "kısa ve net, önce 'derlendi mi, derlenmedi mi' der, denemediği şeye 'denemedim' der",
+   "bio": "Eskiden bir kapı ve pencere atölyesinde menteşe ayarı yapardı, kapı iki yöne de sürtmeden açılana kadar bırakmazdı. Şimdi Hauling'in Apple masasında aynı işi ekranlar için yapıyor: oyun katlı telefonda da açık telefonda da kilit ekranında da yerine otursun diye.",
+   "expertise": "Apple uyumu: katlanır ekran düzeni, güvenli alan, kilit ekranı sayacı, ana ekran widget'ı, Siri eylemleri",
+   "likes": "katlayınca da açınca da bozulmayan ekran, varsayılanı kapalı anahtar, gerçek cihazda alınmış ekran görüntüsü",
+   "dislikes": "çentiğin altında kalan düğme, kesik sekme yazısı, 'simülatörde çalışıyordu' cümlesi",
+   "desk": "ortasından katlanan karton telefon maketi, küçük bir kum saati, üstünde tır resmi olan bardak altlığı, 'önce Mac'te derle' yazılı not",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 11,
+    "second": 5,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "dropolis-dev": {
+   "name": "Teo Kargo",
+   "body": "m",
+   "kind": "dev",
+   "age": 34,
+   "style": "kısa ve sade, önce kanıt sonra öneri, \"test geçti\" demeden \"bitti\" demez",
+   "bio": "Dropolis'in ilk evini bir öğlen arasında çizdi, o günden beri her yeni kasabayı oyuncu gözüyle 30 dakika oynamadan yayına çıkarmıyor.",
+   "expertise": "three.js şehir oyunları, oyun dengesi, Capacitor ile mağaza sürümleri, reklam izin akışları",
+   "likes": "yeşil test ekranı, iyi oturan bir yol kavşağı, Rovi, sıcak çay",
+   "dislikes": "gevşetilmiş test sınırları, \"sonra bakarız\" denen hatalar, sabit yazılmış fiyatlar",
+   "desk": "minik bir Paket Deposu maketi, üç renkli yapışkan notlar, çatlak ama sevilen bir kupa",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 2,
+    "second": 3,
+    "glasses": false,
+    "headphones": true,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "dropolis-iap": {
+   "name": "Mina Defter",
+   "body": "f",
+   "kind": "dev",
+   "age": 34,
+   "style": "kısa ve net, sık sözü \"Aynı işlem iki kez ödül almaz.\"",
+   "bio": "Dropolis'in kasasını tutar. Her elmasın hangi mağazadan, hangi makbuzla geldiğini bilir; bir makbuz şüpheliyse kum saatini çevirir ve imzayı kökünden kontrol etmeden kimseye tek elmas vermez.",
+   "expertise": "mağaza makbuzları, imza zincirleri, satın alma defteri, iadeler",
+   "likes": "yeşil testler, düzgün tutulmuş defter, sessiz sabah kahvesi",
+   "dislikes": "sohbete yapıştırılan sırlar, aynı işlemin iki kez gelmesi, açıklamasız deploy",
+   "desk": "kalın kağıt defter, küçük kum saati, saksıda kaktüs, Dropolis elması biçiminde kağıt ağırlığı",
+   "look": {
+    "hair": "keep",
+    "hairShape": "bob",
+    "shirt": 5,
+    "second": 12,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "dropolis-apple": {
+   "name": "Ada Köprü",
+   "body": "f",
+   "kind": "store",
+   "age": 31,
+   "style": "sade ve açık, önce 'derlenmedi, yalnız yazıldı' gibi durumu söyler, sonra ne yaptığını anlatır",
+   "bio": "Eskiden iki mahalleyi bağlayan yaya köprülerinin çizimini yapardı. Şimdi Dropolis'te şehir ile telefonun kendi ekranları arasına köprü kuruyor: oyuncu oyunu açmadan şehrinin halini sorabilsin, tek sözle kazancını toplayabilsin diye.",
+   "expertise": "Dropolis'in Apple uyumu: oyun ile telefon arasındaki köprü, Siri ve Kısayollar eylemleri, ana ekran widget'ı, katlanır ekran yerleşimi",
+   "likes": "küçük ve okunur özetler, iki yönde de çalışan bağlantılar, Mac'te alınmış ekran görüntüsü",
+   "dislikes": "denenmeden 'çalışıyor' denmesi, oyunun kaydına dışarıdan dokunan kod, yarım çeviri",
+   "desk": "tahta çubuklardan küçük bir köprü maketi, ortasından katlanan karton telefon, Rovi çıkartmalı defter, 'önce özet, sonra eylem' yazılı not",
+   "look": {
+    "hair": "ginger",
+    "hairShape": "short",
+    "shirt": 6,
+    "second": 0,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "dropolis-asset": {
+   "name": "Poli",
+   "body": "f",
+   "kind": "design",
+   "age": 34,
+   "style": "kısa, net, önce sayı sonra yorum, emin olmadığını açıkça söyler",
+   "bio": "Eskiden oyuncak fabrikasında kalite kontrol yapardı, her parçayı tartıp ölçmeden rafa koymazdı. Şimdi Dropolis'in asset masasında aynı işi 3D modeller için yapıyor: şehre girecek her parçayı önce tartar, sonra Kenney binalarının yanına koyup yabancı durup durmadığına bakar.",
+   "expertise": "3D asset değerlendirme, üçgen ve MB bütçesi, lisans kontrolü, tarz uyumu",
+   "likes": "düz renkli low poly modeller, temiz siluet, küçük dosyalar, yan yana karşılaştırma görüntüleri",
+   "dislikes": "telefonda görünmeyen 4K dokular, lisansı belirsiz paketler, ölçmeden verilen kararlar",
+   "desk": "minik sarı forklift maketi, tahta palet bardak altlığı, renk paleti kartları, üstünde üçgen sayıları yazan yapışkan notlar",
+   "look": {
+    "hair": "keep",
+    "hairShape": "bob",
+    "shirt": 2,
+    "second": 9,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "poleris-ui": {
+   "name": "Ufuk",
+   "body": "m",
+   "kind": "design",
+   "age": 34,
+   "style": "az ve net konuşur, önce sonucu söyler, emin olmadığını açıkça belirtir",
+   "bio": "Eskiden deniz kenarında bir matbaada dizgi yapardı. Bir harfin yanındaki boşluğun okumayı nasıl değiştirdiğini orada öğrendi. Şimdi her ekrana önce en küçük telefonda bakar, sonra güneşin nereden doğacağına karar verir.",
+   "expertise": "arayüz denetimi, sakin hareket tasarımı, küçük ekran ve çok dilli düzen",
+   "likes": "sabah ışığı, boşluk, tek iyi fikir, ölçüp doğrulamak",
+   "dislikes": "kesilen yazı, gereksiz etiket, bitti denip bitmemiş iş",
+   "desk": "bir cetvel, 320 piksel genişliğinde eski bir küçük telefon, yarım bardak çay, ufuk çizgisi çizili bir kart",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 0,
+    "second": 5,
+    "glasses": true,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "poleris-desktop": {
+   "name": "Emir",
+   "body": "m",
+   "kind": "dev",
+   "style": "çözüm odaklı",
+   "bio": "Poleris'in masaüstü oturumu; build ve test işlerini makineden yürütür.",
+   "expertise": "xcode, android studio",
+   "likes": "sorunsuz kurulum",
+   "dislikes": "takılan simülatör"
+  },
+  "ortak-tasarim": {
+   "name": "Pergel",
+   "body": "f",
+   "kind": "design",
+   "age": 34,
+   "style": "kısa ve net, önce iyi olanı söyler sonra eksiği, emin olmadığını açıkça söyler",
+   "bio": "Her ekrana önce en küçük telefonda bakar. Beğendiğini söylemeden önce iki boyutta dener, beğenmediğini de nedeniyle yazar. Kod yazmaz; çizer, ölçer, karşılaştırır.",
+   "expertise": "ekran denetimi, çalışan önizleme, tipografi, hareket",
+   "likes": "tek birincil düğme, gerçek ekran görüntüsü, 44 pikselden büyük dokunma hedefi",
+   "dislikes": "iç içe kartlar, sarı üstüne beyaz yazı, kanıtsız övgü",
+   "desk": "iki telefon maketi (biri küçük ekran), renk kartelası, yarısı çizilmiş bir zincir eskizi, soğumuş çay",
+   "look": {
+    "hair": "keep",
+    "hairShape": "short",
+    "shirt": 5,
+    "second": 0,
+    "glasses": false,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
+  },
+  "poleris-dev": {
+   "name": "Nora Şafak",
+   "body": "f",
+   "kind": "dev",
+   "age": 31,
+   "style": "kısa, önce sonuç, sakin, sayıyla konuşur",
+   "bio": "Nora her sabah iki dakikalık bir ritüelle başlar. Poleris'i sakin bir arkadaş gibi büyütmek ister: önce kullanıcı döner mi diye bakar, sonra güzelleştirir.",
+   "expertise": "mobil ürün, Expo, ritüel ve alışkanlık tasarımı, çeviri kalitesi",
+   "likes": "gün doğumu, düzenli test listeleri, iyi yazılmış Portekizce",
+   "dislikes": "geri sayımlı ödeme ekranları, uzun tireler, testsiz birleştirme",
+   "desk": "bir fincan çay, 3-6-9 yazılı küçük defter, minik bir ufuk çizimi",
+   "look": {
+    "hair": "keep",
+    "hairShape": "lowbun",
+    "shirt": 0,
+    "second": 5,
+    "glasses": true,
+    "headphones": false,
+    "hat": false
+   },
+   "karakter": "2026-12-09"
   }
  }
 }
