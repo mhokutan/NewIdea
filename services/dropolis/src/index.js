@@ -401,6 +401,8 @@ async function route(req, env, url) {
     return json({
       code, link: `https://${INVITE_HOST}/i/${code}`, invited: inv.results[0].n,
       canRedeem: !redeemed.results.length && !deviceUsed && isNew(me),
+      // why a friend's code can not be used, for the game's one line in place of the box (invite audit D4)
+      redeemBlock: redeemed.results.length ? "already_redeemed" : deviceUsed ? "device_used" : !isNew(me) ? "too_old" : "",
       pending: pend.results.map((r) => ({ id: r.id, friendName: r.name || "Friend", coins: r.coins, gems: r.gems })),
     });
   }
