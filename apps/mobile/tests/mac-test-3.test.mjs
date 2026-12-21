@@ -64,7 +64,7 @@ test("check 3: retries after a reconnect are few and short", () => {
 test("check 3: use-me and the Profile card listen to the network and the app foreground", () => {
   const u = src("lib/use-me.ts");
   assert.match(u, /Network\.addNetworkStateListener\(\(n\) => \{ if \(rereadMe\('network', state\.offline, n\)\) reconnect\(\); \}\)/);
-  assert.match(u, /AppState\.addEventListener\('change', \(a\) => \{ if \(a === 'active' && rereadMe\('foreground', state\.offline\)\) reconnect\(\); \}\)/);
+  assert.match(u, /AppState\.addEventListener\('change', \(a\) => \{ if \(a === 'active' && \(rereadMe\('foreground', state\.offline\) \|\| needRetry\)\) reconnect\(\); \}\)/);
   const m = src("app/(tabs)/me.tsx");
   assert.match(m, /useFocusEffect\(load\);/);
   assert.match(m, /rereadChainCard\(\{ event: 'me_online', lastFailed: failed\.current \}\)\) retry\(\)/);

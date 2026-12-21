@@ -102,7 +102,8 @@ test("bug 3: only the server's 401 means signed out, and it forgets the copy", (
 });
 test("bug 3: no stored session or no copy is a guest; another 4xx is no account", () => {
   assert.deepEqual(decideMe({ ok: false }, ME, false), { me: null, offline: false, store: "keep" });
-  assert.deepEqual(decideMe({ ok: false }, null, true), { me: null, offline: false, store: "keep" });
+  // Review 2026-12-21: a session with no saved account (just signed in) is not shown as an account, but is read again.
+  assert.deepEqual(decideMe({ ok: false }, null, true), { me: null, offline: false, store: "keep", retry: true });
   assert.deepEqual(decideMe({ ok: false, status: 403 }, ME, true), { me: null, offline: false, store: "keep" });
 });
 test("bug 3: a good answer is saved for the next offline start, without the email", () => {

@@ -22,7 +22,7 @@ export function readStoredMe<T>(raw: string | null | undefined): T | null {
   } catch { return null; }
 }
 
-export type MeOutcome<T> = { me: T | null; offline: boolean; store: 'save' | 'clear' | 'keep'; reason?: 'network' | 'server' };
+export type MeOutcome<T> = { me: T | null; offline: boolean; store: 'save' | 'clear' | 'keep'; reason?: 'network' | 'server'; retry?: boolean };
 
 /**
  * The state after a /v1/me read.
@@ -37,6 +37,8 @@ export function decideMe<T>(r: { ok: true; me: T | null } | { ok: false; status?
   if (r.status === 401) return { me: null, offline: false, store: 'clear' };
   const unreachable = r.status === undefined || r.status >= 500;
   if (unreachable && stored && hasSession) return { me: stored, offline: true, store: 'keep', reason: r.status === undefined ? 'network' : 'server' };
+  // Just signed in (a session, no saved account yet) and the read failed: no account to show yet, try again soon.
+  if (unreachable && hasSession) return { me: null, offline: false, store: 'keep', retry: true };
   return { me: null, offline: false, store: 'keep' };
 }
 

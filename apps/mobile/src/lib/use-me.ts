@@ -8,6 +8,7 @@ import { authClient } from './auth';
 import { chainOwnerInput, decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
+import { googleSignOut } from './social-sign-in';
 import { setPendingInvite } from './chain-intro';
 import { clearSeatAsk } from './seat-after-sign-in';
 import { chainCopyFor, clearChainCopy, getLocal, setLocal } from './store';
@@ -46,6 +47,9 @@ export async function refreshMe() {
   if (owner !== undefined) await chainCopyFor(owner).catch(() => {});
   if (my !== seq || signingOut) return;
   set({ loading: false, me: out.me, offline: out.offline, why: out.reason });
+  needRetry = !!out.retry;
+  if (out.me) retryRounds = 0;
+  if (out.retry) scheduleRetry();
 }
 
 export async function signOut() {
@@ -54,6 +58,7 @@ export async function signOut() {
     // Race news belongs to the account: the server forgets this phone before the session ends.
     await turnOffRaceNews(true).catch(() => {});
     await authClient.signOut().catch(() => {});
+    await googleSignOut();
     // The offline chain copy and the last known account belong to this account only.
     await Promise.all([clearChainCopy(), setLocal(ME_KEY, '')]);
     // A waiting invite and a seat ask belong to whoever was signed in: the next account never inherits them (audit 2026-12-21).
@@ -67,6 +72,16 @@ export async function signOut() {
 setUnauthorizedHandler(() => { if (state.me && !signingOut) readAgain(); });
 
 let started = false;
+// A failed first read after sign in (lib/me-cache retry): read again a few times, and on the next app foreground.
+let needRetry = false;
+let firstRetries: ReturnType<typeof setTimeout>[] = [];
+let retryRounds = 0; // at most 3 rounds (about 90 seconds); then only the next app foreground tries again
+function scheduleRetry() {
+  if (firstRetries.length || retryRounds >= 3) return;
+  retryRounds += 1;
+  firstRetries = [...RECONNECT_RETRY_MS, 30000].map((ms) => setTimeout(() => { if (needRetry) readAgain(); }, ms));
+  setTimeout(() => { firstRetries = []; }, 31000);
+}
 let retries: ReturnType<typeof setTimeout>[] = [];
 let pending: Promise<void> | null = null;
 // One reconnect read at a time: a newer read would throw away a slow good answer (only the latest read counts).
@@ -86,7 +101,7 @@ function watchNetwork() {
     Network.addNetworkStateListener((n) => { if (rereadMe('network', state.offline, n)) reconnect(); });
   } catch { /* no listener on this platform */ }
   try {
-    AppState.addEventListener('change', (a) => { if (a === 'active' && rereadMe('foreground', state.offline)) reconnect(); });
+    AppState.addEventListener('change', (a) => { if (a === 'active' && (rereadMe('foreground', state.offline) || needRetry)) reconnect(); });
   } catch { /* no app state on this platform */ }
 }
 export function useMe() {
