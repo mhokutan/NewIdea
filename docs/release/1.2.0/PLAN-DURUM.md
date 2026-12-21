@@ -31,7 +31,7 @@ Durumlar: BİTTİ (commit ya da dosya kanıtı), ÇIKARILDI (karar var), AÇIK, 
 ## C. Eskiden söz verilip AÇIK kalanlar (1.2.0'ı bekletmez, karar gerekir)
 | Madde | Kaynak | Durum | Öneri |
 |---|---|---|---|
-| **Google girişinde nonce** ("bir sonraki derlemeden önce", 2026-10-09) | docs/07-todo.md:6, review/security-2026-10-09 | AÇIK, 1.2.0'a ALINAMADI | CEO "al" dedi; ücretsiz @react-native-google-signin 16.1.5'te nonce yok (yalnız ücretli Universal sürümde). Sonraki sürüm; lisans (para) sahip kararı |
+| **Google girişinde nonce** ("bir sonraki derlemeden önce", 2026-10-09) | docs/07-todo.md:6, review/security-2026-10-09 | AÇIK, 1.2.0'a ALINAMADI | Ücretsiz @react-native-google-signin 16.1.5'te nonce yok (yalnız ücretli sürümde). CEO 2026-12-21: ücretli lisans yok; sonraki sürüm listesinde "ücretsiz yol çıkarsa"; bugünkü imza, alıcı ve süre doğrulaması yeterli kabul |
 | **Apple hesap silmede token iptali** (Apple kuralı 5.1.1(v)) | docs/07-todo.md:49 | SONRAKİ SÜRÜM (CEO 2026-12-21) | Sahipten gereken: Apple Developer'da Sign in with Apple için bir Key (.p8, Key ID), Team ID, Services ID / client id; anahtar Worker secret olarak girilir, sohbete yazılmaz |
 | Android uygulama bağlantıları `/?v=`, `/@handle`; masaüstü QR | DAVET:38 | AÇIK | sonraki sürüm |
 | Misafir hatırlatması, "kalan çağrı" yazısı | review/2026-11-26-1.0.3 | AÇIK | sonraki sürüm |
