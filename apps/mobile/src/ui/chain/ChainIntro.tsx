@@ -21,8 +21,10 @@ import { lang, t } from '@/lib/i18n';
 import { getLocal, setLocal } from '@/lib/store';
 import { useMe } from '@/lib/use-me';
 import { useViewerState } from '@/lib/viewer-state';
+import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { WaveChain, Z } from './ChainArt';
 import { ArrowButton, FONT, up } from './ChainViews';
+import { InviteCodeEntry } from './InviteCodeEntry';
 
 // Moves the screen reader to one element (sendAccessibilityEvent where it exists, setAccessibilityFocus otherwise).
 function focusOn(el: View | null) {
@@ -69,6 +71,8 @@ export function ChainIntroCard({ onGo, onLater, invite, guest = false, shown = t
         <Text style={s.p}>{sentence}</Text>
       </View>
       <ArrowButton label={t(action.label)} onPress={onGo} />
+      {/* No invite waiting: someone who installed from the store types the code; opening it closes the popup. */}
+      {invite ? null : <InviteCodeEntry onOpened={onLater} />}
       <Pressable onPress={onLater} accessibilityRole="button" accessibilityLabel={t('z_intro_later')} style={({ pressed }) => [s.later, pressed && { opacity: 0.7 }]} hitSlop={4}>
         <Text style={s.laterText}>{t('z_intro_later')}</Text>
       </Pressable>
@@ -194,14 +198,19 @@ export function ChainIntroHost() {
   return (
     <Modal visible={open} transparent animationType={calm ? 'none' : 'fade'} onRequestClose={close} onShow={() => setShown(true)} statusBarTranslucent>
       <View style={s.backdrop} importantForAccessibility="no" accessible={false}>
-        <ChainIntroCard onGo={go} onLater={close} invite={invite} guest={guest} shown={shown} />
+        {/* The code field stays above the keyboard. */}
+        <KeyboardSafeScroll style={s.scroll} contentContainerStyle={s.center}>
+          <ChainIntroCard onGo={go} onLater={close} invite={invite} guest={guest} shown={shown} />
+        </KeyboardSafeScroll>
       </View>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(4,10,24,0.72)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(4,10,24,0.72)' },
+  scroll: { flex: 1 },
+  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 420, backgroundColor: Z.page, borderRadius: 6, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10, gap: 12, borderWidth: 1, borderColor: Z.line },
   // Big Shoulders Display needs a line of 1.2 x the size for İ, Ü (Mac mini test 2026-12-08, bug 3).
   top: { gap: 12 },

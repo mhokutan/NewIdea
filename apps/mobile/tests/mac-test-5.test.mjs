@@ -26,18 +26,20 @@ const usesTextInput = (s) => /<TextInput\b/.test(s);
 // Components with fields that are rendered inside a parent screen: the parent must use the shared container.
 // me.tsx puts <Onboarding> in `body` and renders {body} inside the container.
 const RENDERED_IN = { "ui/Onboarding.tsx": { parent: "app/(tabs)/me.tsx", tag: "{body}", via: /body = <Onboarding\b/ } };
+// The invite code field (1.2.0) has two parents: every one of its uses must sit in the shared container.
+const HOSTS = { "ui/chain/InviteCodeEntry.tsx": ["app/(tabs)/chain.tsx", "ui/chain/ChainIntro.tsx"] };
 const SHARED = "ui/KeyboardSafe.tsx";
 
 test("every screen with a text field is known (update this list when a new one appears)", () => {
   const found = files().filter((f) => usesTextInput(src(f))).sort();
   assert.deepEqual(found, [
     "app/(tabs)/chain.tsx", "app/(tabs)/explore.tsx", "app/edit-profile.tsx", "app/feedback.tsx", "app/perk.tsx",
-    "app/sign-in.tsx", "app/upload.tsx", "ui/Onboarding.tsx",
+    "app/sign-in.tsx", "app/upload.tsx", "ui/Onboarding.tsx", "ui/chain/InviteCodeEntry.tsx",
   ]);
 });
 
 test("every file with a TextInput sits in KeyboardSafeScroll (directly or through its parent screen)", () => {
-  for (const f of files().filter((x) => x !== SHARED && usesTextInput(src(x)))) {
+  for (const f of files().filter((x) => x !== SHARED && !HOSTS[x] && usesTextInput(src(x)))) {
     const host = RENDERED_IN[f];
     const s = src(host ? host.parent : f);
     assert.match(s, /import \{[^}]*\bKeyboardSafeScroll\b[^}]*\} from '@\/ui\/KeyboardSafe'/, `${f}: import the shared container`);
@@ -57,6 +59,18 @@ test("every file with a TextInput sits in KeyboardSafeScroll (directly or throug
         assert.ok(fn && use > open && use < close, `${f}: TextInput at ${m.index} is outside KeyboardSafeScroll`);
       }
     }
+  }
+});
+
+test("the invite code field sits in KeyboardSafeScroll in every parent", () => {
+  // In the popup the card (which holds the field) is what the container wraps.
+  const tags = { "app/(tabs)/chain.tsx": "<InviteCodeEntry", "ui/chain/ChainIntro.tsx": "<ChainIntroCard onGo" };
+  for (const p of HOSTS["ui/chain/InviteCodeEntry.tsx"]) {
+    const s = src(p);
+    const blocks = [...s.matchAll(/<KeyboardSafeScroll\b[\s\S]*?<\/KeyboardSafeScroll>/g)].map((m) => m[0]);
+    const count = (x) => x.split(tags[p]).length - 1;
+    assert.ok(count(s) > 0, p);
+    assert.equal(blocks.reduce((n, b) => n + count(b), 0), count(s), p);
   }
 });
 

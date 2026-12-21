@@ -73,7 +73,11 @@ export default function InviteScreen() {
   useEffect(() => {
     const step = seatStep(wantSeat.current, me);
     if (step === 'wait' || !inv || !inv.open) return;
-    if (step === 'take') { if (!own) take(); else wantSeat.current = false; return; }
+    if (step === 'take') {
+      if (own) { wantSeat.current = false; return; }
+      const go = setTimeout(take, 0); // next tick: take() sets state, which an effect must not do directly
+      return () => clearTimeout(go);
+    }
     wantSeat.current = false;
     // Shown on the next tick: the account answer just arrived and this only reacts to it.
     const id = setTimeout(() => { if (step === 'profile') { setPendingInvite(String(code || '').toUpperCase()); setNeedProfile(true); } else setMsg(t('z_inv_scout')); }, 0);

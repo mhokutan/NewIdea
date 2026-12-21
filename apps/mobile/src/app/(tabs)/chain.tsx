@@ -19,6 +19,7 @@ import { CHAIN_SEGMENTS, pageIndex, restingPage, startTarget, type ChainDetail }
 import { readSeen, signatureDelta } from '@/lib/chain-text';
 import { lang, t } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
+import { InviteCodeEntry } from '@/ui/chain/InviteCodeEntry';
 
 // Race rules in the app language (the page picks ?lang= first; in app browsers may not send the phone language).
 const RULES_URL = `https://promovote.com/zincir-kurallar?lang=${lang}`;
@@ -263,12 +264,13 @@ export default function ChainScreen() {
             <ArrowButton label={t('z_start_btn')} onPress={start} />
           </KeyboardGroup>
           <Text style={s.small}>{t('z_creator_note')}</Text>
+          <InviteCodeEntry />
         </StateView>
       </KeyboardSafeScroll>
     );
     // Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the centered guest and closed views scroll when they do
     // not fit, so the top starts under the header and the button stays reachable.
-    if (mode === 'signin') return <ScrollView style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : asScout(() => { load(); }))} /></StateView></ScrollView>;
+    if (mode === 'signin') return <KeyboardSafeScroll style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : asScout(() => { load(); }))} /><InviteCodeEntry /></StateView></KeyboardSafeScroll>;
     if (mode === 'closed') return <ScrollView style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="none"><Text style={s.small}>{t('soon')}</Text></StateView></ScrollView>;
     return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => load() : undefined} />;
   };
