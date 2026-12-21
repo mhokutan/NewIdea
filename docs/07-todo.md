@@ -34,8 +34,10 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 - [ ] Sanal karakterler Maya ve Kai (`characters/`): kurucu 2026-10-08 iptal etti, ChatGPT video üretemedi. Dosyalar repoda duruyor; video aracı bulunursa (Sora, Veo, Kling, HeyGen) aynı komutla devam edilir. Uygulamadaki "Made with AI" etiketi kalıyor.
 
 ## 1.2.1 listesi (CEO 2026-12-21; ayrıntı depoda değil)
-* Uygulama: başka giriş yöntemi bağlama, yaş kontrolünde yerel gün, girişten önce bekleyen işlem.
+* Uygulama: başka giriş yöntemi bağlama (CEO onayladı, 2026-12-21), yaş kontrolünde yerel gün, girişten önce bekleyen işlem.
 * Sunucu denetiminin kalan küçük maddeleri (CEO listesinde).
+* Dropolis kutuları: `docs/ops/dropolis-google-iade-bildirimi.md` (sahip adımı), `docs/ops/dropolis-sandbox-testers-kutusu.md` (1.2 incelemesi bitince).
+* 4 Ocak 2027 dolayında: her dilde aynı 7 tanıtım kararına sayılarla yeniden bak (beta için onaylı, CEO 2026-12-21). Bakılacak: dile göre drop gören cihaz, tahmin sayısı, 7 tanıtımı bitiren.
 * Steam, itch ve canlı yayın düğmeleri kendi adıyla saklansın (şimdi en yakın türle saklanıyor; tablo göçü ister).
 
 ## Sonraki sürümler
