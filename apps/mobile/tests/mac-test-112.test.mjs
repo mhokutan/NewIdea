@@ -69,3 +69,13 @@ test("Android note 2: a member of a chain never gets the start your chain popup"
   assert.match(c, /member = !!r\.chain; if \(member\) \{ decided\.current = true; setLocal\(INTRO_KEY/);
   assert.match(c, /seen === undefined \|\| member === undefined( \|\| onInviteScreen\.current)?\) return;/);
 });
+
+test("signing in from 'Keep your calls' without a profile goes on to 'Finish your profile' (Android sign up study 2026-12-21)", () => {
+  const g = src("lib/gate.tsx");
+  const keep = g.slice(g.indexOf("export function askToKeepCalls"), g.indexOf("host.open?.('keep')"));
+  assert.match(keep, /queue\.action = \(\) => \{\}; queue\.needsScout = true;/);
+  assert.ok(!/queue\.action = null/.test(keep), "the queue is not emptied");
+  // The account effect opens the onboarding sheet whenever an action waits and the account has no profile.
+  assert.match(g, /if \(loading \|\| !queue\.action\) return;/);
+  assert.match(g, /if \(current\.reason\) \{ const r = current\.reason; setTimeout\(\(\) => host\.open\?\.\(r\), 500\); \}/);
+});

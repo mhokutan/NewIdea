@@ -22,7 +22,7 @@ Sonuç: kanıtlanmış tek sessiz kilit 1.2.0'da düzeldi. Ama web'de 1.1.1 iyi 
 ## 3. Yalnız cihazda görülebilecek şüpheliler
 1. Doğum tarihi: Android'de sistem penceresi; 18+ için yıllarca geri gitmek gerekiyor (web'de ayrı kutular).
 2. Klavye açıkken "İleri" düğmesinin örtülmesi.
-3. Girişten sonra yönlendirme: "Tahminlerini sakla" penceresinden girişte beklenen eylem yok (`askToKeepCalls` kuyruğu boşaltıyor); giriş kapanınca kişi akışa dönüyor ve profil adımları kendiliğinden açılmıyor. Bir sonraki çağrıda "Profilini bitir" penceresi çıkıyor. 1.2.0'da da aynı (kod okuması, cihazda doğrulanmalı).
+3. Girişten sonra yönlendirme: "Tahminlerini sakla" penceresinden girişte beklenen eylem yok (`askToKeepCalls` kuyruğu boşaltıyor); giriş kapanınca kişi akışa dönüyor ve profil adımları kendiliğinden açılmıyor. Bir sonraki çağrıda "Profilini bitir" penceresi çıkıyor. 1.2.0'da da aynıydı (gate.tsx okundu). **Düzeltildi (1.2.0):** "Tahminlerini sakla" penceresinden girişte bekleyen boş bir adım kalıyor; profilsiz hesap girişten hemen sonra "Profilini bitir" penceresini görüyor, profil bitince kaldığı yere dönüyor (testli; cihazda kutuyla doğrulanacak). Misafir için asıl giriş yolu bu pencere (3 misafir tahmininden sonra).
 Bunlar için tek dar masaüstü kutusu: `docs/prompts/mac-android-kayit-kaniti-1.2.0.md` (yerel API, sabit kodlu test e-postası, gerçek şifre yok; 1.1.1 ile karşılaştırma dahil).
 
 ## 4. 1.2.0'ın ölçeceği

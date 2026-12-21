@@ -35,7 +35,10 @@ export function isGuestNow() {
 export function askToKeepCalls(waited = 0) {
   // iOS shows one modal at a time: if the chain intro popup is up, open after it closes (checked twice a second, 2 min max).
   if (introSignals.introOpen && waited < 120e3) { setTimeout(() => askToKeepCalls(waited + 500), 500); return; }
-  queue.action = null;
+  // Gate 1.2.0 (Android sign up study 2026-12-21): a kept empty step, so signing in from this sheet without a profile
+  // opens "Finish your profile" right away (before, the queue was empty and the new account landed on the feed with no
+  // word about the profile). Once a scout, it only brings the viewer back to where they were.
+  queue.action = () => {}; queue.needsScout = true;
   host.open?.('keep');
 }
 
