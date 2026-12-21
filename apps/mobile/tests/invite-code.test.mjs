@@ -29,3 +29,12 @@ test("not a code", () => {
     "https://promovote.com/z/", "https://promovote.com/duel", "https://promovote.com/z/abc",
   ]) assert.equal(cleanInviteCode(raw), null, raw);
 });
+
+test('the invite screen uses one clean code everywhere (small letters or a trailing dot are the same invite)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const z = readFileSync(new URL('../src/app/z/[code].tsx', import.meta.url), 'utf8');
+  assert.match(z, /const C = cleanInviteCode\(String\(code \|\| ''\)\) \?\? String\(code \|\| ''\)\.toUpperCase\(\);/);
+  assert.match(z, /api\.invite\(C\)/);
+  assert.ok(!/api\.invite\(String\(code/.test(z));
+  assert.equal(cleanInviteCode('abcd2345.'), 'ABCD2345');
+});

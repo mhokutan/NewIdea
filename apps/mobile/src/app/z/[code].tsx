@@ -13,6 +13,7 @@ import { setPendingInvite } from '@/lib/chain-intro';
 import { fillText, isOwnInvite } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
+import { cleanInviteCode } from '@/lib/invite-code';
 import { askSeat, clearSeatAsk, isProfileMissing, seatAsked, seatStep, takeRefusal } from '@/lib/seat-after-sign-in';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
@@ -27,6 +28,9 @@ export default function InviteScreen() {
   const [fontsOk, fontErr] = useFonts(CHAIN_FONTS);
   const insets = useSafeAreaInsets();
   const { code, auto } = useLocalSearchParams<{ code: string; auto?: string }>();
+  // One clean code for every use (review 2026-12-21): a link with small letters or a dot after the code is the same
+  // invite, never "not found" (and never drops the invite waiting on the phone).
+  const C = cleanInviteCode(String(code || '')) ?? String(code || '').toUpperCase();
   const [inv, setInv] = useState<ChainInvite | null | undefined>(undefined);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,9 +41,9 @@ export default function InviteScreen() {
   // is kept for the popup (Mac retest p+ third round; before, an offline cold start forgot it).
   const [gone, setGone] = useState(false);
   const [tryN, setTryN] = useState(0);
-  useEffect(() => { api.invite(String(code || '')).then((r) => { setGone(false); setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch((e) => { setGone(e instanceof ApiError && e.status >= 400 && e.status < 500); setInv(null); }); }, [code, tryN]);
+  useEffect(() => { api.invite(C).then((r) => { setGone(false); setInv(r.invite); setH(Math.max(0, Math.round((Date.parse(r.invite.expiresAt) - Date.now()) / 3600e3))); }).catch((e) => { setGone(e instanceof ApiError && e.status >= 400 && e.status < 500); setInv(null); }); }, [C, tryN]);
   // The intro popup offers "take your seat" while this invite waits (kept on the phone for 48 hours, lib/chain-intro).
-  useEffect(() => { setPendingInvite(String(code || '').toUpperCase()); }, [code]);
+  useEffect(() => { setPendingInvite(C); }, [C]);
   useEffect(() => { if ((inv === null && gone) || (inv && (!inv.open || own))) setPendingInvite(null); }, [inv, own, gone]);
 
   // Mac retest R8l: opened from a link on a cold start this screen is the only one, and Android back left the app (the
@@ -56,7 +60,6 @@ export default function InviteScreen() {
   // sentence); after the profile this screen opens again with ?auto=1 and takes the seat. Only a tap in this app run
   // counts as asking (lib/seat-after-sign-in, audit 2026-12-21): opening an invite or a pending one kept on the phone
   // never takes a seat by itself.
-  const C = String(code || '').toUpperCase();
   const [needProfile, setNeedProfile] = useState(false);
   const [focused, setFocused] = useState(true);
   // Only the screen in front acts: a hidden invite screen never takes a seat when someone signs in elsewhere.
@@ -121,7 +124,7 @@ export default function InviteScreen() {
           {own ? (
             <>
               <Text style={s.p}>{fill(tn('z_inv_own_p', h), { n: h })}</Text>
-              <ArrowButton label={t('z_inv_share')} onPress={() => shareInvite(`https://promovote.com/z/${encodeURIComponent(String(code))}`)} light />
+              <ArrowButton label={t('z_inv_share')} onPress={() => shareInvite(`https://promovote.com/z/${encodeURIComponent(C)}`)} light />
             </>
           ) : (
             <>

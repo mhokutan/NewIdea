@@ -231,7 +231,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const r = await c.env.DB.prepare(
       `select i.code, i.chain_id, i.expires_at, i.used_by, i.revoked_at, c.name as chain, p.display_name as inviter, p.handle as inviter_handle
        from chain_invites i join chains c on c.id = i.chain_id join profiles p on p.id = i.inviter_profile_id where i.code = ?`,
-    ).bind(c.req.param("code")).first();
+    ).bind(String(c.req.param("code") || "").toUpperCase()).first();
     if (!r) return fail(c, 404, "not_found", "Invite not found.");
     const open = !r.used_by && !r.revoked_at && r.expires_at > iso(Date.now());
     const totals = await chainTotals(c.env.DB, r.chain_id);
@@ -248,7 +248,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const db = c.env.DB;
     if (await memberOf(db, v.profile.id)) return fail(c, 409, "already_in_chain", "You are already in a chain.");
     const t = iso(Date.now());
-    const inv = await db.prepare("select * from chain_invites where code = ? and used_by is null and revoked_at is null and expires_at > ?").bind(c.req.param("code"), t).first();
+    const inv = await db.prepare("select * from chain_invites where code = ? and used_by is null and revoked_at is null and expires_at > ?").bind(String(c.req.param("code") || "").toUpperCase(), t).first();
     if (!inv) return fail(c, 410, "invite_closed", "This invite was used, taken back or ran out.");
     if (inv.inviter_profile_id === v.profile.id) return fail(c, 400, "own_invite", "You cannot use your own invite.");
     const parent = await memberOf(db, inv.inviter_profile_id);
