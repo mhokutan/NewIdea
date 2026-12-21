@@ -6,6 +6,7 @@ import { appleNotification, googleNotification } from "./notifications.js";
 import { liveConfig } from "./config.js";
 import { CORS } from "./cors.js";
 import { weeklyPlayers, eventsSayTest, fromApple } from "./players.js";
+import { revokeApple } from "./appleRevoke.js";
 import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
 // Auth: every player starts as a guest (bearer token). Apple (iOS) and Google (Android) sign in verify the ID token
 // against the providers' public keys and link it to the guest account, so progress is never lost. No secrets needed:
@@ -340,7 +341,18 @@ async function route(req, env, url) {
   }
   // Account deletion (App Store rule 5.1.1(v)): the player, the save, scores, events and sessions are gone at once.
   // Purchases: the anonymous total and a transaction hash are kept, the rows go (see purchases.js).
+  // Sign in with Apple (next game version): the body may carry `appleCode`, Apple's one time code from the phone. The
+  // app is revoked at Apple first (src/appleRevoke.js). A code from another Apple ID keeps the account (409); every
+  // other Apple answer still deletes, so an old game version with no body deletes as before.
   if (p === "/v1/me" && m === "DELETE") {
+    const appleId = await db.prepare("select subject from identities where user_id = ? and provider = 'apple'").bind(me.id).first();
+    let apple = "none";
+    if (appleId) {
+      const b = await body(req, 8192).catch(() => ({}));
+      apple = await revokeApple(env, b.appleCode, appleId.subject);
+      if (apple === "other_account") return fail(409, "apple_other_account", "That Apple ID is not the one linked to this account.");
+      if (apple !== "revoked") console.warn("dropolis delete: apple revoke", apple);
+    }
     await db.batch([
       ...await purchaseDeleteStatements(db, me),
       db.prepare("delete from feedback where user_id = ?").bind(me.id),
@@ -353,7 +365,7 @@ async function route(req, env, url) {
       db.prepare("delete from users where id = ?").bind(me.id),
       db.prepare("insert into deletion_log (day, count) values (?, 1) on conflict (day) do update set count = count + 1").bind(today()),
     ]);
-    return json({ deleted: true });
+    return json({ deleted: true, apple });
   }
   if (p === "/v1/auth/logout" && m === "POST") {
     const t = /^Bearer\s+(\S+)$/.exec(req.headers.get("Authorization") || "")[1];

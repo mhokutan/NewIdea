@@ -33,7 +33,7 @@ Google's public keys; audiences are the public vars `APPLE_AUDIENCES` (`com.prom
 |---|---|---|---|
 | GET | `/v1/me` | | `{ user: { id, name, avatar, country, createdAt, linked: ["apple"] } }` |
 | PATCH | `/v1/me` | `{ name?, avatar?, country? }` | `{ user }` (name 24 chars, avatar `[a-z0-9_-]`, country ISO 2 letters) |
-| DELETE | `/v1/me` | | `{ deleted: true }`: player, save, scores, events, sessions deleted at once (App Store 5.1.1(v)) |
+| DELETE | `/v1/me` | `{ appleCode? }` | `{ deleted: true, apple }`: player, save, scores, events, sessions deleted at once (App Store 5.1.1(v)). For an Apple linked player the app is first revoked at Apple with the one time `appleCode` (see "Sign in with Apple revoke" below); `apple` is `none`, `revoked`, `no_code`, `not_configured`, `exchange_failed` or `revoke_failed`, and the delete happens in all of these. Only a code from another Apple ID answers 409 `apple_other_account` and keeps the account |
 
 ## Cloud save (one per player, up to 128 KB)
 | Method | Path | Body | Returns |
@@ -242,6 +242,14 @@ Ledger rules:
 * Revenue: from `purchases` (`price_usd`, list price before store fees) where `status = 'granted'`, `sandbox = 0`,
   `restored = 0` and the player is not `is_test`, plus `purchase_deleted_totals` with `sandbox = 0` and `is_test = 0`.
   The `purchase` event from the game is for funnels only.
+
+Sign in with Apple revoke (`src/appleRevoke.js`, tests `test/apple-revoke.test.mjs` and `test/apple-delete.test.mjs`;
+App Store 5.1.1(v): an app with Sign in with Apple revokes the user's tokens when the account is deleted). The next game
+version asks the iPhone for Apple's one time code right before the delete and sends it as `appleCode`; the Worker swaps
+it at `appleid.apple.com/auth/token` for a refresh token and revokes it at `/auth/revoke`. Owner steps before it works:
+make a key in Apple Developer (Keys, "Sign in with Apple" on, primary App ID `com.promovote.dropolis`), then in this
+folder `npx wrangler secret put` for `APPLE_SIWA_TEAM_ID`, `APPLE_SIWA_KEY_ID` and `APPLE_SIWA_PRIVATE_KEY` (the `.p8`
+file contents). Until then deletes answer `apple: "not_configured"` and still delete.
 
 Secrets (the owner sets them with `npx wrangler secret put <NAME>` in this folder; never in the repo):
 `GOOGLE_PLAY_SERVICE_ACCOUNT` (the whole JSON key file), `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`,
