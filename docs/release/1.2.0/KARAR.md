@@ -5,7 +5,7 @@
 Bu yüzden:
 1. **1.2.0 çıksın** ama "yeni özellik sürümü" olarak değil, ilk giriş sürümü olarak: içindeki kayıt düzeltmeleri (kullanıcı adı kilidi, "Tahminlerini sakla" sonrası profil, adım olayları), ilk açılışta yarış penceresinin çıkmaması (1.1.1'de Android'de 12 cihaz ilk açılışta pencereyi gördü, hiçbiri çağrı yapmadı), tahmin bileti ve davet düzeltmeleri zaten bu amaca hizmet ediyor. Yeni özellik eklenmez.
 2. **Sunucu tarafı hemen (derleme beklemeden, onayla):** beta puanlama ve herkese aynı Drop (`feat/api-puanlama-beta`), ki ilk çağrı bir hafta içinde sonuç ve puan görsün.
-3. **1.2.0'dan sonraki iş sırası:** yalnız ilk çağrı ve kayıt, ölçüt tutana kadar yeni özellik yok. Ölçüt: Drop'u görenlerin en az %20'si ilk çağrıyı yapar; Android'de giriş yapanların en az yarısı profili bitirir (1.2.0 olaylarıyla 7 günde ölçülür).
+3. **1.2.0'dan sonraki iş sırası:** yalnız ilk çağrı ve kayıt, ölçüt tutana kadar yeni özellik yok. Ölçüt (CEO kabul): Drop'u görenlerin en az %20'si ilk çağrıyı yapar; Android'de giriş yapanların en az yarısı profili bitirir (1.2.0 olaylarıyla 7 günde ölçülür). Hesap sayısı az olduğu için her zaman oranla birlikte sayı yazılır (ör. "44 cihazdan 3, %7"); 20 cihazdan azsa oran yön gösterir, karar vermez.
 
 ## D) İlk ekran: neden çağrı yapılmıyor, 1.2.0'a sığacak tek değişiklik
 Bulgular:
@@ -13,7 +13,7 @@ Bulgular:
 * 1.1.1'de ilk açılışta zincir yarışı penceresi akışın üstüne çıkıyordu (Android'de 12 cihaz). 1.2.0'da düzeldi (3. çağrı ya da 2. oturumdan sonra).
 * **1.2.0'da misafirin ilk ekranında ne yapacağını söyleyen satır yok:** 1.1.1'deki "Make your call. Results in 7 days." şeridi tasarım sadeleşmesinde (a17bb0d) kaldırıldı. İlk ekranda yalnız "Not for me / Will blow up" çubuğu var; neyin tahmin edildiği ve sonucun ne zaman geleceği yazmıyor.
 * Düğme yeri: çağrı çubuğu altta, başparmak bölgesinde; sorun yer değil, anlam.
-**Öneri (tek değişiklik):** hiç çağrısı olmayan misafirde ilk tanıtımda çağrı çubuğunun hemen üstünde tek satır: "Bu tanıtım tutacak mı? Tahmin et, sonuç 7 günde." (6 dil), ilk çağrıdan sonra bir daha görünmez. Kod: PromoReel'de tek koşullu satır + 6 dil metin; yarım gün. Ölçüm: `guest_first_call / drop_view`. CEO evet derse 25 Aralık listesine girer.
+**Karar (CEO evet, 2026-12-21; 25 Aralık listesi): YAPILDI.** Hiç çağrısı olmayan misafirde çağrı çubuğunun üstünde tek satır: "Bu tanıtım tutacak mı? Tahmin et, sonuç en erken 7 gün sonra." (6 dil); ilk çağrıdan sonra görünmez (`lib/call-hint.ts`, testli). "7 günde" denmedi: çağrı 7. günden itibaren kontrol edilir, yeterli sonraki çağrı yoksa 21. güne kadar bekler. Ölçüm: `guest_first_call / drop_view` (sayı ve oran birlikte).
 
 ## E) Diğer kararlar (CEO 2026-12-21)
 * Mac R10 ile R14: "tarayıcı testi + denetimle kapandı, cihazda denenmedi" (geçti denmez).

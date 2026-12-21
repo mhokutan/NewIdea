@@ -24,6 +24,7 @@ import { fillText } from '@/lib/chain-text';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
+import { showCallHint } from '@/lib/call-hint';
 import { FONT_600 } from '@/lib/fonts';
 import { D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
@@ -207,6 +208,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
   const extra = ticketLines(call, now);
   const scoutLine = extra.scout !== null ? fillText(t('call_scout_n'), { n: extra.scout }, lang) : '';
   const afterLine = extra.after !== null ? fillText(tn('call_after', extra.after), { n: extra.after }, lang) : '';
+  const hint = showCallHint({ signedIn: !!me, callsMade: Object.keys(vs.calls).length, hasCallHere: !!call });
+  const HINT_H = 30;
   const mode = barMode({ hasCall: !!call, saving: !!saving, failed: !!failed, justCalled: !!just, resolved: done || !!late });
   const same = just === 'saved' ? sameCallPct(call) : null;
   // Short screens (iPhone SE): a tighter card, and the description waits until the card folds, so the creator block
@@ -276,7 +279,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
 
       <Fade colors={['rgba(6,6,10,0)', 'rgba(6,6,10,0.82)', 'rgba(6,6,10,0.96)']} locations={[0, 0.45, 1]} style={[styles.shade, open && styles.shadeOpen]} />
 
-      <View style={[styles.info, { bottom: bottom + barH + 20 }]} pointerEvents="box-none">
+      <View style={[styles.info, { bottom: bottom + barH + 20 + (hint ? HINT_H : 0) }]} pointerEvents="box-none">
         <View style={styles.whoRow}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={styles.who} accessibilityRole="link" hitSlop={6}>
@@ -343,6 +346,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
         <RailButton icon="more" label={t('more_actions')} onPress={() => { tap(); setMenu(true); }} />
       </View>
 
+      {/* New guest, no call yet: what the two buttons are for (lib/call-hint). */}
+      {hint ? <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.hint, { bottom: bottom + barH + 8 }]} accessibilityRole="text">{t('call_hint')}</Text> : null}
       {/* Call bar: the core PromoVote action, always Not for me then Will blow up. After a call it becomes a card (just
           now) or a ticket (earlier) with the result date. */}
       <View style={[styles.callBar, { bottom }]} onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))}>
@@ -463,6 +468,7 @@ const styles = StyleSheet.create({
   ctaDone: { backgroundColor: 'rgba(28,28,30,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   ctaText: { color: D.ink, fontWeight: '700', fontSize: 13 },
   rail: { position: 'absolute', right: 8, gap: 12, alignItems: 'center' },
+  hint: { position: 'absolute', left: 16, right: 84, color: '#fff', fontSize: 13, lineHeight: 17, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   railBtn: { width: 56, alignItems: 'center', gap: 2 },
   railIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 1 } },
   // Long words in de, es, fr, pt shrink to fit instead of being cut (Mac test 2026-11-17).
