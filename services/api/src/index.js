@@ -352,10 +352,14 @@ app.get("/v1/drop", async (c) => {
   // promo never reshuffles the rest and the drop stays the same all day.
   // Same drop for everyone (CEO 2026-12-21, beta): the Worker var DROP_POOL (default DROP_POOL, 21) set to 7 gives
   // every viewer the same 7 promos of the day, so calls gather on the same promos and can be scored. The rank then
-  // leaves the language out of the seed; the viewer's language still comes first within a creator.
+  // leaves the language out of the seed and the pick.
   const pool = dropPool(c.env);
-  const rank = pool <= DROP_SIZE ? (r) => seeded(`${day}:${r.id}`)() : (r) => seeded(`${day}:${lang}:${r.id}`)();
-  const langRank = (r) => (r.lang === lang ? 0 : r.lang === "en" ? 1 : 2);
+  const same = pool <= DROP_SIZE;
+  const rank = same ? (r) => seeded(`${day}:${r.id}`)() : (r) => seeded(`${day}:${lang}:${r.id}`)();
+  // In the same drop the pick ignores the viewer's language (English first for everyone); titles and texts are still
+  // shown in the viewer's language by promoOut.
+  const pickLang = same ? "en" : lang;
+  const langRank = (r) => (r.lang === pickLang ? 0 : r.lang === "en" ? 1 : 2);
   const byCreator = new Map();
   for (const r of [...results].sort((a, b) => rank(a) - rank(b))) {
     if (!byCreator.has(r.handle)) byCreator.set(r.handle, []);
@@ -1863,13 +1867,14 @@ async function resolveCalls(db, env) {
        where ca.is_valid = 1 and ca.promo_id in (select value from json_each(?))`,
     ).bind(JSON.stringify(promoIds)).all();
     // Collusion guard: later calls count only from accounts at least 3 days old, so a ring of fresh accounts cannot flip a result.
-    const settled = new Date(Date.now() - 3 * 864e5).toISOString();
+    // An account counts only if it was at least 3 days old when it made that call.
+    const oldEnough = (c) => Date.parse(c.created_at) - Date.parse(c.account_at) >= 3 * 864e5;
     const byPromo = new Map();
     for (const c of all) { if (!byPromo.has(c.promo_id)) byPromo.set(c.promo_id, []); byPromo.get(c.promo_id).push(c); }
     const recheck = [], resolved = [], perScout = new Map();
     for (const call of batch) {
       const calls = byPromo.get(call.promo_id) || [];
-      const later = calls.filter((c) => c.created_at > call.created_at && c.id !== call.id && c.account_at < settled);
+      const later = calls.filter((c) => c.created_at > call.created_at && c.id !== call.id && oldEnough(c));
       const n = later.length, share = n ? later.filter((c) => c.choice === "will_blow_up").length / n : 0;
       if (n < need && call.created_at >= expire) { recheck.push(call.id); continue; } // check again tomorrow
       let o = "void", d = 0, m = null;

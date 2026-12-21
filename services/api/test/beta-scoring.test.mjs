@@ -34,7 +34,7 @@ function world(vars = {}) {
     await worker.scheduled({ cron: "0,7 * * * *", scheduledTime: Date.UTC(2026, 11, 21, 13, 7) }, env, { waitUntil(p) { job = p; } });
     await job;
   };
-  return { q, rows, scout, call, resolve };
+  return { DB, q, rows, scout, call, resolve };
 }
 
 test("the settings are read safely: bad values fall back, only 1 to 10 and 7 to 21", () => {
@@ -78,4 +78,36 @@ test("wrangler vars ship the beta values", () => {
   const cfg = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
   assert.match(cfg, /"CALL_MIN_LATER": "2"/);
   assert.match(cfg, /"DROP_POOL": "7"/);
+});
+
+test("a later call counts only if its account was 3 days old when the call was made", async () => {
+  const w = world({ CALL_MIN_LATER: "2" });
+  w.scout("a");
+  // Accounts made 9 days ago that called 1.5 days after they were made: old now, but new at the time of the call.
+  w.scout("young1", 9); w.scout("young2", 9);
+  const mine = w.call("a", "will_blow_up", 8);
+  w.call("young1", "will_blow_up", 7.5);
+  w.call("young2", "will_blow_up", 7.5);
+  await w.resolve();
+  assert.equal(w.rows(`select outcome from calls where id = '${mine}'`)[0].outcome, "pending");
+});
+
+test("same drop: every language gets the same 7 promos (DROP_POOL 7)", async () => {
+  const w = world({ DROP_POOL: "7" });
+  const env = { DB: w.DB, BETTER_AUTH_SECRET: "k9Q2x7Lp4Zr8Vw1Nc6Ty3Hb5Mj0Gd2Fs", API_URL: "https://api.test", DROP_POOL: "7" };
+  for (let k = 0; k < 4; k++) {
+    w.q(`insert into user (id, name, email, emailVerified, createdAt, updatedAt) values ('cu${k}', 'c', 'c${k}@x.test', 1, '${ago(60)}', '${ago(60)}')`);
+    w.q(`insert into profiles (id, owner_user_id, type, handle, display_name, status) values ('pc${k}', 'cu${k}', 'creator', 'maker${k}x', 'Maker ${k}', 'active')`);
+    w.q(`insert into creator_details (profile_id, kind, category) values ('pc${k}', 'game_dev', 'games')`);
+    for (const lg of ["en", "tr", "es"]) for (let j = 0; j < 2; j++)
+      w.q(`insert into promos (id, creator_profile_id, slug, title, status, lang, live_at) values ('p${k}${lg}${j}', 'pc${k}', 'p${k}${lg}${j}', 'Promo', 'live', '${lg}', '${ago(1)}')`);
+  }
+  const ids = async (lang) => {
+    const r = await worker.fetch(new Request(`https://api.test/v1/drop?lang=${lang}`), env, { waitUntil() {}, passThroughOnException() {} });
+    return (await r.json()).promos.map((p) => p.id);
+  };
+  const en = await ids("en"), tr = await ids("tr"), es = await ids("es");
+  assert.equal(en.length, 7);
+  assert.deepEqual(tr, en);
+  assert.deepEqual(es, en);
 });
