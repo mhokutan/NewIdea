@@ -56,7 +56,9 @@ export default function InviteScreen() {
   // sentence); the pending invite stays on the phone, so the screen comes back after the profile.
   const wantSeat = useRef(false);
   const [needProfile, setNeedProfile] = useState(false);
+  const taking = useRef(false); // the auto take and a tap must never send two requests
   const take = async () => {
+    if (taking.current) return; taking.current = true;
     setBusy(true); setMsg(null); setNeedProfile(false);
     try { await api.acceptInvite(String(code)); wantSeat.current = false; api.event('invite_accept'); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab({ fromLinkScreen: true }), 1200); }
     catch (e) {
@@ -66,7 +68,7 @@ export default function InviteScreen() {
       if (isProfileMissing(err)) { setPendingInvite(String(code || '').toUpperCase()); setNeedProfile(true); }
       else if (err?.code === 'scout_only') setMsg(t('z_inv_scout'));
       else setMsg(t('error'));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); taking.current = false; }
   };
   // Back here from the profile (me.tsx opens /z/<code>?auto=1 after onboarding): take the seat without a second tap.
   useEffect(() => { if (auto === '1') wantSeat.current = true; }, [auto]);

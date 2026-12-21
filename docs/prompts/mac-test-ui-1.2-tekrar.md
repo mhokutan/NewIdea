@@ -159,3 +159,12 @@ c) Profil oluştur cevabı kaybolursa (isteğe bağlı): Oluştur'a basınca hem
 a) Profili bitmemiş girişli hesap (yeni hesapla giriş, profil adımlarında dur): Profil sekmesinin altında "Sign out", "Delete account" ve gizlilik/şartlar bağlantıları görünür; Delete account onay sorar, onaylayınca hesap silinir ve misafire dönülür. iOS ve Android.
 b) Profil adımlarında Oluştur'a basmadan hemen önce uçak modu: hata yazar, form ve yazılanlar YERİNDE kalır (çevrimdışı karta geçmez). Uçak modunu kapat, Oluştur: profil oluşur.
 c) Bir tahminden sonra (tanıtımda 5'ten az tahmin varken) bilette topluluk yüzdesi görünmez.
+
+## R14 (davet işleri 2026-12-21, 1764ee7 ve 40e2047; iOS ve Android, en ve tr)
+Örnek davet kodu için ikinci bir test hesabıyla Zincir > Davetler > "Davet gönder" (paylaşma penceresinde adresi kopyala).
+a) **iPhone paylaşım:** Davet gönder > Mesajlar: metinde adres BİR kez geçer (önceden iki kez).
+b) **Kod alanı, Zincir sekmesi:** zinciri olmayan girişli kaşifte ve misafirde "Have an invite code?" / "Davet kodun var mı?". Dokun: alan açılır, klavye alanı kapatmaz (iPhone SE ve küçük Android). Kısa kod (ABC) yaz: hata metni. Tam adresi yapıştır (https://promovote.com/z/KOD): davet ekranı açılır. Küçük harf kod da çalışır.
+c) **Kod alanı, tanıtım penceresi:** bekleyen davet yokken pencerede aynı bağlantı var; kod açınca pencere kapanır ve davet ekranı açılır (iki ekran üst üste titremez; iOS'ta pencere kapanırken davet ekranı açılmama hatası yok).
+d) **Girişten sonra otomatik koltuk:** çıkış yap, davet bağlantısını aç, "Koltuğunu al" > giriş (profili tamam kaşif hesabı): giriş kapanınca koltuk KENDİLİĞİNDEN alınır ("İçerideysin"), sonra Zincir sekmesi. İstek bir kez gider (iki kez "already" hatası yok).
+e) **Profili eksik hesap:** yeni hesapla aynı yol: ham İngilizce sunucu cümlesi YOK; dilinde "Önce profilini bitir..." ve "Profilimi bitir" düğmesi. Düğme Profil'e götürür; profili bitirince davet ekranı kendiliğinden açılır ve koltuk alınır.
+f) **Üretici hesabı:** aynı yol: "Yalnızca Kaşif hesapları koltuk alabilir."
