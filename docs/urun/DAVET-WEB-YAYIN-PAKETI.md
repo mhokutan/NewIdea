@@ -1,5 +1,7 @@
 # PromoVote davet sayfası (feat/davet-web): yayın paketi (2026-12-21)
 
+**Yayınlanacak commit: b967ac1** (feat/davet-web ucu; 304 düzeltmesi dahil). Değişen landing dosyaları 7506311'e göre aynı 5 dosya. Landing testleri 67/67.
+
 ## Canlının üstünde olduğunun kanıtı
 * Canlı promovote-landing sürümü `e0b09e48-efb0-496e-9fa3-409be6cf455f` (2026-12-14, mesajı "Codex web ... 30475f5"), kaynağı paylaşılan dalın 7506311 commit'i (CLAUDE.md).
 * `git diff --stat 7506311 origin/feat/davet-web -- web/landing` yalnız 5 dosya gösterir: `public/race-i18n.js`, `public/z.html`, `public/z.js`, `src/index.js`, `tests/zincir.test.mjs`. Paylaşılan dalın ucu 710ef75'te (hafta 52) web/landing değişikliği yok.
@@ -9,7 +11,7 @@ Sahibin o günkü sözüyle, Cloudflare yetkisi olan oturum (promovote-dev). Lan
 1. `git checkout claude/gracious-pasteur-nu8ssc && git pull && git merge --no-ff origin/feat/davet-web` (çatışma beklenmez) ve `git push`.
 2. `cd web/landing && python3 build.py && node --test tests/*.test.mjs` (ofis testleri ağ ister; bulutta `node --test $(ls tests/*.test.mjs | grep -v office)`).
 3. `npx wrangler deployments list`: en üst kod sürümü `e0b09e48` olmalı; değilse DUR, önce onun kaynağını birleştir.
-4. `npx wrangler deploy --message "feat/davet-web 42ca4a3: invite page, app first, code and copy, smart banner, preview, clean codes"`.
+4. `npx wrangler deploy --message "feat/davet-web b967ac1: invite page, app first, code and copy, smart banner, preview, clean codes"`.
 
 ## Öncesi ve sonrası kontroller
 | Kontrol | Komut | Beklenen |
