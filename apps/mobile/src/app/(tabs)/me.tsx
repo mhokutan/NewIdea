@@ -18,7 +18,8 @@ import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
 import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
 import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
-import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, showRaceNewsSwitch } from '@/lib/chain-intro';
+import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, pendingInvite, showRaceNewsSwitch } from '@/lib/chain-intro';
+import { inviteAfterProfile } from '@/lib/seat-after-sign-in';
 import { useFlags } from '@/lib/flags';
 import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
 import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
@@ -85,7 +86,8 @@ export default function MeScreen() {
       <Button label={t('sign_out')} ghost onPress={async () => { await signOut(); refresh(); }} />
     </View>
   );
-  else if (me.needsOnboarding) body = <Onboarding onDone={refresh} />;
+  // 1.2.0: someone sent here by an invite ("finish your profile first") goes back to it and the seat is taken.
+  else if (me.needsOnboarding) body = <Onboarding onDone={() => { refresh(); const c = inviteAfterProfile(pendingInvite.code); if (c) setTimeout(() => router.push(`/z/${c}?auto=1`), 400); }} />;
   // Re-audit F6: keyed by account, so another account never sees the previous one's numbers while its own load.
   else if (me.profile?.type === 'creator') body = <CreatorHome key={me.user.id} onSettings={openSettings} />;
   else body = <ScoutHome key={me.user.id} onSettings={openSettings} />;

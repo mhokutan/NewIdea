@@ -3,7 +3,7 @@
 // spot one phone with many accounts (it keeps only a salted hash).
 import { useFonts } from 'expo-font';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { setPendingInvite } from '@/lib/chain-intro';
 import { fillText, isOwnInvite } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
+import { isProfileMissing, seatStep } from '@/lib/seat-after-sign-in';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
@@ -25,7 +26,7 @@ const fill = (s: string, v: Record<string, string | number>) => fillText(s, v, l
 export default function InviteScreen() {
   const [fontsOk, fontErr] = useFonts(CHAIN_FONTS);
   const insets = useSafeAreaInsets();
-  const { code } = useLocalSearchParams<{ code: string }>();
+  const { code, auto } = useLocalSearchParams<{ code: string; auto?: string }>();
   const [inv, setInv] = useState<ChainInvite | null | undefined>(undefined);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,15 +51,35 @@ export default function InviteScreen() {
     return () => sub.remove();
   }, []);
 
+  // 1.2.0: a guest who taps "Take your seat" signs in and the seat is taken by itself when they come back. Without a
+  // finished profile they get a plain note in their language and a button to the profile (never the raw server
+  // sentence); the pending invite stays on the phone, so the screen comes back after the profile.
+  const wantSeat = useRef(false);
+  const [needProfile, setNeedProfile] = useState(false);
   const take = async () => {
-    setBusy(true); setMsg(null);
-    try { await api.acceptInvite(String(code)); api.event('invite_accept'); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab({ fromLinkScreen: true }), 1200); }
+    setBusy(true); setMsg(null); setNeedProfile(false);
+    try { await api.acceptInvite(String(code)); wantSeat.current = false; api.event('invite_accept'); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab({ fromLinkScreen: true }), 1200); }
     catch (e) {
-      if (e instanceof ApiError && e.status === 401) router.push('/sign-in');
-      else if (e instanceof ApiError && e.code === 'scout_only') setMsg(t('z_inv_scout'));
-      else setMsg(e instanceof ApiError ? e.message : t('error'));
+      const err = e instanceof ApiError ? e : null;
+      if (err?.status === 401) { wantSeat.current = true; router.push('/sign-in'); return; }
+      wantSeat.current = false;
+      if (isProfileMissing(err)) { setPendingInvite(String(code || '').toUpperCase()); setNeedProfile(true); }
+      else if (err?.code === 'scout_only') setMsg(t('z_inv_scout'));
+      else setMsg(t('error'));
     } finally { setBusy(false); }
   };
+  // Back here from the profile (me.tsx opens /z/<code>?auto=1 after onboarding): take the seat without a second tap.
+  useEffect(() => { if (auto === '1') wantSeat.current = true; }, [auto]);
+  useEffect(() => {
+    const step = seatStep(wantSeat.current, me);
+    if (step === 'wait' || !inv || !inv.open) return;
+    if (step === 'take') { if (!own) take(); else wantSeat.current = false; return; }
+    wantSeat.current = false;
+    // Shown on the next tick: the account answer just arrived and this only reacts to it.
+    const id = setTimeout(() => { if (step === 'profile') { setPendingInvite(String(code || '').toUpperCase()); setNeedProfile(true); } else setMsg(t('z_inv_scout')); }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, inv, own, auto]);
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
     // Scrolls when the page is taller than the screen (long chain names in de or fr on a 320 to 375 wide phone), so the
@@ -94,6 +115,12 @@ export default function InviteScreen() {
           )}
         </>
       )}
+      {needProfile ? (
+        <>
+          <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{t('z_inv_profile')}</Text>
+          <ArrowButton label={t('z_inv_profile_btn')} onPress={() => router.navigate('/me')} light />
+        </>
+      ) : null}
       {msg ? <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
     </ScrollView>
   );

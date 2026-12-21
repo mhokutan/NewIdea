@@ -404,7 +404,8 @@ function raceGapLine(R: { ahead: RaceNear; behind: RaceNear }, rank?: number): s
 }
 
 export async function shareInvite(url: string) {
-  await Share.share({ message: fill(t('z_share_msg'), { url }), url }).catch(() => {});
+  // The message already holds the address. Passing url too made iOS send it twice (invite audit 2026-12-21, item 4).
+  await Share.share({ message: fill(t('z_share_msg'), { url }) }).catch(() => {});
 }
 
 // Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): display titles and big numbers have a growth cap so they
