@@ -1965,6 +1965,22 @@ async function weeklyStreaks(db) {
   ]);
 }
 
+// R2 keys of everything an account stored with us (only files under our own /media/ address).
+async function accountFiles(db, userId, base) {
+  const keys = new Set();
+  const add = (u) => { if (typeof u === "string" && u.startsWith(base)) keys.add(u.slice(base.length)); };
+  try {
+    const [assets, profs, vids] = await db.batch([
+      db.prepare("select r2_key from media_assets where owner_user_id = ?").bind(userId),
+      db.prepare("select avatar_url, banner_url from profiles where owner_user_id = ?").bind(userId),
+      db.prepare("select v.mp4_url, v.webm_url, v.poster_url from promo_videos v join promos pr on pr.id = v.promo_id join profiles p on p.id = pr.creator_profile_id where p.owner_user_id = ?").bind(userId),
+    ]);
+    for (const r of assets.results) if (r.r2_key) keys.add(r.r2_key);
+    for (const r of profs.results) { add(r.avatar_url); add(r.banner_url); }
+    for (const r of vids.results) { add(r.mp4_url); add(r.webm_url); add(r.poster_url); }
+  } catch (e) { console.error("account files", e); }
+  return [...keys];
+}
 async function daily(env) {
   const db = env.DB;
   // Drafts that were never sent within 7 days are deleted with their files (uploads, founder decision 2026-10-16).
@@ -1996,12 +2012,17 @@ async function daily(env) {
       db.prepare(`delete from feedback where profile_id is null and device_hash in (select device_hash from feedback where device_hash is not null and profile_id in (select id from profiles where owner_user_id = ?1)) and ${PENDING}`).bind(u, cutoff),
       db.prepare(`delete from feedback where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
     ];
+    // The account's stored files (pictures, promo videos and posters): read before the rows go, removed once the
+    // account is really gone (a person who signed in again meanwhile keeps everything).
+    const files = await accountFiles(db, u, base);
     try { await db.batch([...extras, ...logAndDelete]); }
     catch (e) {
       // A database without the push or feedback tables (older migrations) still deletes the account.
       if (!/no such table/i.test(String(e?.message || e))) throw e;
       await db.batch(logAndDelete);
     }
+    const gone = !(await db.prepare('select 1 from "user" where id = ?').bind(u).first());
+    if (gone && files.length && env.MEDIA) await env.MEDIA.delete(files).catch((e) => console.error("account files", e));
   }
   await db.batch([
     db.prepare("update boosts set status = 'done' where status = 'running' and ends_at < ?").bind(now()),
