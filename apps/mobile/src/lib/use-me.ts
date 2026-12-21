@@ -9,6 +9,7 @@ import { chainOwnerInput, decideMe, ME_KEY, meToStore, readStoredMe } from './me
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
 import { googleSignOut } from './social-sign-in';
+import { sessionRefreshDue } from './session-refresh';
 import { clearGuestCalls } from './guest-calls';
 import { setPendingInvite } from './chain-intro';
 import { clearSeatAsk } from './seat-after-sign-in';
@@ -74,6 +75,15 @@ export async function signOut() {
 setUnauthorizedHandler(() => { if (state.me && !signingOut) readAgain(); });
 
 let started = false;
+// Renews the session cookie on the phone (lib/session-refresh): a Better Auth session read at start and on foreground,
+// at most once an hour, only on phones with a stored session. Errors are ignored (the account read decides).
+const sessionRead = { last: 0 };
+async function refreshSession() {
+  if (Platform.OS === 'web' || !sessionRefreshDue(sessionRead.last, Date.now())) return;
+  if (!(await hasSession())) return;
+  sessionRead.last = Date.now();
+  try { await authClient.getSession(); } catch { /* offline: try at the next foreground */ sessionRead.last = 0; }
+}
 // A failed first read after sign in (lib/me-cache retry): read again a few times, and on the next app foreground.
 let needRetry = false;
 let firstRetries: ReturnType<typeof setTimeout>[] = [];
@@ -103,6 +113,7 @@ function watchNetwork() {
     Network.addNetworkStateListener((n) => { if (rereadMe('network', state.offline, n)) reconnect(); });
   } catch { /* no listener on this platform */ }
   try {
+    AppState.addEventListener('change', (a) => { if (a === 'active') refreshSession(); });
     AppState.addEventListener('change', (a) => { if (a === 'active' && (rereadMe('foreground', state.offline) || needRetry)) reconnect(); });
   } catch { /* no app state on this platform */ }
 }
@@ -110,7 +121,7 @@ export function useMe() {
   const [s, setS] = useState(state);
   useEffect(() => {
     listeners.add(setS);
-    if (!started) { started = true; refreshMe(); watchNetwork(); }
+    if (!started) { started = true; refreshMe(); watchNetwork(); refreshSession(); }
     return () => { listeners.delete(setS); };
   }, []);
   const refresh = useCallback(() => refreshMe(), []);

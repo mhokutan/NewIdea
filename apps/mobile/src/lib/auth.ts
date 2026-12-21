@@ -8,6 +8,8 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.promovote
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
+  // Every Better Auth request gives up after 10 seconds, like the app's own API calls (review 2026-12-21).
+  fetchOptions: { timeout: 10_000 },
   plugins: [
     expoClient({ scheme: 'promovote', storagePrefix: 'promovote', storage: SecureStore }),
     emailOTPClient(),
