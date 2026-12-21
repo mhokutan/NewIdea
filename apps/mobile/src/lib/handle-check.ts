@@ -26,3 +26,15 @@ export function handleRetryDelay(fails: number): number | null {
 export function onboardingDoneAnyway(e: { status: number; code?: string | null } | null): boolean {
   return !!e && e.status === 409 && e.code === 'already_onboarded';
 }
+
+/** Next on the username: on with a free name, and also when the check itself failed (no network or a server error,
+ * CEO 2026-12-21): the server checks the name again at Create and answers 409 handle_unavailable if it is taken. A
+ * "taken", "format" or still "checking" answer keeps Next off. */
+export function handleLetsNext(state: HandleState): boolean {
+  return state === 'ok' || state === 'error' || state === 'stopped';
+}
+
+/** Create said the username is taken (someone took it meanwhile, or the check could not run): back to the username step. */
+export function handleTakenAtCreate(e: { status: number; code?: string | null } | null): boolean {
+  return !!e && e.status === 409 && e.code === 'handle_unavailable';
+}

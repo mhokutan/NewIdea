@@ -14,6 +14,9 @@ Kural (sahip, CEO 2026-12-21): simülatör turu yok; tarayıcıda ana akışlar 
 | Kayıt, Türkçe ad (Şükrü Öz → sukruoz) | GEÇTİ (web) | GEÇTİ (web) | |
 | Kayıt, kullanıcı adı kontrolü bir kez bağlantı hatası | GEÇTİ (uyarı, yeniden dener, 4. denemede İleri açık) | KALDI (İleri yazısız ve kalıcı kapalı) | kök neden belgesi |
 | Kayıt, kontrol hiç çalışmıyor | GEÇTİ (uyarı + Tekrar dene) | KALDI (yazı yok) | |
+| Kayıt, kontrol hata + kayıt başarılı (CEO öneri b) | GEÇTİ (web): İleri açık, profil oluştu, 1 gönderim | | onboarding-flow.mjs down-full |
+| Kayıt, kontrol hata + gönderimde 409 handle_unavailable | GEÇTİ (web): kullanıcı adı adımına döndü, "Bu kullanıcı adı alınmış" yazdı, yazılan ad ve kullanıcı adı duruyor | | down-taken409-full |
+| Kayıt, "Profil oluştur"a 120 ms arayla çift basış | GEÇTİ (web): tek gönderim | | ok-double-full |
 | "Tahminlerini sakla" ile giriş → profil | birim testi var; tarayıcıda DENENMEDİ | | 841fae1 |
 | Android kayıt (doğum tarihi penceresi, klavye) | DENENMEDİ, masaüstü kutusu bekliyor | | derleme şartı |
 | Oy (misafir 3 çağrı, bilet, misafir satırı) | DENENMEDİ: web derlemesinde akış sayfası başsız tarayıcıda dizilmiyor (çağrı çubuğu ekran dışında), düzeltilecek | | sıradaki iş |

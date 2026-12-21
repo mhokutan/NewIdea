@@ -15,7 +15,7 @@ import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
 import { onbStepEvent } from '@/lib/app-events';
-import { handleAnswer, handleRetryDelay, handleStatus, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
+import { handleAnswer, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
 
 type Kind = 'scout' | 'creator';
 type Step = 'type' | 'basics' | 'about' | 'links' | 'interests';
@@ -128,7 +128,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const last = index === steps.length - 1;
   const ready: Record<Step, boolean> = {
     type: !!kind,
-    basics: !!name.trim() && handleState === 'ok' && birthOk,
+    basics: !!name.trim() && handleLetsNext(handleState) && birthOk,
     about: !!category && bio.trim().length >= 20,
     links: cleanLinks.length > 0 && cleanLinks.every(linkOk),
     interests: interests.length > 0,
@@ -139,7 +139,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const go = (to: number) => { setErr(''); setStep(steps[to]); };
   const toggle = (list: string[], id: string, max: number) => (list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list);
 
+  // One Create at a time: a double tap never sends the profile twice.
+  const sending = useRef(false);
   const submit = async () => {
+    if (sending.current) return; sending.current = true;
     setBusy(true); setErr('');
     api.event('onb_submit');
     try {
@@ -157,9 +160,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       // That is a success. A network failure keeps the form as it is (audit 2026-12-17 M1: reading the account offline
       // switched the Profile tab to the offline card and the form was lost); Create again lands on the 409 path.
       if (onboardingDoneAnyway(e instanceof ApiError ? { status: e.status, code: e.code } : null)) { api.event('onboarding_done'); onDone(); return; }
+      // The name is taken after all (the check could not run, or someone took it meanwhile): back to the username step
+      // with everything typed kept, and the field says "taken" in the viewer's language.
+      if (handleTakenAtCreate(e instanceof ApiError ? { status: e.status, code: e.code } : null)) {
+        api.event('onb_fail');
+        setHandleResult({ for: handle, state: 'bad' });
+        setStep('basics');
+        return;
+      }
       api.event('onb_fail');
       setErr(e instanceof ApiError ? e.message : t('net_err_p'));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); sending.current = false; }
   };
 
   const header = (title: string, sub?: string) => (

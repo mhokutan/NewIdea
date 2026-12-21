@@ -41,7 +41,14 @@ await page.route(/(api\.promovote\.com|localhost:8788)\//, async (route) => {
     return route.fulfill({ json: { handle: p.split("/").pop(), available: true, reason: null } });
   }
   if (p === "/v1/me") return route.fulfill({ json: me });
-  if (p === "/v1/onboarding" || p === "/v1/me/onboarding") { onboardingPosted++; return route.fulfill({ json: { ok: true } }); }
+  if (p === "/v1/onboarding" || p === "/v1/me/onboarding") {
+    onboardingPosted++; (globalThis.postTimes ||= []).push(Date.now() % 100000);
+    if (scenario.includes("taken409") && onboardingPosted === 1) return route.fulfill({ status: 409, json: { error: { code: "handle_unavailable", message: "That handle is not available." } } });
+    await new Promise((r) => setTimeout(r, scenario.includes("double") ? 3000 : 600));
+    // The account now has a profile, as on the live API.
+    me.needsOnboarding = false; me.profile = { handle: "alexrivera", name: NAME || "Alex", type: "scout", status: "active" };
+    return route.fulfill({ json: { ok: true, handle: "alexrivera" } });
+  }
   if (p.startsWith("/api/auth/get-session")) return route.fulfill({ json: { session: { id: "s1", userId: "u1", expiresAt: "2099-01-01T00:00:00Z" }, user: { id: "u1", name: NAME, email: "x@example.test" } } });
   if (p === "/v1/drop") return route.fulfill({ json: { day: "2026-12-21", size: 7, promos: [] } });
   if (p.startsWith("/v1/feed") || p.startsWith("/v1/home") || p.startsWith("/v1/explore")) return route.fulfill({ json: { promos: [] } });
@@ -78,9 +85,20 @@ if (scenario.includes("full") && out.nextDisabled === false) {
   out.buttons = btns.filter(Boolean).slice(-6);
   const finish = page.getByRole("button", { name: /Create|Finish|Done|Start/ }).last();
   out.finishDisabled = await finish.isDisabled().catch(() => "missing");
-  await finish.click().catch(() => {});
+  if (scenario.includes("double")) {
+    // Two real taps on the same spot 120 ms apart, no waiting for the button (a double tap on a phone).
+    const bx = await finish.boundingBox();
+    await page.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2);
+    await page.waitForTimeout(120);
+    await page.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2);
+    await page.waitForTimeout(3500);
+  }
+  else await finish.click().catch(() => {});
   await page.waitForTimeout(1500);
-  out.onboardingPosted = onboardingPosted;
+  out.onboardingPosted = onboardingPosted; out.postTimes = globalThis.postTimes;
+  out.after = (await page.locator("body").innerText()).split("\n").filter((l) => /taken|Step|Username|alex/i.test(l)).slice(0, 6);
+  out.handleAfter = await page.getByLabel("Username", { exact: true }).inputValue().catch(() => null);
+  out.nameAfter = await page.getByLabel("Name", { exact: true }).inputValue().catch(() => null);
 }
 if (shot) await page.screenshot({ path: shot });
 console.log(JSON.stringify(out));

@@ -6,7 +6,7 @@ Hazırlayan promovote-dev, 2026-12-21. CEO kararı: bu kanıt olmadan 1.2.0 derl
 Canlıda Google ile giren 10 gerçek hesabın (hepsi gmail, Play robotu değil) 0'ı profili bitirdi; Android'deki 3 yeni hesabın her biri tek oturum açıp hiç dönmedi. 1.1.1'de adım olayı yok, sunucu günlüğü 3 günden eski değil; kök neden canlıdan okunamıyor. Tarayıcıda kanıtlanan tek kilit (kullanıcı adı kontrolü bir kez bağlantı hatası alınca "İleri" yazısız kapalı kalıyordu) 1.2.0'da düzeldi. Web'de tarih alanları ayrı kutular; Android'e özgü şüpheliler yalnız cihazda görülür: **doğum tarihi penceresi**, **klavyenin "İleri"yi örtmesi**, **girişten sonra profile yönlendirme**.
 
 ## Kurulum (bir kez)
-1. Depo `mhokutan/NewIdea`, dal `feat/ui-1.2-codex` en son commit (`git pull`).
+1. Depo `mhokutan/NewIdea`, dal `feat/ui-1.2-codex`, en az commit `COMMITX` (`git pull`; `git log --oneline -1` bunu ya da daha yenisini göstermeli). İçinde: kullanıcı adı kontrolü hata verirse İleri açık, gönderimde ad alınmışsa kullanıcı adı adımına dönüş, "Tahminlerini sakla" sonrası profil, misafir satırı.
 2. Yerel API: `cd services/api && npm ci && npx wrangler d1 migrations apply promovote-db --local` sonra
    `npx wrangler dev --local --port 8788 --var REVIEW_EMAIL:onbtest@example.test --var REVIEW_CODE:246810 --var BETTER_AUTH_SECRET:yerel-test-anahtari-32-karakterlik-xx`
    (bu değerler yalnız yerel; canlı Worker'a dokunulmaz. Kod ve e-posta gerçek değil.)
@@ -19,11 +19,14 @@ Canlıda Google ile giren 10 gerçek hesabın (hepsi gmail, Play robotu değil) 
 ## Yol A: akıştan (gerçek kullanıcının en sık yolu)
 1. Uygulamayı ilk kez aç, Akış'ta 3 misafir tahmini yap; "Tahminlerini sakla" penceresinde **Giriş yap** > "E-posta ile devam et" > onbtest@example.test > kod 246810.
 2. Giriş penceresi kapanınca NE OLUYOR? (Profil adımları kendiliğinden açılıyor mu, bir pencere "Profilini bitir" diyor mu, yoksa sessizce akışa mı dönüyor?) Ekran görüntüsü.
-3. Profil adımlarını bitir: Kaşif > ad ve kullanıcı adı (önceden dolu mu?) > **doğum tarihi düğmesi**: pencere hangi tarihte açılıyor, 18 yaş üstü bir yıla kaç dokunuşta gidiliyor, "Tamam"dan sonra tarih alanda görünüyor mu > klavye açıkken **"İleri" görünüyor mu** > ilgi alanları > Profil oluştur.
+3. Profil adımlarını bitir: Kaşif > ad ve kullanıcı adı (önceden dolu mu? kontrol yazısı ne diyor?) > **doğum tarihi düğmesi**: pencere hangi tarihte açılıyor, 18 yaş üstü bir yıla kaç dokunuşta gidiliyor, "Tamam"dan sonra tarih alanda görünüyor mu > klavye açıkken **"İleri" görünüyor mu** > ilgi alanları > Profil oluştur.
 4. Profil oluşunca bekleyen 3 misafir tahmini hesaba geçti mi (Profil'de tahmin sayısı).
 
 ## Yol B: Profil sekmesinden (temiz hesap)
 Yerel veritabanını sil ve yeniden başlat (`rm -rf services/api/.wrangler/state` sonra adım 2), uygulama verisini temizle, Profil > Giriş yap > aynı e-posta. Profil adımlarını aynı şekilde bitir.
+
+## Yol A2: kullanıcı adı alınmış (1 dakika, Yol A'dan sonra)
+Yol B'ye geçmeden önce: yerel veritabanında başka bir profile `ayseyilmaz` adını ver (`npx wrangler d1 execute promovote-db --local --command "update profiles set handle = 'ayseyilmaz' where handle <> 'ayseyilmaz' limit 1"` çalışmazsa atla), yeni hesapla aynı adı seçip Profil oluştur: kullanıcı adı adımına dönmeli, "Bu kullanıcı adı alınmış" yazmalı, ad ve doğum tarihi silinmemeli.
 
 ## Yol C (karşılaştırma, isteğe bağlı ama değerli): aynı A yolu 1.1.1'de
 `git checkout origin/claude/gracious-pasteur-nu8ssc` (1.1.1), aynı komutlarla derle, A yolunu tekrarla. 1.1.1'de nerede takılındığını yaz.

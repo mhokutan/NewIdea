@@ -559,7 +559,7 @@ test("audit 2026-12-17: time limit, handle check, profile create", async () => {
   assert.equal(h.onboardingDoneAnyway(null), false);
   const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
   assert.match(o, /return \(\) => \{ alive = false; clearTimeout\(id\); if \(again\) clearTimeout\(again\); \};/, "one timer, cleared on change");
-  assert.match(o, /basics: !!name\.trim\(\) && handleState === 'ok' && birthOk,/);
+  assert.match(o, /basics: !!name\.trim\(\) && handleLetsNext\(handleState\) && birthOk,/);
   assert.match(o, /handleState === 'stopped' \? <Button label=\{t\('retry'\)\}/);
   const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   for (const k of ["handle_checking", "handle_format"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);
