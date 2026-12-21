@@ -209,7 +209,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
   const scoutLine = extra.scout !== null ? fillText(t('call_scout_n'), { n: extra.scout }, lang) : '';
   const afterLine = extra.after !== null ? fillText(tn('call_after', extra.after), { n: extra.after }, lang) : '';
   const hint = showCallHint({ signedIn: !!me, callsMade: Object.keys(vs.calls).length, hasCallHere: !!call });
-  const HINT_H = 30;
+  // Its real height (2 lines, 3 on a small phone in a long language): the texts above move up by it, nothing is cut.
+  const [hintH, setHintH] = useState(34);
   const mode = barMode({ hasCall: !!call, saving: !!saving, failed: !!failed, justCalled: !!just, resolved: done || !!late });
   const same = just === 'saved' ? sameCallPct(call) : null;
   // Short screens (iPhone SE): a tighter card, and the description waits until the card folds, so the creator block
@@ -279,7 +280,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
 
       <Fade colors={['rgba(6,6,10,0)', 'rgba(6,6,10,0.82)', 'rgba(6,6,10,0.96)']} locations={[0, 0.45, 1]} style={[styles.shade, open && styles.shadeOpen]} />
 
-      <View style={[styles.info, { bottom: bottom + barH + 20 + (hint ? HINT_H : 0) }]} pointerEvents="box-none">
+      <View style={[styles.info, { bottom: bottom + barH + 20 + (hint ? hintH + 4 : 0) }]} pointerEvents="box-none">
         <View style={styles.whoRow}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={styles.who} accessibilityRole="link" hitSlop={6}>
@@ -347,7 +348,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
       </View>
 
       {/* New guest, no call yet: what the two buttons are for (lib/call-hint). */}
-      {hint ? <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.hint, { bottom: bottom + barH + 8 }]} accessibilityRole="text">{t('call_hint')}</Text> : null}
+      {hint ? <Text maxFontSizeMultiplier={1.2} numberOfLines={4} onLayout={(e) => setHintH(Math.round(e.nativeEvent.layout.height))} style={[styles.hint, { bottom: bottom + barH + 8 }]} accessibilityRole="text">{t('call_hint')}</Text> : null}
       {/* Call bar: the core PromoVote action, always Not for me then Will blow up. After a call it becomes a card (just
           now) or a ticket (earlier) with the result date. */}
       <View style={[styles.callBar, { bottom }]} onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))}>

@@ -17,16 +17,27 @@ Kural (sahip, CEO 2026-12-21): simülatör turu yok; tarayıcıda ana akışlar 
 | Kayıt, kontrol hata + kayıt başarılı (CEO öneri b) | GEÇTİ (web): İleri açık, profil oluştu, 1 gönderim | | onboarding-flow.mjs down-full |
 | Kayıt, kontrol hata + gönderimde 409 handle_unavailable | GEÇTİ (web): kullanıcı adı adımına döndü, "Bu kullanıcı adı alınmış" yazdı, yazılan ad ve kullanıcı adı duruyor | | down-taken409-full |
 | Kayıt, "Profil oluştur"a 120 ms arayla çift basış | GEÇTİ (web): tek gönderim | | ok-double-full |
-| "Tahminlerini sakla" ile giriş → profil | birim testi var; tarayıcıda DENENMEDİ | | 841fae1 |
+| Ad "Ayşe Yılmaz" kullanıcı adı | GEÇTİ: `ayseyilmaz` (koşuda bulundu: önce `ayseylmaz` çıkıyordu, ı harfi düşüyordu; düzeltildi) | KALDI | |
 | Android kayıt (doğum tarihi penceresi, klavye) | DENENMEDİ, masaüstü kutusu bekliyor | | derleme şartı |
-| Oy (misafir 3 çağrı, bilet, misafir satırı) | DENENMEDİ: web derlemesinde akış sayfası başsız tarayıcıda dizilmiyor (çağrı çubuğu ekran dışında), düzeltilecek | | sıradaki iş |
-| Davet: kod alanı, girişten sonra koltuk, eksik profil, kapalı/kendi davet | birim testleri + çürütme denetimi (c4eec00); tarayıcıda DENENMEDİ | | sıradaki iş |
-| Zincir: Zincirim, Davetler, Yarış | DENENMEDİ | | sıradaki iş |
-| 1.1.1'den yükseltme (saklı hesap, misafir çağrıları, bekleyen davet) | DENENMEDİ | | plan: 1.1.1 web'de durum bırak, aynı tarayıcı profilinde 1.2.0'ı aç (localStorage aynı köken) |
-| 6 dil (en, es, tr, pt, de, fr) | metin anahtarı testleri geçiyor; ekran taraması DENENMEDİ | | plan: her ana ekran 6 dilde 320 ve 390 genişlikte ekran görüntüsü |
 
-## Sıradaki (27 Aralık'a kadar)
-1. Akış sayfasının web'de doğru dizilmesi (test düzeni için), sonra oy akışı ve misafir satırı.
-2. Davet ve zincir akışları taklit API ile.
-3. Yükseltme senaryosu.
-4. 6 dil ekran taraması ve rapor.
+### Uçtan uca (gerçek API kodu, yerel boş veritabanı, tarayıcı; 2026-12-21)
+Betikler `apps/mobile/scripts/web-flow/` (README orada). Uygulama 1.2.0 web derlemesi, API `feat/api-puanlama-beta`.
+| Akış | 1.2.0 |
+|---|---|
+| Misafir: ilk ekranda açıklama satırı, 1. tahminden sonra kayboluyor, ilk açılışta yarış penceresi yok | GEÇTİ (web) |
+| 3. tahmin → "Sonuçlarını gör" penceresi → giriş → hemen "Profilini tamamla" → profil | GEÇTİ (web) |
+| 3 misafir tahmini yeni hesaba geçti (veritabanında 3 satır) | GEÇTİ (web) |
+| Zincir kurma, Davetler, Yarış ekranı, davet oluşması | GEÇTİ (web) |
+| Davet: küçük harfli bağlantı, misafir → giriş → "Önce profilini bitir" → profil → koltuk kendiliğinden, doğru hesapta | GEÇTİ (web). İlk koşuda KALDI: yarış penceresi giriş ekranının üstünü kapatıyordu; düzeltildi (5264ac1). 1.1.1'de aynı hata canlıda var |
+| 1.1.1'den yükseltme: 1.1.1'de kurulan hesap 1.2.0'da açık kaldı, tahmin kaydedildi | GEÇTİ (web; telefonda oturum başka yerde saklanır, DENENMEDİ) |
+| 6 dil x 6 ekran x 2 genişlik (320, 390): 72 ekran | Yatay taşma 0, çevrilmemiş ana metin 0. Bulunan ve düzeltilen: misafir satırı 320'de 5 dilde kesiliyordu. Kalan, bilerek tek satır: tanıtım başlığı ve açıklaması uzunsa "..." ile biter |
+
+Denenmeyenler (geçti sayılmaz): Apple ve Google ile gerçek giriş, bildirimler, video oynatma, paylaşma penceresi, iOS bağlantıları; hepsi telefon ister. Profil adımlarının içi 6 dilde taranmadı.
+Web'e özgü, telefonda olmayan görüntü: sekme çubuğu üstte ve akış başlıkları yanlış yerde.
+
+## Otomatik testler (son)
+Uygulama 271/271, API 107/107, site 67/67, Dropolis 162/162.
+
+## Sıradaki
+1. Android kayıt kanıtı (masaüstü).
+2. İmzalı derlemede yukarıdaki denenmeyenler.
