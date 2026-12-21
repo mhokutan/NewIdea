@@ -87,7 +87,7 @@ export default function MeScreen() {
     </View>
   );
   // 1.2.0: someone sent here by an invite ("finish your profile first") goes back to it and the seat is taken.
-  else if (me.needsOnboarding) body = <Onboarding onDone={() => { refresh(); const c = inviteAfterProfile(pendingInvite.code); if (c) setTimeout(() => router.push(`/z/${c}?auto=1`), 400); }} />;
+  else if (me.needsOnboarding) body = <Onboarding onDone={async () => { const c = inviteAfterProfile(pendingInvite.code, Date.now()); await refresh(); if (c) router.push(`/z/${c}?auto=1`); }} />;
   // Re-audit F6: keyed by account, so another account never sees the previous one's numbers while its own load.
   else if (me.profile?.type === 'creator') body = <CreatorHome key={me.user.id} onSettings={openSettings} />;
   else body = <ScoutHome key={me.user.id} onSettings={openSettings} />;

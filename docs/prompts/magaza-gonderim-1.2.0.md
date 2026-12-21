@@ -8,10 +8,10 @@ dokunulmaz.** Hukuki tavsiye değildir.
 ## 0. Önce (geliştirici oturumu, gönderim gününden önce)
 | Adım | Durum |
 |---|---|
-| 1.2.0 Mac turu (`docs/prompts/mac-test-ui-1.2-tekrar.md`, R1 ile R13) | Bekliyor: son davet işleri (kod alanı, girişten sonra koltuk) için R14 satırı eklenecek |
+| Cihaz testi | Sahip simülatör turlarını iptal etti (CEO 2026-12-21); R14 yerine davet akışı için ana modelde çürütme denetimi yapıldı (sonuç ve düzeltmeler aşağıda F öncesi notta) |
 | API | Canlıda: promovote-api 30b32089 (9a81fc7, 2026-12-17). 1.2'nin istediği her şey içinde (PV-3 `after`, yarış komşusu, hesap silme 30 gün). Yeni migration yok |
 | Build | Sahibin sözüyle, `claude/gracious-pasteur-nu8ssc` dalına feat/ui-1.2-codex birleşince `[build ios] [build android]` |
-| Mağaza görselleri | Codex `codex/art` 6c0ccd7: 71 çerçeveli. **Eksik: Android es 05-zincirim** (ham görüntü `store/assets/1.2.0/android/es/05-zincirim.png` 855a86a'dan beri var, çerçevelenmeli) |
+| Mağaza görselleri | Codex `codex/art` 6c0ccd7: 71 çerçeveli. Android es 05-zincirim eksik; CEO kararı: beklenmez, es 5 görüntüyle gider. 02/03 tarihli kalır (tarihsiz kare yok) |
 | Davet sayfası (landing) | feat/davet-web yayın paketi `docs/urun/DAVET-WEB-YAYIN-PAKETI.md` (dal feat/davet-web), sahip evet'iyle, uygulamadan bağımsız |
 
 ## A. App Store Connect (iOS, uygulama kimliği 6819894584)
@@ -30,7 +30,7 @@ dokunulmaz.** Hukuki tavsiye değildir.
 ## B. Google Play Console (paket com.miapera.promovote)
 1. Build iş akışı AAB'yi kapalı teste (alpha) yükler. Başarısızsa DUR, rapora yaz.
 2. **Data safety:** C bölümü.
-3. **Ana mağaza sayfası, 6 dil:** `cerceveli/android/<dil>/01` ile `06` (1152 x 2048). es için 05 Codex'ten gelene kadar 5 görüntü.
+3. **Ana mağaza sayfası, 6 dil:** `cerceveli/android/<dil>/01` ile `06` (1152 x 2048). es için 5 görüntü (05 yok; Codex verirse sonra eklenir).
 4. **Sürüm notları:** aşağıdaki 6 dil (Play sınırı dil başına 500 karakter; metinler bu sınırın altında).
 5. **Üretime al:** alpha'daki 1.2.0 "Promote release" ile Production. Yüzde sahibin kararı (1.1.1'de %100).
 6. **Managed publishing:** açık mı kapalı mı, rapora yaz; kendin değiştirme.
@@ -79,6 +79,10 @@ Ein neuer Look: Feed, Entdecken, Kette und Profil im unteren Menü, Duell mit ei
 Un nouveau look : Feed, Explorer, Chaîne et Profil dans le menu du bas, et Duel à portée de main en haut du feed. Fais grandir une chaîne avec tes amis et affronte d'autres chaînes cette saison. Tu as reçu une invitation sur le web ? Tape son code dans l'onglet Chaîne et prends ta place après la connexion. Inscription plus claire et petites corrections.
 
 Not: sekme adları uygulamanın i18n metinleriyle aynı (2026-12-21 karşılaştırıldı: Feed, Explore/Explorar/Keşfet/Entdecken/Explorer, Chain/Cadena/Zincir/Corrente/Kette/Chaîne, Profile/Perfil/Profil). Ana dil kontrolü doğrulanmadı.
+
+## Not: davet akışı çürütme denetimi (2026-12-21, ana model, ayrı ajan; cihaz turu yerine)
+Düzeltilen 7 bulgu: (1) koltuk yalnız bu uygulama açılışında "Koltuğunu al"a basılmışsa ve 30 dakika içindeyse kendiliğinden alınır; telefonda bekleyen davet ya da kod yazmak tek başına koltuk almaz; çıkışta bekleyen davet ve istek silinir (başka hesaba geçmez). (2) Profil sonrası dönüşte hesap okunmadan davet ekranı açılmaz; kısa süre "eksik" görünse de beklenir. (3) Kapanmış davet "koltuk gitti" ekranını, zaten zincirde ve kendi davetin kendi cümlesini gösterir; ölü davet pencerede tekrar önerilmez. (4) Arkada kalan davet ekranı koltuk almaz (yalnız öndeyken). (5) Pencereden kod açarken kapanma bitince geçilir. (6) Üretici hesabı düğme yerine "Yalnızca Kaşif" notunu görür. (8) Çevrimdışı kopya hesapla istek gönderilmez.
+Açık kalan (zararsız, cihazda bakılır): "Profilimi bitir" sonrası yığında eski bir davet ekranı kalabilir; geri tuşu onu gösterir.
 
 ## F. Rapor (tek mesaj, CEO'ya ve `office_messages`)
 * iOS: build numarası, App Privacy değişti mi, manuel ya da otomatik yayın, gönderim saati, durum.

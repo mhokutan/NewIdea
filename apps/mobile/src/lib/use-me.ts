@@ -8,6 +8,8 @@ import { authClient } from './auth';
 import { chainOwnerInput, decideMe, ME_KEY, meToStore, readStoredMe } from './me-cache';
 import { RECONNECT_RETRY_MS, rereadMe } from './reconnect';
 import { turnOffRaceNews } from './push';
+import { setPendingInvite } from './chain-intro';
+import { clearSeatAsk } from './seat-after-sign-in';
 import { chainCopyFor, clearChainCopy, getLocal, setLocal } from './store';
 
 /** offline: the account is the last known copy; why: no network, or the server failed (5xx). */
@@ -54,6 +56,8 @@ export async function signOut() {
     await authClient.signOut().catch(() => {});
     // The offline chain copy and the last known account belong to this account only.
     await Promise.all([clearChainCopy(), setLocal(ME_KEY, '')]);
+    // A waiting invite and a seat ask belong to whoever was signed in: the next account never inherits them (audit 2026-12-21).
+    setPendingInvite(null); clearSeatAsk();
   } finally { signingOut = false; seq++; }
   set({ loading: false, me: null, offline: false });
 }

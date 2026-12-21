@@ -20,8 +20,9 @@ export function InviteCodeEntry({ onOpened }: { onOpened?: () => void }) {
     const c = cleanInviteCode(code);
     if (!c) { setBad(true); return; }
     setOpen(false); setCode(''); setBad(false);
-    onOpened?.();
-    router.push(`/z/${c}` as never);
+    // In the intro popup: close it first and push after its fade, like the popup's own button (iOS shows one modal at a time).
+    if (onOpened) { onOpened(); setTimeout(() => router.push(`/z/${c}` as never), 200); }
+    else router.push(`/z/${c}` as never);
   };
   if (!open) return (
     <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={t('inv_code_q')} style={({ pressed }) => [s.link, pressed && { opacity: 0.7 }]}>

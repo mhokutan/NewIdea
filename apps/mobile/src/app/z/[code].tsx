@@ -2,8 +2,8 @@
 // both platforms). Shows who saved the seat and takes it: scouts only, signed in, with the device id so the API can
 // spot one phone with many accounts (it keeps only a salted hash).
 import { useFonts } from 'expo-font';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { setPendingInvite } from '@/lib/chain-intro';
 import { fillText, isOwnInvite } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
-import { isProfileMissing, seatStep } from '@/lib/seat-after-sign-in';
+import { askSeat, clearSeatAsk, isProfileMissing, seatAsked, seatStep, takeRefusal } from '@/lib/seat-after-sign-in';
 import { Icon } from '@/ui/Icon';
 import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite, up } from '@/ui/chain/ChainViews';
@@ -31,7 +31,7 @@ export default function InviteScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [h, setH] = useState(0);
-  const { me } = useMe();
+  const { me, offline } = useMe();
   const own = !!inv && isOwnInvite(me?.profile?.handle, inv.inviterHandle);
   // gone: the server said the invite does not exist (a 4xx). A network or server error is not "gone": the pending invite
   // is kept for the popup (Mac retest p+ third round; before, an offline cold start forgot it).
@@ -53,39 +53,50 @@ export default function InviteScreen() {
 
   // 1.2.0: a guest who taps "Take your seat" signs in and the seat is taken by itself when they come back. Without a
   // finished profile they get a plain note in their language and a button to the profile (never the raw server
-  // sentence); the pending invite stays on the phone, so the screen comes back after the profile.
-  const wantSeat = useRef(false);
+  // sentence); after the profile this screen opens again with ?auto=1 and takes the seat. Only a tap in this app run
+  // counts as asking (lib/seat-after-sign-in, audit 2026-12-21): opening an invite or a pending one kept on the phone
+  // never takes a seat by itself.
+  const C = String(code || '').toUpperCase();
   const [needProfile, setNeedProfile] = useState(false);
+  const [focused, setFocused] = useState(true);
+  // Only the screen in front acts: a hidden invite screen never takes a seat when someone signs in elsewhere.
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const taking = useRef(false); // the auto take and a tap must never send two requests
   const take = async () => {
     if (taking.current) return; taking.current = true;
+    askSeat(C, Date.now());
     setBusy(true); setMsg(null); setNeedProfile(false);
-    try { await api.acceptInvite(String(code)); wantSeat.current = false; api.event('invite_accept'); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab({ fromLinkScreen: true }), 1200); }
+    try { await api.acceptInvite(C); clearSeatAsk(); api.event('invite_accept'); setPendingInvite(null); setMsg(t('z_inv_done')); setTimeout(() => toChainTab({ fromLinkScreen: true }), 1200); }
     catch (e) {
       const err = e instanceof ApiError ? e : null;
-      if (err?.status === 401) { wantSeat.current = true; router.push('/sign-in'); return; }
-      wantSeat.current = false;
-      if (isProfileMissing(err)) { setPendingInvite(String(code || '').toUpperCase()); setNeedProfile(true); }
-      else if (err?.code === 'scout_only') setMsg(t('z_inv_scout'));
-      else setMsg(t('error'));
+      if (err?.status === 401) { router.push('/sign-in'); return; } // the ask stays: back from sign in, the seat is taken
+      if (isProfileMissing(err)) { setPendingInvite(C); setNeedProfile(true); return; } // the ask stays for ?auto=1
+      clearSeatAsk();
+      const r = takeRefusal(err?.code);
+      if (r.clearPending) setPendingInvite(null);
+      if (r.refetch) { setInv(undefined); setTryN((n) => n + 1); } // the "seat is gone" screen
+      else setMsg(t(r.key));
     } finally { setBusy(false); taking.current = false; }
   };
-  // Back here from the profile (me.tsx opens /z/<code>?auto=1 after onboarding): take the seat without a second tap.
-  useEffect(() => { if (auto === '1') wantSeat.current = true; }, [auto]);
+  const isCreator = !!me?.profile && me.profile.type !== 'scout' && !me.needsOnboarding;
+  useEffect(() => { if (isCreator) setPendingInvite(null); }, [isCreator]);
   useEffect(() => {
-    const step = seatStep(wantSeat.current, me);
-    if (step === 'wait' || !inv || !inv.open) return;
+    if (!focused || offline || !inv || !inv.open) return;
+    const step = seatStep(seatAsked(C, Date.now()), me);
+    if (step === 'wait') return;
     if (step === 'take') {
-      if (own) { wantSeat.current = false; return; }
+      if (own) { clearSeatAsk(); return; }
       const go = setTimeout(take, 0); // next tick: take() sets state, which an effect must not do directly
       return () => clearTimeout(go);
     }
-    wantSeat.current = false;
+    // Back from the profile with ?auto=1 the account may still read as unfinished for a moment: wait for the next one.
+    if (step === 'profile' && auto === '1') return;
+    if (step !== 'profile') clearSeatAsk();
     // Shown on the next tick: the account answer just arrived and this only reacts to it.
-    const id = setTimeout(() => { if (step === 'profile') { setPendingInvite(String(code || '').toUpperCase()); setNeedProfile(true); } else setMsg(t('z_inv_scout')); }, 0);
+    const id = setTimeout(() => { if (step === 'profile') { setPendingInvite(C); setNeedProfile(true); } else { setPendingInvite(null); setMsg(t('z_inv_scout')); } }, 0);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, inv, own, auto]);
+  }, [me, inv, own, auto, focused, offline]);
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
     // Scrolls when the page is taller than the screen (long chain names in de or fr on a 320 to 375 wide phone), so the
@@ -115,7 +126,8 @@ export default function InviteScreen() {
           ) : (
             <>
               <Text style={s.p}>{fill(tn('z_inv_p', inv.live), { n: fmt(inv.live) })}</Text>
-              {busy ? <ActivityIndicator color={Z.page} /> : <ArrowButton label={t('z_inv_take')} onPress={take} light />}
+              {/* A creator account cannot take a seat: say so before a tap (audit 2026-12-21, finding 6). */}
+              {busy ? <ActivityIndicator color={Z.page} /> : isCreator ? <Text style={[s.p, { color: Z.page, fontFamily: FONT.b7 }]}>{t('z_inv_scout')}</Text> : <ArrowButton label={t('z_inv_take')} onPress={take} light />}
               <Text style={[s.p, { fontSize: 13 }]}>{t('z_names_shown')}</Text>
             </>
           )}
