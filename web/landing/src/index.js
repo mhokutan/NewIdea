@@ -2088,13 +2088,17 @@ export default {
     // Without the race switched on in the API the page says the invite was not found.
     const zCode = /^\/z\/([A-Z2-9]{8,16})\/?$/.exec(url.pathname);
     if (zCode) {
-      const res = await env.ASSETS.fetch(new Request(new URL("/z", url), request));
+      // Asked in full, never conditionally: a 304 from the assets has no body to add the banner to, and building a new
+      // Response with status 304 throws (CEO review 2026-12-21).
+      const h = new Headers(request.headers); h.delete("If-None-Match"); h.delete("If-Modified-Since");
+      const res = await env.ASSETS.fetch(new Request(new URL("/z", url), { method: "GET", headers: h }));
       // Safari's smart app banner carries the invite into the app ("Open" passes app-argument), plus a link preview
       // for chats (2026-12-21). The code is [A-Z2-9] only, so it is safe inside the attributes.
       const html = (await res.text()).replace("</head>", inviteHead(zCode[1]) + "</head>");
       const out = new Response(html, { status: res.status, headers: res.headers });
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
       out.headers.set("Cache-Control", "no-store");
+      for (const k of ["ETag", "Last-Modified", "Content-Length"]) out.headers.delete(k);
       return withCounter(out);
     }
 
