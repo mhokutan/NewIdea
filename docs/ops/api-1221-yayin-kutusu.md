@@ -17,3 +17,5 @@
 
 ## Geri alma
 `npx wrangler rollback <3. adımda not edilen en üst sürüm>` (veritabanı değişikliği yok).
+
+Not (2026-12-21 23:56 UTC): canlı sürüm 887be840 = 7a1646cc ile aynı kod, yalnız `CHAIN_INTRO_ON` 0 yapıldı (sahip onayı). 7a1646cc sürümüne geri dönmek tanıtım penceresini yeniden açar.
