@@ -1,4 +1,5 @@
 // Dropolis game API (Cloudflare Worker + D1 + one Durable Object). No framework, no dependencies.
+import { invitePage, isWellKnown, wellKnown } from "./invitePage.js";
 import APP_ADS from "./app-ads.txt"; // copied as is from mhokutan/NewRoboticGame docs/store/app-ads.txt
 import { verifyPurchase, listPurchases, purchaseDeleteStatements, retryAcknowledgements } from "./purchases.js";
 import { appleNotification, googleNotification } from "./notifications.js";
@@ -41,8 +42,6 @@ function flatProps(p) {
 const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const REDEEM_GEMS = 10, INVITE_COINS = 500, INVITE_GEMS = 20, INVITE_CAP = 50, REDEEM_DAYS = 7;
 const INVITE_HOST = "dropolis.promovote.com";
-const PLAY_URL = "https://play.google.com/store/apps/details?id=com.promovote.dropolis";
-const APPSTORE_URL = "https://apps.apple.com/app/id6829947695";
 
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } });
@@ -215,28 +214,6 @@ async function ensureCode(db, userId) {
 const serverEvent = (db, userId, name, props) => db.prepare("insert into event_batches (user_id, day, received_at, payload) values (?, ?, ?, ?)")
   .bind(userId, today(), now(), JSON.stringify([{ name, at: now(), props: { ...props, source: "server" } }]));
 
-// Invite landing page (dropolis.promovote.com/i/<code>): the code and both store buttons. Play gets the code as the
-// install referrer, so the game can fill it in after install.
-function invitePage(code) {
-  const c = /^[A-Z2-9]{6,8}$/.test(code) ? code : "";
-  const play = `${PLAY_URL}${c ? `&referrer=${encodeURIComponent(`code=${c}`)}` : ""}`;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Join me in Dropolis</title><meta name="description" content="Build a city, then a colony on Mars. Use my invite code for 10 free gems.">
-<meta property="og:title" content="Join me in Dropolis"><meta property="og:description" content="Build a city, then a colony on Mars. Use my invite code for 10 free gems.">
-<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#0b0d14;color:#f5f5f7;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:420px;padding:32px 20px;text-align:center}h1{font-size:32px;margin:0 0 8px}p{color:#b0b3c0;margin:0 0 20px}
-.code{display:inline-block;margin:6px 0 22px;padding:14px 22px;border-radius:14px;background:#171a26;border:1px solid #2a2e3f;font:700 30px ui-monospace,Menlo,monospace;letter-spacing:4px}
-.btns{display:grid;gap:10px}a.btn,button{display:block;padding:14px 18px;border-radius:12px;font-weight:700;text-decoration:none;border:0;font-size:16px;cursor:pointer}
-.btn.apple{background:#f5f5f7;color:#0b0d14}.btn.play{background:#ffd60a;color:#0b0d14}button{background:transparent;color:#b0b3c0;border:1px solid #2a2e3f}
-small{display:block;margin-top:22px;color:#6f7385}small a{color:#b0b3c0}</style></head><body><main>
-<h1>Join me in Dropolis</h1><p>Build a city, then a colony on Mars. Install the game and enter my code in Friends to get 10 free gems.</p>
-${c ? `<div class="code" id="c">${c}</div>` : ""}
-<div class="btns"><a class="btn apple" href="${APPSTORE_URL}">Download on the App Store</a><a class="btn play" href="${play}">Get it on Google Play</a>
-${c ? `<button onclick="navigator.clipboard&&navigator.clipboard.writeText('${c}').then(()=>this.textContent='Code copied')">Copy code</button>` : ""}</div>
-<small>Codes work in a player's first ${REDEEM_DAYS} days. <a href="https://promovote.com/dropolis/privacy">Privacy</a></small></main></body></html>`;
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
-}
-
 // ---------- routes ----------
 async function route(req, env, url) {
   const p = url.pathname, m = req.method, db = env.DB;
@@ -244,8 +221,10 @@ async function route(req, env, url) {
   // Ad network seller list for the stores' developer website (dropolis.promovote.com), plain text, no redirect.
   if (p === "/app-ads.txt") return new Response(APP_ADS, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
   if (url.hostname === INVITE_HOST) {
+    // the app link files as JSON (invite audit D7), before the page that answers every other path
+    if (isWellKnown(p)) return wellKnown(p, env);
     const mm = /^\/i\/([A-Za-z0-9]{1,12})\/?$/.exec(p);
-    return invitePage(mm ? mm[1].toUpperCase() : "");
+    return invitePage(mm ? mm[1].toUpperCase() : "", req, env);
   }
   if (p === "/health") return json({ ok: true, time: now() });
 
