@@ -23,7 +23,7 @@ Durumlar: BİTTİ (commit ya da dosya kanıtı), ÇIKARILDI (karar var), AÇIK, 
 ## B. Testte denenmeyen satırlar (sahip kuralı: denenmeden "tam" sayılmaz)
 | Satır | Durum | Not |
 |---|---|---|
-| Mac R10 (çevrimdışı davet, 401 gizlilik, yavaş ağ, üretici düzenleme), R11 (Google kayıt uçtan uca), R12, R13, R14 | AÇIK, cihazda denenmedi | Sahip simülatör turlarını iptal etti. Yerine: TEST belgesi (tarayıcıda ana akışlar) ve davet akışı çürütme denetimi (c4eec00). Karar: CEO bu satırları "tarayıcı testi + denetim ile kapandı" ya da "imzalı derlemede bakılır" diye işaretlemeli |
+| Mac R10 (çevrimdışı davet, 401 gizlilik, yavaş ağ, üretici düzenleme), R11 (Google kayıt uçtan uca), R12, R13, R14 | **Tarayıcı testi + denetimle kapandı, cihazda denenmedi** (CEO kararı 2026-12-21; "geçti" değil) | Sahip simülatör turlarını iptal etti. Tek istisna: Android kayıt kanıtı kutusu (`docs/prompts/mac-android-kayit-kaniti-1.2.0.md`), CEO şartı |
 | Mac raporunda denenmeyenler: E9 Android, iOS universal link (imzalı derleme ister), 1.1.1 hız karşılaştırması, T3 iOS en büyük yazı zincirle | AÇIK | imzalı derleme gerektirenler derlemeden sonra TestFlight ve iç testte |
 | **Android Google kayıt sonu (R11a)** | **AÇIK, en yüksek gerçek risk** | DAVRANIS: Android'de giriş yapan 3 kişinin 0'ı profili bitirdi. Düzeltme kodda, cihazda doğrulanmadı |
 | Android vitals bellek ölçümü | BELİRSİZ | emülatörde sabit; Play vitals okunmadı |
@@ -31,8 +31,8 @@ Durumlar: BİTTİ (commit ya da dosya kanıtı), ÇIKARILDI (karar var), AÇIK, 
 ## C. Eskiden söz verilip AÇIK kalanlar (1.2.0'ı bekletmez, karar gerekir)
 | Madde | Kaynak | Durum | Öneri |
 |---|---|---|---|
-| **Google girişinde nonce** ("bir sonraki derlemeden önce", 2026-10-09) | docs/07-todo.md:6, review/security-2026-10-09 | AÇIK (kodda doğrulandı: yalnız Apple'da nonce var) | Küçük iş; 1.2.0'a alınabilir (uygulama + Better Auth tarafı). CEO kararı |
-| **Apple hesap silmede token iptali** (Apple kuralı 5.1.1(v)) | docs/07-todo.md:49 | AÇIK (API'de çağrı yok) | Apple "Sign in with Apple REST revoke" için sahibin anahtarı gerekir; App Review riski düşük ama var |
+| **Google girişinde nonce** ("bir sonraki derlemeden önce", 2026-10-09) | docs/07-todo.md:6, review/security-2026-10-09 | AÇIK, 1.2.0'a ALINAMADI | CEO "al" dedi; ücretsiz @react-native-google-signin 16.1.5'te nonce yok (yalnız ücretli Universal sürümde). Sonraki sürüm; lisans (para) sahip kararı |
+| **Apple hesap silmede token iptali** (Apple kuralı 5.1.1(v)) | docs/07-todo.md:49 | SONRAKİ SÜRÜM (CEO 2026-12-21) | Sahipten gereken: Apple Developer'da Sign in with Apple için bir Key (.p8, Key ID), Team ID, Services ID / client id; anahtar Worker secret olarak girilir, sohbete yazılmaz |
 | Android uygulama bağlantıları `/?v=`, `/@handle`; masaüstü QR | DAVET:38 | AÇIK | sonraki sürüm |
 | Misafir hatırlatması, "kalan çağrı" yazısı | review/2026-11-26-1.0.3 | AÇIK | sonraki sürüm |
 | Sunucu bildirimi (takip, sonuç) | todo:46 | Kısmen (yarış haberleri bitti) | sonraki |
