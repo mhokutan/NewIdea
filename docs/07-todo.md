@@ -34,6 +34,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 - [ ] Sanal karakterler Maya ve Kai (`characters/`): kurucu 2026-10-08 iptal etti, ChatGPT video üretemedi. Dosyalar repoda duruyor; video aracı bulunursa (Sora, Veo, Kling, HeyGen) aynı komutla devam edilir. Uygulamadaki "Made with AI" etiketi kalıyor.
 
 ## Sonraki sürümler
+* (1.2.0 sonrası, davet denetimi 2026-12-21) "Profilimi bitir" sonrası yığında eski davet ekranı kalabiliyor (geri tuşu onu gösterir); `router.dismissTo` ile düzelt. Android intentFilters'a `/?v=` ve `/@handle`, masaüstü davet sayfasına QR.
 
 * Düello alt menüde ayrı sekme (Feed ile Keşfet arası), kart ve başlat düğmesi yok. Kod hazır, build kurucunun onayını bekliyor (build 15'te Keşfet kartı olarak vardı).
 - [ ] Yükleme formunda zorunlu soru: "Bu video yapay zeka ile mi yapıldı veya değiştirildi?" Evet ise "Made with AI" etiketi (API hazır: `PATCH /v1/me/promos/:id {aiGenerated}`, migration 0014). Yapay zeka karakteri hesaplarında (`ai_persona`) bütün promolar otomatik etiketli.
