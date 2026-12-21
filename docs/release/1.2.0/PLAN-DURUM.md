@@ -42,6 +42,13 @@ Durumlar: BİTTİ (commit ya da dosya kanıtı), ÇIKARILDI (karar var), AÇIK, 
 | Düello ayrı sekme | todo:39 | ÇIKARILDI | 1.2'de akış bağlantısı |
 | Maya ve Kai | todo:34 | ÇIKARILDI | |
 
+## C2. Giriş ve oturum denetimi (CEO 2026-12-21, ayrıntı depoda değil)
+| Madde | Durum |
+|---|---|
+| Çıkışta sağlayıcı oturumu, girişten sonraki hesap okumasının yeniden denenmesi, küçük harfli davet bağlantısı, misafir tahminlerinin tek hesaba gitmesi, oturumun tazelenmesi, giriş isteklerine süre sınırı | BİTTİ, 1.2.0 (testli; cihazda emülatör kutusu Yol D) |
+| Farklı giriş sağlayıcılarıyla aynı kişinin hesabı; yaş kontrolünde gün; girişten önce bekleyen işlem | SONRAKİ SÜRÜM (öneri CEO'da) |
+| İnceleme hesabının sabit kodu yalnız o hesaba bağlı mı | KONTROL EDİLDİ: evet |
+
 ## D. Mağaza ve hukuk
 | Madde | Durum |
 |---|---|

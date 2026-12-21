@@ -6,7 +6,7 @@ Hazırlayan promovote-dev, 2026-12-21. CEO kararı: bu kanıt olmadan 1.2.0 derl
 Canlıda Google ile giren 10 gerçek hesabın (hepsi gmail, Play robotu değil) 0'ı profili bitirdi; Android'deki 3 yeni hesabın her biri tek oturum açıp hiç dönmedi. 1.1.1'de adım olayı yok, sunucu günlüğü 3 günden eski değil; kök neden canlıdan okunamıyor. Tarayıcıda kanıtlanan tek kilit (kullanıcı adı kontrolü bir kez bağlantı hatası alınca "İleri" yazısız kapalı kalıyordu) 1.2.0'da düzeldi. Web'de tarih alanları ayrı kutular; Android'e özgü şüpheliler yalnız cihazda görülür: **doğum tarihi penceresi**, **klavyenin "İleri"yi örtmesi**, **girişten sonra profile yönlendirme**.
 
 ## Kurulum (bir kez)
-1. Depo `mhokutan/NewIdea`, dal `feat/ui-1.2-codex`, en az commit `c4f497c` (`git pull`; `git log --oneline -1` bunu ya da daha yenisini göstermeli). İçinde: kullanıcı adı kontrolü hata verirse İleri açık, gönderimde ad alınmışsa kullanıcı adı adımına dönüş, "Tahminlerini sakla" sonrası profil, misafir satırı.
+1. Depo `mhokutan/NewIdea`, dal `feat/ui-1.2-codex`, en az commit `19f8818` (`git pull`; `git log --oneline -1` bunu ya da daha yenisini göstermeli). İçinde: kullanıcı adı kontrolü hata verirse İleri açık, gönderimde ad alınmışsa kullanıcı adı adımına dönüş, "Tahminlerini sakla" sonrası profil, misafir satırı.
 2. Yerel API: `cd services/api && npm ci && npx wrangler d1 migrations apply promovote-db --local` sonra
    `npx wrangler dev --local --port 8788 --var REVIEW_EMAIL:onbtest@example.test --var REVIEW_CODE:246810 --var BETTER_AUTH_SECRET:yerel-test-anahtari-32-karakterlik-xx`
    (bu değerler yalnız yerel; canlı Worker'a dokunulmaz. Kod ve e-posta gerçek değil.)
@@ -27,6 +27,9 @@ Yerel veritabanını sil ve yeniden başlat (`rm -rf services/api/.wrangler/stat
 
 ## Yol A2: kullanıcı adı alınmış (1 dakika, Yol A'dan sonra)
 Yol B'ye geçmeden önce: yerel veritabanında başka bir profile `ayseyilmaz` adını ver (`npx wrangler d1 execute promovote-db --local --command "update profiles set handle = 'ayseyilmaz' where handle <> 'ayseyilmaz' limit 1"` çalışmazsa atla), yeni hesapla aynı adı seçip Profil oluştur: kullanıcı adı adımına dönmeli, "Bu kullanıcı adı alınmış" yazmalı, ad ve doğum tarihi silinmemeli.
+
+## Yol D: çıkış ve başka hesap (3 dakika, A ve B'den sonra)
+Profil > Çıkış yap. Sonra tekrar "Giriş yap": giriş ekranı açılmalı ve hesap seçimi istenmeli (önceki hesaba kendiliğinden girmemeli). Misafir olarak 1 tahmin yap, sonra farklı bir test e-postasıyla gir (yerelde REVIEW_EMAIL'i değiştirip API'yi yeniden başlatmak gerekirse atla): önceki hesabın misafir tahmini yeni hesaba geçmemeli.
 
 ## Yol C (karşılaştırma, isteğe bağlı ama değerli): aynı A yolu 1.1.1'de
 `git checkout origin/claude/gracious-pasteur-nu8ssc` (1.1.1), aynı komutlarla derle, A yolunu tekrarla. 1.1.1'de nerede takılındığını yaz.
