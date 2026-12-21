@@ -33,6 +33,11 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 ## Beklemede
 - [ ] Sanal karakterler Maya ve Kai (`characters/`): kurucu 2026-10-08 iptal etti, ChatGPT video üretemedi. Dosyalar repoda duruyor; video aracı bulunursa (Sora, Veo, Kling, HeyGen) aynı komutla devam edilir. Uygulamadaki "Made with AI" etiketi kalıyor.
 
+## 1.2.1 listesi (CEO 2026-12-21; ayrıntı depoda değil)
+* Uygulama: başka giriş yöntemi bağlama, yaş kontrolünde yerel gün, girişten önce bekleyen işlem.
+* Sunucu denetiminin kalan küçük maddeleri (CEO listesinde).
+* Steam, itch ve canlı yayın düğmeleri kendi adıyla saklansın (şimdi en yakın türle saklanıyor; tablo göçü ister).
+
 ## Sonraki sürümler
 * (CEO 2026-12-21) Mağaza görseli çekim betiğinde tahmin bileti ve drop sonu tarihini örnek veriyle gönderim gününden sonraya al (1.2.0 kareleri "December 22/23" ile gitti).
 * (1.2.0 sonrası, davet denetimi 2026-12-21) "Profilimi bitir" sonrası eski ekran: 1.2.0 içinde düzeltildi (toProfileTab). Android intentFilters'a `/?v=` ve `/@handle`, masaüstü davet sayfasına QR.

@@ -9,7 +9,7 @@ dokunulmaz.** Hukuki tavsiye değildir.
 | Adım | Durum |
 |---|---|
 | Cihaz testi | Sahip simülatör turlarını iptal etti (CEO 2026-12-21); R14 yerine davet akışı için ana modelde çürütme denetimi yapıldı (sonuç ve düzeltmeler aşağıda F öncesi notta) |
-| API | Canlı kod: feat/api-puanlama-beta (2026-12-21, puanlama beta). **Derlemeden önce bir API yayını gerekir:** feat/ui-1.2-codex'teki davet kodu düzeltmesi (services/api/src/chains.js, küçük harfli davet) feat/api-puanlama-beta ile birleşip, testler (`npm test`) geçince, sahibin sözüyle yayınlanır. Yeni migration yok |
+| API | Bekleyen yayın kutusu: `docs/ops/api-1221-yayin-kutusu.md` (dal `feat/api-puanlama-beta` f5b2522; küçük harfli davet dahil 1.2.0'ın istediği her şey içinde). Sahibin sözüyle, derlemeden önce. Yeni migration yok |
 | Build | Sahibin sözüyle, `claude/gracious-pasteur-nu8ssc` dalına feat/ui-1.2-codex birleşince `[build ios] [build android]` |
 | Mağaza görselleri | Codex `codex/art` 6c0ccd7: 71 çerçeveli. Android es 05-zincirim eksik; CEO kararı: beklenmez, es 5 görüntüyle gider. 02/03 tarihli kalır (tarihsiz kare yok) |
 | Davet sayfası (landing) | feat/davet-web yayın paketi `docs/urun/DAVET-WEB-YAYIN-PAKETI.md` (dal feat/davet-web), sahip evet'iyle, uygulamadan bağımsız |
