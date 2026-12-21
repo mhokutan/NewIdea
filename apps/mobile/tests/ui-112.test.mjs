@@ -42,8 +42,10 @@ test("PV-7: only over a playing feed, never over a sheet or right after one", ()
   assert.equal(introDue({ ...ready, sinceSheetMs: INTRO_QUIET_MS }), true);
 });
 
-test("PV-1: an invite link keeps the popup right away, even on the first open and before the feed", () => {
-  assert.equal(introDue({ ...base, invite: "K7QX4M2PZA", feedVisible: false }), true);
+test("PV-1: an invite link keeps the popup right away, even on the first open, but only over the feed", () => {
+  // Changed 2026-12-21: the link opens the invite screen itself; away from the feed the popup covered the sign in.
+  assert.equal(introDue({ ...base, invite: "K7QX4M2PZA", feedVisible: false }), false);
+  assert.equal(introDue({ ...base, invite: "K7QX4M2PZA", feedVisible: true }), true);
   assert.equal(introDue({ ...base, invite: "../evil", feedVisible: false }), false, "only real codes");
 });
 

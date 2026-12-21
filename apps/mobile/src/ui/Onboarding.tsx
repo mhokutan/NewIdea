@@ -15,14 +15,12 @@ import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
 import { onbStepEvent } from '@/lib/app-events';
-import { handleAnswer, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
+import { handleAnswer, handleFrom, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
 
 type Kind = 'scout' | 'creator';
 type Step = 'type' | 'basics' | 'about' | 'links' | 'interests';
 const STEPS: Record<Kind, Step[]> = { scout: ['type', 'basics', 'interests'], creator: ['type', 'basics', 'about', 'links'] };
 const fmt = (s: string, vars: Record<string, string | number>) => Object.entries(vars).reduce((a, [k, v]) => a.replace(`{${k}}`, String(v)), s);
-// Handles start with a letter (server rule), so leading digits and symbols are dropped.
-const handleFrom = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').replace(/^[^a-z]+/, '').slice(0, 20);
 // Suggest the main button from the first link the creator adds.
 const ctaFor = (url: string) => {
   const h = (() => { try { return new URL(url).hostname; } catch { return ''; } })();

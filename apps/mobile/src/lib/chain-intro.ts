@@ -102,7 +102,8 @@ export type IntroMoment = {
 /** May the popup open now? The server switch is the gate, then once per install, then the moment. */
 export function introDue(m: IntroMoment): boolean {
   if (!shouldShowIntro(m.flags, m.seen)) return false;
-  if (isInvite(m.invite)) return true;
+  // Right away, but only over the feed: never over sign in, the profile steps or a sheet (browser run 2026-12-21).
+  if (isInvite(m.invite)) return m.feedVisible && !m.sheetOpen;
   if (!m.feedVisible || m.sheetOpen || m.keepPending || m.sinceSheetMs < INTRO_QUIET_MS) return false;
   return m.calls >= INTRO_AFTER_CALLS || m.sessions >= INTRO_AFTER_SESSIONS;
 }

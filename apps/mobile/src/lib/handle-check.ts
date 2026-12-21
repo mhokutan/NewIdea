@@ -38,3 +38,10 @@ export function handleLetsNext(state: HandleState): boolean {
 export function handleTakenAtCreate(e: { status: number; code?: string | null } | null): boolean {
   return !!e && e.status === 409 && e.code === 'handle_unavailable';
 }
+
+/** The username suggested from a display name. Handles start with a letter (server rule), so leading digits and symbols
+ * are dropped. Letters that do not split into a base letter and a mark (ı, ß, ø, ł...) are spelled out first. */
+const SPELL: Record<string, string> = { ı: 'i', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', æ: 'ae', œ: 'oe', þ: 'th' };
+export function handleFrom(v: string): string {
+  return v.toLowerCase().replace(/[ıßøłđðæœþ]/g, (c) => SPELL[c]).normalize('NFKD').replace(/[^a-z0-9]/g, '').replace(/^[^a-z]+/, '').slice(0, 20);
+}
