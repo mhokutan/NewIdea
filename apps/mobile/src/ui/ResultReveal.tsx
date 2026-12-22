@@ -9,14 +9,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type ScoutSummary } from '@/lib/api';
 import { outcomeText, t } from '@/lib/i18n';
+import { introSignals, setSheetOpen } from '@/lib/chain-intro';
 import { getLocal, setLocal } from '@/lib/store';
 import { C, F, R, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
-import { useViewerState, useViewerStateLoaded } from '@/lib/viewer-state';
+import { useViewerState, useViewerStateReadFor, viewerStateReadFor } from '@/lib/viewer-state';
 import { Icon } from './Icon';
 import { Button } from './Pill';
 
-const KEY = 'pv_results_seen';
+// SecureStore takes only letters, digits, ".", "-" and "_" in a key (tests/result-seen.test.mjs).
+const seenKey = (handle: string) => `pv_results_seen.${handle}`;
 type Seen = { right: number; total: number };
 type Result = ScoutSummary['results'][number];
 
@@ -30,34 +32,45 @@ export function ResultReveal({ enabled }: { enabled: boolean }) {
   const total = calls.filter((c) => c.outcome && c.outcome !== 'pending').length;
   const right = calls.filter((c) => c.outcome === 'correct').length;
   const handle = me?.profile?.handle;
-  const loaded = useViewerStateLoaded();
+  // Only counts that really came from the server: zeros from a failed or unfinished read would make old results look new.
+  const uid = me?.user?.id;
+  const loaded = useViewerStateReadFor(uid);
 
   useEffect(() => {
-    if (!enabled || !handle || !loaded) return;
+    if (!enabled || !handle || !loaded || !viewerStateReadFor(uid)) return;
     let alive = true;
-    getLocal(`${KEY}:${handle}`).then(async (raw) => {
+    getLocal(seenKey(handle)).then(async (raw) => {
       if (!alive) return;
       const seen = (() => { try { return raw ? (JSON.parse(raw) as Seen) : null; } catch { return null; } })();
       // First time on this device: remember where we are (zero for a new scout), so the next result is revealed.
-      if (!seen) { setLocal(`${KEY}:${handle}`, JSON.stringify({ right, total })); return; }
+      if (!seen) { setLocal(seenKey(handle), JSON.stringify({ right, total })); return; }
       if (total <= seen.total) return;
       const fresh = total - seen.total;
       const summary = await api.scout().catch(() => null);
-      if (!alive) return;
+      // Closed meanwhile: it was shown already. Another sheet or the chain popup is up: iOS shows one at a time and would
+      // swallow the second, so this one waits for the next visit to the feed (lib/chain-intro introSignals).
+      const still = await getLocal(seenKey(handle));
+      if (!alive || still !== raw || introSignals.introOpen || introSignals.sheetOpen) return;
       const recent = (summary?.results || []).slice(0, fresh);
       setNews({ right: Math.max(0, right - seen.right), total: fresh, top: recent.find((r) => r.outcome === 'correct') || recent[0] || null });
     });
     return () => { alive = false; };
-  }, [enabled, handle, loaded, total, right]);
+  }, [enabled, handle, uid, loaded, total, right]);
 
   const close = (then?: () => void) => {
-    if (handle) setLocal(`${KEY}:${handle}`, JSON.stringify({ right, total }));
+    if (handle) setLocal(seenKey(handle), JSON.stringify({ right, total }));
     next.current = then || null;
     setNews(null);
   };
   const dismissed = () => { const n = next.current; next.current = null; n?.(); };
   // Android and web have no onDismiss: run the next step as soon as the sheet hides.
   const open = !!news;
+  // The chain popup waits while this sheet is up, as it does for the sign in sheet.
+  useEffect(() => {
+    if (!open) return;
+    setSheetOpen(true, Date.now());
+    return () => setSheetOpen(false, Date.now());
+  }, [open]);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && !open && Platform.OS !== 'ios') dismissed();

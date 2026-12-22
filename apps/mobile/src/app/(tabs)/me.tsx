@@ -386,7 +386,11 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
           </Pressable>
         )) : data.results.length ? null : <Empty text={t('no_open_calls')} />}
       </>) : tab === 'gifts' ? (
-        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? wallet.map((w) => <WalletRow key={w.id} item={w} />) : <Empty text={t('no_gifts')} />
+        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? (<>
+          {/* The list is from an earlier read: a code taken since then is missing until a new read works. */}
+          {walletFailed ? <LoadFailed onRetry={loadWallet} /> : null}
+          {wallet.map((w) => <WalletRow key={w.id} item={w} />)}
+        </>) : <Empty text={t('no_gifts')} />
       ) : tab === 'saved' ? (
         data.saved.length ? (
           <View style={styles.grid}>

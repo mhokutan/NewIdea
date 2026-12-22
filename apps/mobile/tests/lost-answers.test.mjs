@@ -91,7 +91,7 @@ test("a tap made while the state read is on its way survives the answer", async 
   const js = stripTypeScriptTypes(code).replace(/^export /gm, "");
   let answer;
   const api = { state: () => new Promise((ok, no) => { answer = { ok, no }; }) };
-  const v = new Function("api", "keepState", "useState", "useEffect", js + "; return { loadViewerState, clearViewerState, setBlocked, setFollowing, now: () => state };")(api, keepState);
+  const v = new Function("api", "keepState", "useState", "useEffect", js + "; return { loadViewerState, clearViewerState, setBlocked, setFollowing, now: () => state, real: viewerStateReadFor };")(api, keepState);
   const empty = () => ({ calls: {}, saves: [], following: ["mk"], blocked: [] });
   let p = v.loadViewerState("u1"); v.setBlocked("mk"); answer.ok(empty()); await p;
   assert.deepEqual([v.now().blocked, v.now().following], [["mk"], []]);
@@ -101,4 +101,12 @@ test("a tap made while the state read is on its way survives the answer", async 
   p = v.loadViewerState("u2"); answer.no(new Error("x")); await p; assert.deepEqual(v.now().blocked, [], "another account starts empty");
   v.clearViewerState(); p = v.loadViewerState("u3"); v.setBlocked("mk"); answer.no(new Error("x")); await p;
   assert.deepEqual(v.now().blocked, ["mk"], "first read of an account failed: the block made meanwhile stays");
+  // Real counts only after an answer for this very account (the result greeting waits for it).
+  assert.equal(v.real("u3"), false, "the first read failed");
+  p = v.loadViewerState("u3"); answer.ok(empty()); await p; assert.equal(v.real("u3"), true); assert.equal(v.real("u4"), false);
+  p = v.loadViewerState("u3"); answer.no(new Error("x")); await p; assert.equal(v.real("u3"), true, "a later failed read keeps the real ones");
+  p = v.loadViewerState("u4"); answer.no(new Error("x")); await p; assert.equal(v.real("u4"), false); assert.equal(v.real("u3"), false);
+  v.clearViewerState(); assert.equal(v.real("u4"), false); assert.equal(v.real(null), false);
+  p = v.loadViewerState("u3"); answer.ok(empty()); await p; v.clearViewerState();
+  p = v.loadViewerState("u3"); answer.no(new Error("x")); await p; assert.equal(v.real("u3"), false, "signed out and in again: the old answer is gone");
 });
