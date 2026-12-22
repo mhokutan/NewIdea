@@ -6,3 +6,5 @@ Kaynak: `feat/1.3.0` 661e001, web derlemesi, 1290x2796, örnek kişi ve sayılar
 * `parca-*`: saydam zemin. `parca-bilet` (+30), `parca-tahmin-bileti` (tarihli), `parca-zincir-canli` (bütün halkalar canlı), `parca-zincir-buyuk` (ekrandaki hali), `parca-zincir-dalga` (kısa, yatay).
 
 Gerçek uygulamadan farkı: durum çubuğunu ve alt menünün ikonlarını çekim aracı çizdi, telefonda biraz başka görünürler. Akışta mağaza düğmesi yok, iPhone'da da yok; Android'de var. Ekranlar henüz donmadı: gönderimden önce telefonun ya da simülatörün gerçek ekranıyla karşılaştır, farklıysa yeniden çek.
+
+Dovelet (18+) mağaza resimlerinde görünmez (CEO 2026-12-22): düello Hauling Empire ve Dropolis ile, profildeki sonuç listesi de Dovelet olmadan çekildi. Son simülatör çekiminde de aynı.
