@@ -1,7 +1,7 @@
 # PromoVote API küçük düzeltmeler: yayın kutusu (2026-12-22, promovote-dev)
 
 **İlk parça canlıda** (c396627, 2026-12-22 01:42 UTC, sürüm c708061d, geri alma 5e95fc7b).
-**İkinci parça YAYINLANMADI**, sahibin onayı gerekir. **1.2.0 mağaza kapısı**: 1.2.0 gönderilmeden önce yayında olmalı (uygulama düzeltilen tanıtımda düğmeyi ve dili artık gönderiyor). Migration yok, yeni ayar yok. 1.1.1 aynen çalışır.
+**İkinci parça canlıda** (76fdfcb, 2026-12-22 02:09 UTC, sürüm e7aa90e8, geri alma c708061d, sahibin eveti ile). Uygulama 1.2.0 mağazaya gidebilir (bu şart tamam). 1.1.1 aynen çalışır.
 
 İkinci parça: düzeltilen tanıtımda düğme ve dil, yarış haberi gönderiminin sağlamlığı, ayrılan hesapların hediyesi, daveti ve düello oyu, zincir sıra numarası, günlük işte taslak temizliği, inceleme kararı, mağaza sayılarında uygulama başına hata ayırma.
 
