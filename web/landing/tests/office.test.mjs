@@ -20,7 +20,8 @@ const STATE = mkdtempSync(join(tmpdir(), "office-d1-"));
 const SHOTS = process.env.OFFICE_SHOTS || join(ROOT, "docs/office-screenshots");
 const TOKEN = randomBytes(24).toString("hex"); // test only, never a real secret
 const PASS = "test-only-admin-pass";
-const API = "http://127.0.0.1:8791", WEB = "http://127.0.0.1:8792";
+const PORT = Number(process.env.OFFICE_TEST_PORT) || 8791; // another port when two copies of the tests run at once
+const API = `http://127.0.0.1:${PORT}`, WEB = `http://127.0.0.1:${PORT + 1}`;
 const AUTH = "Basic " + Buffer.from("admin:" + PASS).toString("base64");
 const ENV = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 const procs = [];
@@ -104,8 +105,8 @@ before(async () => {
   const m = sql("insert into office_mail (id, from_id, to_id, label) values " + MAIL.map((x) => `(${x.map(q).join(", ")})`).join(", "));
   assert.equal(m.status, 0, m.stderr);
   await Promise.all([
-    startWorker(API_DIR, 8791, { ADMIN_API_TOKEN: TOKEN }, TEST_CFG),
-    startWorker(WEB_DIR, 8792, { ADMIN_PASSWORD: PASS, ADMIN_API_TOKEN: TOKEN, API_BASE_URL: API }),
+    startWorker(API_DIR, PORT, { ADMIN_API_TOKEN: TOKEN }, TEST_CFG),
+    startWorker(WEB_DIR, PORT + 1, { ADMIN_PASSWORD: PASS, ADMIN_API_TOKEN: TOKEN, API_BASE_URL: API }),
   ]);
 });
 // Kill the whole process group (npx, wrangler and workerd), or node --test waits for them forever.
@@ -593,7 +594,7 @@ test("meeting room: sessions write with SQL, the page reads them, the founder wr
   assert.deepEqual(rows, [{ from_id: "owner", kind: "owner", reply_to: "m-seed-0001" }]);
 });
 
-test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 300000 }, async () => {
+test("villa: meeting room is full and talks, 360 walk, Poleris room", { timeout: 300000 }, async () => {
   sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-villa-0001', 'ceo', 'all', 'info', 'Saat 10:00 durum toplantısı: 1.1.0 build yüklendi.'), ('m-villa-0002', 'hauling-dev', 'ceo', 'blocked', 'Mac mini bağlantısı düştü, tekrar deniyorum. Bağlantı adresi https://example.com/x ve uzun bir metin ki balonda yüz yirmi karakterden sonra kesilsin ve sonunda üç nokta görünsün, tam metin panelde açılsın.'), ('m-villa-0003', 'promovote-dev', 'promovote-dev', 'info', 'KARAKTER: ad=Deniz; beden=f')");
   sql("insert into office_messages (id, from_id, to_id, kind, text, reply_to) values ('m-villa-0004', 'ceo', 'hauling-dev', 'answer', 'Tamam, Mac mini gelince haber ver.', 'm-villa-0002')");
   sql("insert or ignore into office_agents (id, role, status, last_action) values ('poleris-ui', 'Poleris Tasarımcı (Sonnet)', 'working', 'Takvim ekranı')");
@@ -614,9 +615,11 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 3
         if (ok) break;
       }
       await page.waitForTimeout(2500);
-      await page.waitForSelector(".of-mb:not([hidden])", { timeout: 20000 });
+      // A phone starts on other rooms: the strip brings the camera to the table, then the bubble shows.
+      await page.locator(".of-mstrip").click();
+      await page.waitForSelector(".of-mb", { timeout: 20000 });
       assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: /, "meeting strip");
-      assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "KARAKTER lines never start a meeting");
+      assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "KARAKTER lines are never shown");
       if (name === "desktop") {
         await page.locator("#of-walk").click();
         assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
@@ -632,7 +635,7 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 3
       assert.deepEqual(errors, [], name + " page errors");
       await ctx.close();
     }
-    // With motion: the writer and the reader walk to the meeting table and talk; a tap on the bubble opens the full text.
+    // With motion: the writers sit at the table and the newest one talks; a tap on the bubble opens the full text.
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: { username: "admin", password: PASS } });
     const page = await ctx.newPage();
     const errors = [];
@@ -645,9 +648,8 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 3
     await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 20000 });
     console.log("# meeting:", await page.locator("#of-stage").getAttribute("data-mtg-who"));
     await page.locator(".of-mstrip").click();
-    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 60000 });
-    await page.waitForTimeout(5500);
-    await page.locator(".of-mb:not([hidden]):visible").last().click({ force: true });
+    await page.waitForTimeout(2500);
+    await page.locator(".of-mb:visible").last().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.deepEqual(errors, [], "motion page errors");
     await ctx.close();
@@ -763,36 +765,41 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.equal((await ds(page)).walk, "0");
     assert.deepEqual(page.errors, [], "desktop page errors");
     await ctx.close();
-    // 3) Meeting room: a question from PromoVote to the CEO and the CEO's answer. Both walk to the meeting room through
-    // the doors and talk. The Design Studio style note (a KARAKTER line) never starts a meeting.
+    // 3) Meeting room: a question from PromoVote to the CEO and the CEO's answer. Both sit at the table when the page
+    // opens, the CEO (the newest writer) has the bubble. Then a new writer walks in through the doors and takes over.
+    // The Design Studio style note (a KARAKTER line) never brings anyone.
     const m = sql(`insert into office_messages (id, from_id, to_id, kind, text) values ('m-v2-style', 'ortak-tasarim', 'all', 'info', ${q(fx.style_note)}), ('m-v2-0001', 'promovote-dev', 'ceo', 'question', 'PromoVote 1.1.0 Mac mini testine hazır. Testi bugün başlatayım mı, yoksa kurallar sayfası canlıya çıktıktan sonra mı?');
       insert into office_messages (id, from_id, to_id, kind, text, reply_to, created_at) values ('m-v2-0002', 'ceo', 'promovote-dev', 'answer', 'Bugün başlat. Kurallar sayfası ayrı ilerlesin.', 'm-v2-0001', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 seconds'))`);
     assert.equal(m.status, 0, m.stdout + m.stderr);
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: { username: "admin", password: PASS } });
     page = await open(ctx, "/admin/office/full?saat=13&basit=0");
     await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 30000 });
-    assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: PromoVote Geliştirici ile CEO$/);
-    assert.equal((await ds(page)).mtgWho, "promovote-dev*,ceo*", "the writer and the reader walk to the meeting room");
+    assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: CEO ile PromoVote Geliştirici$/);
+    assert.equal((await ds(page)).mtgWho, "ceo,promovote-dev", "both writers sit at the table");
     await page.locator(".of-mstrip").click();
-    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 90000 });
-    await page.waitForTimeout(6500);
-    const bubbles = await page.locator(".of-mb:not([hidden])").allInnerTexts();
-    assert.ok(bubbles.length >= 1 && /PromoVote Geliştirici: PromoVote 1\.1\.0/.test(bubbles[0]), "the writer's bubble: " + bubbles.join(" | "));
-    assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "the style note never starts a meeting");
+    await page.waitForTimeout(2500);
+    const bubbles = await page.locator(".of-mb").allInnerTexts();
+    assert.ok(bubbles.length === 1 && /^CEO: Bugün başlat/.test(bubbles[0]), "the newest writer's bubble: " + bubbles.join(" | "));
+    assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "the style note is never shown");
     await page.screenshot({ path: join(SHOTS, "villa3-toplanti.png") });
-    await page.locator(".of-mb:not([hidden]):visible").last().click({ force: true });
+    await page.locator(".of-mb:visible").last().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.match(await page.locator("#of-p-body").innerText(), /Cevap: CEO[\s\S]*Bugün başlat/);
+    const m3 = sql("insert into office_messages (id, from_id, to_id, kind, text, created_at) values ('m-v2-0003', 'dovelet-dev', 'all', 'info', 'Dovelet testi bitti, rapor panoda.', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+2 seconds'))");
+    assert.equal(m3.status, 0, m3.stdout + m3.stderr);
+    await page.waitForFunction(() => /^Dovelet Ürün Lideri: Dovelet testi bitti/.test(document.querySelector(".of-mb")?.textContent || ""), null, { timeout: 90000 });
+    assert.match((await ds(page)).mtgWho, /^dovelet-dev,/, "the new writer sits too");
+    await page.locator('#of-list [data-id="dovelet-dev"]').evaluate((e) => e.click());
+    assert.match(await page.locator("#of-p-body").innerText(), /Toplantıda, masası boş/);
+    assert.match(await page.locator('#of-list [data-id="dovelet-dev"]').innerText(), /toplantıda/);
     assert.deepEqual(page.errors, [], "meeting page errors");
     await ctx.close();
-    // The same meeting on a phone (newest two bubbles at most, 160 px wide).
+    // The same meeting on a phone (one bubble, 160 px wide).
     ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, httpCredentials: { username: "admin", password: PASS } });
-    await ctx.addInitScript(() => { try { localStorage.removeItem("of-mtg-seen"); } catch { /* fine */ } });
     page = await open(ctx, "/admin/office/full?saat=13");
     await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 30000 });
     await page.locator(".of-mstrip").click();
-    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 90000 });
-    await page.waitForTimeout(6500);
+    await page.waitForTimeout(2500);
     const pb = await page.evaluate(() => [...document.querySelectorAll(".of-mb")].filter((e) => !e.hidden && getComputedStyle(e).display !== "none").map((e) => e.getBoundingClientRect().width));
     assert.ok(pb.length === 1 && pb.every((w) => w <= 161), "phone meeting bubbles: " + pb.join(","));
     // The counter pill does not cover the tool buttons.
