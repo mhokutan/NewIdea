@@ -1,26 +1,38 @@
 // Office tracking (promovote.com/admin/office): what each session does now, from two sources that already exist.
 //   row      office_agents (last_action, updated_at), written by the CEO session, often for everybody at once
 //   message  the session's own newest line in office_messages (kind info, done, question, answer, blocked, owner)
-// The newer one wins. Read only: nothing here writes. When office_messages is missing the answer is the row alone.
+// The newer one wins, but a refresh of the whole table at once is no news about one person: then the own message wins
+// even when it is older. Read only: nothing here writes. When office_messages is missing the answer is the row alone.
 // Pure functions first (tests: test/office-activity.test.mjs), the two reads at the end.
 
 export const TEXT_MAX = 280;
 const FUTURE_MS = 10 * 60 * 1000; // a time further ahead than this is a wrong clock, not news
-const BULK_ROWS = 5; // this many rows with the very same time = one refresh of the whole table
+const BULK_ROWS = 5, BULK_MS = 10 * 1000; // this many rows inside this time = one refresh of the whole table
+const DAY_MS = 24 * 3600 * 1000;
+const READ_DAYS = 30, READ_ROWS = 1000; // newest messages read per answer; a session silent for longer has only its row
 
 // ---- text filter ----
-// The same rule as the office page (emails, links, long tokens, 7 or more digits), plus phone numbers with spaces,
-// "password: x" pairs and short keys with a known start. Dates stay readable. Always mask BEFORE cutting a text.
-const DATE = /((?<![\w-])\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?(?![\w@-]))/;
+// The same rule as the office page (emails, links, long tokens, 7 or more digits), plus numbers written in groups
+// (phone, card, IBAN), "password: x" pairs, keys with a known start and codes in groups. Dates stay readable.
+// Always mask BEFORE cutting a text.
+const DATE = /((?<![\w-])\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?(?![\w@-])|(?<![\w.-])(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.20\d{2}(?![\w@-]|\.\d))/;
 const MASKS = [
   /\S+@\S+/g,
+  /[\w.+-]+\s{0,3}(?:@|[([]at[)\]])\s{0,3}[\w-]+(?:\.[\w-]+)+/gi,
   /https?:\/\/\S+/gi,
+  /(?<![\p{L}\d])www\.\S+/giu,
+  /(?<![\w.-])[\w-]+(?:\.[\w-]+)+[^\s?]*\?\S+/g,
   /(?<![\p{L}\d])(?:api[ _-]?key|key|token|secret|password|passcode|şifresi|şifre|parola|anahtarı|anahtar|bearer)(?:\s*[:=]\s*|\s+(?=\S*\d))\S+/giu,
-  /(?<![A-Za-z0-9])(?:sk|pk|rk|whsec|gh[opsur]|github_pat|xox[a-z]|AKIA|AIza|eyJ|glpat|cfut)[-_]?[A-Za-z0-9][A-Za-z0-9_.-]{7,}/g,
+  /(?<![A-Za-z0-9])(?:sk|pk|rk|whsec|gh[opsur]|github_pat|xox[a-z]|glpat|cfut)[-_][A-Za-z0-9][A-Za-z0-9_.-]{7,}/gi,
+  /(?<![A-Za-z0-9])(?:AKIA|AIza|eyJ)[A-Za-z0-9_.-]{8,}/gi,
+  /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])[A-Z0-9]{4,}(?:-[A-Z0-9]{4,}){2,}(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{28,}(?![A-Za-z0-9_-])/g,
   /(?<![A-Za-z0-9])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g,
   /\+\d[\d\s().-]{6,}\d/g,
   /(?<!\d)0?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)/g,
+  /(?<![\d.])(?=\d(?:[ .-]?\d){8})\d{2,}(?:[ .-]\d{2,})+/g,
+  /(?<!\d)\d(?: \d){8,}(?!\d)/g,
   /\d{7,}/g,
 ];
 export function maskText(text) {
@@ -52,19 +64,36 @@ export function countToday(values, now = Date.now()) {
 // ---- agents ----
 const FROM_KIND = { info: "working", done: "idle", blocked: "blocked", owner: "waiting_owner" }; // question, answer: keep the row
 
-// rows: office_agents. latest: each sender's newest message { from_id, kind, text, created_at }.
-export function addActivity(rows, latest, now = Date.now()) {
+const realTime = (v, now) => { const t = timeOf(v); return t !== null && t <= now + FUTURE_MS ? t : null; };
+// Ids of the rows that were written together (separate UPDATE statements differ by milliseconds or seconds).
+export function bulkRows(rows) {
+  const list = rows.map((a) => ({ id: a.id, t: timeOf(a.updated_at) })).filter((x) => x.t !== null).sort((x, y) => x.t - y.t);
+  const ids = new Set();
+  for (let i = 0; i + BULK_ROWS <= list.length; i++) {
+    if (list[i + BULK_ROWS - 1].t - list[i].t <= BULK_MS) for (let k = i; k < i + BULK_ROWS; k++) ids.add(list[k].id);
+  }
+  return ids;
+}
+// The owner's request in a message is closed when a card of the same person was answered after it, or was opened after
+// it and is finished. (The page has the same rule for the cards on the board; here also cards that left the board.)
+export function requestClosed(id, at, cards) {
+  return at !== null && cards.some((t) => t.assignee_id === id && (t.owner_answer ? timeOf(t.answered_at || t.updated_at) > at : t.status === "done" && timeOf(t.created_at) > at));
+}
+
+// rows: office_agents. latest: each sender's newest message { from_id, kind, text, created_at }. cards: answered or
+// finished office_tasks.
+export function addActivity(rows, latest, now = Date.now(), cards = []) {
   const bySender = new Map(latest.map((m) => [m.from_id, m]));
-  const same = new Map();
-  for (const a of rows) same.set(a.updated_at, (same.get(a.updated_at) || 0) + 1);
+  const bulk = bulkRows(rows);
   return rows.map((a) => {
-    const m = bySender.get(a.id) || null;
-    const real = (v) => { const t = timeOf(v); return t !== null && t <= now + FUTURE_MS ? t : null; };
-    const rowT = real(a.updated_at), msgT = m ? real(m.created_at) : null;
-    const byMessage = msgT !== null && (rowT === null || msgT > rowT);
-    const message = m ? { kind: m.kind, text: cleanText(m.text), created_at: m.created_at } : null;
+    const m = bySender.get(a.id) || null, row_bulk = bulk.has(a.id);
+    const rowT = realTime(a.updated_at, now), msgT = m ? realTime(m.created_at, now) : null;
+    const newer = msgT !== null && (rowT === null || msgT > rowT);
+    const byMessage = newer || (msgT !== null && row_bulk);
+    const message = m ? { kind: m.kind, text: cleanText(m.text), created_at: m.created_at, ...(m.kind === "owner" ? { closed: requestClosed(a.id, msgT, cards) } : {}) } : null;
     const at = byMessage ? msgT : rowT;
     const action = a.last_action ? cleanText(a.last_action) : null;
+    const rowAsks = !newer && a.status === "waiting_owner"; // the refresh repeats an open request: it stays open
     return {
       ...a,
       last_action: a.last_action ? maskText(a.last_action) : a.last_action,
@@ -72,11 +101,11 @@ export function addActivity(rows, latest, now = Date.now()) {
       message,
       now_text: byMessage ? message.text : action,
       now_at: at === null ? null : new Date(at).toISOString(),
-      now_status: (byMessage && FROM_KIND[m.kind]) || a.status,
+      now_status: (byMessage && !rowAsks && FROM_KIND[m.kind]) || a.status,
       now_source: byMessage ? "message" : "row",
       row_at: rowT === null ? null : new Date(rowT).toISOString(),
       message_at: msgT === null ? null : new Date(msgT).toISOString(),
-      row_bulk: same.get(a.updated_at) >= BULK_ROWS, // the row's time is a refresh of the whole table
+      row_bulk, // the row's time is a refresh of the whole table, no proof that this person works now
     };
   });
 }
@@ -91,21 +120,35 @@ export function unknownSenders(rows, latest) {
 async function rowsOr(fallback, stmt) {
   try { return (await stmt.all()).results; } catch { return fallback; } // table not there yet
 }
+// Newest message per sender. The rows come newest first, but by text ("2026-01-01 10:00" sorts before "2026-01-01T09"),
+// so the real times decide.
+function newestPerSender(rows, now) {
+  const best = new Map();
+  for (const m of rows) {
+    const t = realTime(m.created_at, now), b = best.get(m.from_id);
+    if (t !== null && (!b || t > b.t)) best.set(m.from_id, { m, t });
+  }
+  return [...best.values()].map((x) => x.m);
+}
 // Everything the office answer adds: agents with activity, unknown senders, finished today (two separate counts;
-// null = that table is missing).
+// null = that table is missing). cards = done cards whose last update is today: a card has no finish time of its own.
+// The page asks every 30 seconds and messages only grow, so they are read through the index on created_at: plain day
+// texts as bounds (they fit every time format, one day of room for time zones), the exact check in JS.
 export async function officeActivity(db, agents, now = Date.now()) {
-  const until = new Date(now + FUTURE_MS).toISOString(), since = new Date(now - 26 * 3600 * 1000).toISOString(); // a New York day has up to 25 h
-  const [latest, cards, reports] = await Promise.all([
-    rowsOr(null, db.prepare(`select from_id, kind, text, created_at from (
-        select from_id, kind, text, created_at, row_number() over (partition by from_id order by julianday(created_at) desc, rowid desc) as n
-        from office_messages where julianday(created_at) <= julianday(?)) where n = 1 limit 500`).bind(until)),
-    rowsOr(null, db.prepare("select updated_at as at from office_tasks where status = 'done' and julianday(updated_at) >= julianday(?)").bind(since)),
-    rowsOr(null, db.prepare("select created_at as at from office_messages where kind = 'done' and from_id != 'owner' and julianday(created_at) >= julianday(?)").bind(since)),
+  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const since = now - 26 * 3600 * 1000, until = day(now + 2 * DAY_MS); // a New York day has up to 25 h
+  const [recent, cards, reports] = await Promise.all([
+    rowsOr(null, db.prepare("select from_id, kind, text, created_at from office_messages where created_at >= ? and created_at < ? order by created_at desc, rowid desc limit ?").bind(day(now - READ_DAYS * DAY_MS), until, READ_ROWS)),
+    rowsOr(null, db.prepare("select updated_at as at from office_tasks where status = 'done' and julianday(updated_at) >= julianday(?)").bind(new Date(since).toISOString())),
+    rowsOr(null, db.prepare("select created_at as at from office_messages where created_at >= ? and created_at < ? and kind = 'done' and from_id != 'owner'").bind(day(since - DAY_MS), until)),
   ]);
+  const latest = newestPerSender(recent || [], now);
+  const closers = latest.some((m) => m.kind === "owner")
+    ? await rowsOr([], db.prepare("select assignee_id, status, owner_answer, answered_at, created_at, updated_at from office_tasks where assignee_id is not null and (owner_answer is not null or status = ?)").bind("done")) : [];
   const count = (rows) => (rows ? countToday(rows.map((r) => r.at), now) : null);
   return {
-    agents: addActivity(agents, latest || [], now),
-    unknown_senders: unknownSenders(agents, latest || []),
+    agents: addActivity(agents, latest, now, closers),
+    unknown_senders: unknownSenders(agents, latest),
     done_today: { day: newYorkDay(now), cards: count(cards), messages: count(reports) },
   };
 }
