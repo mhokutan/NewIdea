@@ -8,3 +8,5 @@
 * 07 yarış anahtarı kapalıyken çekildi: üstteki yarış kutusu görünmez.
 * 08'de tanıtımlar uygulamanın kendi rastgele eşleşmesidir, iki farklı uygulama çıkana kadar yenilendi.
 * de, fr, pt için tanıtım çevirisi yok: tanıtım başlıkları ve videolar İngilizce. es ve tr 03'te video İngilizce.
+
+Yeniden çekim, 22 Aralık: 01 en, tr, es; 03 tr, es, de, fr, pt; 08 en, tr, es, pt. Videonun aydınlık ya da sade anı beklenerek alındı, resme sonradan bir şey eklenmedi. Bu 12 ekranda üst çubukta yalnız sinyal ve pil var; öbür 12 ekranda Wi-Fi simgesi de var. 08'de Hauling videoları bilerek elendi: yazı kesikti, biri İspanyolca, birinin yazısında App Store geçiyordu.
