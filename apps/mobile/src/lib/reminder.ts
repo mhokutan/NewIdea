@@ -14,8 +14,9 @@ export async function reminderOn(): Promise<boolean> {
   } catch { return true; }
 }
 
-// Goes up when the reminder is turned off, so a check that is still running does not turn it on again.
-const run = { off: 0 };
+// One at a time, in the order of the taps: on, off and the check at start never overlap.
+const line: { last: Promise<unknown> } = { last: Promise.resolve() };
+const inLine = <T>(job: () => Promise<T>): Promise<T> => { const p = line.last.then(job, job); line.last = p.catch(() => {}); return p; };
 
 async function schedule() {
   if (Platform.OS === 'android') {
@@ -32,20 +33,20 @@ async function schedule() {
 
 /** Android removes the alarm when the app is force stopped, but the library still lists the reminder, so the setting
  * looked on and nothing came. At each start a listed reminder is set again. Never asks for permission. */
-export async function keepReminder(): Promise<void> {
+export const keepReminder = () => inLine(keep);
+async function keep(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  const off = run.off;
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     if (!all.some((n) => n.identifier === ID)) return;
-    if ((await Notifications.getPermissionsAsync()).status !== 'granted' || off !== run.off) return;
+    if ((await Notifications.getPermissionsAsync()).status !== 'granted') return;
     await schedule();
-    if (off !== run.off) await Notifications.cancelScheduledNotificationAsync(ID);
   } catch { /* the next start tries again */ }
 }
 
 /** Asks permission and schedules the daily reminder. Returns false if the user said no. */
-export async function turnOnReminder(): Promise<boolean> {
+export const turnOnReminder = () => inLine(turnOn);
+async function turnOn(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   try {
     let { status } = await Notifications.getPermissionsAsync();
@@ -56,8 +57,8 @@ export async function turnOnReminder(): Promise<boolean> {
   } catch { return false; }
 }
 
-export async function turnOffReminder() {
+export const turnOffReminder = () => inLine(turnOff);
+async function turnOff() {
   if (Platform.OS === 'web') return;
-  run.off++;
   await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
 }

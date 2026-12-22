@@ -128,4 +128,11 @@ test("a tap made while the state read is on its way survives the answer", async 
   const c = gate(), d = gate(); t1 = v.sendSave("s", true, c.wait); t2 = v.sendSave("s", false, d.wait);
   d.ok({}); await t2; c.ok({}); await t1; assert.deepEqual(v.now().saves, ["r", "p"], "answers in the other order: the last tap counts");
   p = v.loadViewerState("u5"); const first = answer; const p2 = v.loadViewerState("u5"); answer.no(new Error("x")); assert.equal(await p2, false); first.ok(state([])); assert.equal(await p, "old", "an overtaken read says nothing");
+  // Blocked while the follow is still on its way: blocked and not followed, whatever the follow answers.
+  const e = gate(); t = v.sendFollow("mk2", true, e.wait); v.setBlocked("mk2"); assert.deepEqual(v.now().following.includes("mk2"), false);
+  e.ok({}); await t; assert.equal(v.now().following.includes("mk2"), false); assert.ok(v.now().blocked.includes("mk2"));
+  // A guest's call made while the old account's read still ran never covers the next account's own call.
+  v.loadViewerState("u6"); v.clearViewerState(); v.setCall("pp", { choice: "guest" });
+  p = v.loadViewerState("u7"); answer.ok({ ...empty(), calls: { pp: { choice: "real" } } }); await p;
+  assert.equal(v.now().calls.pp.choice, "real");
 });

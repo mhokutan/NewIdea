@@ -9,8 +9,8 @@ const src = (p) => readFileSync(new URL("../src/" + p, import.meta.url), "utf8")
 
 test("reminder: set again at each start, only when it was on and allowed, never asks", () => {
   const s = src("lib/reminder.ts");
-  const keep = s.slice(s.indexOf("export async function keepReminder"), s.indexOf("/** Asks permission"));
-  assert.match(keep, /if \(!all\.some\([^\n]*\) return;\s*if \([^\n]*getPermissionsAsync\(\)\)\.status !== 'granted' \|\| off !== run\.off\) return;\s*await schedule\(\);/);
+  const keep = s.slice(s.indexOf("export const keepReminder"), s.indexOf("/** Asks permission"));
+  assert.match(keep, /if \(!all\.some\([^\n]*\) return;\s*if \([^\n]*getPermissionsAsync\(\)\)\.status !== 'granted'\) return;\s*await schedule\(\);/);
   assert.doesNotMatch(keep, /requestPermissions/);
   assert.doesNotMatch(s.slice(s.indexOf('async function schedule'), s.indexOf('scheduleNotificationAsync({')), /await Notifications\.cancel/, "stopped half way, the reminder must still be there");
   assert.match(src("app/_layout.tsx"), /keepReminder\(\); \}, \[\]\);/);
@@ -63,4 +63,17 @@ test("Explore and Profile leave the room for the status bar once", () => {
   const l = src("app/(tabs)/_layout.tsx");
   for (const n of ["explore", "me"]) assert.ok(l.includes(`name="${n}" disableAutomaticContentInsets={OWN_INSETS}`), n);
   assert.match(l, /OWN_INSETS = Platform\.OS === 'ios'/);
+});
+
+test("reminder: on, off and the check at start run one after the other", async () => {
+  // The real module over a slow fake of expo-notifications.
+  const { stripTypeScriptTypes } = await import("node:module");
+  const js = stripTypeScriptTypes(src("lib/reminder.ts").replace(/^import .*$/gm, "")).replace(/^export /gm, "");
+  let listed = false; const slow = () => new Promise((r) => setTimeout(r, 5));
+  const N = { getAllScheduledNotificationsAsync: async () => { const was = listed; await slow(); return was ? [{ identifier: "daily-drop" }] : []; }, getPermissionsAsync: async () => { await slow(); return { status: "granted" }; },
+    setNotificationChannelAsync: slow, scheduleNotificationAsync: async () => { await slow(); listed = true; }, cancelScheduledNotificationAsync: async () => { await slow(); listed = false; }, AndroidImportance: {}, SchedulableTriggerInputTypes: {} };
+  const r = new Function("Notifications", "Platform", "t", js + "; return { keepReminder, turnOnReminder, turnOffReminder };")(N, { OS: "android" }, (k) => k);
+  await Promise.all([r.turnOnReminder(), r.turnOffReminder()]); assert.equal(listed, false, "on, then off");
+  await r.turnOnReminder(); await Promise.all([r.keepReminder(), r.turnOffReminder()]); assert.equal(listed, false, "off while the check runs");
+  await r.turnOnReminder(); await Promise.all([r.keepReminder(), r.turnOffReminder(), r.turnOnReminder()]); assert.equal(listed, true, "off and on again");
 });

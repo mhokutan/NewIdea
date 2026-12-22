@@ -21,12 +21,12 @@ const emit = () => { state = kept.now(); listeners.forEach((l) => l()); };
  * or a sign out came in between, and this answer says nothing. */
 export async function loadViewerState(uid: string): Promise<boolean | 'old'> {
   const my = ++meta.gen;
-  kept.readStart();
+  const mine = kept.readStart();
   const got = await api.state().catch(() => null);
-  kept.readEnd();
+  kept.readEnd(mine);
   if (my !== meta.gen) return 'old';
   // A tap made after the sign in, before the first answer, belongs to this account too.
-  kept.read(got, meta.uid === uid || meta.uid === null);
+  kept.read(got, meta.uid === uid || meta.uid === null, mine);
   meta.read = got || meta.read === uid ? uid : null;
   meta.uid = uid; meta.loaded = true;
   emit();
@@ -55,6 +55,7 @@ export const savedNow = (promoId: string) => state.saves.includes(promoId);
 export const sendSave = <R>(promoId: string, on: boolean, request: () => Promise<R>) => send(`save ${promoId}`, (s) => ({ ...s, saves: put(s.saves, promoId, on) }), request);
 export const sendFollow = <R>(handle: string, on: boolean, request: () => Promise<R>) => send(`follow ${handle}`, (s) => ({ ...s, following: put(s.following, handle, on) }), request);
 export function setBlocked(handle: string) {
+  kept.drop(`follow ${handle}`);
   kept.confirm((s) => ({ ...s, blocked: put(s.blocked, handle, true), following: without(s.following, handle) }));
   emit();
 }

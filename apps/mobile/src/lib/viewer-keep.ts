@@ -16,17 +16,21 @@ export function keepState<T>(got: T | null, had: T, sameAccount: boolean, empty:
  * writes a remembered old value over a newer answer (reviews 2026-12-22). */
 export function keepWithTaps<T>(empty: T) {
   type Change = (s: T) => T;
-  let base = empty, taps: { key: string; f: Change }[] = [], during: Change[] = [], reading = 0;
+  let base = empty, taps: { key: string; f: Change }[] = [];
+  // One list per read that is on its way: what was confirmed since it started.
+  let open: Change[][] = [];
   const now = () => taps.reduce((s, x) => x.f(s), base);
   /** Known to be true on the server. A read that started before this may not know it yet: it goes on top of its answer. */
-  const confirm = (f: Change) => { base = f(base); if (reading) during.push(f); };
+  const confirm = (f: Change) => { base = f(base); open.forEach((x) => x.push(f)); };
   return {
     now, confirm,
-    readStart() { if (!reading++) during = []; },
-    readEnd() { reading--; },
+    readStart() { const mine: Change[] = []; open.push(mine); return mine; },
+    readEnd(mine: Change[]) { open = open.filter((x) => x !== mine); },
     /** A read arrived (null: it failed). */
-    read(got: T | null, sameAccount: boolean) { base = during.reduce((s, f) => f(s), keepState(got, base, sameAccount, empty)); if (!sameAccount) taps = []; },
-    clear() { base = empty; taps = []; during = []; },
+    read(got: T | null, sameAccount: boolean, mine: Change[]) { base = mine.reduce((s, f) => f(s), keepState(got, base, sameAccount, empty)); if (!sameAccount) taps = []; },
+    clear() { base = empty; taps = []; open = []; },
+    /** A tap that no longer counts, whatever its request answers (a follow on its way when the creator is blocked). */
+    drop(key: string) { taps = taps.filter((x) => x.key !== key); },
     /** Shown at once. `ok` once the server took it, `undo` when it did not. Taps with the same key are one switch: when a
      * later one is confirmed, the earlier ones no longer matter. */
     tap(key: string, f: Change) {

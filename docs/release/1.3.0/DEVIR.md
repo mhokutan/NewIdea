@@ -3,8 +3,8 @@
 Yarım iş yok, bütün dallar gönderildi. CEO "devam" yazınca buradan sürer.
 
 ## Dallar
-* `feat/1.3.0`: tek sürüm. Son uygulama kodu b6f01e3, sonrası yalnız belge. 373 test, tsc temiz, lint 0 hata.
-* `feat/api-1.3` edf88dc: sunucu (hediye metni süzgeci, yaş günü). 159 test. YAYINDA DEĞİL; sahibin sözünü CEO isteyecek.
+* `feat/1.3.0`: tek sürüm. 374 test, tsc temiz, lint 0 hata.
+* `feat/api-1.3` 808bb7f: sunucu (hediye metni süzgeci, yaş günü). 160 test. YAYINDA DEĞİL; sahibin sözünü CEO isteyecek.
 * `tasarim/vitrin-1.3.0` c7106db: mağaza için ham ekranlar ve saydam parçalar.
 * `feat/ui-1.2-codex` 82d5ac3: donmuş, yalnız geri dönüş için.
 
@@ -15,8 +15,8 @@ Yarım iş yok, bütün dallar gönderildi. CEO "devam" yazınca buradan sürer.
 1. Masaüstünün b6f01e3 davranış turu sonucu (iOS). İş molada değil, masaüstünün kendi sırasında; yeni iş verilmedi.
 2. Çıkan hataları düzelt, masaüstü yeniden baksın.
 3. iPhone Duo turu, Android derlemesi (`modules/test-lab` ilk kez derlenecek) ve emülatör turu, 1.1.1 üstüne güncelleme.
-4. Son bağımsız okuma: 661e001 sonrası uygulama kodu ve `feat/api-1.3`.
-5. `ios-build.yml` makinesini `xcode-27` yap (derleme başlatma).
+4. Cihaz turunda değişen kodu bağımsız göze okut.
+5. `ios-build.yml` `xcode-27` makinesine geçti, ilk derlemede doğrula.
 6. Ekranlar donunca 5 ekran, 6 dil, iOS ve Android (`TAM-HAZIR.md` madde 11).
 7. CEO'ya kanıtlarla tek mesaj.
 
