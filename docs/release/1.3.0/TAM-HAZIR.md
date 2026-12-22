@@ -14,7 +14,7 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | 8 | 6 dil, yazı boyu 1.0 ve 1.15, Android'de kesik kelime yok | DENENMEDİ |
 | 9 | Google Test Lab işareti (`modules/test-lab`, yalnız Android) | Kod hazır, Android derlemesi DENENMEDİ |
 | 10 | Sunucu `feat/api-1.3` yayında | Bekliyor (sahibin sözü) |
-| 11 | Mağaza resimleri: sürüm donup denendikten sonra GERÇEK simülatör ekranından, `tasarim/vitrin-1.3.0` setiyle aynı sırada yeniden çekildi (akış, doğru tahmin bileti, düello, zincir, davet biletleri, profil). Tarihli bilet (2b) sete girmez | Bekliyor |
+| 11 | Mağaza resimleri (CEO, 2026-12-22): 5 ekran, bu sırayla: akış, doğru tahmin bileti (+30), düello, Kaşif Puanı (profil), Zincirini büyüt (davet biletleri). Sürüm donup denendikten sonra GERÇEK ekrandan: iOS simülatöründen 6 dil, Google Play için Android'den 6 dil (60 ekran). Seri, Yarış, zincir ve tarihli bilet (2b) resmi yok; Dovelet görünmez | Bekliyor |
 | 12 | Mağaza metni 6 dilde son ekranlarla karşılaştırıldı | Taslak var |
 | 13 | iOS derleme makinesi `xcode-27`'ye geçirildi ve ilk derlemede doğrulandı | Bekliyor |
 | 14 | Sahibin sözü | Bekliyor |
