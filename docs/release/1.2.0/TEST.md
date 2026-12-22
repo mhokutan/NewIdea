@@ -18,7 +18,7 @@ Kural (sahip, CEO 2026-12-21): simülatör turu yok; tarayıcıda ana akışlar 
 | Kayıt, kontrol hata + gönderimde 409 handle_unavailable | GEÇTİ (web): kullanıcı adı adımına döndü, "Bu kullanıcı adı alınmış" yazdı, yazılan ad ve kullanıcı adı duruyor | | down-taken409-full |
 | Kayıt, "Profil oluştur"a 120 ms arayla çift basış | GEÇTİ (web): tek gönderim | | ok-double-full |
 | Ad "Ayşe Yılmaz" kullanıcı adı | GEÇTİ: `ayseyilmaz` (koşuda bulundu: önce `ayseylmaz` çıkıyordu, ı harfi düşüyordu; düzeltildi) | KALDI | |
-| Android kayıt (doğum tarihi penceresi, klavye) | DENENMEDİ, masaüstü kutusu bekliyor | | derleme şartı |
+| Android kayıt (doğum tarihi penceresi, klavye) | GEÇTİ (emülatör, Android 14, e-posta yolu, 2d3a8b8, 2026-12-22): yol A, A2, B, D | masaüstü raporu | Google düğmesi ve hesap seçimi DENENMEDİ; yol C (1.1.1 karşılaştırma) bekliyor |
 
 ### Uçtan uca (gerçek API kodu, yerel boş veritabanı, tarayıcı; 2026-12-21)
 Betikler `apps/mobile/scripts/web-flow/` (README orada). Uygulama 1.2.0 web derlemesi, API `feat/api-puanlama-beta`.
@@ -36,8 +36,8 @@ Denenmeyenler (geçti sayılmaz): Apple ve Google ile gerçek giriş, bildirimle
 Web'e özgü, telefonda olmayan görüntü: sekme çubuğu üstte ve akış başlıkları yanlış yerde.
 
 ## Otomatik testler (son)
-Uygulama 271/271, API 107/107, site 67/67, Dropolis 162/162.
+Uygulama 283/283, API 107/107, site 67/67, Dropolis 162/162.
 
 ## Sıradaki
-1. Android kayıt kanıtı (masaüstü).
+1. Android kayıt yolu C (1.1.1 karşılaştırma, masaüstü) ve imzalı derlemede gerçek Google girişi.
 2. İmzalı derlemede yukarıdaki denenmeyenler.

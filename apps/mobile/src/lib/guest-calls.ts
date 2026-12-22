@@ -89,10 +89,13 @@ const syncOnce = singleFlight(async () => {
   mem.list = kept;
   if (kept.length) await save();
   else { try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } }
-  if (saved) api.event('guest_sync');
+  if (saved) { api.event('guest_sync'); for (const fn of listeners) fn(); }
   return saved;
 });
 const pendingAccount: { id: string } = { id: '' };
+const listeners = new Set<() => void>();
+/** Called after kept calls were saved to the account. Returns the unsubscribe function. */
+export function onGuestSync(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 /** Sends the kept guest calls to this signed in scout account (its user id). */
 export function syncGuestCalls(accountId: string) {
   pendingAccount.id = accountId;

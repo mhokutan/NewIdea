@@ -43,7 +43,10 @@ const focused = () => (Platform.OS === 'web' ? null : TextInput.State.currentlyF
 const EVENTS: KbEvent[] = IOS ? ['willShow', 'didShow', 'willChangeFrame', 'didChangeFrame', 'willHide', 'didHide'] : ['didShow', 'didHide'];
 const rnName = (e: KbEvent) => `keyboard${e[0].toUpperCase()}${e.slice(1)}` as KeyboardEventName;
 
-export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = false, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & {
+export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = false, topKey, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & {
+  /** Steps inside one scroll view: when this value changes the view starts at its top again (Mac test 1.2.0, Android
+   * sign up: the last step opened in its middle, with its title and most choices above the screen). */
+  topKey?: string;
   /** The screen is presented as an iOS page sheet (presentation: 'modal'). */
   sheet?: boolean;
 }) {
@@ -53,6 +56,15 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
   const isSheet = useRef(sheet);
   useEffect(() => { isSheet.current = sheet; }, [sheet]);
   const [pad, setPad] = useState(0);
+  const lastTop = useRef(topKey);
+  useEffect(() => {
+    if (lastTop.current === topKey) return;
+    lastTop.current = topKey;
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    // Once more when the new step is laid out (Android keeps the old offset while the content height changes).
+    const id = setTimeout(() => scroll.current?.scrollTo({ y: 0, animated: false }), 60);
+    return () => clearTimeout(id);
+  }, [topKey]);
 
   const seqRef = useRef<RevealSeq | null>(null);
   // Made on first use, from an event handler or effect (never during render).

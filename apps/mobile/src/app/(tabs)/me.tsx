@@ -22,6 +22,7 @@ import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, pending
 import { levelProgress } from '@/lib/level';
 import { inviteAfterProfile } from '@/lib/seat-after-sign-in';
 import { useFlags } from '@/lib/flags';
+import { onGuestSync } from '@/lib/guest-calls';
 import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
 import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
@@ -55,6 +56,7 @@ export default function MeScreen() {
   const showNews = showRaceNewsSwitch({ platform: Platform.OS, isScout: me?.profile?.type === 'scout', raceOn: flags.chainRace, isOn: raceNews, pushReady });
   const closeNewsCard = (then?: () => void) => { newsNext.current = then || null; setNewsCard(false); };
   const myId = me?.user?.id || '';
+  const [onbStep, setOnbStep] = useState('type');
   const startNews = () => turnOnRaceNews(myId).then((r) => {
     if (r === 'on') setRaceNews(true);
     else Alert.alert(t('race_news'), r === 'denied' ? t('remind_denied') : t('error'));
@@ -88,7 +90,7 @@ export default function MeScreen() {
     </View>
   );
   // 1.2.0: someone sent here by an invite ("finish your profile first") goes back to it and the seat is taken.
-  else if (me.needsOnboarding) body = <Onboarding onDone={async () => { const c = inviteAfterProfile(pendingInvite.code, Date.now()); await refresh(); if (c) router.push(`/z/${c}?auto=1`); }} />;
+  else if (me.needsOnboarding) body = <Onboarding onStep={setOnbStep} onDone={async () => { const c = inviteAfterProfile(pendingInvite.code, Date.now()); await refresh(); if (c) router.push(`/z/${c}?auto=1`); }} />;
   // Re-audit F6: keyed by account, so another account never sees the previous one's numbers while its own load.
   else if (me.profile?.type === 'creator') body = <CreatorHome key={me.user.id} onSettings={openSettings} />;
   else body = <ScoutHome key={me.user.id} onSettings={openSettings} />;
@@ -106,7 +108,7 @@ export default function MeScreen() {
 
   return (
     // Onboarding has the text fields of this tab; the shared container keeps them above the keyboard.
-    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
+    <KeyboardSafeScroll topKey={me?.needsOnboarding ? onbStep : me?.profile ? 'home' : 'guest'} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
       {me?.profile && !me.needsOnboarding ? <ChainEntry key={me.user.id} /> : null}
       {body}
       {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
@@ -288,6 +290,8 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
     api.scout().then(setData).catch(() => {});
     api.myPerks().then((r) => setWallet(r.wallet)).catch(() => setWallet([]));
   }, []));
+  // Calls made before sign in reach the account a moment after this page opened: read the numbers again then.
+  useEffect(() => onGuestSync(() => { api.scout().then(setData).catch(() => {}); }), []);
 
   const progress = data ? levelProgress(data.score, data.level, data.nextLevelAt) : 0;
   const tileW = (width - 32 - 16) / 3;

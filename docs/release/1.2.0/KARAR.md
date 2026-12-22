@@ -27,6 +27,6 @@ Bulgular:
 |---|---|
 | PLAN-DURUM | ilk hal 2026-12-21 |
 | DAVRANIS | ilk hal 2026-12-21 |
-| Android kayıt kanıtı (masaüstü kutusu) | bekliyor |
+| Android kayıt kanıtı (masaüstü kutusu) | A, A2, B, D geçti (2026-12-22, e-posta yolu). Gerçek Google girişi imzalı derlemede denenecek |
 | TEST (tarayıcıda ana akışlar, 1.1.1'den yükseltme, 6 dil) | 27 Aralık |
 | Sahip "build al" | CEO alır |

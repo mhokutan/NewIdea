@@ -36,7 +36,7 @@ const ctaFor = (url: string) => {
 const MIN_BIRTH = new Date(1920, 0, 1);
 const fixUrl = (v: string) => { const s = v.trim(); return s && !/^https?:\/\//i.test(s) ? `https://${s}` : s; };
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (step: string) => void }) {
   const { me } = useMe();
   // Apple and Google give the name on first sign in; it is only a suggestion.
   const given = (me?.user.name || '').trim().slice(0, 80);
@@ -135,6 +135,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // Funnel (lib/app-events, CEO 2026-12-16: 11 of 11 Google accounts never finished): where people stop.
   useEffect(() => { api.event('onb_view'); }, []);
   useEffect(() => { const n = onbStepEvent(step); if (n) api.event(n); }, [step]);
+  // The page this form sits in starts at its top on every step.
+  useEffect(() => { onStep?.(step); }, [step, onStep]);
   const go = (to: number) => { setErr(''); setStep(steps[to]); };
   const toggle = (list: string[], id: string, max: number) => (list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list);
 

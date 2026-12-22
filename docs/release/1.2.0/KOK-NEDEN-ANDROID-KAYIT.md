@@ -27,3 +27,8 @@ Bunlar için tek dar masaüstü kutusu: `docs/prompts/mac-android-kayit-kaniti-1
 
 ## 4. 1.2.0'ın ölçeceği
 Olaylar: onb_view, onb_step_basics, onb_step_interests, onb_submit, onboarding_done, onb_fail, platform_android. Yayından 7 gün sonra "nerede duruyorlar" doğrudan okunur.
+
+## Masaüstü kanıtı (2026-12-22, Mac mini, Android 14 emülatör, 1.2.0 commit 2d3a8b8, yerel API)
+* Misafir 3 tahmin, giriş, profil: bitti, 3 tahmin hesaba geçti. Profil sekmesinden kayıt da bitti. Ad alınmışsa alan alan geri dönüş çalıştı. İkinci hesaba önceki hesabın tahmini geçmedi.
+* 1.2.0'da kilit görülmedi. Bu, canlıdaki nedeni kanıtlamaz. Google düğmesi bu derlemede yoktu, denenmedi.
+* Bulundu ve düzeltildi: adım değişince sayfa ortasından açılıyordu, son adımda başlık ve seçenekler yukarıda kalıyordu (kişi neden devam edemediğini göremeyebilir; 1.1.1'de de aynı kod). Profildeki bekleyen tahmin sayısı ilk açılışta 0 görünüyordu.

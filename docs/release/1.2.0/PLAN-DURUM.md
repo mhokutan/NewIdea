@@ -25,7 +25,7 @@ Durumlar: BİTTİ (commit ya da dosya kanıtı), ÇIKARILDI (karar var), AÇIK, 
 |---|---|---|
 | Mac R10 (çevrimdışı davet, 401 gizlilik, yavaş ağ, üretici düzenleme), R11 (Google kayıt uçtan uca), R12, R13, R14 | **Tarayıcı testi + denetimle kapandı, cihazda denenmedi** (CEO kararı 2026-12-21; "geçti" değil) | Sahip simülatör turlarını iptal etti. Tek istisna: Android kayıt kanıtı kutusu (`docs/prompts/mac-android-kayit-kaniti-1.2.0.md`), CEO şartı |
 | Mac raporunda denenmeyenler: E9 Android, iOS universal link (imzalı derleme ister), 1.1.1 hız karşılaştırması, T3 iOS en büyük yazı zincirle | AÇIK | imzalı derleme gerektirenler derlemeden sonra TestFlight ve iç testte |
-| **Android Google kayıt sonu (R11a)** | **AÇIK, en yüksek gerçek risk** | DAVRANIS: Android'de giriş yapan 3 kişinin 0'ı profili bitirdi. Düzeltme kodda, cihazda doğrulanmadı |
+| **Android Google kayıt sonu (R11a)** | **BÜYÜK KISMI KAPANDI** | Emülatörde kayıt sonuna kadar gitti (A, A2, B, D). Canlıdaki kök neden kanıtlanmadı; gerçek Google girişi imzalı derlemede denenecek |
 | Android vitals bellek ölçümü | BELİRSİZ | emülatörde sabit; Play vitals okunmadı |
 
 ## C. Eskiden söz verilip AÇIK kalanlar (1.2.0'ı bekletmez, karar gerekir)
