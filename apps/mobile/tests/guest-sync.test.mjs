@@ -43,3 +43,13 @@ test('sign out forgets kept guest calls, and the gate passes the account id', as
   const g = readFileSync(new URL('../src/lib/gate.tsx', import.meta.url), 'utf8');
   assert.match(g, /syncGuestCalls\(uid\)/); assert.match(g, /const uid = me\?\.user\.id;/);
 });
+
+test("signing out while calls are being sent: nothing more is sent, nothing is kept for the next account", async () => {
+  let run = 0; const sent = [];
+  const r = await sendAll([1, 2, 3], async (g) => { sent.push(g); if (g === 1) run++; return "retry"; }, () => run === 0);
+  assert.deepEqual(sent, [1]);
+  assert.equal(r.kept, null);
+  const last = await sendAll([1], async () => { run++; return "retry"; }, () => run === 1);
+  assert.equal(last.kept, null, "sign out during the last one counts too");
+  assert.deepEqual((await sendAll([1], async () => "retry")).kept, [1], "still signed in: kept for later");
+});

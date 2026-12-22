@@ -17,7 +17,8 @@ const MAX_AGE_MS = 24 * 3600 * 1000;
 
 type GuestCall = { promoId: string; choice: Call['choice']; at: number };
 // Module state lives in a plain object: the React Compiler mishandles reassigned module level variables.
-const mem: { list: GuestCall[]; loaded: boolean } = { list: [], loaded: false };
+// `run` counts sign outs: a sync that started before one never writes its leftovers back.
+const mem: { list: GuestCall[]; loaded: boolean; run: number } = { list: [], loaded: false, run: 0 };
 
 const fresh = (g: GuestCall) => Date.now() - g.at < MAX_AGE_MS;
 const asCall = (g: GuestCall): Call => ({ choice: g.choice, rank: null, resolvesAt: new Date(g.at + 7 * 864e5).toISOString() });
@@ -63,29 +64,31 @@ export async function showGuestCalls() {
  * a call is never sent twice at the same time. */
 /** Forgets kept guest calls (sign out: they never move to the next account on this phone). */
 export async function clearGuestCalls() {
-  mem.list = []; mem.loaded = true;
+  mem.run++; mem.list = []; mem.loaded = true;
   try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ }
 }
 
 const syncOnce = singleFlight(async () => {
-  const account = pendingAccount.id;
+  const account = pendingAccount.id, run = mem.run, alive = () => mem.run === run;
   const list = await load();
   if (!list.length) return 0;
   let owner: string | null = null;
   try { owner = await SecureStore.getItemAsync(OWNER_KEY); } catch { /* none */ }
   if (guestOwnerStep(owner, account) === 'drop') { await clearGuestCalls(); return 0; }
+  if (!alive()) return 0;
   if (!owner) { try { await SecureStore.setItemAsync(OWNER_KEY, account); } catch { /* kept in memory only */ } }
   const { saved, kept } = await sendAll(list, async (g) => {
     try {
       const r = await api.vote(g.promoId, g.choice);
-      setCall(g.promoId, r.call);
+      if (alive()) setCall(g.promoId, r.call);
       return 'saved';
     } catch (e) {
       const was = e instanceof ApiError && e.code === 'already_voted' ? readCall((e.body as { call?: unknown } | undefined)?.call) : null;
-      if (was) setCall(g.promoId, was);
+      if (was && alive()) setCall(g.promoId, was);
       return retryLater(e instanceof ApiError ? e.status : null) ? 'retry' : 'settled';
     }
-  });
+  }, alive);
+  if (!kept) { try { await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } return saved; }
   mem.list = kept;
   if (kept.length) await save();
   else { try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } }

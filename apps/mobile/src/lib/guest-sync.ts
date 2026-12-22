@@ -10,17 +10,19 @@ export function retryLater(status: number | null) {
   return status === null || status === 401 || status === 403 || status === 408 || status === 429 || status >= 500;
 }
 
-/** Sends each kept call once. Returns how many were saved and the calls to keep for the next try. */
-export async function sendAll<T>(list: T[], send: (g: T) => Promise<SendOutcome>) {
+/** Sends each kept call once. Returns how many were saved and the calls to keep for the next try. `alive` turns false
+ * when the person signs out meanwhile: nothing more is sent and nothing is kept (kept is null, the caller stores nothing). */
+export async function sendAll<T>(list: T[], send: (g: T) => Promise<SendOutcome>, alive: () => boolean = () => true): Promise<{ saved: number; kept: T[] | null }> {
   let saved = 0;
   const kept: T[] = [];
   for (const g of list) {
+    if (!alive()) return { saved, kept: null };
     let r: SendOutcome;
     try { r = await send(g); } catch { r = 'retry'; }
     if (r === 'saved') saved++;
     else if (r === 'retry') kept.push(g);
   }
-  return { saved, kept };
+  return { saved, kept: alive() ? kept : null };
 }
 
 /** Wraps an async job so calls made while it runs share the same run instead of starting a second one. */
