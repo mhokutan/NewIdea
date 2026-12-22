@@ -34,7 +34,7 @@ Dal `feat/api-ofis-2`, commit `8ed20e2` (canlıdaki `76fdfcb` üstüne).
 Canlı dal `claude/gracious-pasteur-nu8ssc`. Yayın yalnız o dalın güncel ucundan yapılır.
 
 1. `git pull`, sonra `git merge feat/ofis-son`.
-2. **Dikkat**: dalın ucundaki `7cfdce4` ("exact 7 days" sözünün kaldırılması, 6 dil) kendi mesajında "yayınlanmadı, sahibin eveti bekleniyor" diyor. Site yayınlanınca o da canlıya çıkar. Önce canlıda olup olmadığına bak; değilse sahibin eveti onu da kapsamalı.
+2. Dalın ucundaki `7cfdce4` ("7 gün" metni) zaten canlıda: promovote-landing `0ad5c058`, sahibin eveti ile yayınlandı. Commit mesajındaki "NOT deployed" eski.
 3. `python3 web/landing/build.py`, sonra `git status`: beklenmeyen bir değişiklik varsa DUR.
 4. `cd web/landing && node --test tests/*.test.mjs`. Ofis testi yanında yeni API kodunu ister (`services/api`, 1. adımdaki dal) ve birkaç dakika sürer. `zincir-live-e2e` canlı API'ye bağlanır, ayrı çalıştırılır.
 5. `npx wrangler deployments list`: en üstteki sürüm bildiğin son yayın olmalı. Numarasını yaz, geri alma budur. Bilmediğin bir sürüm varsa DUR.
