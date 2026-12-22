@@ -269,4 +269,5 @@ test("duel: the founder's own promos say so in both halves, and the line never s
   assert.doesNotMatch(line, /numberOfLines|fit\./);
   assert.equal(duelText({ free: 150, button: 62, fontScale: 1 }).who, true);
   assert.equal(duelText({ free: 150, button: 62, fontScale: 1, note: 30 }).lines, 1, "the disclosure takes its room first");
+  assert.equal(duelText({ free: 110, button: 62, fontScale: 2, note: 36 }).lines, 0, "no room for a line: none, not half of one");
 });

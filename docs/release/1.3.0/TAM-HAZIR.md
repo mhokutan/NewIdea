@@ -5,9 +5,9 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | # | Madde | Durum (2026-12-22) |
 |---|---|---|
 | 1 | Kapsam donduruldu (`KAPSAM.md`) | Geçti |
-| 2 | Otomatik testler, tip ve kural kontrolü | Geçti: 370 test (661e001). Son uçta tekrar edilecek |
-| 3 | Bağımsız kod okuması, yüksek ve orta bulgu kalmadı | 6502dc9'a kadar yapıldı, bulgular kapandı; sonrası okunuyor |
-| 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | DENENMEDİ, masaüstünde |
+| 2 | Otomatik testler, tip ve kural kontrolü | Geçti: 372 test. Son uçta tekrar edilecek |
+| 3 | Bağımsız kod okuması, yüksek ve orta bulgu kalmadı | Üç okuma yapıldı, bulgular kapandı. Donmadan önce son bir okuma |
+| 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | Derleme ve açılış geçti (661e001, iPhone 17e simülatörü); davranış turu bekliyor |
 | 5 | Android gerçek derleme, emülatör turu | DENENMEDİ |
 | 6 | iPhone Duo: katlama, yan tutuş | DENENMEDİ |
 | 7 | Mağazadaki 1.1.1'in üstüne güncelleme (Android ve iOS) | DENENMEDİ |

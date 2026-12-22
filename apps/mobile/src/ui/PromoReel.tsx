@@ -33,7 +33,7 @@ import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SH
 import { C, D, F } from '@/lib/theme';
 import { useRoom } from '@/lib/use-room';
 import { REEL_SIDE, reelBeside } from '@/lib/window-shape';
-import { setBlocked, setCall, setFollowing, setSaved, useViewerState, followsNow, savedNow } from '@/lib/viewer-state';
+import { setBlocked, setCall, savedNow, sendFollow, sendSave, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { PerkSheet } from './PerkSheet';
@@ -214,11 +214,10 @@ export function PromoReel({ promo, active, far = false, folding = false, height,
   const toggleSave = () => {
     tap();
     asScout(async () => {
-      const on = !saved, was = savedNow(promo.id), step = was === on ? 0 : on ? 1 : -1;
-      setSaved(promo.id, on);
+      const on = !saved, step = savedNow(promo.id) === on ? 0 : on ? 1 : -1;
       setSaveDelta((d) => d + step);
       flash(on ? t('saved_toast') : t('unsaved_toast'));
-      try { await api.save(promo.id, on); } catch { setSaved(promo.id, was); setSaveDelta((d) => d - step); flash(t('error')); }
+      try { await sendSave(promo.id, on, () => api.save(promo.id, on)); } catch { setSaveDelta((d) => d - step); flash(t('error')); }
     });
   };
   const share = () => {
@@ -281,9 +280,7 @@ export function PromoReel({ promo, active, far = false, folding = false, height,
     tap();
     if (following) return;
     asMember(async () => {
-      const was = followsNow(c.handle);
-      setFollowing(c.handle, true);
-      try { await api.follow(c.handle, true); flash(t('notify_toast')); } catch { setFollowing(c.handle, was); flash(t('error')); }
+      try { await sendFollow(c.handle, true, () => api.follow(c.handle, true)); flash(t('notify_toast')); } catch { flash(t('error')); }
     });
   };
   // Follow from the reel: a pill next to the creator name, hidden once followed or on your own promos.
@@ -292,9 +289,7 @@ export function PromoReel({ promo, active, far = false, folding = false, height,
   const follow = () => {
     tap();
     asMember(async () => {
-      const was = followsNow(c.handle);
-      setFollowing(c.handle, true);
-      try { await api.follow(c.handle, true); flash(t('following_toast').replace('{name}', c.name)); } catch { setFollowing(c.handle, was); flash(t('error')); }
+      try { await sendFollow(c.handle, true, () => api.follow(c.handle, true)); flash(t('following_toast').replace('{name}', c.name)); } catch { flash(t('error')); }
     });
   };
   const showAndroidSoon = Platform.OS === 'android' && c.androidStatus === 'soon';

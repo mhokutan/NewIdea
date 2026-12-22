@@ -23,21 +23,19 @@ export function useKeepPage<T>(list: RefObject<FlatList<T> | null>, height: numb
     go();
     // Once more when the taller or shorter pages are laid out: a list clamps an offset past its old end.
     const a = requestAnimationFrame(go), b = setTimeout(go, 120);
-    return () => { cancelAnimationFrame(a); clearTimeout(b); };
-  }, [height, list]);
-  useLayoutEffect(() => { page.current = active; }, [active]);
+    const c = setTimeout(() => { if (heldBack.current !== null) setActive(heldBack.current); heldBack.current = null; }, 510);
+    return () => { cancelAnimationFrame(a); clearTimeout(b); clearTimeout(c); };
+  }, [height, list, setActive]);
+  // A page set from outside (another feed tab, a link) wins over one held back.
+  useLayoutEffect(() => { page.current = active; heldBack.current = null; }, [active]);
   const [settled, setSettled] = useState(height);
   useEffect(() => {
     if (settled === height) return;
-    const id = setTimeout(() => {
-      setSettled(height);
-      if (heldBack.current !== null) setActive(heldBack.current);
-      heldBack.current = null;
-    }, settled > 0 ? 500 : 0);
+    const id = setTimeout(() => setSettled(height), settled > 0 ? 500 : 0);
     return () => clearTimeout(id);
-  }, [height, settled, setActive]);
+  }, [height, settled]);
   const moving = useCallback((index: number) => {
-    if (Date.now() >= until.current) return false;
+    if (Date.now() >= until.current) { heldBack.current = null; return false; }
     heldBack.current = index;
     return true;
   }, []);

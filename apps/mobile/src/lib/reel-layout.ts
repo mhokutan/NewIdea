@@ -107,11 +107,12 @@ export const PICK_TEXT = 1.4;
  * button with the space over it. Two title lines come first; on the smallest screens with the largest text the creator's
  * name steps back (it stays in the label a screen reader says). `note` is the height of the founder disclosure: it always
  * shows, so its room is taken first. Line heights are the ones of ui/DuelView. */
-export function duelText(p: { free: number; button: number; fontScale: number; note?: number }): { lines: 1 | 2; who: boolean; big: boolean } {
+export function duelText(p: { free: number; button: number; fontScale: number; note?: number }): { lines: 0 | 1 | 2; who: boolean; big: boolean } {
   const scale = Math.min(MAX_TEXT, p.fontScale > 0 ? p.fontScale : 1), big = scale >= 1.3;
   const line = (big ? 24 : 30) * scale, room = p.free - p.button - (p.note ?? 0);
-  const lines = room >= 2 * line ? 2 : 1;
-  return { lines, who: room >= lines * line + 19 * scale, big };
+  // No room for one line (the largest text on a small phone): the title steps back too, never cut in half.
+  const lines = room >= 2 * line ? 2 : room >= line ? 1 : 0;
+  return { lines, who: lines > 0 && room >= lines * line + 19 * scale, big };
 }
 
 /** Darkness of the scrim over a video: where the icons start (3:1 for white icons on white) and where the text starts

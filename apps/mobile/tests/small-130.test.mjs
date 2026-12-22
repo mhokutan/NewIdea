@@ -10,17 +10,17 @@ const src = (p) => readFileSync(new URL("../src/" + p, import.meta.url), "utf8")
 test("reminder: set again at each start, only when it was on and allowed, never asks", () => {
   const s = src("lib/reminder.ts");
   const keep = s.slice(s.indexOf("export async function keepReminder"), s.indexOf("/** Asks permission"));
-  assert.match(keep, /if \(!all\.some\([^\n]*\) return;\s*if \([^\n]*getPermissionsAsync\(\)\)\.status !== 'granted'\) return;\s*await schedule\(\);/);
+  assert.match(keep, /if \(!all\.some\([^\n]*\) return;\s*if \([^\n]*getPermissionsAsync\(\)\)\.status !== 'granted' \|\| off !== run\.off\) return;\s*await schedule\(\);/);
   assert.doesNotMatch(keep, /requestPermissions/);
+  assert.doesNotMatch(s.slice(s.indexOf('async function schedule'), s.indexOf('scheduleNotificationAsync({')), /await Notifications\.cancel/, "stopped half way, the reminder must still be there");
   assert.match(src("app/_layout.tsx"), /keepReminder\(\); \}, \[\]\);/);
 });
 
-test("a failed save or follow goes back to what was there, not to 'off'", () => {
+test("save and follow go through one way out that takes a failed tap back (tests/lost-answers)", () => {
   const p = src("ui/PromoReel.tsx"), c = src("app/creator/[handle].tsx");
-  assert.match(p, /catch \{ setSaved\(promo\.id, was\); setSaveDelta\(\(d\) => d - step\)/);
-  assert.equal((p.match(/catch \{ setFollowing\(c\.handle, was\)/g) || []).length, 2);
-  assert.doesNotMatch(p + c, /set(Saved|Following)\([^)]*, !on\)/);
-  assert.match(c, /was = followsNow\(handle\)/);
+  assert.match(p, /await sendSave\(promo\.id, on, \(\) => api\.save\(promo\.id, on\)\)/);
+  assert.equal((p.match(/await sendFollow\(/g) || []).length, 2);
+  assert.match(c, /sendFollow\(handle, on, \(\) => api\.follow\(/);
 });
 
 test("upload: what is wrong with the video is said right under its button", () => {

@@ -191,13 +191,14 @@ export default function Feed() {
   const scoutFor = me?.user?.id ?? null;
   const [stripFor, setStripFor] = useState(scoutFor);
   if (stripFor !== scoutFor) { setStripFor(scoutFor); setScout(null); }
-  const callCount = Object.keys(vs.calls).length;
+  // A call that got its result changes the numbers too, not only a new call.
+  const callCount = Object.keys(vs.calls).length, resolvedCount = Object.values(vs.calls).filter((c) => c.outcome && c.outcome !== 'pending').length;
   useEffect(() => {
     if (!isScout || !focused) return;
     let alive = true;
     api.scout().then((r) => { if (alive) setScout(r); }).catch(() => {});
     return () => { alive = false; };
-  }, [isScout, focused, callCount, scoutFor]);
+  }, [isScout, focused, callCount, resolvedCount, scoutFor]);
   const fill = (key: Parameters<typeof t>[0], vars: Record<string, number>) => Object.entries(vars).reduce((a, [k, n]) => a.replace(`{${k}}`, String(n)), t(key));
   // The scout's own numbers only. The old guest hint ("Make your call. Results in 7 days.") repeated the call bar and
   // is gone (UI 1.2, PV-1/5).

@@ -199,8 +199,8 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
           {({ pressed }) => (
           <View onLayout={(e) => setTextH(Math.round(e.nativeEvent.layout.height) + bottom)}>
           {fit.who ? <Text style={styles.who} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{promo.creator.name}</Text> : null}
-          <Text style={[styles.name, (fit.big || fit.lines === 1 || half < 260) && styles.nameSmall]} numberOfLines={fit.lines} maxFontSizeMultiplier={MAX_TEXT}>{promo.title}</Text>
-          {founder ? <Text style={styles.founder} maxFontSizeMultiplier={MAX_TEXT} onLayout={(e) => setNoteH(Math.round(e.nativeEvent.layout.height))}>{founder}</Text> : null}
+          {fit.lines ? <Text style={[styles.name, (fit.big || fit.lines === 1 || half < 260) && styles.nameSmall]} numberOfLines={fit.lines} maxFontSizeMultiplier={MAX_TEXT}>{promo.title}</Text> : null}
+          {founder ? <Text style={styles.founder} maxFontSizeMultiplier={1.5} onLayout={(e) => setNoteH(Math.round(e.nativeEvent.layout.height))}>{founder}</Text> : null}
           {/* The same button in both halves. A tap anywhere in the half presses it. */}
           <View style={[styles.pick, !open && { opacity: 0 }, pressed && styles.pickDown]} onLayout={(e) => setButtonH(Math.round(e.nativeEvent.layout.height))}>
             <Paper down torn="right" radius={12} color={pressed ? '#E0B800' : D.lime} dash="#6B5900"

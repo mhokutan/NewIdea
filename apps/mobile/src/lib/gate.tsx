@@ -126,9 +126,9 @@ export function GateHost() {
       if (!alive || !uid) return;
       clearTimeout(stateTimer);
       loadViewerState(uid).then((ok) => {
-        if (!alive) return;
+        if (!alive || ok === 'old') return;
         missing = !ok;
-        if (ok) readAt = Date.now();
+        if (ok) { readAt = Date.now(); stateRound = 0; }
         if (missing && stateRound < STATE_RETRY_MS.length) stateTimer = setTimeout(read, STATE_RETRY_MS[stateRound++]);
         sync();
       });

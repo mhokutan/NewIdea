@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deleteAccountFlow, LOST_MS, lostDelete } from "../src/lib/delete-account.ts";
-import { keepState, STATE_RETRY_MS } from "../src/lib/viewer-keep.ts";
+import { keepState, keepWithTaps, STATE_RETRY_MS } from "../src/lib/viewer-keep.ts";
 import { errorKey } from "../src/lib/error-text.ts";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
@@ -36,7 +36,7 @@ test("signed in state: a failed read keeps calls, follows and blocks of the same
   assert.equal(keepState(null, had, false, empty), empty);
   assert.equal(keepState(got, had, true, empty), got);
   assert.equal(STATE_RETRY_MS.length, 3);
-  assert.match(src("lib/viewer-state.ts"), /if \(my !== meta\.gen\) return true;/);
+  assert.match(src("lib/viewer-state.ts"), /if \(my !== meta\.gen\) return 'old';/);
   const g = src("lib/gate.tsx");
   assert.match(g, /setTimeout\(read, STATE_RETRY_MS\[stateRound\+\+\]\)/); assert.match(g, /if \(missing \|\| stateIsOld\(readAt, Date\.now\(\)\)\) read\(\);/);
 });
@@ -91,12 +91,13 @@ test("a tap made while the state read is on its way survives the answer", async 
   const js = stripTypeScriptTypes(code).replace(/^export /gm, "");
   let answer;
   const api = { state: () => new Promise((ok, no) => { answer = { ok, no }; }) };
-  const v = new Function("api", "keepState", "useState", "useEffect", js + "; return { loadViewerState, clearViewerState, setBlocked, setFollowing, now: () => state, real: viewerStateReadFor };")(api, keepState);
+  const v = new Function("api", "keepWithTaps", "useState", "useEffect", js + "; return { loadViewerState, clearViewerState, setBlocked, setCall, sendSave, sendFollow, now: () => state, real: viewerStateReadFor };")(api, keepWithTaps);
+  const never = () => new Promise(() => {});
   const empty = () => ({ calls: {}, saves: [], following: ["mk"], blocked: [] });
   let p = v.loadViewerState("u1"); v.setBlocked("mk"); answer.ok(empty()); await p;
   assert.deepEqual([v.now().blocked, v.now().following], [["mk"], []]);
   p = v.loadViewerState("u1"); answer.no(new Error("x")); assert.equal(await p, false); assert.deepEqual(v.now().blocked, ["mk"], "a failed read keeps it");
-  p = v.loadViewerState("u1"); v.setFollowing("a", true); v.clearViewerState(); answer.ok(empty()); await p;
+  p = v.loadViewerState("u1"); v.sendFollow("a", true, never); v.clearViewerState(); answer.ok(empty()); await p;
   assert.deepEqual(v.now().following, [], "signed out meanwhile: nothing of the old account comes back");
   p = v.loadViewerState("u2"); answer.no(new Error("x")); await p; assert.deepEqual(v.now().blocked, [], "another account starts empty");
   v.clearViewerState(); p = v.loadViewerState("u3"); v.setBlocked("mk"); answer.no(new Error("x")); await p;
@@ -109,4 +110,22 @@ test("a tap made while the state read is on its way survives the answer", async 
   v.clearViewerState(); assert.equal(v.real("u4"), false); assert.equal(v.real(null), false);
   p = v.loadViewerState("u3"); answer.ok(empty()); await p; v.clearViewerState();
   p = v.loadViewerState("u3"); answer.no(new Error("x")); await p; assert.equal(v.real("u3"), false, "signed out and in again: the old answer is gone");
+
+  // Saves: shown at once, taken back to what the server knows, never to a remembered old value.
+  const gate = () => { let ok, no; const wait = new Promise((a, b) => { ok = a; no = b; }); return { ok, no, wait: () => wait }; };
+  const state = (saves) => ({ ...empty(), saves });
+  v.clearViewerState();
+  p = v.loadViewerState("u5"); let a = gate(), t = v.sendSave("p", true, a.wait).catch(() => "failed");
+  assert.deepEqual(v.now().saves, ["p"], "shown at once");
+  answer.ok(state(["p"])); await p; a.no(new Error("x")); assert.equal(await t, "failed");
+  assert.deepEqual(v.now().saves, ["p"], "it was saved on the account already: a failed tap does not remove it");
+  a = gate(); const b = gate(); let t1 = v.sendSave("q", true, a.wait).catch(() => 0), t2 = v.sendSave("q", false, b.wait).catch(() => 0);
+  a.no(new Error("x")); await t1; b.no(new Error("x")); await t2;
+  assert.deepEqual(v.now().saves, ["p"], "save, then unsave, both failed: not saved");
+  a = gate(); t = v.sendSave("r", true, a.wait); p = v.loadViewerState("u5"); answer.ok(state(["p"])); await p;
+  assert.deepEqual(v.now().saves, ["r", "p"], "a read that does not know the running save yet does not hide it");
+  a.ok({}); await t; assert.deepEqual(v.now().saves, ["r", "p"]);
+  const c = gate(), d = gate(); t1 = v.sendSave("s", true, c.wait); t2 = v.sendSave("s", false, d.wait);
+  d.ok({}); await t2; c.ok({}); await t1; assert.deepEqual(v.now().saves, ["r", "p"], "answers in the other order: the last tap counts");
+  p = v.loadViewerState("u5"); const first = answer; const p2 = v.loadViewerState("u5"); answer.no(new Error("x")); assert.equal(await p2, false); first.ok(state([])); assert.equal(await p, "old", "an overtaken read says nothing");
 });
