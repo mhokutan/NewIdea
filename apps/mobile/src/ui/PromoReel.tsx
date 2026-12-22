@@ -201,7 +201,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, bottomInset = 
   const late = call ? outcomeText(call.outcome, call.points, call.resolvesAt, call.finalBy) : null;
   const sub = !call ? '' : late
     ? late
-    : `${t('result_on')} ${shortDate(call.resolvesAt)}${call.split && call.split.total >= 5 ? `  ·  ${call.split.blowUpPct}% ${t('say_blow_up')}` : ''}`;
+    : `${t('result_on')} ${shortDate(call.resolvesAt)}${call.split && call.split.total >= 5 ? `  ·  ${pctText(call.split.blowUpPct)} ${t('say_blow_up')}` : ''}`;
   // PV-3: "You are scout #N on this promo" as the main line, and from the next day, while the split is hidden, "N
   // scouts called after you" (lib/call-card ticketLines, tested). Read at render: the day changes, the call stays.
   const [now] = useState(() => Date.now());

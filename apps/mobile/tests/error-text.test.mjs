@@ -46,3 +46,20 @@ test("Turkish: 18 year olds are included and hours are not seconds", () => {
   assert.match(val("tr", "onb_birth_note"), /18 yaş ve üstü/);
   assert.equal(val("tr", "z_hours_left"), "{n} sa");
 });
+
+test("one word for one thing: a call and a scout have the same name on every screen", () => {
+  const other = { es: /pron[oó]stico|cazatalento/i, de: /Einschätzung|Ketten-Rennen/, fr: /\bavis pour|\b3 avis|dernier avis|un avis|pronostic|dénicheur/i, pt: /olheiro/i };
+  for (const [l, re] of Object.entries(other)) assert.doesNotMatch(block(l), re, l);
+});
+
+test("a count of one never breaks the grammar: neutral wording or a singular form", () => {
+  for (const l of ["en", "es", "pt", "de", "fr"]) {
+    assert.match(val(l, "streak_weeks_one"), /\{n\}/, l);
+    for (const k of ["drop_fresh", "act_week_followers", "act_week_calls", "reveal_right_t"].slice(0, l === "en" ? 3 : 4)) assert.match(val(l, k), /: \{n\}$/, `${l} ${k}`);
+  }
+  assert.equal((read("src/app/(tabs)/me.tsx").match(/tn\('streak_weeks', data\.streak\.weeks\)/g) || []).length, 2);
+});
+
+test("the last day counts: 'by' a date is not 'before' it", () => {
+  assert.doesNotMatch(val("es", "outcome_wait"), /antes del/); assert.doesNotMatch(val("fr", "outcome_wait"), /avant le/);
+});

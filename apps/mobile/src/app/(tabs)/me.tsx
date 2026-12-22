@@ -307,8 +307,8 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
         <Text style={styles.small}>{data ? fmt(t('to_next'), { n: Math.max(0, data.nextLevelAt - data.score), l: data.level + 1 }) : ' '}</Text>
         <Text style={styles.small}>{t('score_note')}</Text>
         {data?.streak ? (
-          <View style={styles.streak} accessible accessibilityLabel={`${fmt(t('streak_weeks'), { n: data.streak.weeks })}. ${fmt(t('streak_week'), { n: Math.min(data.streak.daysThisWeek, data.streak.daysNeeded), m: data.streak.daysNeeded })}`}>
-            <Text style={styles.streakText}>{fmt(t('streak_weeks'), { n: data.streak.weeks })}{data.streak.freezes ? `  ·  ${fmt(t('streak_freezes'), { n: data.streak.freezes })}` : ''}</Text>
+          <View style={styles.streak} accessible accessibilityLabel={`${fmt(tn('streak_weeks', data.streak.weeks), { n: data.streak.weeks })}. ${fmt(t('streak_week'), { n: Math.min(data.streak.daysThisWeek, data.streak.daysNeeded), m: data.streak.daysNeeded })}`}>
+            <Text style={styles.streakText}>{fmt(tn('streak_weeks', data.streak.weeks), { n: data.streak.weeks })}{data.streak.freezes ? `  ·  ${fmt(t('streak_freezes'), { n: data.streak.freezes })}` : ''}</Text>
             <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
               {Array.from({ length: data.streak.daysNeeded }, (_, i) => <View key={i} style={[styles.streakDot, i < data.streak!.daysThisWeek && styles.streakDotOn]} />)}
               <Text style={styles.small}>  {fmt(t('streak_week'), { n: Math.min(data.streak.daysThisWeek, data.streak.daysNeeded), m: data.streak.daysNeeded })}</Text>
