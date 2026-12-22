@@ -10,9 +10,9 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | 3 | Bağımsız okumada açık yüksek ya da orta bulgu yok | TAMAM, donunca yalnız yeni fark | masaüstü 5 tur okudu; son uç 51e14ac kodu temiz |
 | 4 | Sunucu düzeltmeleri canlıda | TAMAM (76fdfcb, sürüm e7aa90e8, 2026-12-22) | `docs/ops/api-1222-yayin-kutusu.md` |
 | 5 | Ekran ve 6 dil kontrolü | bugün tamam, donunca yeniden | 72 ekran, 320 ve 390 genişlik; yeni metinler ana dili konuşan biri tarafından okunmadı |
-| 6 | Kayıtta son adım baştan açılıyor (emülatör) | AÇIK, masaüstü | tarayıcıda geçti |
+| 6 | Kayıtta son adım baştan açılıyor (emülatör) | GEÇTİ (Android 14 emülatör, 360x640) | 1.1.1'de kayıyordu, 1.2.0'da en üstten açılıyor (51e14ac) |
 | 7 | Android kayıt yolu A, A2, B, D | GEÇTİ | emülatör, e-posta yolu |
-| 8 | 1.1.1 karşılaştırması | AÇIK, masaüstü | |
+| 8 | 1.1.1 karşılaştırması | GEÇTİ | emülatör; 1.1.1'den güncellemede oturum, tahmin ve kayıt duruyor |
 | 9 | Android'de gerçek Google girişi | AÇIK | `docs/prompts/google-giris-denemesi.md`: canlı 1.1.1 derleme beklemez, 1.2.0 için TEK test derlemesi |
 
 ## Denendi / denenmedi
@@ -22,7 +22,10 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | E-posta ile giriş, kayıt | denendi (emülatör) | denenmedi (1.2.0) |
 | Google ile giriş | denenmedi | denenmedi |
 | Apple ile giriş | yok | denenmedi |
-| 1.1.1'den yükseltme | denenmedi (web'de denendi) | denenmedi (web'de denendi) |
-| Bildirim, paylaşma penceresi, video | denenmedi | denenmedi |
-| Uygulama bağlantıları (davet) | denenmedi | denenmedi |
+| 1.1.1'den yükseltme | denendi (emülatör) | denenmedi (web'de denendi) |
+| Günlük hatırlatma, paylaşma penceresi, video | denendi (emülatör) | denenmedi |
+| Yarış haberi bildirimi | denenmedi (test paketinde bildirim dosyası yok) | denenmedi |
+| Üretici kaydı | denenmedi | denenmedi |
+| Android 10 ve 15, gerçek telefon | denenmedi | gerçek iPhone denenmedi |
+| Uygulama bağlantıları (davet) | denendi (emülatör, kapalı ve arka planda) | denenmedi |
 | Büyük yazı, küçük ekran | denendi (Mac testleri) | denendi (Mac testleri), zincirde en büyük yazı hariç |
