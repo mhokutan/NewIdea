@@ -11,12 +11,12 @@ import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, theme, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
 import { onbStepEvent } from '@/lib/app-events';
-import { handleAnswer, handleFrom, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
+import { handleAnswer, handleFrom, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, handleTooShort, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
 
 type Kind = 'scout' | 'creator';
 type Step = 'type' | 'basics' | 'about' | 'links' | 'interests';
@@ -108,6 +108,7 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
     return () => { alive = false; clearTimeout(id); if (again) clearTimeout(again); };
   }, [handle, handleEdited, handleTry]);
   const handleState = handleStatus(handle, handleResult);
+  const tooShort = handleTooShort(handle, name);
   const onName = (v: string) => {
     setName(v);
     if (handleEdited) return;
@@ -205,8 +206,8 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
           <Field label={t('handle')}>
             <TextInput ref={handleRef} returnKeyType="done" submitBehavior="blurAndSubmit" value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
               autoCapitalize="none" autoCorrect={false} placeholder="yourname" placeholderTextColor={C.muted} accessibilityLabel={t('handle')} />
-            <Text style={{ color: handleState === 'ok' ? C.accent : handleState === 'bad' || handleState === 'format' ? C.danger : C.muted }}>
-              {handleState === 'bad' ? t('handle_taken') : handleState === 'format' ? t('handle_format') : handleState === 'checking' ? t('handle_checking')
+            <Text style={{ color: handleState === 'ok' ? C.accent : handleState === 'bad' || handleState === 'format' || tooShort ? C.danger : C.muted }}>
+              {handleState === 'bad' ? t('handle_taken') : handleState === 'format' || tooShort ? t('handle_format') : handleState === 'checking' ? t('handle_checking')
                 : handleState === 'error' || handleState === 'stopped' ? t('net_err_p') : `${t('handle_hint')}${handle || 'yourname'}`}
             </Text>
             {handleState === 'stopped' ? <Button label={t('retry')} ghost onPress={() => { fails.current = 0; setHandleTry((n) => n + 1); }} /> : null}
@@ -238,8 +239,11 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
                 </Pressable>
               ) : (
                 <View style={styles.dateBox}>
+                  {/* The compact iOS picker always shows a date, so an unpicked one looked filled in while Next stayed off
+                      (review 2026-12-22): it is dimmed with "Choose a date" next to it until a date is really picked. */}
+                  {dob ? null : <Text style={{ color: C.accent, fontWeight: '700', fontSize: 15 }}>{t('birth_pick')}</Text>}
                   <DateTimePicker value={dialogStart(dob, maxDate)} maximumDate={maxDate} minimumDate={MIN_BIRTH} mode="date"
-                    display="compact" themeVariant="dark" onValueChange={(_, v) => { onPick({ type: 'set', date: v }); }} accessibilityLabel={t('birth')} />
+                    display="compact" themeVariant={theme.scheme} style={dob ? undefined : { opacity: 0.45 }} onValueChange={(_, v) => { onPick({ type: 'set', date: v }); }} accessibilityLabel={t('birth')} />
                 </View>
               )
             )}
@@ -351,7 +355,7 @@ const styles = themed(() => ({
   label: { color: C.text2, fontSize: 13, fontWeight: '600' },
   input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
   dateField: { flex: 1, minWidth: 0, width: 0, textAlign: 'center' },
-  dateBox: { alignSelf: 'flex-start' },
+  dateBox: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, minHeight: 44 },
   dateButton: { justifyContent: 'center', minHeight: 48 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   progress: { flexDirection: 'row', gap: 4 },

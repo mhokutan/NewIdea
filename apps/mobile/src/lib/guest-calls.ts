@@ -90,6 +90,8 @@ const syncOnce = singleFlight(async () => {
   }, alive);
   if (!kept) { try { await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } return saved; }
   mem.list = kept;
+  // Not sent yet: they stay on the reels and wait for the next try (lib/gate).
+  for (const g of kept) setCall(g.promoId, asCall(g));
   if (kept.length) await save();
   else { try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } }
   if (saved) { api.event('guest_sync'); for (const fn of listeners) fn(); }

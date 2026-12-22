@@ -198,7 +198,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
         {S.people.map((p) => {
           no++;
           const counted = p.status === 'counted', review = p.status === 'review';
-          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : fill(tn('z_tk_calls', 3 - (p.calls || 0)), { n: 3 - (p.calls || 0) });
+          const sub = review ? t('z_tk_review') : counted ? (p.live ? fill(t('z_tk_live'), { ago: ago(p.lastCallAt) }) : t('z_tk_fade')) : (p.calls || 0) >= 3 ? t('z_tk_days') : fill(tn('z_tk_calls', 3 - (p.calls || 0)), { n: 3 - (p.calls || 0) });
           const ink = counted ? K.bg : K.text;
           return (
             <View key={p.handle} style={[st.tk, counted ? { backgroundColor: K.text, borderColor: K.text } : { borderColor: K.text }]} accessible accessibilityLabel={`${no}. ${p.name}, ${sub}`}>

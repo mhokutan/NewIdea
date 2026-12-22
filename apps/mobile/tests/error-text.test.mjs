@@ -21,7 +21,7 @@ test("a code picks its text; no answer is a connection problem; unknown codes ar
 });
 
 test("every error text exists in all 6 languages and is translated", () => {
-  const keys = [...new Set([...read("src/lib/error-text.ts").matchAll(/: '([a-z0-9_]+)'/g)].map((m) => m[1]))];
+  const keys = [...new Set([...read("src/lib/error-text.ts").matchAll(/(?:: |return )'([a-z0-9_]+)'/g)].map((m) => m[1]))].filter((k) => k !== "chain");
   assert.ok(keys.length > 18);
   for (const k of keys) for (const l of LANGS) {
     assert.ok(val(l, k), `${l} ${k}`);
@@ -66,4 +66,12 @@ test("the last day counts: 'by' a date is not 'before' it", () => {
 
 test("yellow is never a text color: it cannot be read on the light theme (C.accent turns navy there)", () => {
   for (const f of tsx()) assert.doesNotMatch(read(f), /[^a-zA-Z]color: [^,}]*C\.lime/, f);
+});
+
+test("a refused chain name gets its own reason; a promo that was already sent is not a connection problem", () => {
+  assert.equal(errorKey({ status: 400, code: "reserved_name" }, "chain"), "err_chain_name");
+  assert.equal(errorKey({ status: 400, code: "bad_name" }, "chain"), "err_chain_name");
+  assert.equal(errorKey({ status: 400, code: "reserved_name" }), "err_reserved");
+  assert.equal(errorKey({ status: 409, code: "not_editable" }), "err_sent");
+  assert.match(read("src/app/upload.tsx"), /e\.code === 'not_editable' && draftId && !fixId\) \{ setDone\(true\)/);
 });

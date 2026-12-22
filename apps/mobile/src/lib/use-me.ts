@@ -15,8 +15,8 @@ import { setPendingInvite } from './chain-intro';
 import { clearSeatAsk } from './seat-after-sign-in';
 import { chainCopyFor, clearChainCopy, getLocal, setLocal } from './store';
 
-/** offline: the account is the last known copy; why: no network, or the server failed (5xx). */
-type State = { loading: boolean; me: Me | null; offline: boolean; why?: 'network' | 'server' };
+/** waiting: signed in, but the account could not be read yet (never shown as a guest). offline: the account is the last known copy; why: no network, or the server failed (5xx). */
+type State = { loading: boolean; me: Me | null; offline: boolean; why?: 'network' | 'server'; waiting?: boolean };
 let state: State = { loading: true, me: null, offline: false };
 const listeners = new Set<(s: State) => void>();
 const set = (s: State) => { state = s; listeners.forEach((l) => l(s)); };
@@ -48,7 +48,7 @@ export async function refreshMe() {
   const owner = chainOwnerInput(out);
   if (owner !== undefined) await chainCopyFor(owner).catch(() => {});
   if (my !== seq || signingOut) return;
-  set({ loading: false, me: out.me, offline: out.offline, why: out.reason });
+  set({ loading: false, me: out.me, offline: out.offline, why: out.reason, waiting: !!out.retry });
   needRetry = !!out.retry;
   if (out.me) retryRounds = 0;
   if (out.retry) scheduleRetry();

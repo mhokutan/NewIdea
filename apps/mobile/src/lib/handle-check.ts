@@ -10,6 +10,12 @@ export function handleStatus(handle: string, result: HandleResult | null): Handl
   return result.state;
 }
 
+/** Too short to ask the server (two letter names, names in another script give an empty one): say the rule instead of
+ * the neutral link line, so a closed Next always has a visible reason (review 2026-12-22). */
+export function handleTooShort(handle: string, name: string): boolean {
+  return handle.length < 3 && (handle.length > 0 || name.trim().length > 0);
+}
+
 /** The server answer as a state: a name that breaks the rules is a format problem, not "taken". */
 export function handleAnswer(r: { available: boolean; reason: string | null }): 'ok' | 'bad' | 'format' {
   return r.available ? 'ok' : r.reason === 'format' ? 'format' : 'bad';

@@ -41,7 +41,7 @@ const fmt = (s: string, vars: Record<string, string | number>) => Object.entries
 
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
-  const { loading, me, offline, why, refresh } = useMe();
+  const { loading, me, offline, why, waiting, refresh } = useMe();
   const [settings, setSettings] = useState(false);
   const next = useRef<(() => void) | null>(null);
   const closeSettings = (then?: () => void) => { next.current = then || null; setSettings(false); };
@@ -69,6 +69,14 @@ export default function MeScreen() {
 
   let body;
   if (loading) body = <ActivityIndicator color={C.accent} style={{ marginTop: 80 }} />;
+  // Signed in, but the account could not be read yet: say so instead of showing the guest card (review 2026-12-22).
+  else if (!me && waiting) body = (
+    <View style={styles.card} accessibilityLiveRegion="polite">
+      <Text style={styles.h1} maxFontSizeMultiplier={1.6}>{t('net_err_t')}</Text>
+      <Text style={styles.text}>{t('net_err_p')}</Text>
+      <Button label={t('retry')} ghost onPress={refresh} />
+    </View>
+  );
   else if (!me) body = (
     <View style={styles.card}>
       {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke inside a word. */}

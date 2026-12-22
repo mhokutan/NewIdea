@@ -39,7 +39,7 @@ test("U6: guest chain view is centered with the bottom inset, and Sign in opens 
   // UI 1.2: "No chain yet" shares the centered layout (kind === 'guest' || kind === 'none').
   assert.match(v, /if \(kind === 'guest'( \|\| kind === 'none')?\) \{[\s\S]*?justifyContent: 'center', paddingBottom: insets\.bottom \+ 16/);
   assert.doesNotMatch(v, /justifyContent: 'flex-end', paddingHorizontal: 16 \}\]\} onLayout=\{onLayout\}><WaveChain/);
-  assert.match(src("app/(tabs)/chain.tsx"), /asScout\(\(\) => \{ load\(\); \}\)/);
+  assert.match(src("app/(tabs)/chain.tsx"), /asMember\(\(\) => \{ load\(\); \}\)/);
 });
 
 test("note 2: the intro popup closes when a deep link moves to another screen", () => {
@@ -76,6 +76,6 @@ test("signing in from 'Keep your calls' without a profile goes on to 'Finish you
   assert.match(keep, /queue\.action = \(\) => \{\}; queue\.needsScout = true;/);
   assert.ok(!/queue\.action = null/.test(keep), "the queue is not emptied");
   // The account effect opens the onboarding sheet whenever an action waits and the account has no profile.
-  assert.match(g, /if \(loading \|\| !queue\.action\) return;/);
+  assert.match(g, /if \(!queue\.action\) return;/);
   assert.match(g, /if \(current\.reason\) \{ const r = current\.reason; setTimeout\(\(\) => host\.open\?\.\(r\), 500\); \}/);
 });

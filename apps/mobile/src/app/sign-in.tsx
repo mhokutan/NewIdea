@@ -110,7 +110,8 @@ function EmailCode({ onDone }: { onDone: (r: Result) => void }) {
   const clean = email.trim().toLowerCase();
   // One request at a time: Return and the button can both send now, and a second code would void the first.
   const busy = useRef(false);
-  const once = (fn: () => Promise<void>) => async () => { if (busy.current) return; busy.current = true; try { await fn(); } finally { busy.current = false; } };
+  const [sending, setSending] = useState(false);
+  const once = (fn: () => Promise<void>) => async () => { if (busy.current) return; busy.current = true; setSending(true); try { await fn(); } catch { setErr(t('net_err_p')); } finally { busy.current = false; setSending(false); } };
   const send = once(async () => {
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setErr(t('email'));
     const r = await authClient.emailOtp.sendVerificationOtp({ email: clean, type: 'sign-in' });
@@ -133,7 +134,7 @@ function EmailCode({ onDone }: { onDone: (r: Result) => void }) {
           returnKeyType="done" onSubmitEditing={() => { if (code.trim().length === 6) verify(); }} />
       )}
       {err ? <Text style={styles.err}>{err}</Text> : null}
-      <Button label={step === 'email' ? t('send_code') : t('verify')} onPress={step === 'email' ? send : verify} ghost />
+      <Button label={sending ? '...' : step === 'email' ? t('send_code') : t('verify')} onPress={step === 'email' ? send : verify} disabled={sending} ghost />
     </KeyboardGroup>
   );
 }

@@ -3,11 +3,12 @@
 // The action the user wanted is kept and runs as soon as they are a scout.
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { introSignals, setSheetOpen } from './chain-intro';
 import { t } from './i18n';
 import { useMe } from './use-me';
-import { showGuestCalls, syncGuestCalls } from './guest-calls';
+import { guestCallCount, showGuestCalls, syncGuestCalls } from './guest-calls';
 import { clearViewerState, loadViewerState } from './viewer-state';
 import { Sheet } from '@/ui/Sheet';
 
@@ -16,6 +17,8 @@ type Reason = 'guest' | 'onboarding' | 'creator' | 'keep';
 const queue: { action: (() => void) | null; needsScout: boolean; from: string | null } = { action: null, needsScout: true, from: null };
 const host: { open: ((r: Reason | null) => void) | null } = { open: null };
 const current: { loading: boolean; isScout: boolean; hasProfile: boolean; reason: Reason | null } = { loading: true, isScout: false, hasProfile: false, reason: 'guest' };
+
+const SYNC_RETRY_MS = [15e3, 60e3, 300e3];
 
 /** Runs the action for scouts, otherwise explains what is needed and keeps the action for later. */
 export function asScout(action: () => void) {
@@ -42,6 +45,13 @@ export function askToKeepCalls(waited = 0) {
   host.open?.('keep');
 }
 
+/** A plain "Sign in" button: an empty step waits, so a new account hears that the profile is still missing. Unlike a
+ * call it does not need a scout, so a creator sees no sheet about voting. */
+export function goSignIn() {
+  queue.action = () => {}; queue.needsScout = false; queue.from = null;
+  router.push('/sign-in');
+}
+
 /** Same for actions any finished account can do (follow, report, block). */
 export function asMember(action: () => void) {
   if (current.hasProfile) return action();
@@ -64,6 +74,7 @@ export function GateHost() {
   const handle = me?.profile?.handle;
   const uid = me?.user.id;
   const hasProfile = !!me?.profile;
+  const lastUid = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     host.open = (r) => {
@@ -74,18 +85,35 @@ export function GateHost() {
   }, []);
   useEffect(() => {
     Object.assign(current, { loading, isScout, hasProfile, reason: !me ? 'guest' : me.needsOnboarding ? 'onboarding' : isScout ? null : 'creator' });
-    if (loading || !queue.action) return;
+    if (loading) return;
+    // Signed out (or another account): a tap that waited for the previous person is over.
+    if (lastUid.current && lastUid.current !== uid) { queue.action = null; queue.from = null; }
+    lastUid.current = uid;
+    if (!queue.action) return;
     // A tap made while loading, or while signed in without a profile, now gets its answer.
     if (hasProfile && (isScout || !queue.needsScout)) return;
     if (current.reason === 'creator' && queue.needsScout) { queue.action = null; setTimeout(() => host.open?.('creator'), 500); return; }
     if (current.reason) { const r = current.reason; setTimeout(() => host.open?.(r), 500); }
-  }, [me, isScout, loading, hasProfile]);
+  }, [me, isScout, loading, hasProfile, uid]);
   useEffect(() => {
     if (loading) return;
     // Guests see the calls they made without signing in; a new scout gets them saved to the account.
     // Offline with the last known account: read again once the account answers (offline goes false).
-    if (handle) loadViewerState().then(() => { if (current.isScout && !offline) (uid ? syncGuestCalls(uid) : Promise.resolve(0)).catch(() => {}); });
-    else { clearViewerState(); showGuestCalls().catch(() => {}); }
+    if (!handle) { clearViewerState(); showGuestCalls().catch(() => {}); return; }
+    // A kept call that could not be sent is tried again after 15 seconds, 1 and 5 minutes and whenever the app comes
+    // back (review 2026-12-22: before, one failed request left it waiting until it was dropped after 24 hours).
+    let alive = true, round = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      if (!alive || !uid || !current.isScout || offline) return;
+      clearTimeout(timer);
+      syncGuestCalls(uid).catch(() => 0).then(() => {
+        if (alive && guestCallCount() && round < SYNC_RETRY_MS.length) timer = setTimeout(sync, SYNC_RETRY_MS[round++]);
+      });
+    };
+    loadViewerState().then(sync);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && guestCallCount()) sync(); });
+    return () => { alive = false; clearTimeout(timer); sub.remove(); };
   }, [handle, loading, offline, uid]);
   // Signed in and onboarded: go back to where the tap happened and run the call, save or follow.
   useEffect(() => {

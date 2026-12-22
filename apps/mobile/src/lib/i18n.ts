@@ -125,7 +125,7 @@ const en = {
   call_scout_n: "You are scout #{n} on this promo.", call_after: "{n} scouts called after you.", call_after_one: "{n} scout called after you.",
   // Server answers in the reader's language (lib/error-text, 2026-12-22)
   err_name: "Check the name: it is empty or too short.",
-  err_reserved: "This text cannot look like it comes from PromoVote. Please change it.",
+  err_reserved: "The name or description cannot look like PromoVote or its staff (for example admin, moderator). Please change it.",
   err_bio_links: "Links go in the links section, not in the bio.",
   err_link: "One link cannot be used. Use full https links, no short links or link pages.",
   err_link_blocked: "Our team removed one of these links. It cannot be added again.",
@@ -143,6 +143,9 @@ const en = {
   err_title: "Check the title: 3 to 60 characters, and it cannot look like it comes from PromoVote.",
   err_cta_link: "Add that link to your profile first.",
   err_account: "This account is not active.",
+  err_sent: "This promo was already sent or can no longer be changed. Look at Your uploads.",
+  err_chain_name: "This chain name cannot be used: 2 to 40 characters, no links, no rude words, nothing that looks like PromoVote. Try another.",
+  z_tk_days: "3 calls made, on 2 days they count",
 };
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
@@ -267,7 +270,7 @@ const es: Partial<Record<Key, string>> = {
   call_scout_n: "Eres el explorador n.º {n} en esta promo.", call_after: "{n} exploradores predijeron después de ti.", call_after_one: "{n} explorador predijo después de ti.",
   // Server answers in the reader's language (lib/error-text, 2026-12-22)
   err_name: "Revisa el nombre: está vacío o es demasiado corto.",
-  err_reserved: "Este texto no puede parecer de PromoVote. Cámbialo, por favor.",
+  err_reserved: "El nombre o la descripción no pueden parecer de PromoVote o de su equipo (por ejemplo admin, moderador). Cámbialo, por favor.",
   err_bio_links: "Los enlaces van en la sección de enlaces, no en la bio.",
   err_link: "Un enlace no se puede usar. Usa enlaces https completos, sin enlaces cortos ni páginas de enlaces.",
   err_link_blocked: "Nuestro equipo quitó uno de estos enlaces. No se puede volver a agregar.",
@@ -285,6 +288,9 @@ const es: Partial<Record<Key, string>> = {
   err_title: "Revisa el título: de 3 a 60 caracteres y sin parecer de PromoVote.",
   err_cta_link: "Primero agrega ese enlace a tu perfil.",
   err_account: "Esta cuenta no está activa.",
+  err_sent: "Esta promo ya se envió o ya no se puede cambiar. Mira Tus subidas.",
+  err_chain_name: "Este nombre de cadena no se puede usar: de 2 a 40 caracteres, sin enlaces, sin groserías y sin parecer de PromoVote. Prueba otro.",
+  z_tk_days: "3 predicciones hechas, cuentan en 2 días",
 };
 const tr: Partial<Record<Key, string>> = {
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
@@ -408,7 +414,7 @@ const tr: Partial<Record<Key, string>> = {
   call_scout_n: "Bu tanıtımda {n}. kaşifsin.", call_after: "Senden sonra {n} kaşif tahmin yaptı.",
   // Server answers in the reader's language (lib/error-text, 2026-12-22)
   err_name: "Adı kontrol et: boş ya da çok kısa.",
-  err_reserved: "Bu yazı PromoVote'tan geliyormuş gibi görünemez. Lütfen değiştir.",
+  err_reserved: "Ad ya da açıklama PromoVote ya da ekibi gibi görünemez (örneğin admin, moderatör). Lütfen değiştir.",
   err_bio_links: "Linkler biyografiye değil, linkler bölümüne yazılır.",
   err_link: "Bir link kullanılamıyor. Tam https linki yaz; kısa link ve link sayfası olmaz.",
   err_link_blocked: "Bu linklerden birini ekibimiz kaldırdı. Yeniden eklenemez.",
@@ -426,6 +432,9 @@ const tr: Partial<Record<Key, string>> = {
   err_title: "Başlığı kontrol et: 3 ile 60 karakter arası olmalı, PromoVote'tan geliyormuş gibi görünmemeli.",
   err_cta_link: "Önce o linki profiline ekle.",
   err_account: "Bu hesap aktif değil.",
+  err_sent: "Bu tanıtım zaten gönderildi ya da artık değiştirilemez. Yüklemelerine bak.",
+  err_chain_name: "Bu zincir adı kullanılamıyor: 2 ile 40 karakter, link yok, kaba söz yok, PromoVote gibi görünmesin. Başka bir ad dene.",
+  z_tk_days: "3 tahmin tamam, 2 ayrı günde olmalı",
 };
 
 // Brazilian Portuguese (2026-11-17, translated from en with the es choices for game terms).
@@ -598,7 +607,7 @@ const pt: Partial<Record<Key, string>> = {
   call_scout_n: "Você é o scout nº {n} nesta promo.", call_after: "{n} scouts deram palpite depois de você.", call_after_one: "{n} scout deu palpite depois de você.",
   // Server answers in the reader's language (lib/error-text, 2026-12-22)
   err_name: "Verifique o nome: está vazio ou curto demais.",
-  err_reserved: "Este texto não pode parecer ser do PromoVote. Mude, por favor.",
+  err_reserved: "O nome ou a descrição não podem parecer do PromoVote ou da equipe (por exemplo admin, moderador). Mude, por favor.",
   err_bio_links: "Os links vão na seção de links, não na bio.",
   err_link: "Um link não pode ser usado. Use links https completos, sem links encurtados nem páginas de links.",
   err_link_blocked: "Nossa equipe removeu um destes links. Ele não pode ser adicionado de novo.",
@@ -616,6 +625,9 @@ const pt: Partial<Record<Key, string>> = {
   err_title: "Verifique o título: de 3 a 60 caracteres e sem parecer ser do PromoVote.",
   err_cta_link: "Primeiro adicione esse link ao seu perfil.",
   err_account: "Esta conta não está ativa.",
+  err_sent: "Esta promo já foi enviada ou não pode mais ser alterada. Veja Seus envios.",
+  err_chain_name: "Este nome de corrente não pode ser usado: de 2 a 40 caracteres, sem links, sem palavrões e sem parecer do PromoVote. Tente outro.",
+  z_tk_days: "3 palpites feitos, contam em 2 dias",
 };
 
 // German (2026-11-17, translated from en with the es choices for game terms).
@@ -794,7 +806,7 @@ const de: Partial<Record<Key, string>> = {
   call_scout_n: "Du bist Scout Nr. {n} bei dieser Promo.", call_after: "{n} Scouts haben nach dir getippt.", call_after_one: "{n} Scout hat nach dir getippt.",
   // Server answers in the reader's language (lib/error-text, 2026-12-22)
   err_name: "Prüfe den Namen: Er ist leer oder zu kurz.",
-  err_reserved: "Dieser Text darf nicht so wirken, als käme er von PromoVote. Bitte ändere ihn.",
+  err_reserved: "Name oder Beschreibung dürfen nicht nach PromoVote oder dem Team aussehen (zum Beispiel Admin, Moderator). Bitte ändere sie.",
   err_bio_links: "Links gehören in den Link-Bereich, nicht in die Bio.",
   err_link: "Ein Link geht nicht. Nutze volle https-Links, keine Kurzlinks oder Linkseiten.",
   err_link_blocked: "Unser Team hat einen dieser Links entfernt. Er kann nicht wieder hinzugefügt werden.",
@@ -812,6 +824,9 @@ const de: Partial<Record<Key, string>> = {
   err_title: "Prüfe den Titel: 3 bis 60 Zeichen, und er darf nicht nach PromoVote aussehen.",
   err_cta_link: "Füge den Link zuerst in deinem Profil hinzu.",
   err_account: "Dieses Konto ist nicht aktiv.",
+  err_sent: "Diese Promo wurde schon gesendet oder kann nicht mehr geändert werden. Sieh in deinen Uploads nach.",
+  err_chain_name: "Dieser Kettenname geht nicht: 2 bis 40 Zeichen, keine Links, keine Schimpfwörter, nichts, das nach PromoVote aussieht. Probier einen anderen.",
+  z_tk_days: "3 Tipps da, sie zählen an 2 Tagen",
 };
 
 // French (2026-11-17, translated from en with the es choices for game terms).
@@ -996,7 +1011,7 @@ const fr: Partial<Record<Key, string>> = {
   call_scout_n: "Tu es le scout n° {n} sur cette promo.", call_after: "{n} scouts ont fait une prédiction après toi.", call_after_one: "{n} scout a fait une prédiction après toi.",
   // Server answers in the reader's language (lib/error-text, 2026-12-22)
   err_name: "Vérifie le nom : il est vide ou trop court.",
-  err_reserved: "Ce texte ne peut pas sembler venir de PromoVote. Modifie-le.",
+  err_reserved: "Le nom ou la description ne peuvent pas ressembler à PromoVote ou à son équipe (par exemple admin, modérateur). Modifie-les.",
   err_bio_links: "Les liens vont dans la section des liens, pas dans la bio.",
   err_link: "Un lien ne peut pas être utilisé. Mets des liens https complets, pas de liens courts ni de pages de liens.",
   err_link_blocked: "Notre équipe a retiré un de ces liens. Il ne peut pas être ajouté à nouveau.",
@@ -1014,6 +1029,9 @@ const fr: Partial<Record<Key, string>> = {
   err_title: "Vérifie le titre : 3 à 60 caractères, sans sembler venir de PromoVote.",
   err_cta_link: "Ajoute d'abord ce lien à ton profil.",
   err_account: "Ce compte n'est pas actif.",
+  err_sent: "Cette promo a déjà été envoyée ou ne peut plus être modifiée. Regarde tes envois.",
+  err_chain_name: "Ce nom de chaîne ne peut pas être utilisé : 2 à 40 caractères, sans lien, sans gros mots, rien qui ressemble à PromoVote. Essaie un autre.",
+  z_tk_days: "3 prédictions faites, il en faut sur 2 jours",
 };
 
 const DICTS = { en, es, tr, pt, de, fr } as const;

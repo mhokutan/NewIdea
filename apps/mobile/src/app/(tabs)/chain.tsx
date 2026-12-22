@@ -31,7 +31,7 @@ import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Z } from '@/ui/chain/ChainArt';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
 import { fontGate } from '@/lib/font-gate';
-import { asScout } from '@/lib/gate';
+import { asMember } from '@/lib/gate';
 import { ago, ArrowButton, BranchView, ChainView, ClimbView, FONT, RaceView, SeatsView, shareInvite, StateView } from '@/ui/chain/ChainViews';
 
 // Last good answer for the offline view: in memory for this run and in a file for a start without network
@@ -174,7 +174,12 @@ export default function ChainScreen() {
     const was = shownFor.current;
     if (was.who === who && was.gen === cache.gen) return;
     shownFor.current = { who, gen: cache.gen };
-    if (was.who === null && was.gen === cache.gen) return; // the first answer for the same session, nothing to hide
+    if (was.who === null && was.gen === cache.gen) {
+      // The first answer for the same session, nothing to hide. Signed in from this tab: the page asked before the
+      // account was known and shows the guest view, so it asks again.
+      if (who && modeRef.current === 'signin') load();
+      return;
+    }
     const id = setTimeout(() => { setData(null); setTree(null); setBoard(null); setDetail(null); setMode('loading'); if (who) load(); }, 0);
     return () => clearTimeout(id);
   }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -194,7 +199,7 @@ export default function ChainScreen() {
     if (starting.current) return;
     starting.current = true;
     try { await api.startChain(name.trim()); setName(''); load(); }
-    catch (e) { Alert.alert(t(errorKey(e instanceof ApiError ? e : null))); }
+    catch (e) { Alert.alert(t(errorKey(e instanceof ApiError ? e : null, 'chain'))); }
     finally { starting.current = false; }
   };
 
@@ -271,7 +276,7 @@ export default function ChainScreen() {
     );
     // Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the centered guest and closed views scroll when they do
     // not fit, so the top starts under the header and the button stays reachable.
-    if (mode === 'signin') return <KeyboardSafeScroll style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : asScout(() => { load(); }))} /><InviteCodeEntry /></StateView></KeyboardSafeScroll>;
+    if (mode === 'signin') return <KeyboardSafeScroll style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : asMember(() => { load(); }))} /><InviteCodeEntry /></StateView></KeyboardSafeScroll>;
     if (mode === 'closed') return <ScrollView style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="none"><Text style={s.small}>{t('soon')}</Text></StateView></ScrollView>;
     return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => load() : undefined} />;
   };

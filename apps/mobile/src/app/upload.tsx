@@ -137,8 +137,9 @@ export default function UploadScreen() {
     } catch (e) {
       const key = uploadErrorKey(e, 'video');
       // Known upload problems get a translated text; other server answers (quota, review rules) come from lib/error-text.
-      const known = key === 'up_failed' && e instanceof ApiError && e.status !== 0 ? errorKey(e) : 'error';
-      setErr(t(known === 'error' ? key : known));
+      // The earlier send reached the server but its answer was lost: the promo is already in review.
+      if (e instanceof ApiError && e.code === 'not_editable' && draftId && !fixId) { setDone(true); return; }
+      setErr(t(key === 'up_failed' && e instanceof ApiError && e.status !== 0 ? errorKey(e) : key));
     } finally { setBusy(false); }
   };
 

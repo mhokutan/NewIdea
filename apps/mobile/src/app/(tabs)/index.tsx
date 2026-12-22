@@ -23,6 +23,7 @@ import { getLocal, setLocal } from '@/lib/store';
 import { lang, t, tn } from '@/lib/i18n';
 import { D, theme, F } from '@/lib/theme';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
+import { goSignIn } from '@/lib/gate';
 import { guestCallCount } from '@/lib/guest-calls';
 import { useMe } from '@/lib/use-me';
 import { useViewerState, useViewerStateLoaded } from '@/lib/viewer-state';
@@ -217,12 +218,13 @@ export default function Feed() {
         <View style={styles.center}><ActivityIndicator color={D.lime} /></View>
       ) : !items.length ? (
         <View style={styles.center}>
-          <Text style={styles.msg}>{t(tab === 'following' && !me?.profile ? 'following_guest' : EMPTY[tab])}</Text>
+          <Text style={styles.msg}>{t(tab === 'following' && !me?.profile ? (me ? 'gate_onb_t' : 'following_guest') : EMPTY[tab])}</Text>
           {tab === 'following' ? (
             <View style={{ width: 220, marginTop: 18 }}>
               {me?.profile
                 ? <Button onDark label={t('find_creators')} onPress={() => router.navigate('/explore')} />
-                : <Button onDark label={t('sign_in')} onPress={() => router.push('/sign-in')} />}
+                : me ? <Button onDark label={t('finish_profile')} onPress={() => router.navigate('/me')} />
+                : <Button onDark label={t('sign_in')} onPress={goSignIn} />}
             </View>
           ) : null}
         </View>
@@ -401,7 +403,7 @@ function EndCard({ active, height, day, guest, drop, top, bottom, onMore, onExpl
         <View style={{ flexGrow: 1, minHeight: small ? 12 : 20 }} />
         <View style={{ gap: 10 }}>
           <Button onDark label={t('drop_end_discover')} onPress={onExplore} />
-          {guest ? <Button onDark ghost label={t('sign_in')} onPress={() => router.push('/sign-in')} /> : null}
+          {guest ? <Button onDark ghost label={t('sign_in')} onPress={goSignIn} /> : null}
           {remind === 'offer' ? <Button onDark ghost label={t('remind_me')} onPress={() => turnOnReminder().then((ok) => { setRemind(ok ? 'on' : 'denied'); if (ok) api.event('reminder_on'); })} /> : null}
           {remind === 'on' ? <Text style={styles.endNote}>{t('remind_on')}</Text> : null}
           {remind === 'denied' ? <Text style={styles.endNote}>{t('remind_denied')}</Text> : null}
