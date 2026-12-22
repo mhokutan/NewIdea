@@ -78,6 +78,19 @@ def normalize(meta):
     return m
 
 
+MAP_CREDIT = " Map data © OpenStreetMap contributors."
+
+
+def with_credit(app, desc):
+    """Hauling videos show a map; the credit inside the video sits under the app's buttons, so the text says it too."""
+    if app != "haulingempire" or "OpenStreetMap" in desc:
+        return desc
+    tail = " Search Hauling Empire on the App Store."
+    if len(desc) + len(MAP_CREDIT) > 280 and desc.endswith(tail):
+        desc = desc[: -len(tail)]
+    return desc[: 280 - len(MAP_CREDIT)].rstrip() + MAP_CREDIT
+
+
 def check(app, meta, mp4):
     errs = []
     if ALIASES.get(meta.get("app"), meta.get("app")) not in (None, app):
@@ -197,6 +210,7 @@ def main():
             continue
         slug = f"{key}-daily-{day}"
         pid, vid = str(uuid.uuid5(NS, f"promo/{slug}")), str(uuid.uuid5(NS, f"video/{slug}"))
+        desc = with_credit(app, desc)  # the promo text in the app; X posts keep the short text
         i18n = json.dumps({"title": {lang: title}, "desc": {lang: desc}}, ensure_ascii=False, separators=(",", ":"))
         kind, url = APPS[app]
         app_sql.append(
