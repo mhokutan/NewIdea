@@ -6,8 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dayTrack, ticketDates, ticketWhen } from "../src/lib/call-ticket.ts";
-import { artMinHeight, reelLayout, videoBox } from "../src/lib/reel-layout.ts";
-import { bannerFor, dropProgress, FEED_MENU, menuHelper } from "../src/lib/feed-menu.ts";
+import { artMinHeight, railShows, reelLayout, videoBox } from "../src/lib/reel-layout.ts";
+import { bannerFor, dropProgress, FEED_MENU, menuHelper, stripRoom, visibleDrop } from "../src/lib/feed-menu.ts";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 const early = "2026-12-28T15:00:00.000Z", late = "2027-01-11T15:00:00.000Z";
@@ -63,6 +63,25 @@ test("large text stacks the buttons; 200% hides the secondary lines", () => {
   assert.ok(s.keyMin >= 44 && s.hidden);
 });
 
+test("the answers stack as soon as the longest word no longer fits next to its icon", () => {
+  // German "explodieren" is the longest word: 5.7 times the font size. Icons never shrink to make room for it.
+  const stacked = (width, fontScale) => L({ width, fontScale }).stacked;
+  assert.deepEqual([320, 360, 375, 390, 412].map((w) => stacked(w, 1)), [false, false, false, false, false]);
+  assert.deepEqual([320, 360, 375, 390].map((w) => stacked(w, 1.15)), [true, false, false, false]);
+  assert.deepEqual([320, 360, 375, 390].map((w) => stacked(w, 1.25)), [true, true, false, false]);
+  assert.ok(L({ width: 320, body: 383, fontScale: 1.15 }).keyMin < 66, "two rows of lower buttons");
+  assert.match(src("ui/Ticket.tsx"), /keyIcon: \{ flexShrink: 0 \}/);
+});
+
+test("after a call the ... button (report, block, hidden lines) stays at every text size", () => {
+  assert.equal(railShows({ torn: false, big: true }), "all");
+  assert.equal(railShows({ torn: true, big: false }), "all");
+  assert.equal(railShows({ torn: true, big: true }), "more");
+  const reel = src("ui/PromoReel.tsx");
+  assert.doesNotMatch(reel, /torn && L\.big \? null/);
+  assert.match(reel, /rail === 'more' \? \[\{ label: saved \? t\('saved'\) : t\('save'\), run: toggleSave \}, \{ label: t\('share'\), run: share \}\]/, "save and share move to the sheet");
+});
+
 test("the founder disclosure is never one of the hidden lines, at any size", () => {
   for (const width of [320, 390]) for (const body of [300, 383, 647]) for (const fontScale of [1, 1.3, 2, 3]) {
     assert.equal(reelLayout({ width, body, fontScale }).founder, true);
@@ -106,6 +125,21 @@ test("drop progress: called promos, the one on screen, no number before the drop
   assert.equal(dropProgress([], {}, 0), null);
 });
 
+test("a blocked creator's promos leave the progress like they leave the feed", () => {
+  const drop = [{ id: "a", handle: "x" }, { id: "b", handle: "y" }, { id: "c", handle: "z" }];
+  assert.deepEqual(visibleDrop(drop, []), ["a", "b", "c"]);
+  // The first promo's creator is blocked: the promo now on screen (index 0) is b, and it was called.
+  const p = dropProgress(visibleDrop(drop, ["x"]), { b: {} }, 0);
+  assert.deepEqual(p, { size: 2, called: 1, at: 1, bars: [{ called: true, now: true }, { called: false, now: false }] });
+});
+
+test("the chain strip counts as shown only where it can be drawn", () => {
+  for (const short of [true, false]) for (const big of [true, false]) {
+    assert.equal(stripRoom({ short, big }), bannerFor("chain", { short, big }) === "chain");
+  }
+  assert.match(src("app/(tabs)/index.tsx"), /useChainStrip\(isScout, height > 0 && stripRoom\(room\)\)/);
+});
+
 test("the extra line steps back on small screens, the Team picks note never does", () => {
   const roomy = { short: false, big: false };
   for (const l of ["chain", "picks_note", "fresh", "nothing_new", "score"]) assert.equal(bannerFor(l, roomy), l);
@@ -138,6 +172,17 @@ test("both answers come from one component, so size and weight cannot differ", (
   assert.doesNotMatch(reel + key, /withRepeat|Animated\.loop/, "nothing nudges one of the buttons");
 });
 
+test("a call made earlier says both dates when the server sent both", () => {
+  assert.doesNotMatch(src("ui/PromoReel.tsx"), /finalBy: undefined/);
+});
+
+test("opening the details keeps the same title button (screen reader and keyboard focus)", () => {
+  const box = src("ui/PromoReel.tsx").split("function InfoBox")[1].split("\n}")[0];
+  assert.equal((box.match(/<ScrollView /g) || []).length, 1);
+  assert.doesNotMatch(box, /\? <ScrollView /);
+  assert.match(box, /scrollEnabled=\{scroll\}/, "closed details never catch a swipe");
+});
+
 test("a guest's ticket is honest: kept on this phone, no scout number, no date", () => {
   const reel = src("ui/PromoReel.tsx");
   assert.match(reel, /kept \? t\('call_kept_p'\)|t\('call_kept_p'\)/);
@@ -166,5 +211,13 @@ test("a result is never promised in exactly 7 days (calls wait up to 21 days for
   for (const b of blocks) {
     assert.match(val(b, "call_wait"), /7/);
     for (const k of ["call_wait", "call_early", "call_range"]) assert.match(val(b, k), /earliest|como pronto|en erken|no mínimo|a partir de|frühestens|au plus tôt/i, `${k}: ${val(b, k)}`);
+  }
+});
+
+test("no app text promises a result in exactly 7 days (gate_keep_p, drop_done_zero, value_result)", () => {
+  for (const key of ["gate_keep_p", "drop_done_zero", "value_result"]) {
+    const lines = [...I18N.matchAll(new RegExp(`${key}: "([^"]+)"`, "g"))].map((m) => m[1]);
+    assert.equal(lines.length, 6, key);
+    for (const l of lines) assert.match(l, /from 7 days on|earliest|como pronto|en erken|no mínimo|frühestens|au plus tôt/i, `${key}: ${l}`);
   }
 });

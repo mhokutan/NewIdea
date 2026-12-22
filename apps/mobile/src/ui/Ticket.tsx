@@ -47,7 +47,7 @@ export function CallKey({ yes, label, icon, minHeight, wide, small, busy, dimmed
           <View style={styles.keyRow} onLayout={(e: LayoutChangeEvent) => { if (!busy) onTextHeight(Math.ceil(e.nativeEvent.layout.height)); }}>
             {busy ? <ActivityIndicator color={D.ink} /> : (
               <>
-                {icon ? <Chevrons down={!yes} size={small ? 18 : 20} /> : null}
+                {icon ? <View style={styles.keyIcon}><Chevrons down={!yes} size={small ? 18 : 20} /></View> : null}
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.keyText, small && styles.keyTextSmall]}>{label}</Text>
               </>
             )}
@@ -65,6 +65,8 @@ const styles = StyleSheet.create({
   key: { flexGrow: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 4 },
   keyDown: { transform: [{ translateY: 4 }] },
   keyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, maxWidth: '100%' },
+  // Both icons keep their size whatever the text needs.
+  keyIcon: { flexShrink: 0 },
   keyText: { color: D.ink, ...F.display, letterSpacing: -0.2, fontSize: 17, lineHeight: 20, textAlign: 'center', flexShrink: 1 },
   keyTextSmall: { fontSize: 16, lineHeight: 18 },
   dimmed: { opacity: 0.45 },

@@ -42,7 +42,8 @@ const keys = (p, no, yes) => p.evaluate(([no, yes]) => {
   const f = (l) => [...document.querySelectorAll("[role=button]")].filter((e) => e.getAttribute("aria-label") === l).map((e) => ({ e, r: e.getBoundingClientRect() })).find((x) => x.r.top > 0 && x.r.bottom <= innerHeight + 1);
   const a = f(no), c = f(yes); if (!a || !c) return null;
   const st = (x) => { const t = [...x.e.querySelectorAll("*")].find((y) => !y.childElementCount && y.textContent.trim()), s = getComputedStyle(t); return [s.fontSize, s.fontFamily, s.fontWeight, s.color, x.e.querySelectorAll("svg").length].join(); };
-  return { same: Math.abs(a.r.width - c.r.width) < 1 && Math.abs(a.r.height - c.r.height) < 1 && st(a) === st(c), size: `${Math.round(a.r.width)}x${Math.round(a.r.height)}`, style: st(a) };
+  const ic = (x) => { const g = x.e.querySelector("svg"); return g ? Math.round(g.getBoundingClientRect().width * 10) / 10 : 0; };
+  return { icons: `${ic(a)}/${ic(c)}`, same: Math.abs(ic(a) - ic(c)) < 0.2 && Math.abs(a.r.width - c.r.width) < 1 && Math.abs(a.r.height - c.r.height) < 1 && st(a) === st(c), size: `${Math.round(a.r.width)}x${Math.round(a.r.height)}`, style: st(a) };
 }, [no, yes]);
 const words = (l) => { const s = readFileSync(new URL("../../src/lib/i18n.ts", import.meta.url), "utf8").split(/^const (?:en|es|tr|pt|de|fr)\b/m)[Object.keys(LANGS).indexOf(l) + 1]; return (k) => s.match(new RegExp(`[ {]${k}: (?:"([^"]+)"|'([^']+)')`)).slice(1).find(Boolean); };
 const run = Date.now().toString(36).slice(-5);
@@ -102,16 +103,35 @@ try {
     await tap(p, "Next promo"); await p.waitForTimeout(900); await tap(p, "Will blow up"); ok("a failed save is never a ticket", await see(p, /Your call was not saved\./)); await p.screenshot({ path: `${OUT}/b-failed.png` });
     await p.unroute(/\/v1\/calls/); await tap(p, "Try again"); ok("retry saves", await see(p, /Call saved/));
     await tap(p, "Follow", { ms: 800 }).catch(() => {});
-    // An earlier call after a reload: today's rules (scout number, date).
+    // An earlier call after a reload: scout number, both dates (/v1/me/state sends them).
     const slug = sql(`select pr.slug from calls c join profiles p on p.id = c.scout_profile_id join promos pr on pr.id = c.promo_id where p.handle = 'cem${run}' order by c.created_at limit 1`)[0].slug;
-    await p.goto(`http://localhost:8081/?v=${slug}`); ok("earlier call", await see(p, /Called.*Will blow up.*You are scout #/)); await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/ticket-earlier.png` });
+    await p.goto(`http://localhost:8081/?v=${slug}`); ok("earlier call", await see(p, /Called.*Will blow up.*Opens .* at the earliest, .* at the latest[\s\S]*You are scout #/)); await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/ticket-earlier.png` });
     console.log("errors", [...new Set(p.errs)]);
   }
-  const sizes = process.env.BIG ? [[390, 844, 1.3], [390, 844, 2], [320, 568, 1.3], [320, 568, 2]] : [[390, 844, 0], [320, 568, 0]];
+  // Needs the large text export (WEB_DIR): the "..." button after a call, focus, block and the progress, the chain strip.
+  if (only === "edges") {
+    const strip = (p) => { p.strips = 0; p.on("request", (r) => { if (/chain_strip_view/.test(r.postData() || "")) p.strips += 1; }); return p; };
+    const g = await page({ scale: 1.3 }); await g.goto("http://localhost:8081/play/dovelet"); await g.waitForTimeout(2600);
+    await tap(g, "Will blow up"); await see(g, /Call kept/); await g.waitForTimeout(900); await g.screenshot({ path: `${OUT}/edge-play.png` });
+    await tap(g, "More"); await g.waitForTimeout(600); await g.screenshot({ path: `${OUT}/edge-more.png` });
+    for (const x of ["Save", "Share", "Report"]) ok(`large text ticket: ${x} in the sheet`, await g.getByRole("dialog").getByRole("button", { name: x, exact: true }).count());
+    const f = await page(); await home(f); const more = f.getByRole("button", { name: /more$/ }).first(); await more.focus(); await f.keyboard.press("Enter"); await f.waitForTimeout(400);
+    ok("focus stays when the details open", await f.evaluate(() => /less$/.test(document.activeElement?.textContent || ""))); await f.screenshot({ path: `${OUT}/edge-open.png` });
+    await f.keyboard.press("Enter"); await f.waitForTimeout(400); ok("and when they close", await f.evaluate(() => /more$/.test(document.activeElement?.textContent || "")));
+    const p = strip(await page({ width: 320, height: 568, scale: 1.3 })); await p.goto("http://localhost:8081/sign-in"); await p.waitForTimeout(1500); await signIn(p, `ece${run}@example.test`); await p.waitForTimeout(1500);
+    await p.goto("http://localhost:8081/me"); await p.waitForTimeout(2000); await profile(p, "Ece Test", "ece" + run); await p.waitForTimeout(2500);
+    p.strips = 0; await home(p); await p.waitForTimeout(1500); ok("no room: the chain strip is not counted", p.strips === 0 && !/friend/i.test((await vis(p)).split("Will it")[0]), p.strips);
+    const q = strip(await open(b, { ctx: p.context() })); await q.addInitScript(() => { globalThis.__fontScale = 1; }); await q.setViewportSize({ width: 390, height: 844 }); await home(q); await q.waitForTimeout(1500);
+    ok("with room it shows and counts once", q.strips === 1, q.strips); await q.screenshot({ path: `${OUT}/edge-strip.png` });
+    await tap(q, "More"); await tap(q, /^Block @/); await q.waitForTimeout(1500); await tap(q, "Will blow up"); await see(q, /Call saved/); await q.waitForTimeout(900);
+    const t = await vis(q); const [, at, size] = t.match(/(\d) \/ (\d)/) || []; ok("after a block the counter starts at the promo in view", at === "1" && +size < 7, `${at} / ${size}`); await q.screenshot({ path: `${OUT}/edge-block.png` });
+  }
+  // SIZES=360x700x1.15,320x568x1.25 checks other sizes and text scales (with the large text export).
+  const sizes = process.env.SIZES ? process.env.SIZES.split(",").map((x) => x.split("x").map(Number)) : process.env.BIG ? [[390, 844, 1.3], [390, 844, 2], [320, 568, 1.3], [320, 568, 2]] : [[390, 844, 0], [320, 568, 0]];
   if (!only || only === "langs") await Promise.all(Object.entries(LANGS).map(async ([l, locale]) => {
     const w = words(l);
     for (const [width, height, scale] of sizes) {
-      const id = `${l}-${width}${scale ? "-" + scale * 100 : ""}`;
+      const id = `${l}-${width}${scale ? "-" + Math.round(scale * 100) : ""}`;
       try {
         const p = await page({ locale, width, height, scale }); await home(p);
         const note = async (n) => { const x = await problems(p); if (!(await vis(p)).replace(/\s+/g, " ").includes(w("founder_made"))) x.push("no founder line"); ok(`${id} ${n}`, !x.length, x.length ? JSON.stringify(x) : ""); };

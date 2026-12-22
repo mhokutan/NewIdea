@@ -29,7 +29,7 @@ import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
-import { artMinHeight, MAX_TEXT, reelLayout, videoBox } from '@/lib/reel-layout';
+import { artMinHeight, MAX_TEXT, railShows, reelLayout, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
 import { C, D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
@@ -224,7 +224,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const kept = !me && !!call && call.rank === null;
   const sub = !call ? '' : kept ? t('call_kept_t') : late
     ? late
-    : `${whenText({ ...call, finalBy: undefined }, shortDate)}${call.split && call.split.total >= 5 ? `  ·  ${call.split.blowUpPct}% ${t('say_blow_up')}` : ''}`;
+    : [whenText(call, shortDate), call.split && call.split.total >= 5 ? `${call.split.blowUpPct}% ${t('say_blow_up')}` : ''].filter(Boolean).join('\n');
   // PV-3: "You are scout #N on this promo" as the main line, and from the next day, while the split is hidden, "N
   // scouts called after you" (lib/call-card ticketLines, tested). Read at render: the day changes, the call stays.
   const [now] = useState(() => Date.now());
@@ -239,6 +239,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // The two date track needs room and both dates; otherwise one sentence says it.
   const track = when === 'call_range' && !L.short && !L.big ? dayTrack(dates) : null;
   const torn = mode === 'card';
+  const rail = railShows({ torn, big: L.big });
   // Right after a call the video is a strip: only who made it stays on it (the ticket tells the rest).
   const showTitle = L.title && !torn;
   const showFollow = L.follow && !torn;
@@ -285,11 +286,11 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
     </Pressable>
   ) : null;
   // What the reel could not show at this size, on top of the "..." sheet.
-  const details = L.hidden ? {
+  const details = L.hidden || rail === 'more' ? {
     text: (
       <View style={{ gap: 8, marginBottom: 6 }}>
-        {!L.title ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dTitle, { color: C.text }]}>{promo.title}</Text> : null}
-        {!L.title && promo.description ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{promo.description}</Text> : null}
+        {!showTitle ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dTitle, { color: C.text }]}>{promo.title}</Text> : null}
+        {!showTitle && promo.description ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{promo.description}</Text> : null}
         {!call && !L.wait ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{t('call_wait')}</Text> : null}
         {!call && !L.safe ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{t('call_safe')}</Text> : null}
         {call && tight && scoutLine ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{scoutLine}</Text> : null}
@@ -297,7 +298,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       </View>
     ),
     actions: [
-      ...(!L.follow && canFollow ? [{ label: `${t('follow')} ${c.name}`, run: follow }] : []),
+      ...(rail === 'more' ? [{ label: saved ? t('saved') : t('save'), run: toggleSave }, { label: t('share'), run: share }] : []),
+      ...(!showFollow && canFollow ? [{ label: `${t('follow')} ${c.name}`, run: follow }] : []),
       ...(tight && promo.hasPerk ? [{ label: t('gift'), run: () => setGift(true) }] : []),
       ...(tight && cta?.kind === 'notify' && !cta.url && !following ? [{ label: t('cta_notify'), run: notifyMe }] : []),
       ...(tight && reelLink && cta ? [{ label: t(ctaLabel(cta.kind)), run: openCta }] : []),
@@ -351,7 +353,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       <Fade colors={['rgba(5,12,30,0)', 'rgba(5,12,30,0.86)', 'rgba(5,12,30,0.96)']} locations={[0, shadeUp / (infoH + shadeUp + 20), 1]} style={[styles.shade, { height: infoH + shadeUp + (torn ? 26 : 6) }]} />
 
       <InfoBox scroll={open} maxHeight={Math.max(80, art.h - 64)} style={[styles.info, torn && styles.infoTorn]} onHeight={setInfoH}>
-        <View style={[styles.whoRow, L.big && { flexWrap: 'wrap' }]}>
+        <View style={[styles.whoRow, L.big && { flexWrap: 'wrap' }, rail === 'more' && styles.whoRowRail]}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={StyleSheet.flatten([styles.who, L.big && { flexBasis: '100%' }])} accessibilityRole="link" hitSlop={6}>
               {tight ? null : <Avatar uri={c.avatar} mono={c.mono} size={40} />}
@@ -414,13 +416,15 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         ) : null}
       </InfoBox>
 
-      {torn && L.big ? null : (
-        <View style={[styles.rail, railRow && styles.railRow]}>
+      <View style={[styles.rail, railRow && styles.railRow]}>
+        {rail === 'all' ? (
+          <>
           <RailButton icon={saved ? 'saved' : 'save'} count={saveCount ? compact(saveCount) : ''} label={`${saved ? t('saved') : t('save')}${saveCount ? `, ${saveCount}` : ''}`} on={saved} onPress={toggleSave} />
           <RailButton icon="share" label={t('share')} onPress={share} />
-          <RailButton icon="more" label={t('more_actions')} onPress={() => { tap(); setMenu(true); }} />
-        </View>
-      )}
+          </>
+        ) : null}
+        <RailButton icon="more" label={t('more_actions')} onPress={() => { tap(); setMenu(true); }} />
+      </View>
       {torn && call && !L.short && !L.big ? (
         <Animated.View entering={FadeInDown.duration(700)} style={[styles.rise, { bottom: infoH + 40 }]} pointerEvents="none">
           <Chevrons down={call.choice === 'not_for_me'} size={88} color={accentInk} color2="#fff" />
@@ -461,7 +465,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
           <Perforation color={D.surface} dash="#4A6AA5" small={tight} />
           <View style={[styles.stub, tight && styles.stubTight]}>
             {mode === 'ticket' && call ? (
-              <View style={styles.earlier} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${sub}${scoutLine ? `. ${scoutLine}` : ''}${afterLine ? ` ${afterLine}` : ''}`}>
+              <View style={styles.earlier} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${oneDot(`${sub}. `)}${scoutLine}${afterLine ? ` ${afterLine}` : ''}`}>
                 <View style={[styles.earlierIcon, { backgroundColor: accentInk }]}><Chevrons down={call.choice === 'not_for_me'} size={20} /></View>
                 <View style={{ flex: 1 }}>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.earlierTitle}>{t('called')}: {t(call.choice)}</Text>
@@ -490,9 +494,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
                 ) : null}
                 {/* The core action, always Not for me then Will blow up, both from CallKey: same size and weight. */}
                 <View style={L.stacked ? styles.keysStacked : styles.keys}>
-                  <CallKey yes={false} label={t('not_for_me')} icon={L.keyIcon} minHeight={keyMin} wide={L.stacked} small={width < 360} disabled={busy}
+                  <CallKey yes={false} label={t('not_for_me')} icon={L.keyIcon} minHeight={keyMin} wide={L.stacked} small={width < SMALL_WIDTH} disabled={busy}
                     busy={saving === 'not_for_me'} dimmed={saving === 'will_blow_up'} onPress={() => vote('not_for_me')} onTextHeight={(no) => setKeyH((k) => ({ ...k, no }))} />
-                  <CallKey yes label={t('will_blow_up')} icon={L.keyIcon} minHeight={keyMin} wide={L.stacked} small={width < 360} disabled={busy}
+                  <CallKey yes label={t('will_blow_up')} icon={L.keyIcon} minHeight={keyMin} wide={L.stacked} small={width < SMALL_WIDTH} disabled={busy}
                     busy={saving === 'will_blow_up'} dimmed={saving === 'not_for_me'} onPress={() => vote('will_blow_up')} onTextHeight={(yes) => setKeyH((k) => ({ ...k, yes }))} />
                 </View>
                 {L.safe ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.safe}>{t('call_safe')}</Text> : null}
@@ -522,12 +526,16 @@ function RailButton({ icon, label, count, onPress, on }: { icon: IconName; label
   );
 }
 
-/** The creator block on the video. Opened details scroll inside the video area, closed ones never catch a swipe. */
+/** The creator block on the video. Opened details scroll inside the video area, closed ones never catch a swipe or a tap
+ * next to the text. One ScrollView for both, so the button that was pressed stays and keeps its focus. */
 function InfoBox({ scroll, maxHeight, style, onHeight, children }: { scroll: boolean; maxHeight: number; style: StyleProp<ViewStyle>; onHeight: (h: number) => void; children: ReactNode }) {
   const inner = <View onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))} pointerEvents="box-none">{children}</View>;
-  return scroll
-    ? <ScrollView style={[style, { maxHeight }]} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}>{inner}</ScrollView>
-    : <View style={style} pointerEvents="box-none">{inner}</View>;
+  const ref = useRef<ScrollView>(null);
+  useEffect(() => { if (!scroll) ref.current?.scrollTo({ y: 0, animated: false }); }, [scroll]);
+  return (
+    <ScrollView ref={ref} style={[style, scroll ? { maxHeight } : styles.boxNone]} contentContainerStyle={scroll ? null : styles.boxNone} scrollEnabled={scroll}
+      nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}>{inner}</ScrollView>
+  );
 }
 
 /** The torn off part: the same layout for both answers, yellow for Will blow up and white for Not for me. */
@@ -594,6 +602,9 @@ const styles = StyleSheet.create({
   ai: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: 'rgba(5,12,30,0.6)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   aiText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // The "..." button lies next to the creator lines on the short strip.
+  whoRowRail: { paddingRight: 56 },
+  boxNone: { pointerEvents: 'box-none' },
   followPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(5,12,30,0.6)' },
   followText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },

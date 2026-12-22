@@ -18,7 +18,7 @@ import { nextRound } from '@/lib/fair-queue';
 import { chainHref, setFeedVisible, STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
 import { dropEndCard, firstResultAt, nextDropAt } from '@/lib/drop-end';
 import { topLine } from '@/lib/feed-overlay';
-import { bannerFor, dropProgress, type FeedTab as Tab } from '@/lib/feed-menu';
+import { bannerFor, dropProgress, stripRoom, visibleDrop, type FeedTab as Tab } from '@/lib/feed-menu';
 import { reelLayout } from '@/lib/reel-layout';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
@@ -50,8 +50,7 @@ export default function Feed() {
   const { width, fontScale } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('drop');
   // Today's drop as shown (a linked promo included): progress in the header, kept while another list is open.
-  const [dropIds, setDropIds] = useState<string[]>([]);
-  const dropSize = dropIds.length;
+  const [dropAll, setDropAll] = useState<{ id: string; handle: string }[]>([]);
   // Height of the header above the video, measured (it grows with large text); a close first guess until then.
   const [headH, setHeadH] = useState(insets.top + WEB_MENU + 72);
   // UTC date of today's drop (/v1/drop `day`), for "new drop at" on the end card.
@@ -71,6 +70,8 @@ export default function Feed() {
   const vs = useViewerState();
   const { me, loading: meLoading } = useMe();
   const blocked = vs.blocked;
+  const dropIds = visibleDrop(dropAll, blocked);
+  const dropSize = dropIds.length;
   const callsNow = useRef(vs.calls);
   useEffect(() => { callsNow.current = vs.calls; }, [vs.calls]);
   // -1 = first visit (no calls yet), 0 = nothing new for this scout today, n = new promos in today's drop.
@@ -120,7 +121,7 @@ export default function Feed() {
       const list = linked ? [linked, ...drop.filter((p) => p.id !== linked.id)] : drop;
       const mapped: Item[] = list.map((p) => ({ key: `${tab}-${p.id}`, promo: p }));
       // The end card follows a real drop only: an empty answer shows the empty text, an error the error view (PV-16).
-      if (tab === 'drop') { api.event('drop_view'); setDropIds(list.map((p) => p.id)); if (list.length) mapped.push({ key: 'drop-end', end: true }); }
+      if (tab === 'drop') { api.event('drop_view'); setDropAll(list.map((p) => ({ id: p.id, handle: p.creator.handle }))); if (list.length) mapped.push({ key: 'drop-end', end: true }); }
       setItems(mapped);
     }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
@@ -200,10 +201,10 @@ export default function Feed() {
     : [fill('strip_score', { n: scout.score }),
       scout.streak?.weeks ? fill('strip_streak', { n: scout.streak.weeks }) : '',
       scout.resolved ? fill('strip_right', { n: scout.right, m: scout.resolved }) : ''].filter(Boolean).join('  ·  ');
-  const chain = useChainStrip(isScout);
   // At most one small line besides the header and the counter (lib/feed-overlay, tested). It belongs to its promo and
   // sits above the video, so it never covers the text inside it; small screens drop the less useful ones.
   const room = reelLayout({ width, body: height - headH - bottomInset, fontScale });
+  const chain = useChainStrip(isScout, height > 0 && stripRoom(room));
   const banner = (index: number) => {
     const line = bannerFor(topLine({ tab, active: index, dropSize, onPromo: true, chainStrip: chain.show, fresh, scoreKnown }), room);
     if (!line) return null;
@@ -266,7 +267,7 @@ export default function Feed() {
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-          onEndReached={() => { if (tab === 'drop' && items.length > dropSize + 1) keepWatching(); }}
+          onEndReached={() => { if (tab === 'drop' && items.length > dropAll.length + 1) keepWatching(); }}
           onEndReachedThreshold={2}
           windowSize={3}
           initialNumToRender={2}
@@ -406,12 +407,13 @@ function ChainLine() {
 
 // Chain race strip (1.1.0): a scout without a chain sees it at most once a week while the race is on; never creators,
 // never guests (they get the intro popup). Dismissible; rules in lib/chain-intro (tested). The state lives in the feed
-// so the strip counts as the one extra line over the video (lib/feed-overlay).
-function useChainStrip(isScout: boolean) {
+// so the strip counts as the one extra line over the video (lib/feed-overlay). Where a small screen has no room for it
+// (lib/feed-menu stripRoom), it is not stored or counted as shown.
+function useChainStrip(isScout: boolean, room: boolean) {
   const flags = useFlags();
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (!flags.chainRace || !isScout) return;
+    if (!flags.chainRace || !isScout || !room) return;
     let alive = true;
     Promise.all([getLocal(STRIP_KEY), api.myChain().then((r) => !!r.chain).catch(() => null)]).then(([last, hasChain]) => {
       if (!alive || !shouldShowStrip({ flags, isScout, hasChain, lastShown: last, nowMs: Date.now() })) return;
@@ -420,7 +422,7 @@ function useChainStrip(isScout: boolean) {
       api.event('chain_strip_view');
     });
     return () => { alive = false; };
-  }, [flags, isScout]);
+  }, [flags, isScout, room]);
   const on = show && flags.chainRace && isScout;
   return {
     show: on,
