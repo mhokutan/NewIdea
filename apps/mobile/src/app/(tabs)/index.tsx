@@ -1,4 +1,5 @@
-// Home feed: vertical promos with tabs (founder decision 2026-10-07).
+// Home feed: vertical promos in four lists (founder decision 2026-10-07), picked in the title menu (ui/FeedHeader; they
+// were top tabs until 1.2.0).
 // Today's Drop: the same 7 promos for everyone today, a progress counter and an end card, then optional
 // "keep watching" into the fair rotation (same rules as the website). New and Team picks are server lists.
 // Team picks are chosen by the PromoVote team and never paid. Charts live in Explore.
@@ -17,6 +18,8 @@ import { nextRound } from '@/lib/fair-queue';
 import { chainHref, setFeedVisible, STRIP_KEY, shouldShowStrip } from '@/lib/chain-intro';
 import { dropEndCard, firstResultAt, nextDropAt } from '@/lib/drop-end';
 import { topLine } from '@/lib/feed-overlay';
+import { bannerFor, dropProgress, stripRoom, visibleDrop, type FeedTab as Tab } from '@/lib/feed-menu';
+import { reelLayout } from '@/lib/reel-layout';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
@@ -31,30 +34,26 @@ import { Button } from '@/ui/Pill';
 import { Icon } from '@/ui/Icon';
 import { PromoReel } from '@/ui/PromoReel';
 import { ResultReveal } from '@/ui/ResultReveal';
-import { Fade } from '@/ui/Fade';
+import { FeedHeader } from '@/ui/FeedHeader';
 import { ErrorView } from '@/ui/ErrorView';
 
 type Item = { key: string; promo: Promo; end?: false } | { key: string; end: true; promo?: undefined };
-// On web, NativeTabs draws the app menu as a floating bar at the top; keep the home tabs below it.
+// On web, NativeTabs draws the app menu as a floating bar at the top; keep the feed header below it.
 const WEB_MENU = Platform.OS === 'web' ? 64 : 0;
 // On iOS the native tab bar floats over the screen (about 49 pt plus the home indicator), so the call bar
 // and buttons are lifted above it. Android's bottom navigation sits below the content.
 const TAB_BAR = Platform.OS === 'ios' ? 49 : 0;
-type Tab = 'drop' | 'following' | 'new' | 'picks';
-
-const TABS: { id: Tab; label: Parameters<typeof t>[0] }[] = [
-  { id: 'drop', label: 'home_drop' },
-  { id: 'following', label: 'home_following' },
-  { id: 'new', label: 'home_new' },
-  { id: 'picks', label: 'home_picks' },
-];
 const EMPTY: Record<Tab, Parameters<typeof t>[0]> = { drop: 'new_empty', following: 'following_empty', new: 'new_empty', picks: 'featured_empty' };
 
 export default function Feed() {
   const { v } = useLocalSearchParams<{ v?: string }>();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('drop');
-  const [dropSize, setDropSize] = useState(0);
+  // Today's drop as shown (a linked promo included): progress in the header, kept while another list is open.
+  const [dropAll, setDropAll] = useState<{ id: string; handle: string }[]>([]);
+  // Height of the header above the video, measured (it grows with large text); a close first guess until then.
+  const [headH, setHeadH] = useState(insets.top + WEB_MENU + 72);
   // UTC date of today's drop (/v1/drop `day`), for "new drop at" on the end card.
   const [dropDay, setDropDay] = useState('');
   const [all, setAll] = useState<Promo[] | null>(null);
@@ -72,6 +71,8 @@ export default function Feed() {
   const vs = useViewerState();
   const { me, loading: meLoading, waiting, refresh: readAccount } = useMe();
   const blocked = vs.blocked;
+  const dropIds = visibleDrop(dropAll, blocked);
+  const dropSize = dropIds.length;
   const callsNow = useRef(vs.calls);
   useEffect(() => { callsNow.current = vs.calls; }, [vs.calls]);
   // -1 = first visit (no calls yet), 0 = nothing new for this scout today, n = new promos in today's drop.
@@ -121,7 +122,7 @@ export default function Feed() {
       const list = linked ? [linked, ...drop.filter((p) => p.id !== linked.id)] : drop;
       const mapped: Item[] = list.map((p) => ({ key: `${tab}-${p.id}`, promo: p }));
       // The end card follows a real drop only: an empty answer shows the empty text, an error the error view (PV-16).
-      if (tab === 'drop') { api.event('drop_view'); setDropSize(list.length); if (list.length) mapped.push({ key: 'drop-end', end: true }); }
+      if (tab === 'drop') { api.event('drop_view'); setDropAll(list.map((p) => ({ id: p.id, handle: p.creator.handle }))); if (list.length) mapped.push({ key: 'drop-end', end: true }); }
       setItems(mapped);
     }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
@@ -159,6 +160,7 @@ export default function Feed() {
   }, [items.length]);
   const shownItems = blocked.length ? items.filter((i) => !i.promo || !blocked.includes(i.promo.creator.handle)) : items;
   const onPromo = !!shownItems[active]?.promo;
+  const onEnd = !!shownItems[active]?.end;
   // The chain intro popup opens only over a playing feed (lib/chain-intro introDue): this screen in front, the list
   // loaded and a promo on screen, never the loading screen, an error or the end card.
   const feedVisible = focused && !error && !!all && height > 0 && onPromo;
@@ -200,9 +202,29 @@ export default function Feed() {
     : [fill('strip_score', { n: scout.score }),
       scout.streak?.weeks ? fill('strip_streak', { n: scout.streak.weeks }) : '',
       scout.resolved ? fill('strip_right', { n: scout.right, m: scout.resolved }) : ''].filter(Boolean).join('  ·  ');
-  const chain = useChainStrip(isScout);
-  // At most one small line over the video besides the tabs and the counter (lib/feed-overlay, tested).
-  const line = topLine({ tab, active, dropSize, onPromo, chainStrip: chain.show, fresh, scoreKnown });
+  // At most one small line besides the header and the counter (lib/feed-overlay, tested). It belongs to its promo and
+  // sits above the video, so it never covers the text inside it; small screens drop the less useful ones.
+  const room = reelLayout({ width, body: height - headH - bottomInset, fontScale });
+  const chain = useChainStrip(isScout, height > 0 && stripRoom(room));
+  const banner = (index: number) => {
+    const line = bannerFor(topLine({ tab, active: index, dropSize, onPromo: true, chainStrip: chain.show, fresh, scoreKnown }), room);
+    if (!line) return null;
+    return (
+      <View style={styles.banner}>
+        {line === 'score' ? (
+          <Pressable onPress={() => router.navigate('/me')} style={styles.strip} accessibilityRole="button">
+            <Icon name="chevrons" size={14} color={D.lime} />
+            <Text style={styles.stripText} numberOfLines={1} maxFontSizeMultiplier={1.2}>{stripText}</Text>
+          </Pressable>
+        ) : null}
+        {line === 'picks_note' ? <Text style={styles.note} maxFontSizeMultiplier={1.6}>{t('featured_note')}</Text> : null}
+        {line === 'fresh' ? <Text style={styles.note} maxFontSizeMultiplier={1.6}>{t('drop_fresh').replace('{n}', String(fresh))}</Text> : null}
+        {line === 'nothing_new' ? <Text style={styles.note} maxFontSizeMultiplier={1.6}>{t('drop_nothing_new')}</Text> : null}
+        {/* Never over the end card, which has its own chain line (UI review 1.1.2, PV-9: the message showed twice). */}
+        {line === 'chain' ? <ChainStrip onGo={chain.go} onClose={chain.hide} /> : null}
+      </View>
+    );
+  };
   // "Next video" on the post-call card: glide to the next item (the end card after the 7th promo).
   const next = (i: number) => { if (i + 1 < shownItems.length) listRef.current?.scrollToIndex({ index: i + 1, animated: true }); };
 
@@ -237,9 +259,9 @@ export default function Feed() {
           keyExtractor={(i) => i.key}
           renderItem={({ item, index }) => item.end ? (
             <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me && !waiting} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
-              top={insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
+              top={fontScale >= 1.3 ? headH : insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
           ) : (
-            <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} onNext={() => next(index)} />
+            <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} topInset={headH} bottomInset={bottomInset} banner={banner(index)} onNext={() => next(index)} />
           )}
           pagingEnabled
           snapToInterval={height}
@@ -248,7 +270,7 @@ export default function Feed() {
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-          onEndReached={() => { if (tab === 'drop' && items.length > dropSize + 1) keepWatching(); }}
+          onEndReached={() => { if (tab === 'drop' && items.length > dropAll.length + 1) keepWatching(); }}
           onEndReachedThreshold={2}
           windowSize={3}
           initialNumToRender={2}
@@ -256,59 +278,11 @@ export default function Feed() {
         />
       )}
       <ResultReveal enabled={focused} />
-      {/* The top scrim only over video; the end card has its own solid background (UI 1.2). */}
-      {onPromo ? <Fade colors={['rgba(0,0,0,0.82)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} locations={[0, 0.55, 1]} style={[styles.scrim, { height: insets.top + WEB_MENU + 150 }]} /> : null}
-      <View style={[styles.top, { paddingTop: insets.top + 6 + WEB_MENU }]} pointerEvents="box-none">
-        <View style={styles.bar} pointerEvents="box-none">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
-            {TABS.map((x) => {
-              const on = x.id === tab;
-              return (
-                <Pressable
-                  key={x.id}
-                  onPress={() => selectTab(x.id)}
-                  style={styles.tab}
-                  hitSlop={6}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                >
-                  <Text style={[styles.tabText, on && styles.tabOn]} maxFontSizeMultiplier={1.3}>{t(x.label)}</Text>
-                  <View style={[styles.dot, on && styles.dotOn]} />
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          <View style={{ flexGrow: 1, minWidth: 6 }} />
-          <Pressable onPress={() => setMuted(!muted)} style={styles.sound} accessibilityRole="button" accessibilityLabel={muted ? t('sound_on') : t('sound_off')}>
-            <Icon name={muted ? 'mute' : 'sound'} size={20} />
-          </Pressable>
-        </View>
-        {/* Over promos only: the end card and the empty and loading screens have their own content up here. */}
-        {onPromo ? (
-          <View style={styles.stripRow} pointerEvents="box-none">
-            {line === 'score' ? (
-              <Pressable onPress={() => router.navigate('/me')} style={styles.strip} accessibilityRole="button" hitSlop={4}>
-                <Icon name="chevrons" size={14} color={D.lime} />
-                <Text style={styles.stripText} numberOfLines={1} maxFontSizeMultiplier={1.2}>{stripText}</Text>
-              </Pressable>
-            ) : null}
-            <View style={{ flexGrow: 1 }} />
-            {/* Duel left the tab bar (owner decision 2026-12-14): a small text link on every feed tab, next to the
-                counter; the screen stays at /duel. */}
-            <Pressable onPress={() => router.push('/duel')} style={styles.duel} accessibilityRole="link" hitSlop={4}>
-              <Text style={styles.duelText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('d_title')}</Text>
-              <Icon name="link" size={14} color="#fff" />
-            </Pressable>
-            {tab === 'drop' && dropSize > 0 && active < dropSize ? (
-              <Text style={styles.counter} numberOfLines={1} accessibilityLabel={`${active + 1} / ${dropSize}`} maxFontSizeMultiplier={1.2}>{active + 1} / {dropSize}</Text>
-            ) : null}
-          </View>
-        ) : null}
-        {line === 'picks_note' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('featured_note')}</Text> : null}
-        {line === 'fresh' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('drop_fresh').replace('{n}', String(fresh))}</Text> : null}
-        {line === 'nothing_new' ? <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.3}>{t('drop_nothing_new')}</Text> : null}
-        {/* Never over the end card, which has its own chain line (UI review 1.1.2, PV-9: the message showed twice). */}
-        {line === 'chain' ? <ChainStrip onGo={chain.go} onClose={chain.hide} /> : null}
+      {/* The header has its own space: the reel starts under it (topInset). On the end card the progress row goes away (the
+          card has its own counter), and the measured height stays the one of the reels. */}
+      <View style={[styles.top, { paddingTop: insets.top + 2 + WEB_MENU }]} pointerEvents="box-none" onLayout={(e) => { if (!onEnd) setHeadH(Math.round(e.nativeEvent.layout.height)); }}>
+        <FeedHeader tab={tab} onTab={selectTab} progress={dropProgress(dropIds, vs.calls, tab === 'drop' ? active : -1)} rowHidden={onEnd}
+          following={me?.profile ? vs.following.length : 0} muted={muted} onMuted={() => setMuted(!muted)} />
       </View>
     </View>
     </GestureDetector>
@@ -436,12 +410,13 @@ function ChainLine() {
 
 // Chain race strip (1.1.0): a scout without a chain sees it at most once a week while the race is on; never creators,
 // never guests (they get the intro popup). Dismissible; rules in lib/chain-intro (tested). The state lives in the feed
-// so the strip counts as the one extra line over the video (lib/feed-overlay).
-function useChainStrip(isScout: boolean) {
+// so the strip counts as the one extra line over the video (lib/feed-overlay). Where a small screen has no room for it
+// (lib/feed-menu stripRoom), it is not stored or counted as shown.
+function useChainStrip(isScout: boolean, room: boolean) {
   const flags = useFlags();
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (!flags.chainRace || !isScout) return;
+    if (!flags.chainRace || !isScout || !room) return;
     let alive = true;
     Promise.all([getLocal(STRIP_KEY), api.myChain().then((r) => !!r.chain).catch(() => null)]).then(([last, hasChain]) => {
       if (!alive || !shouldShowStrip({ flags, isScout, hasChain, lastShown: last, nowMs: Date.now() })) return;
@@ -450,7 +425,7 @@ function useChainStrip(isScout: boolean) {
       api.event('chain_strip_view');
     });
     return () => { alive = false; };
-  }, [flags, isScout]);
+  }, [flags, isScout, room]);
   const on = show && flags.chainRace && isScout;
   return {
     show: on,
@@ -473,26 +448,14 @@ function ChainStrip({ onGo, onClose }: { onGo: () => void; onClose: () => void }
   );
 }
 
-const shadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 } as const;
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
+  root: { flex: 1, backgroundColor: D.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: D.bg, padding: 32 },
   msg: { color: D.text2, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tabs: { gap: 10, paddingHorizontal: 2, alignItems: 'center' },
-  tab: { alignItems: 'center', paddingVertical: 6 },
-  tabText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600', ...shadow },
-  tabOn: { color: '#fff', fontWeight: '800' },
-  dot: { marginTop: 5, width: 18, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
-  dotOn: { backgroundColor: D.lime },
-  duel: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 6, flexShrink: 0 },
-  duelText: { color: '#fff', fontSize: 14, fontWeight: '600', ...shadow },
-  sound: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(28,28,30,0.72)', alignItems: 'center', justifyContent: 'center' },
-  stripRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 30, backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: D.bg },
+  banner: { flexDirection: 'row', paddingHorizontal: 8, paddingBottom: 6 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 44, paddingHorizontal: 6 },
   stripText: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1, fontVariant: ['tabular-nums'] },
-  counter: { flexShrink: 0, marginRight: 4, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(28,28,30,0.72)', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden', fontVariant: ['tabular-nums'] },
   end: { paddingHorizontal: '5%', backgroundColor: D.bg, width: '100%', maxWidth: 520, alignSelf: 'center' },
   endLabel: { color: D.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
   endCount: { color: D.text, fontSize: 84, lineHeight: 88, ...F.display, letterSpacing: -2, fontVariant: ['tabular-nums'], marginTop: 6 },
@@ -512,9 +475,8 @@ const styles = StyleSheet.create({
   endRule: { height: StyleSheet.hairlineWidth, backgroundColor: D.line },
   endChain: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
   endChainText: { color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  note: { alignSelf: 'flex-start', marginTop: 8, marginLeft: 4, maxWidth: 320, color: '#fff', fontSize: 12, fontWeight: '600', backgroundColor: 'rgba(10,10,10,0.78)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
-  chainStrip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: 360, marginTop: 8, marginLeft: 4, backgroundColor: '#0B1B3A', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  note: { flex: 1, color: D.text2, fontSize: 12, lineHeight: 16, fontWeight: '600', paddingHorizontal: 6 },
+  chainStrip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: D.surface, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   chainStripMain: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minHeight: 44, paddingLeft: 12, paddingVertical: 8 },
   chainStripText: { color: '#fff', fontSize: 13, lineHeight: 18, fontWeight: '600', flexShrink: 1 },
   chainStripX: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

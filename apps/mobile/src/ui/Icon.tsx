@@ -22,6 +22,7 @@ const MAP = {
   bell: { ios: 'bell.fill', android: 'notifications', web: 'notifications' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
   done: { ios: 'checkmark', android: 'check', web: 'check' },
+  expand: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
   next: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
 } as const;
 export type IconName = keyof typeof MAP;

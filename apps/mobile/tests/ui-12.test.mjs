@@ -82,7 +82,8 @@ test("PV-3: the reel waits for the server before it confirms, and uses the API r
   assert.ok(vote.indexOf("await api.vote(") < vote.indexOf("setJust('saved')"));
   assert.match(vote, /setFailed\(choice\)/);
   assert.doesNotMatch(vote, /setCall\(promo\.id, null\)/);
-  assert.match(reel, /longDate\(call\.resolvesAt\)/);
+  assert.match(reel, /setJust\('saved'\)/);
+  assert.match(reel, /const dates = ticketDates\(call\);/, "dates only from resolvesAt and finalBy (lib/call-ticket)");
   assert.match(reel, /same !== null \?/, "split line only with a number");
   assert.match(reel, /onNext \?/, "Next only when the list gives one");
 });
@@ -155,7 +156,7 @@ const I18N = src("lib/i18n.ts");
 const blocks = I18N.split(/^const (?:en|es|tr|pt|de|fr)\b/m).slice(1);
 const val = (b, k) => (b.match(new RegExp(`\\b${k}: "([^"]+)"`)) || [])[1];
 const NEW = ["drop_end_all_t", "drop_end_all_p", "drop_end_next", "drop_end_first", "drop_end_today_at", "drop_end_tomorrow_at", "drop_end_discover",
-  "call_saved_t", "call_saved_p", "call_kept_t", "call_kept_p", "call_same", "call_next", "call_failed"];
+  "call_saved_t", "call_early", "call_kept_t", "call_kept_p", "call_same", "call_next", "call_failed"];
 
 test("every new text exists in all 6 languages with its placeholders", () => {
   assert.equal(blocks.length, 6);
@@ -193,10 +194,12 @@ test("web build: the keyboard container never calls native only APIs on web", ()
 
 test("320 wide: the counter stays on one line, the card is tighter, labels wrap instead of cutting", () => {
   const feed = src("app/(tabs)/index.tsx");
-  assert.match(feed, /counter: \{ flexShrink: 0,/);
-  assert.match(feed, /onPromo \? <Fade/, "no video scrim over the end card");
+  assert.match(src("ui/FeedHeader.tsx"), /counter: \{ flexShrink: 0,/);
+  // The header has its own space above the video since the ticket design: no scrim, nothing over the promo's own text.
+  assert.doesNotMatch(feed, /<Fade/);
+  assert.match(feed, /topInset=\{headH\}/);
   const reel = src("ui/PromoReel.tsx");
-  assert.match(reel, /const hideDesc = mode === 'card' && short && !open;/);
+  assert.match(reel, /const showTitle = L\.title && !torn;/, "after a call the video is a strip, the ticket tells the rest");
   assert.match(reel, /styles\.whoName/, "creator name never hidden");
   assert.match(src("app/(tabs)/explore.tsx"), /styles\.segText[^\n]*numberOfLines=\{2\}/);
 });

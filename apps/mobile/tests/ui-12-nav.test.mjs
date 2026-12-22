@@ -28,7 +28,9 @@ test("Duel left the tab bar but keeps its own /duel route", () => {
 });
 
 test("the feed has a small Duel text link with an arrow icon, at least 44 high", () => {
-  const f = src("app/(tabs)/index.tsx");
+  // Since the ticket design the link sits in the feed header (ui/FeedHeader), on every list.
+  assert.match(src("app/(tabs)/index.tsx"), /<FeedHeader /);
+  const f = src("ui/FeedHeader.tsx");
   assert.match(f, /router\.push\('\/duel'\)[^\n]*accessibilityRole="link"/);
   assert.match(f, /t\('d_title'\)[\s\S]{0,120}<Icon name="link"/);
   assert.match(f, /duel: \{[^}]*minHeight: 44/);
