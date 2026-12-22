@@ -99,7 +99,7 @@ test("a tall video loses at most 20 percent of its height, or it shows whole and
 });
 
 test("the size of the video does not change when a call tears the ticket off", () => {
-  assert.match(src("ui/PromoReel.tsx"), /if \(!torn \|\| beside\) setRestH\(h\);/);
+  assert.match(src("ui/PromoReel.tsx"), /if \(\(!torn \|\| beside\) && [^\n]*setRest\(\{ h, page: height \}\);/);
   assert.match(src("ui/PromoReel.tsx"), /videoBox\(vidW, restH \|\|/);
 });
 
@@ -247,4 +247,16 @@ test("errors never look empty: activity and the creator page use the shared erro
   assert.match(src("app/activity.tsx"), /error \? \(\s*<ErrorView onRetry=\{load\}/);
   const c = src("app/creator/[handle].tsx");
   assert.match(c, /if \(error\) return [^\n]*<ErrorView[^\n]*router\.back\(\)/);
+});
+
+test("a ticket as wide as its text keeps room for its icon on a phone", () => {
+  assert.match(src("ui/DuelView.tsx"), /<Paper down hug [^\n]*stampMark/);
+  assert.match(src("ui/Ticket.tsx"), /hug \? \{ flexShrink: 0 \}/);
+});
+
+test("links on the video: the touch area fits inside the ScrollView around them and is 44 high", () => {
+  const p = src("ui/PromoReel.tsx");
+  const slop = p.match(/LINK_SLOP = \{ top: (\d+), bottom: (\d+)/), pad = p.match(/infoPad: \{ paddingTop: (\d+), paddingBottom: (\d+)/), high = p.match(/ link: \{[^}]*minHeight: (\d+)/);
+  assert.ok(+slop[1] <= +pad[1] && +slop[2] <= +pad[2]);
+  assert.ok(+high[1] + +slop[1] + +slop[2] >= 44);
 });

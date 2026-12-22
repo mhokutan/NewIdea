@@ -143,7 +143,7 @@ export default function Feed() {
 
   // Folding or unfolding the phone changes the height of every page: the same promo stays in view.
   const listRef = useRef<FlatList<Item>>(null);
-  const moving = useKeepPage(listRef, height, active);
+  const { moving, list: keep } = useKeepPage(listRef, height, active);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
     if (first?.index != null && !moving()) setActive(first.index);
@@ -280,15 +280,15 @@ export default function Feed() {
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
           onEndReached={() => { if (tab === 'drop' && items.length > dropAll.length + 1) keepWatching(); }}
           onEndReachedThreshold={2}
-          windowSize={3}
+          windowSize={keep?.windowSize ?? 3}
           initialNumToRender={2}
-          maxToRenderPerBatch={2}
+          maxToRenderPerBatch={keep?.maxToRenderPerBatch ?? 2}
         />
       )}
       <ResultReveal enabled={focused} />
       {/* The header has its own space on plain navy: the video starts under it (topInset), so a promo's own title is never
           under ours. On the end card the segments go away (the card has its own counter), and the measured height stays. */}
-      <View style={[styles.top, sides, { paddingTop: insets.top + 2 + WEB_MENU }]} pointerEvents="box-none" onLayout={(e) => { if (!onEnd) setHeadH(Math.round(e.nativeEvent.layout.height)); }}>
+      <View style={[styles.top, sides, { paddingTop: insets.top + 2 + WEB_MENU }]} pointerEvents="box-none" onLayout={(e) => setHeadH(Math.round(e.nativeEvent.layout.height))}>
         <FeedHeader tab={tab} onTab={selectTab} progress={dropProgress(dropIds, vs.calls, tab === 'drop' ? active : -1)} rowHidden={onEnd}
           following={me?.profile ? vs.following.length : 0} muted={muted} onMuted={() => setMuted(!muted)} />
       </View>

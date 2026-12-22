@@ -25,6 +25,18 @@ export const reelBeside = (width: number, height: number) => width >= 700 && wid
  * phone, where half the width would be too narrow. */
 export const duelBeside = (width: number, height: number) => width >= 440 && height > 0 && height / width < 1.7;
 
+/** List settings for the moment between the new page height and the corrected offset. Until the offset is reported back,
+ * the list looks for its pages at the old one; with 3 pages mounted, the page on screen fell out from the 6th promo on and
+ * its video started again. Wide enough for the distance, and mounted in one go; null when the height is the same.
+ * Every mounted promo has a video player, so there is a limit: far down a long list the video may still start again. */
+const FOLD_MAX = 4;
+export function foldWindow(before: number, now: number, index: number): { windowSize: number; maxToRenderPerBatch: number } | null {
+  if (!(before > 0 && now > 0) || before === now) return null;
+  const away = Math.min(FOLD_MAX, Math.ceil((Math.max(0, index) * Math.abs(now - before)) / Math.min(before, now)));
+  const windowSize = 2 * (away + 2) + 1;
+  return { windowSize, maxToRenderPerBatch: 2 * windowSize };
+}
+
 /** Offset that keeps page `index` of a full height pager in view after its height changed; null when nothing changed. */
 export function keepOffset(before: number, now: number, index: number): number | null {
   return before > 0 && now > 0 && before !== now ? Math.max(0, index) * now : null;

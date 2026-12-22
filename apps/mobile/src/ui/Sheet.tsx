@@ -7,6 +7,7 @@ import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';
+import { useHoldIntro } from '@/lib/use-hold-intro';
 import { PAGE } from '@/lib/window-shape';
 import { Icon } from './Icon';
 
@@ -17,6 +18,7 @@ export function Sheet({ visible, title, text, actions, onClose, onDismissed, chi
   /** Own content above the buttons; `closeButton` adds an X next to the title. */
   children?: ReactNode; closeButton?: boolean; onShow?: () => void;
 }) {
+  useHoldIntro(visible);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const was = useRef(visible);

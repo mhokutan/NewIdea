@@ -36,7 +36,7 @@ export default function CreatorPlayer() {
     return () => { alive = false; };
   }, [handle, start]);
 
-  const moving = useKeepPage(listRef, height, active);
+  const { moving, list: keep } = useKeepPage(listRef, height, active);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
     if (first?.index != null && !moving()) setActive(first.index);
@@ -62,7 +62,8 @@ export default function CreatorPlayer() {
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-          windowSize={3}
+          windowSize={keep?.windowSize ?? 3}
+          maxToRenderPerBatch={keep?.maxToRenderPerBatch ?? 2}
           initialNumToRender={2}
         />
       )}

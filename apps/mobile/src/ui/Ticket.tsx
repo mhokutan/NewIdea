@@ -37,9 +37,10 @@ export function Seam() {
 }
 
 /** A torn off piece of ticket (lib/ticket-shape): `head`, the tear line with its notches, then `children`; across, or
- * down when `down` is set. Real cut outs, so whatever lies behind the ticket shows through them. */
-export function Paper({ color, dash, torn, radius = 18, down, head, children, style }: {
-  color: string; dash: string; torn?: Side; radius?: number; down?: boolean; head: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>;
+ * down when `down` is set. `hug`: the ticket is as wide as its text, so the head keeps its own width (a phone gives a
+ * flexible head no width there and the text slid over the icon). Real cut outs, so whatever lies behind the ticket shows through them. */
+export function Paper({ color, dash, torn, radius = 18, down, hug, head, children, style }: {
+  color: string; dash: string; torn?: Side; radius?: number; down?: boolean; hug?: boolean; head: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const r = 8;
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -58,7 +59,7 @@ export function Paper({ color, dash, torn, radius = 18, down, head, children, st
           ) : null}
         </Svg>
       ) : null}
-      <View style={down ? { flex: 1, minWidth: 0 } : null} onLayout={(e) => { const l = e.nativeEvent.layout, v = down ? l.width : l.height; if (Math.abs(v - part) > 0.5) setPart(v); }}>{head}</View>
+      <View style={down ? (hug ? { flexShrink: 0 } : { flex: 1, minWidth: 0 }) : null} onLayout={(e) => { const l = e.nativeEvent.layout, v = down ? l.width : l.height; if (Math.abs(v - part) > 0.5) setPart(v); }}>{head}</View>
       {children ? <><View style={down ? { width: 2 * r } : { height: 2 * r }} />{children}</> : null}
     </View>
   );

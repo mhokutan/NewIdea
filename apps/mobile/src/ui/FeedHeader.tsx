@@ -24,7 +24,7 @@ function Bars({ p, small }: { p: DropProgress | null; small?: boolean }) {
   const bars = p?.bars ?? Array.from({ length: 7 }, () => ({ called: false, now: false }));
   return (
     <View style={[styles.bars, small && styles.barsSmall]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {bars.map((b, i) => <View key={i} style={[small ? menuStyles.bar : styles.bar, b.called ? styles.called : b.now ? styles.now : null, b.now && !small && styles.thick]} />)}
+      {bars.map((b, i) => <View key={i} style={[small ? menuStyles.bar : styles.bar, small ? (b.called ? menuStyles.called : b.now ? menuStyles.now : null) : b.called ? styles.called : b.now ? styles.now : null, b.now && !small && styles.thick]} />)}
     </View>
   );
 }
@@ -128,4 +128,7 @@ const menuStyles = themed(() => ({
   doneBig: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   done: { color: C.text, fontSize: 13, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   bar: { flex: 1, height: 6, borderRadius: 2, backgroundColor: C.line },
+  // Theme colors: white and yellow were almost invisible on the light sheet.
+  called: { backgroundColor: C.accent },
+  now: { backgroundColor: C.text },
 }));

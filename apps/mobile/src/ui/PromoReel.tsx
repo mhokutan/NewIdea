@@ -93,7 +93,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // The frame the video sits in and the creator lines on it, measured: the call part under it has no fixed height.
   const [art, setArt] = useState({ w: 0, h: 0 });
   // Its height without the torn off ticket: a call never changes the size of the video.
-  const [restH, setRestH] = useState(0);
+  // The video area without a ticket, and the page height it was measured at: a fold while the ticket shows moves both.
+  const [rest, setRest] = useState({ h: 0, page: 0 });
+  const restH = rest.h > 0 ? Math.max(0, rest.h + height - rest.page) : 0;
   const [infoH, setInfoH] = useState(0);
   const [aspect, setAspect] = useState(9 / 16);
   const [keyH, setKeyH] = useState({ no: 0, yes: 0 });
@@ -262,7 +264,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const boxStyle = { left: box.left, top: box.top, width: box.width, height: box.height };
   // Save, share and more stand next to the creator lines, on the same scrim; a row above them when the height is short.
   const railRow = L.railRow || (art.h > 0 && art.h - (torn ? 26 : 0) < 190);
-  const railBottom = (torn ? 26 : 8) + (rail === 'more' ? Math.max(0, infoH - 48) : railRow ? infoH + 4 : 0);
+  // Opened details scroll inside the video area: the icons follow the part that shows, so they never leave the frame.
+  const infoShown = open ? Math.min(infoH, Math.max(80, art.h - 16)) : infoH;
+  const railBottom = (torn ? 26 : 8) + (rail === 'more' ? Math.max(0, infoShown - 48) : railRow ? infoShown + 4 : 0);
   // Notify me at launch = follow the creator (followers hear about the launch). Tapping again does nothing.
   const following = vs.following.includes(c.handle);
   const notifyMe = () => {
@@ -334,7 +338,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       {banner ? <View style={styles.banner} pointerEvents="box-none">{banner}</View> : null}
       <View style={beside ? styles.bodyRow : styles.body}>
       <View style={[styles.art, { minHeight: torn && !beside ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
-        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if (!torn || beside) setRestH(h); }}>
+        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if ((!torn || beside) && (h !== rest.h || height !== rest.page)) setRest({ h, page: height }); }}>
       {/* The video starts at the top of its frame, under the header, edge to edge or whole (lib/reel-layout videoBox), so a
           promo's own title is never under ours. Spare space shows its own blurred colors (ui/VideoSides). */}
       {promo.video.poster ? (
@@ -594,7 +598,7 @@ function InfoBox({ scroll, maxHeight, style, onHeight, children }: { scroll: boo
   const ref = useRef<ScrollView>(null);
   useEffect(() => { if (!scroll) ref.current?.scrollTo({ y: 0, animated: false }); }, [scroll]);
   return (
-    <ScrollView ref={ref} style={[style, scroll ? { maxHeight } : styles.boxNone]} contentContainerStyle={scroll ? null : styles.boxNone} scrollEnabled={scroll}
+    <ScrollView ref={ref} style={[style, scroll ? { maxHeight } : styles.boxNone]} contentContainerStyle={[styles.infoPad, !scroll && styles.boxNone]} scrollEnabled={scroll}
       nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}>{inner}</ScrollView>
   );
 }
@@ -666,7 +670,7 @@ function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
 }
 
 const ICON_SHADE = ['rgba(5,12,30,0)', 'rgb(5,12,30)', 'rgb(5,12,30)'] as const;
-const LINK_SLOP = { top: 4, bottom: 10, left: 6, right: 6 };
+const LINK_SLOP = { top: 4, bottom: 4, left: 6, right: 6 };
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(5,12,30,0.3)' },
   art: { flex: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', backgroundColor: D.surface },
@@ -679,16 +683,18 @@ const styles = StyleSheet.create({
   // Above the video, so a tap target may reach a little over its top edge.
   banner: { zIndex: 1 },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
-  info: { position: 'absolute', left: 16, right: 16, bottom: 4 },
+  info: { position: 'absolute', left: 16, right: 16, bottom: 0 },
   // Room for the icons next to the creator lines.
   infoRail: { right: 58 },
   // Above the part of the strip the slip lies on.
-  infoTorn: { bottom: 26 },
+  infoTorn: { bottom: 22 },
   extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 },
-  // Low on the video; LINK_SLOP makes them 44 to touch.
-  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 30 },
+  // LINK_SLOP makes them 44 to touch. A phone ignores a touch outside the ScrollView around them, so the slop has to
+  // fit in its padding (infoPad).
+  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36 },
+  infoPad: { paddingTop: 12, paddingBottom: 4 },
   linkText: { color: D.text2, fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  ai: { minHeight: 30, justifyContent: 'center' },
+  ai: { minHeight: 36, justifyContent: 'center' },
   aiText: { color: D.text2, fontSize: 13, lineHeight: 17, fontWeight: '600' },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // The "..." button lies next to the creator lines on the short strip.

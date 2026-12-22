@@ -475,8 +475,9 @@ const st = StyleSheet.create({
   tkName: { ...F.displayBold, fontSize: 16, lineHeight: 21 },
   tkSub: { fontFamily: FONT.b4, fontSize: 13, lineHeight: 17 },
   tkSt: { fontFamily: FONT.b7, fontSize: 14, lineHeight: 18, textAlign: 'center' },
-  stub: { width: 84, justifyContent: 'center', alignItems: 'center', paddingRight: 8 },
-  stubUnder: { width: '100%', paddingRight: 0, paddingBottom: 12, minHeight: 40 },
+  // Grows with its longest word (Portuguese "compartilhar"); a word never breaks in the middle.
+  stub: { minWidth: 84, maxWidth: 136, flexShrink: 0, justifyContent: 'center', alignItems: 'center', paddingRight: 8 },
+  stubUnder: { width: '100%', maxWidth: '100%', paddingRight: 0, paddingBottom: 12, minHeight: 40 },
   tkAct: { minHeight: 56, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
   tkHours: { ...F.display, fontSize: 22, lineHeight: 27, color: Z.white },
   tkShare: { fontFamily: FONT.b7, fontSize: 14, lineHeight: 18, color: Z.accent },
