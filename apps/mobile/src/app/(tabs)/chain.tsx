@@ -182,7 +182,9 @@ export default function ChainScreen() {
       if (who && (modeRef.current === 'signin' || modeRef.current === 'error')) load();
       return;
     }
-    const id = setTimeout(() => { setData(null); setTree(null); setBoard(null); setDetail(null); setMode('loading'); if (who) load(); }, 0);
+    // The first account of this start is no change of account: a link to Branch or Climb stays open.
+    const before = was.who;
+    const id = setTimeout(() => { setData(null); setTree(null); setBoard(null); setDetail(null); setMode('loading'); if (before === null) setDetail(startTarget(params.v).detail); if (who) load(); }, 0);
     return () => clearTimeout(id);
   }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
   // Signed in, but the account could not be read yet: the sign in view from before the sign in must not stay.
@@ -297,15 +299,16 @@ export default function ChainScreen() {
         {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke letter by letter next to Race rules. */}
         <Text style={s.brand} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.6}>{t('tab_chain')}</Text>
         <Pressable onPress={() => WebBrowser.openBrowserAsync(RULES_URL).catch(() => Linking.openURL(RULES_URL))} accessibilityRole="link" style={s.rulesBtn}>
-          <Text style={s.rules} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('z_rules')}</Text>
-          <Icon name="link" size={14} color={Z.muted} />
+          <Text style={s.rules} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('z_rules')}</Text>
+          <Icon name="link" size={14} color={Z.white} />
         </Pressable>
       </View>
       {showTabs ? (
-        <View style={s.tabs} accessibilityRole="tablist">
+        <View style={[s.tabs, width < 360 && { columnGap: 15 }]} accessibilityRole="tablist">
           {TABS.map((k, i) => (
-            <Pressable key={k} onPress={() => { if (i === 0 && cur === 0) setDetail(null); go(i); }} accessibilityRole="tab" accessibilityState={{ selected: cur === i }} style={[s.tab, cur === i && s.tabOn]}>
+            <Pressable key={k} onPress={() => { if (i === 0 && cur === 0) setDetail(null); go(i); }} accessibilityRole="tab" accessibilityState={{ selected: cur === i }} style={s.tab}>
               <Text style={[s.tabText, cur === i && s.tabTextOn]} numberOfLines={2} maxFontSizeMultiplier={1.4}>{t(k)}</Text>
+              <View style={[s.tabLine, cur === i && s.tabLineOn]} />
             </Pressable>
           ))}
         </View>
@@ -350,15 +353,16 @@ const s = StyleSheet.create({
   brand: { fontFamily: FONT.d7, ...TYPE.title, color: Z.white, flexShrink: 0 },
   rulesBtn: { marginLeft: 'auto', minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, flexShrink: 1 },
   offline: { fontFamily: FONT.b7, fontSize: 13, color: Z.accent },
-  rules: { fontFamily: FONT.b6, fontSize: 14, color: Z.muted },
+  rules: { fontFamily: FONT.b6, fontSize: 15, color: Z.white, flexShrink: 1 },
   small: { fontFamily: FONT.b4, fontSize: 13, color: Z.muted, lineHeight: 18 },
-  input: { height: 48, borderWidth: 2, borderColor: Z.white, color: Z.white, paddingHorizontal: 12, fontFamily: FONT.b6, fontSize: 16 },
-  // Segmented control at the top (the app's tab bar is at the bottom now): navy section, the chosen one white.
-  tabs: { flexDirection: 'row', marginHorizontal: 16, marginTop: 4, marginBottom: 8, padding: 4, gap: 4, borderRadius: 13, backgroundColor: Z.section },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 4, borderRadius: 10 },
-  tabOn: { backgroundColor: Z.white },
-  tabText: { fontFamily: FONT.b6, fontSize: 14, lineHeight: 19, color: Z.white, textAlign: 'center' },
-  tabTextOn: { fontFamily: FONT.b7, color: Z.page },
+  input: { minHeight: 52, borderRadius: 16, backgroundColor: Z.section, color: Z.white, paddingHorizontal: 16, fontFamily: FONT.b6, fontSize: 16 },
+  // Words with a line under the picked one, as on the profile and in Explore; the row wraps before a word breaks.
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, marginHorizontal: 16, marginBottom: 4 },
+  tab: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  tabText: { fontFamily: FONT.b6, fontSize: 16, lineHeight: 21, color: Z.muted },
+  tabTextOn: { fontFamily: FONT.b7, color: Z.white },
+  tabLine: { position: 'absolute', left: 0, right: 0, bottom: 3, height: 3 },
+  tabLineOn: { backgroundColor: Z.white },
   detailBack: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, alignSelf: 'flex-start' },
   detailBackText: { fontFamily: FONT.b6, fontSize: 15, color: Z.white },
 });

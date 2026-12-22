@@ -48,6 +48,8 @@ export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height,
   if (width < 10 || height < 10) return null;
   const L = layout(drawing, width, height, avoid);
   const edge = L.me ? L.me.x > width - 50 : false;
+  // Where the chain runs down to the left, the label goes to the right of the link, off the next links.
+  const back = L.me ? Math.cos((L.me.ang * Math.PI) / 180) < -0.2 : false;
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {L.links.map((p, k) => <Link key={k} id={`w${k}`} x={p.x} y={p.y} ang={p.ang} i={p.i} state={p.state} me={p.me} scale={p.small ? 0.44 : 1} />)}
@@ -57,7 +59,7 @@ export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height,
         </G>
       ))}
       {L.me ? (
-        <SvgText x={edge ? L.me.x - 20 : L.me.x - 24} y={edge ? L.me.y + 4 : L.me.y + 30} textAnchor={edge ? 'end' : 'start'} fill={Z.accent} fontSize={12} fontWeight="700" fontFamily="InstrumentSans-700">{youLabel}</SvgText>
+        <SvgText x={edge ? L.me.x - 20 : L.me.x + (back ? 14 : -24)} y={edge ? L.me.y + 4 : L.me.y + 30} textAnchor={edge ? 'end' : 'start'} fill={Z.accent} fontSize={12} fontWeight="700" fontFamily="InstrumentSans-700">{youLabel}</SvgText>
       ) : null}
     </Svg>
   );

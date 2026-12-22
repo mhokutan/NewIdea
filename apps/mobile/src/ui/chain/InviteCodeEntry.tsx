@@ -44,6 +44,6 @@ const s = StyleSheet.create({
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   linkText: { fontFamily: FONT.b6, fontSize: 15, color: Z.muted, textDecorationLine: 'underline', textAlign: 'center' },
   box: { alignSelf: 'stretch', marginTop: 8 },
-  input: { height: 48, borderWidth: 2, borderColor: Z.white, color: Z.white, paddingHorizontal: 12, fontFamily: FONT.b6, fontSize: 16 },
+  input: { minHeight: 52, borderRadius: 16, backgroundColor: Z.section, color: Z.white, paddingHorizontal: 16, fontFamily: FONT.b6, fontSize: 16 },
   error: { fontFamily: FONT.b6, fontSize: 14, lineHeight: 20, color: Z.white, marginTop: 8 },
 });

@@ -195,3 +195,32 @@ test("motion stands still when the phone asks for less", () => {
 test("the scout score keeps 'no cash value' next to it", () => {
   assert.match(src("app/(tabs)/me.tsx"), /t\('scout_score'\)\}<\/Text>\{`  ·  \$\{t\('score_note'\)\}`\}/);
 });
+
+// ---- Explore and Chain in the same look (owner's yes 2026-12-22, for 1.3.0)
+test("Explore: pictures edge to edge, words with a line instead of boxes, the skeleton instead of a spinner", () => {
+  const ex = src("app/(tabs)/explore.tsx");
+  assert.match(ex, /const colW = \(width - GAP\) \/ 2;/);
+  assert.doesNotMatch(ex, /ActivityIndicator|<Pill|borderWidth/);
+  assert.match(ex, /word: \{ minHeight: 44, minWidth: 44/);
+  // Link asChild takes one style object: a list crashed the whole screen on the web build.
+  assert.match(ex, /<Pressable style=\{fontScale > 1\.15 \? styles\.storyBig : styles\.story\} accessibilityRole="link"/);
+  assert.match(ex, /segBtn: \{ minHeight: 44/);
+  assert.equal((ex.match(/accessibilityState=\{\{ selected: /g) || []).length, 2, "tabs and words say which one is picked");
+});
+
+test("Chain: sentence case, no fixed height around growing text, the invite button before the numbers", () => {
+  const v = src("ui/chain/ChainViews.tsx"), c = src("app/(tabs)/chain.tsx");
+  assert.doesNotMatch(v, /<Text[^\n]*\{up\(t\(/, "titles are written as in the texts, not in capitals");
+  assert.match(v, /btn: \{ minHeight: 56/);
+  const chain = v.slice(v.indexOf("export function ChainView("), v.indexOf("/* ---- 2 seats"));
+  assert.ok(chain.indexOf("t('z_invite')") < chain.indexOf("tn('z_joined'"));
+  assert.match(c, /tab: \{ minHeight: 44/);
+  assert.match(c, /<View style=\{\[s\.tabLine, cur === i && s\.tabLineOn\]\} \/>/);
+});
+
+test("Chain seats: the free seat is one button, a ticket's stub goes under it with large text", () => {
+  const v = src("ui/chain/ChainViews.tsx"), seats = v.slice(v.indexOf("/* ---- 2 seats"), v.indexOf("/* ---- 3 branch"));
+  assert.match(seats, /<Pressable key=\{`f\$\{k\}`\} onPress=\{onInvite\} accessibilityRole="button"/);
+  assert.match(seats, /<Paper down=\{beside\}/);
+  assert.match(v, /tkAct: \{ minHeight: 56, minWidth: 64/);
+});

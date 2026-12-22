@@ -146,7 +146,7 @@ test("PV-18/23: tile text sits on an opaque surface under the image, two columns
   assert.doesNotMatch(ex, /<Fade/, "no gradient text over the picture");
   assert.match(ex, /styles\.tileImg/);
   assert.match(ex, /styles\.tileText/);
-  assert.match(ex, /tile: \{[^}]*backgroundColor: C\.surface/);
+  assert.match(ex, /tile: \{ backgroundColor: C\.bg \}/, "no box since 1.3: the text sits on the page color");
   assert.match(ex, /tileTitle: \{ color: C\.text,/, "theme text color, not white on a light surface");
   assert.match(ex, /const cols: \{ p: Promo; h: number \}\[\]\[\] = \[\[\], \[\]\]/);
 });
@@ -226,7 +226,7 @@ test("large text: end card top block, counter not scaled, one line search, icons
   assert.match(s, /styles\.endCount, small && styles\.endCountSmall\]\} allowFontScaling=\{false\}/);
   const ex = readFileSync(new URL("../src/app/(tabs)/explore.tsx", import.meta.url), "utf8");
   assert.match(ex, /style=\{styles\.input\} numberOfLines=\{1\} multiline=\{false\}/);
-  assert.match(ex, /placeholder=\{fontScale > 1\.3 \? t\('search_short'\) : t\('search'\)\}/);
+  assert.match(ex, /placeholder=\{fontScale > 1\.3 \|\| width < 375 \? t\('search_short'\) : t\('search'\)\}/);
   const { iconGlyphSize } = await import("../src/ui/Icon.tsx").catch(() => ({}));
   if (iconGlyphSize) {
     assert.equal(iconGlyphSize(22, "android", 2), 11);
@@ -322,7 +322,7 @@ test("creator page: the name starts under the cover; onboarding return keys clos
 test("chain score label: full width of the score box on Android", () => {
   assert.match(readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8"), /plateFull: \{ alignSelf: 'stretch' \}/);
   const v = readFileSync(new URL("../src/ui/chain/ChainViews.tsx", import.meta.url), "utf8");
-  assert.match(v, /st\.plate, st\.plateFull, \{ color: Z\.white, fontFamily: FONT\.b7 \}\]\} textBreakStrategy="simple">\{tn\('z_live_links'/);
+  assert.match(v, /st\.plate, st\.plateFull\]\} textBreakStrategy="simple" maxFontSizeMultiplier=\{1\.6\}>\{tn\('z_live_links'/);
 });
 
 // Route A (store/route-a-metadata.md, CEO 2026-12-16, both stores): app text never uses the banned words "watch ads",
