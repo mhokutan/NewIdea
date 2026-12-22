@@ -5,7 +5,7 @@ Run:  FONT_DIR=/path/to/node_modules/@expo-google-fonts/instrument-sans python3 
 Outputs ../ekranlar/*.html (proposal) and ../bugun/*.html (today's screens, drawn from code).
 Every file is self contained: fonts and video frames are data URIs, no external requests.
 """
-import base64, json, os, pathlib, sys
+import base64, json, os, pathlib, re, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent
@@ -159,11 +159,29 @@ S = {
     'free': ('Free', 'Boşta', 'Frei'),
     'f_birth': ('Date of birth', 'Doğum tarihi', 'Geburtsdatum'),
     'pick': ('Choose a date', 'Tarih seç', 'Datum wählen'),
-    'birth_note': ('18+. Only the year is kept, never shown.', '18 yaş üstü. Sadece yıl saklanır, gösterilmez.', 'Ab 18. Nur das Jahr wird gespeichert.'),
-    'terms': ('I am 18 or older and accept the Terms and Community Guidelines.', '18 yaşından büyüğüm, Kullanım Şartları’nı ve Topluluk Kuralları’nı kabul ediyorum.', 'Ich bin 18 oder älter und akzeptiere die Nutzungsbedingungen und die Community-Richtlinien.'),
+    'birth_note': ('18+. Only the year is kept, never shown.', '18 yaş ve üstü. Sadece yıl saklanır, gösterilmez.', 'Ab 18. Nur das Jahr wird gespeichert.'),
+    'terms': ('I am 18 or older and accept the Terms and Community Guidelines.', '18 yaşında veya daha büyüğüm, Kullanım Şartları’nı ve Topluluk Kuralları’nı kabul ediyorum.', 'Ich bin 18 oder älter und akzeptiere die Nutzungsbedingungen und die Community-Richtlinien.'),
     'keep': ('Save my ticket', 'Biletimi kaydet', 'Ticket speichern'),
     'biz': ('Own a business? Open a Creator account', 'İşletmen mi var? Üretici hesabı aç', 'Eigene Firma? Creator-Konto öffnen'),
     'later': ('Not now', 'Şimdi değil', 'Nicht jetzt'),
+    # title menu (labels: home_following, home_new, home_picks in i18n.ts; helper lines are new)
+    'm_following': ('Following', 'Takip', 'Gefolgt'),
+    'm_new': ('New', 'Yeni', 'Neu'),
+    'm_picks': ('Team picks', 'Ekip seçimi', 'Team-Picks'),
+    'h_drop_m': ('7 promos a day', 'Her gün 7 tanıtım', 'Jeden Tag 7 Promos'),
+    'h_follow_m': ('New from who you follow', 'Takip ettiklerinden yeniler', 'Neues von deinen Gefolgten'),
+    'h_follow_0': ('Nobody yet. Tap Follow on a promo.', 'Kimse yok. Tanıtımda Takip et’e dokun.', 'Noch niemand. Tippe auf Folgen.'),
+    'h_new_m': ('Newest promos first', 'En yeni tanıtımlar en üstte', 'Die neuesten Promos zuerst'),
+    'h_picks_m': ('Team choice, never paid', 'Ekibin seçimi, ücretli değil', 'Vom Team gewählt, nie bezahlt'),
+    # sign up states (handle_taken from i18n.ts; under 18 follows the API message and onb_birth_note)
+    'need_birth': ('Choose your date of birth to continue.', 'Devam etmek için doğum tarihini seç.', 'Wähle dein Geburtsdatum, um weiterzumachen.'),
+    'need_terms': ('Tick this box to continue.', 'Devam etmek için bu kutuyu işaretle.', 'Setze diesen Haken, um weiterzumachen.'),
+    'need_sum': ('Something is missing above.', 'Yukarıda eksik var.', 'Oben fehlt noch etwas.'),
+    'taken': ('That username is taken. Try another.', 'Bu kullanıcı adı alınmış. Başka bir tane dene.', 'Dieser Benutzername ist vergeben. Probier einen anderen.'),
+    'use_sugg': ('Use @deniz_7', '@deniz_7 adını kullan', '@deniz_7 nehmen'),
+    'age_t': ('PromoVote is for people 18 and older.', 'PromoVote 18 yaş ve üstü içindir.', 'PromoVote ist ab 18.'),
+    'age_p': ('No account was created and your email address was not kept.', 'Hesap açılmadı ve e-posta adresin saklanmadı.', 'Es wurde kein Konto erstellt und deine E-Mail-Adresse wurde nicht gespeichert.'),
+    'ok_btn': ('OK', 'Tamam', 'OK'),
 }
 LANGS = ('en', 'tr', 'de')
 DICT = {l: {k: v[i] for k, v in S.items()} for i, l in enumerate(LANGS)}
@@ -173,14 +191,203 @@ def t(k, tag='span', cls='', attrs=''):
     return f'<{tag} data-t="{k}"{f" class={chr(34)}{cls}{chr(34)}" if cls else ""} {attrs}>{S[k][1]}</{tag}>'
 
 
+def scalable(css):
+    """Text sizes and line heights follow --ts (the phone font size). Display sizes (28px and up) follow --tc,
+    which stops at 1.3. Icons, gutters and boxes do not scale."""
+    def block(b):
+        body = b.group(0)
+        size = re.search(r'font-size:(\d+)px', body)
+
+        def f(m):
+            n = int(size.group(1) if size else m.group(2))
+            return f'{m.group(1)}:calc({m.group(2)}px*var({"--tc" if n >= 28 else "--ts"}))'
+        return re.sub(r'(font-size|line-height):(\d+)px', f, body)
+    css = re.sub(r'\{[^{}]*\}', block, css)
+    # the system status bar and the tab bar labels do not grow without limit on real phones
+    css = css.replace('font-weight:700;font-size:calc(16px*var(--ts))}', 'font-weight:700;font-size:16px}')
+    css = css.replace('gap:3px;font-size:calc(12px*var(--ts))', 'gap:3px;font-size:calc(12px*var(--tc))')
+    return css
+
+
+# Large text reflow (html.big from 130%, html.huge at 200%) and the sheets.
+LARGE = '''
+:root{--ts:1;--tc:1}
+body{font-size:calc(16px*var(--ts))}
+.foot{flex:none;padding:8px 16px}
+.foot .btn{width:100%;min-height:54px}
+html.big .foot .btn{line-height:1.15;hyphens:auto;-webkit-hyphens:auto}
+html.big .head{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}
+html.big .head .row{display:contents}
+html.big .head .pick{order:1;width:100%;line-height:1.15;font-size:calc(20px*var(--ts))}
+html.big .head .sp{display:none}
+html.big .railrow{order:2;flex:1;height:auto;min-width:0;gap:6px;white-space:nowrap}
+html.big .duel{order:3;padding:0 2px}
+html.big .head .iconbtn{order:4}
+html.big .keys{flex-direction:column;gap:6px}
+html.big .key{flex:none;width:100%;min-height:max(56px,calc(30px*var(--ts)));line-height:1.1;padding:4px 8px;margin-bottom:4px}
+html.big .q{margin-bottom:6px}
+html.big .scrim .who{flex-wrap:wrap;row-gap:4px}
+html.big .scrim .who .n{flex-basis:calc(100% - 50px)}
+html.big .side{flex-direction:row;top:6px}
+html.big .scrim{padding:28px 12px 8px;background:linear-gradient(to top,rgba(5,12,30,.96) 0,rgba(5,12,30,.93) calc(100% - 28px),rgba(5,12,30,0) 100%)}
+html.big .scrim h1{line-height:1.15}
+html.huge .scrim .follow,html.huge .stub .q span,html.huge .stub .safe{display:none}
+html.huge .keys{margin-top:0}
+@media (max-height:700px){
+html.big .scrim h1,html.big .scrim .who small,html.big .scrim .who img,html.big .scrim .follow,html.big .stub .q,html.big .stub .safe{display:none}
+html.big .scrim{padding:0 8px 8px;background:none}
+html.big .scrim .who .n{flex:0 1 auto;background:rgba(5,12,30,.94);border-radius:14px;padding:4px 12px}
+html.big .stub{padding:2px 10px 6px}
+html.big .perf{height:12px}
+html.big .perf:before,html.big .perf:after{width:12px;height:12px}
+html.big .perf:before{left:-6px}html.big .perf:after{right:-6px}
+html.big .perf i{top:5px}
+html.big .key{min-height:max(48px,calc(24px*var(--ts)));padding:2px 8px}
+html.big .ticket{margin-bottom:4px}
+html.huge .tabs{padding:4px 8px 6px}
+}
+@media (max-width:350px){html.big .key .chev{display:none}html.big .head .pick{font-size:calc(17px*var(--ts))}}
+/* after the call */
+html.big .peek{flex:0 0 120px;min-height:120px}
+html.big .rise{width:64px;height:64px;margin-left:-32px;bottom:34px}
+html.big .track,html.big .lab,html.big .range.mini{display:none}
+html.big .range.full,html.big p.under{display:block}
+html.big .slip h1{font-size:calc(24px*var(--tc));line-height:1.15;hyphens:auto;-webkit-hyphens:auto}
+html.big .slip .top{flex-wrap:wrap;row-gap:2px;padding:12px 16px 2px}
+html.big .slip .body{padding:2px 16px 14px}
+html.big .slip .ok,html.big .slip .rank,html.big .range{line-height:1.25}
+/* result */
+html.big .top h1{line-height:1.15}
+html.big .slip .art{flex:none;min-height:0;display:block;background:var(--surface)}
+html.big .slip .art>img{position:static;display:block;height:200px}
+html.big .cap{position:static;padding:8px 16px;background:none}
+html.big .cap b{line-height:1.2}
+html.big .stamp{top:100px;white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;font-size:calc(28px*var(--tc));padding:10px 12px}
+html.big .stamp.plain{top:100px;font-size:calc(22px*var(--tc))}
+html.big .gain{flex-wrap:wrap}
+html.big .nolose,html.big .mult,html.big .why2{line-height:1.25}
+/* profile */
+html.big .who h1{line-height:1.2}
+html.big .hero{flex-wrap:wrap;margin-top:16px}
+html.big .hero .big{line-height:1.22}
+html.big .hero .r{text-align:left}
+html.big .stats{grid-template-columns:1fr}
+html.big .stats div{display:flex;align-items:baseline;gap:12px;text-align:left;padding:6px 4px}
+html.big .stats b{line-height:1.2;min-width:2ch}
+html.big .stats span{line-height:1.25}
+html.big .streak{flex-wrap:wrap}
+html.big .seg{display:grid;grid-template-columns:1fr 1fr}
+html.big .tk{flex-wrap:wrap}
+html.big .tk img{align-self:stretch;width:48px;border-radius:16px 0 0 0}
+html.big .tk .m{flex:1 1 calc(100% - 48px)}
+html.big .tk b,html.big .tk small{line-height:1.25}
+html.big .tk small{flex-wrap:wrap}
+html.big .tk .st{width:100%;flex:none;flex-direction:row;gap:10px;padding:6px 10px;border-left:0;border-top:2px dashed #4A6AA5;border-radius:0 0 16px 16px}
+html.big .tk.won .st,html.big .tk.void .st{border-radius:0 0 16px 16px;border-top-color:var(--ink)}
+html.big .st b,html.big .st span{line-height:1.2}
+/* sign up */
+@media (max-width:350px){html.big .slip img+.m{border-left:0}html.big .scroll.form .slip img{display:none}html.big .foot .btn .arrow,html.big .foot .btn svg{display:none}}
+html.big .lead,html.big .slip p,html.big .check,html.big .hint{line-height:1.25}
+html.big h1{hyphens:auto;-webkit-hyphens:auto}
+html.big .scroll.form>*{flex-shrink:0}
+html.big .check span{min-width:0;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
+@media (max-width:350px){html.big .tabs a{font-size:calc(12px*1.1)}html.big .scroll.form h1{font-size:calc(25px*var(--tc));line-height:1.15}html.big .top h1{font-size:calc(22px*var(--tc))}html.huge .check{flex-wrap:wrap;gap:6px}html.huge .seg{grid-template-columns:1fr}}
+html.big .slip b{flex-wrap:wrap;line-height:1.2}
+html.big .in{flex-wrap:wrap;padding:4px 12px}
+html.big .in input{flex:1 1 60%;min-height:calc(30px*var(--ts))}
+html.big .top{flex-wrap:wrap}
+'''
+
+SHEET_CSS = '''
+body.nofollow .has-f,body:not(.nofollow) .no-f{display:none!important}
+.ov{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;max-width:430px;margin:0 auto}
+.ov[hidden]{display:none}
+.ov .back{position:absolute;inset:0;width:100%;background:rgba(2,6,16,.72);cursor:default}
+.panel{position:relative;background:var(--surface);border-radius:22px 22px 0 0;max-height:calc(100% - 47px);display:flex;flex-direction:column;padding:6px 8px 14px;box-shadow:0 -10px 30px rgba(0,0,0,.45)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:12px;flex:none}
+.ph h2{font-size:15px;line-height:20px;color:var(--muted);min-width:0}
+.ov .scroll{min-height:0;overflow-y:auto;padding:0;display:block;flex:0 1 auto}
+.mrow{width:100%;min-height:64px;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:14px}
+.mrow:focus-visible{outline-offset:-3px}
+.mrow[aria-current=true]{background:var(--surface2)}
+.mrow .mk{width:22px;flex:none;display:grid;place-items:center;color:var(--y)}
+.mrow .tx{flex:1;min-width:0}
+.mrow b{display:block;font-size:17px;line-height:22px}
+.mrow small{display:block;font-size:13px;line-height:18px;color:var(--text2)}
+.mrow .pr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:13px;line-height:16px;font-weight:700}
+.mrow .pr .rail{flex:none;width:58px;gap:2px}
+.mrow .pr .rail i{height:6px;background:#0B1B3A}
+.mrow .pr .rail i.f{background:var(--y)}
+.mrow .pr .rail i.n{background:#fff}
+html.big .mrow{flex-wrap:wrap;row-gap:4px}
+html.big .mrow b,html.big .mrow small{line-height:1.2}
+html.big .mrow .pr{flex-direction:row;align-items:center;gap:10px;width:100%;padding-left:34px;line-height:1.2}
+.info{padding:0 12px}
+.info p{font-size:15px;line-height:1.3;margin-bottom:8px}
+.info p.t{font-weight:700;font-size:19px}
+.info p.m{color:var(--muted)}
+.info .follow{margin:2px 0 10px}
+'''
+
+BEHAVE = '''
+var H=document.documentElement,P=document.querySelector('.phone'),ov=null,opener=null;
+if(tx){H.style.setProperty('--ts',tx/100);H.style.setProperty('--tc',1.3);H.classList.add('big');if(tx==='200')H.classList.add('huge')}
+function $(s){return document.querySelector(s)}
+function openSheet(id,from,first){ov=$(id);opener=from;ov.hidden=false;[].forEach.call(P.children,function(c){if(c!==ov)c.inert=true});var f=ov.querySelector(first);if(f)f.focus()}
+function closeSheet(){if(!ov)return;ov.hidden=true;[].forEach.call(P.children,function(c){c.inert=false});ov=null;if(opener)opener.focus()}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
+document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',closeSheet)});
+var pick=$('.pick'),menu=$('#menu');
+if(menu){
+ pick.setAttribute('aria-haspopup','dialog');
+ pick.addEventListener('click',function(){openSheet('#menu',pick,'[aria-current=true]')});
+ var name=$('.who .n');name.addEventListener('click',function(){openSheet('#info',name,'.iconbtn')});
+ var more=$('.side [data-a=more]');more.addEventListener('click',function(){openSheet('#info',more,'.iconbtn')});
+ if(q.get('follow')==='0')document.body.classList.add('nofollow');
+ if(q.get('menu')==='1'){
+  document.querySelectorAll('.head .rail i').forEach(function(i,n){i.className=n<3?'f':(n===3?'n':'')});
+  $('.head .num').textContent='4 / 7';openSheet('#menu',pick,'[aria-current=true]')}
+ if(q.get('info')==='1')openSheet('#info',name,'.iconbtn');
+}
+var st=q.get('s'),save=$('#save');
+if(save){
+ var box=$('input[name=terms]');
+ var missing=function(){document.body.classList.add('s-eksik');box.setAttribute('aria-invalid',!box.checked);
+  document.body.classList.toggle('has-terms',box.checked);
+  $('.in.todo').setAttribute('aria-describedby','e-birth');box.setAttribute('aria-describedby','e-terms')};
+ save.addEventListener('click',function(e){e.preventDefault();missing();var f=$('.in.todo');f.scrollIntoView({block:'center'});f.focus()});
+ box.addEventListener('change',function(){document.body.classList.toggle('has-terms',box.checked)});
+ var handle=$('input[name=username]');
+ if(st==='alinmis'){document.body.classList.add('s-alinmis');handle.setAttribute('aria-invalid','true');handle.setAttribute('aria-describedby','e-handle');
+  $('#sugg').addEventListener('click',function(){handle.value='deniz_7';handle.removeAttribute('aria-invalid');document.body.classList.remove('s-alinmis');handle.focus()})}
+ if(st==='yas'){document.body.classList.add('s-yas')}
+}
+if(tx){
+ var prim=null;
+ if($('#save'))prim=st==='yas'?$('.yas .btn'):$('#save');
+ else if($('.under.btnwrap'))prim=$('.under.btnwrap .btn');
+ else if($('.acts'))prim=document.body.classList.contains('r-right')?$('.rightacts .btn'):$('.nextacts .btn');
+ if(prim){var home=prim.parentElement,after=prim.nextSibling,foot=document.createElement('div');foot.className='foot';var sum=prim.id==='save'?$('#e-sum'):null;if(sum)foot.appendChild(sum);foot.appendChild(prim);P.insertBefore(foot,$('.tabs'));
+  /* a button that would take a big part of a short screen stays in the scrolling content instead */
+  var fit=function(){if(innerHeight<700&&prim.offsetHeight>90){home.insertBefore(prim,after);if(sum)home.insertBefore(sum,prim);foot.remove()}else{var w=$('.under.btnwrap');if(w)w.remove()}};
+  if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(fit);else fit()}
+}
+if(st==='eksik'&&save){missing();var f=$('.in.todo');f.scrollIntoView({block:'center'})}
+if(st==='alinmis'&&save)$('#e-handle').scrollIntoView({block:'center'});
+'''
+
+
 def page(name, title, body, css, frames=None):
     """frames: {(mode, lang): data uri} for the video area, switched by ?frame= and ?lang=."""
     fr = json.dumps({f'{m}-{l}': u for (m, l), u in (frames or {}).items()})
+    style = BASE + css
+    if name.startswith('ekranlar/'):
+        style = scalable(style + LARGE)
     html = f'''<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <meta name="theme-color" content="#0B1B3A"><meta name="color-scheme" content="dark">
-<style>{FONTS}{BASE}{css}</style></head>
+<style>{FONTS}{style}</style></head>
 <body>{body}
 <script>
 (function(){{
@@ -192,7 +399,9 @@ document.body.classList.add(no?'call-no':'call-yes',r==='void'||r==='miss'?'r-'+
 document.querySelectorAll('[data-t]').forEach(function(e){{e.textContent=D[l][e.dataset.t]}});
 document.querySelectorAll('[data-a]').forEach(function(e){{e.setAttribute('aria-label',D[l][e.dataset.a])}});
 document.querySelectorAll('img[data-frame]').forEach(function(e){{var fl=F[(m||e.dataset.frame)+'-'+(l==='tr'?'tr':'en')];if(fl)e.src=fl}});
-document.querySelectorAll('a[data-go]').forEach(function(a){{a.href=a.dataset.go+'?lang='+l+(a.dataset.q||'')}});
+var tx=q.get('text')==='200'?'200':(q.get('text')==='130'?'130':'');
+document.querySelectorAll('a[data-go]').forEach(function(a){{a.href=a.dataset.go+'?lang='+l+(a.dataset.q||'')+(tx?'&text='+tx:'')}});
+{BEHAVE if name.startswith('ekranlar/') else ''}
 }})();
 </script></body></html>'''
     (OUT / name).write_text(html, encoding='utf-8')
@@ -267,6 +476,24 @@ def fr(a, b):
 
 FRAMES = fr(0, 0)
 
+def sheet(sid, head, body):
+    return (f'<div class="ov" id="{sid}" hidden><button class="back" tabindex="-1" aria-hidden="true" data-close></button>'
+            f'<div class="panel" role="dialog" aria-modal="true" aria-labelledby="{sid}-h"><div class="ph">{t(head, "h2", attrs=f"id={sid}-h")}'
+            f'<button class="iconbtn" data-a="close" aria-label="Kapat" data-close>{I["x"]}</button></div><div class="scroll">{body}</div></div></div>')
+
+
+def mrow(label, helper, current=False, extra=''):
+    return (f'<button class="mrow" data-close{" aria-current=true" if current else ""}><span class="mk">{I["check"] if current else ""}</span>'
+            f'<span class="tx">{t(label, "b")}{helper}</span>{extra}</button>')
+
+
+PROG = '<span class="pr"><span class="rail" aria-hidden="true">' + ''.join(f'<i class="{"f" if i < 3 else ("n" if i == 3 else "")}"></i>' for i in range(7)) + '</span><span class="num">3 / 7</span></span>'
+MENU = sheet('menu', 'tab_feed',
+             mrow('drop', t('h_drop_m', 'small'), True, PROG)
+             + mrow('m_following', t('h_follow_m', 'small', 'has-f') + t('h_follow_0', 'small', 'no-f'))
+             + mrow('m_new', t('h_new_m', 'small')) + mrow('m_picks', t('h_picks_m', 'small')))
+INFO = sheet('info', 'more', f'<div class="info">{t("p1", "p", "t")}<p><b translate="no">Hauling Empire</b></p>{t("founder", "p", "m")}<button class="follow">{t("follow")}</button>{t("wait", "p", "m")}{t("safe", "p", "m")}</div>')
+
 # ================================================================ (a) Drop with the call
 css_a = HEADER_CSS + '''
 .ticket{flex:1;min-height:0;display:flex;flex-direction:column;margin:2px 8px 8px}
@@ -277,7 +504,7 @@ css_a = HEADER_CSS + '''
 .who img{width:40px;height:40px;border-radius:12px}
 .who b{display:block;font-size:15px;line-height:19px}
 .who small{display:block;font-size:12px;line-height:15px;color:var(--text2)}
-.who .n{flex:1;min-width:0}
+.who .n{flex:1;min-width:0;min-height:44px;text-align:left}
 .follow{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid rgba(255,255,255,.7);font-weight:700;font-size:13px;flex:none;background:rgba(5,12,30,.6)}
 .scrim h1{font-size:19px;line-height:23px;margin-top:6px;letter-spacing:-.3px}
 .side{position:absolute;z-index:2;right:8px;top:8px;display:flex;flex-direction:column;gap:2px;padding:2px;border-radius:26px;background:rgba(11,27,58,.94);border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.45)}
@@ -299,13 +526,13 @@ body_a = f'''<main class="phone">{STATUS}{header(0)}
 <section class="ticket">
 <div class="art"><img alt="" data-frame="bright" src="{img('bright-tr')}">
 <div class="side"><button class="iconbtn" data-a="save" aria-label="Kaydet">{I['save']}</button><button class="iconbtn" data-a="share" aria-label="Paylaş">{I['share']}</button><button class="iconbtn" data-a="more" aria-label="Daha fazla">{I['more']}</button></div>
-<div class="scrim"><div class="who"><img alt="" src="{img('icon-hauling-empire')}"><div class="n"><b translate="no">Hauling Empire</b>{t('founder','small')}</div><button class="follow">{t('follow')}</button></div>{t('p1','h1')}</div></div>
+<div class="scrim"><div class="who"><img alt="" src="{img('icon-hauling-empire')}"><button class="n"><b translate="no">Hauling Empire</b>{t('founder','small')}</button><button class="follow">{t('follow')}</button></div>{t('p1','h1')}</div></div>
 <div class="perf"><i></i></div>
 <div class="stub"><div class="q">{t('ask','b')}{t('wait')}</div>
 <div class="keys"><a class="key no" href="#" data-go="b-tahmin.html" data-q="&call=no">{chevdown(20,'#0B1B3A')}{t('no')}</a><a class="key yes" data-go="b-tahmin.html" href="#">{chevrons(20,'#0B1B3A','#0B1B3A')}{t('yes')}</a></div>
 {t('safe','p','safe')}</div>
-</section>{tabbar('tab_feed')}</main>'''
-page('ekranlar/a-secki.html', 'PromoVote öneri: seçki', body_a, css_a, FRAMES)
+</section>{tabbar('tab_feed')}{MENU}{INFO}</main>'''
+page('ekranlar/a-secki.html', 'PromoVote öneri: seçki', body_a, css_a + SHEET_CSS, FRAMES)
 
 # ================================================================ (b) right after the call
 css_b = HEADER_CSS + '''
@@ -525,18 +752,38 @@ h1{font-size:30px;line-height:33px;letter-spacing:-.9px}
 .end{margin-top:auto;padding-top:10px;flex:none}
 .biz{min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;font-weight:600;color:var(--text2);text-decoration:underline;margin-top:4px}
 @media (max-width:350px){h1{font-size:25px;line-height:29px}}
+.err{display:none;align-items:flex-start;gap:8px;margin-top:6px;font-size:14px;line-height:19px;font-weight:700;color:var(--y)}
+.err i{flex:none;width:18px;height:18px;border-radius:9px;background:var(--y);color:var(--ink);display:grid;place-items:center;font:700 13px/1 IS;font-style:normal}
+.err span{min-width:0}
+.sugg{display:none;min-height:44px;max-width:100%;margin-top:6px;padding:4px 14px;border-radius:12px;border:1.5px solid var(--text2);font-weight:700;font-size:14px}
+body.s-eksik .err.birth{display:flex}
+body.s-eksik:not(.has-terms) .err.terms,body.s-eksik .err.sum{display:flex}
+.err.sum{justify-content:center;margin:0 0 8px}
+body.s-eksik .check input{outline:3px solid var(--y);outline-offset:2px}
+body.s-eksik .check input[aria-invalid=false]{outline:0}
+body.s-alinmis .err.handle{display:flex}
+body.s-alinmis .sugg{display:inline-block}
+body.s-alinmis .ok{display:none}
+body.s-alinmis .in.user{border:2px solid var(--y)}
+.yas{display:none}
+body.s-yas .top,body.s-yas .scroll.form{display:none}
+body.s-yas .yas{display:flex;justify-content:center;gap:12px;padding-top:24px}
+.yas h1{font-size:28px;line-height:33px}
+.yas p{font-size:15px;line-height:21px;color:var(--text2)}
+html.big .err,html.big .yas h1,html.big .yas p{line-height:1.2}
 '''
+ERR = lambda k, cls, i: f'<p class="err {cls}" id="{i}" role="alert"><i aria-hidden="true">!</i>{t(k)}</p>'
 body_e = f'''<main class="phone">{STATUS}
 <div class="top">{t('last')}<button>{t('later')}</button></div>
-<div class="scroll">
+<div class="scroll form">
 {t('name_t','h1')}{t('name_p','p','lead')}
 <div class="slip"><img alt="" src="{img('bright-tr')}" data-frame="bright"><div class="m"><b>{chevrons(16,'#0B1B3A','#0B1B3A')}{t('yes')}</b>{t('p1','p','ttl')}{t('kept24','p')}</div></div>
 <div class="f">{t('f_name','span','l')}<div class="in"><input name="name" autocomplete="name" value="Deniz" data-a="f_name" aria-label="Görünen ad"></div></div>
-<div class="f">{t('f_handle','span','l')}<div class="in"><span aria-hidden="true">@</span><input name="username" autocomplete="username" spellcheck="false" autocapitalize="none" value="deniz" data-a="f_handle" aria-label="Kullanıcı adı"><span class="ok">{I['check']}{t('free')}</span></div></div>
-<div class="f">{t('f_birth','span','l')}<button class="in todo">{t('pick')}{I['down']}</button>{t('birth_note','p','hint')}</div>
-<label class="check"><input type="checkbox" name="terms">{t('terms')}</label>
-<div class="end"><a class="btn yellow" data-go="d-profil.html" href="#">{t('keep')}</a><a class="biz" href="#">{t('biz')}</a></div>
-</div></main>'''
+<div class="f">{t('f_handle','span','l')}<div class="in user"><span aria-hidden="true">@</span><input name="username" autocomplete="username" spellcheck="false" autocapitalize="none" value="deniz" data-a="f_handle" aria-label="Kullanıcı adı"><span class="ok">{I['check']}{t('free')}</span></div>{ERR('taken','handle','e-handle')}<button class="sugg" id="sugg">{t('use_sugg')}</button></div>
+<div class="f">{t('f_birth','span','l')}<button class="in todo">{t('pick')}{I['down']}</button>{ERR('need_birth','birth','e-birth')}{t('birth_note','p','hint')}</div>
+<label class="check"><input type="checkbox" name="terms">{t('terms')}</label>{ERR('need_terms','terms','e-terms')}
+<div class="end">{ERR('need_sum','sum','e-sum')}<a class="btn yellow" id="save" data-go="d-profil.html" href="#">{t('keep')}</a><a class="biz" href="#">{t('biz')}</a></div>
+</div><div class="scroll yas">{t('age_t','h1')}{t('age_p','p')}<div class="end"><a class="btn white" data-go="a-secki.html" href="#">{t('ok_btn')}</a></div></div></main>'''
 page('ekranlar/e-kayit.html', 'PromoVote öneri: kayıt', body_e, css_e, FRAMES)
 
 exec((HERE / 'today.py').read_text(encoding='utf-8'))

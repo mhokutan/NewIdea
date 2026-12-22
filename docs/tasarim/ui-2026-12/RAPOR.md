@@ -89,9 +89,11 @@ Deniz adlı hayali bir Kaşif. Ana örnek +10: o tanıtımda 4. kaşif olmak. +3
 
 ## Çizilmeyenler
 
-Başlık menüsü, birden çok sonucun birlikte gelmesi, Üretici kaydı, açıklamanın "daha fazla" hali, Android'deki mağaza tuşu, açık tema.
+Birden çok sonucun birlikte gelmesi, Üretici kaydı, açıklamanın "daha fazla" hali, Android'deki mağaza tuşu, açık tema.
 
-## Kontroller (`kaynak/check.js`, son çalıştırma)
+## Kontroller (ilk tur, ekler çizilmeden önce)
+
+Bu tablo ilk turun sayılarıdır. Güncel sayılar aşağıdaki "Ek" bölümünde.
 
 | Kontrol | Sonuç |
 |---|---|
@@ -111,11 +113,63 @@ Sınırlar ve zayıf yerler:
 * 320x568'de bilet sıkışık hale geçiyor: iki tarihli yol yerine tek satır "Sonuç en erken 28 Aralık". Sonuç, profil ve kayıt kaydırılarak görülüyor.
 * Sarı ve beyaz eşit ağırlıkta olsun diye seçildi, ama hangisinin daha çok dikkat çektiği ölçülmedi. Sol ve sağ yerleşimin etkisi de denenmedi.
 * Karşıtlık yalnızca yazı için ölçüldü, simgeler için ölçülmedi.
-* Yazı boyutu büyütme ve gerçek telefonda deneme yapılmadı.
+* Gerçek telefonda deneme yapılmadı.
 * Örnek tarihler elle yazıldı; uygulamada `Intl` kullanılmalı.
+
+## Ek: menü, büyük yazı ve kayıt halleri
+
+Özet resim: [EKLER.png](EKLER.png). Tek tek resimler `png/ek-*.png` (TR ve EN; %200 olanlar TR). Yeni adresler: `a-secki.html?menu=1`, `&follow=0`, `&info=1`; `e-kayit.html?s=eksik`, `alinmis`, `yas`; her ekrana `&text=130` ya da `&text=200`.
+
+### Başlık menüsü
+
+Alttan açılan sayfa (uygulamadaki `Sheet` gibi), video karartılıyor. Dört satır: Günün seçkisi (işaretli, 3 / 7), Takip, Yeni, Ekip seçimi. Satır adları `i18n.ts` içindeki `home_drop`, `home_following`, `home_new`, `home_picks`; alttaki kısa açıklamalar yeni metin. Açılınca odak seçili satıra gider; X, dışarı dokunmak ya da Esc kapatır ve odak başlığa döner. Kimse takip edilmiyorsa satır yine basılabilir: "Kimse yok. Tanıtımda Takip et'e dokun."
+
+### Kayıt halleri
+
+* **Eksik:** "Biletimi kaydet" hep basılabilir. Basınca eksik doğum tarihi ve onayın yanında yazıyla söylenir, tuşun üstünde "Yukarıda eksik var" çıkar, odak ilk eksiğe gider. Bugünkü uygulamada tuş sönük duruyor.
+* **Ad alınmış:** metin uygulamadaki `handle_taken`. Altında tek dokunuşluk öneri (@deniz_7).
+* **18 yaş altı:** tek ekran, tek "Tamam" tuşu; tarih alanına dönüş yok. Metin API'nin mesajına ve `onb_birth_note`'a uyuyor. "Hesap açılmadı ve e-posta adresin saklanmadı" cümlesi API'nin bugünkü davranışına dayanıyor (kullanıcı kaydını siliyor). Yayından önce hukukçu baksın.
+
+### %200 yazıda ekranlar nasıl diziliyor (%130'da da aynı düzen)
+
+Yazı ve satır aralığı büyür; simgeler ve kenar boşlukları büyümez. Zaten çok büyük yazılar (28 px ve üstü: puan sayısı, damga, bazı başlıklar) ve alt sekme adları en çok %130'a çıkar.
+
+* **Seçki:** iki tuş alt alta, tam genişlik, aynı boy. Ses ve Düello ikinci satıra iner. Kaydet, Paylaş, Diğer yan yana dizilir. 700 px'den kısa ekranda videoda yalnız üretici adı kalır.
+* **Seçkide gizlenenler:** %200'de "Takip et", "Sonuç en erken 7 gün sonra" ve "Yanlış tahmin puan düşürmez". Kısa ekranda %130'dan itibaren ayrıca tanıtım başlığı, "kurucusunun yapımı" satırı ve "Tutacak mı?". Hepsine "..." tuşu ya da üretici adıyla açılan sayfadan ulaşılır ("Tutacak mı?" o sayfada yok).
+* **Tahmin anı:** video 120 px'e iner, iki tarihli yol gizlenip yerine tarih cümlesi kalır, "Sonraki tanıtım" altta sabit.
+* **Sonuç:** tanıtım adı resmin altına iner, asıl tuş altta sabit. Tuş kısa ekranda çok yer kaplayacaksa içerikle birlikte kayar.
+* **Profil:** üç sayı alt alta, sekmeler 2x2 (320 px'de tek sütun), biletin puan kutusu karta alttan eklenir.
+* **Kayıt:** tek sütun, "Biletimi kaydet" altta sabit; 320 px'de biletteki küçük resim kalkar.
+
+### Kontroller (`kaynak/check.js`, son çalıştırma)
+
+| Kontrol | Sonuç |
+|---|---|
+| Yerleşim: 15 durum, TR EN DE, 320x568, 375x667, 390x844, yazı %100 %130 %200 (kaydırılan ekranlarda başta ve sonda) | 608 koşu, taşma, kesilme, üst üste binme 0 |
+| Dokunma hedefi en az 44x44 | 6815 hedef sayımı, küçük olan 0 |
+| Yazı karşıtlığı (çizilen piksellerden) | 19527 ölçüm, 4,5 altı 0, en düşük 7,86 |
+| İki tahmin tuşu aynı ve ekranda | 27 koşu, farklı ya da görünmeyen 0 |
+| Asıl tuş ekrana getirilebiliyor ve üstü açık | 378 koşu, ulaşılamayan 0 |
+| Menü, kayıt ve ayrıntı sayfası davranışı (390x844, %100 ve %200) | 90 adım, kalan 0 |
+| Seçkide açıkta kalan video, %200 | 390x844'te en az 148 px, 375x667'de 213, 320x568'de 116 |
+| Dış istek | 0 |
+| %100'de eski ekranlar (320x568 ve 390x844, TR ve DE) | 36 resim karşılaştırıldı, piksel farkı 0 |
+
+İlk turlarda çıkıp düzeltilenler: %200'de seçkide altyazı videonun tamamını kapatıyordu; kısa ekranda %130'da tahmin tuşları 31 px'e düşüyordu; 320 px'de Almanca onay metni ekrandan taşıyordu; puan sayısı ada biniyordu; "Entdecken" sekmeye sığmıyordu.
+
+### Denenmeyenler ve zayıf yerler
+
+* Gerçek telefon, iOS Dynamic Type, Android yazı boyutu, ekran okuyucu ve gerçek klavye denenmedi. `?text=` yalnız bir taklit.
+* %200 yazıda 320x568 sıkışık: tahmin ekranında biletin altı, kayıtta ise alanların çoğu ancak kaydırınca görünüyor. Kayıtta eksik halinde ikinci uyarı sabit tuşun altında kalabiliyor.
+* Seçkide açıkta kalan video ölçüsü, üstteki tuş sırasının altından üretici adına kadar; videonun kendi yazısı bu alanda kalıyor.
+* Kurucu satırı kısa ekranda büyük yazıda bir dokunuş geride kalıyor. Bu bir açıklama satırı olduğu için sahibinin onayı gerekir.
+* Menüde satıra dokunmak yalnız menüyü kapatıyor; öteki akışlar çizilmedi.
+* Almanca uzun kelimeler büyük yazıda iki satıra bölünüyor. Yeni TR, EN, DE metinleri ana dili konuşan biri tarafından okunmadı; ES, PT, FR yok.
+
+Kod için gerekenler (yapılmadı): kullanıcı adı önerisi (API'de yok). Bugünkü tarih seçici 18 yaş altını hiç seçtirmiyor (`Onboarding.tsx`, `maximumDate`), yani 18 yaş ekranı telefonda ancak seçici bütün tarihlere açılırsa görünür. Aynı kişinin yeniden giriş yapıp başka tarih yazmasını engelleyen bir şey de gerekir.
 
 ## Yeniden üretmek
 
-`kaynak/` içinde: `FONT_DIR=.../@expo-google-fonts/instrument-sans python3 -I build.py`, `node shot.js`, `node compare.js`, `python3 -I kucult.py`, `node check.js`.
+`kaynak/` içinde: `FONT_DIR=.../@expo-google-fonts/instrument-sans python3 -I build.py`, `node shot.js`, `node compare.js`, `python3 -I kucult.py`, `node ekler.js`, `python3 -I kucult.py`. Kontroller: `node check.js <320x568|375x667|390x844> <100|130|200>` (9 parça, paralel çalışabilir), sonra `node check.js flows` ve `node check.js report`.
 
 Yazı tipi: Instrument Sans (SIL OFL), HTML dosyalarına gömülü.
