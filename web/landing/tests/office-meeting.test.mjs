@@ -84,20 +84,33 @@ test("clock skew: a few minutes in the future counts as now, a broken date never
   assert.deepEqual(plan([msg("a", 0, { created_at: "yarın" }), msg("c", 0, { created_at: null }), msg("b", 1)]).ids, ["b"]);
 });
 
-test("a reader who has not written sits too; at a full table the longest silent writer leaves and stays away", () => {
+test("a reader who has not written sits too: free chairs first, then the longest silent writers make room", () => {
   assert.deepEqual(plan([msg("a", 0, { to_id: "b" })], { guests: ["b"] }).ids, ["a", "b"]);
   assert.deepEqual(plan([msg("a", 0)], { guests: ["a", "nobody"] }).ids, ["a"], "a writer or an unknown id is not a guest");
   const list = [msg("a", 0), msg("b", 5), msg("c", 9)];
-  const full = plan(list, { max: 3, guests: ["d"] });
-  assert.deepEqual(full.ids, ["a", "b", "d"]);
-  assert.deepEqual([...full.excused.keys()], ["c"]);
-  // The guest went back: c does not run in and out, only a new message brings c again.
-  assert.deepEqual(plan(list, { max: 3, excused: full.excused }).ids, ["a", "b"]);
-  assert.deepEqual(plan([msg("c", -1), ...list], { max: 3, excused: full.excused }).ids, ["c", "a", "b"]);
+  assert.deepEqual(plan(list, { max: 3, guests: ["d"] }).ids, ["a", "b", "d"]);
+  assert.deepEqual(plan(list, { max: 3 }).ids, ["a", "b", "c"], "the guest went back, so c gets the chair again");
+  assert.deepEqual(plan(list, { max: 8, guests: ["d", "e", "f", "g", "h"] }).ids.length, 8, "free chairs are for every reader");
   // Listeners of a message to everyone only take free chairs, nobody leaves for them.
   assert.deepEqual(plan(list, { max: 4, listeners: ["d", "e", "a", "nobody"] }).ids, ["a", "b", "c", "d"]);
-  const nobodyOut = plan(list, { max: 3, listeners: ["d", "e"] });
-  assert.deepEqual([nobodyOut.ids, nobodyOut.excused.size], [["a", "b", "c"], 0]);
+  assert.deepEqual(plan(list, { max: 3, listeners: ["d", "e"] }).ids, ["a", "b", "c"]);
   // The speaker always keeps the chair.
   assert.deepEqual(plan(list, { max: 1, guests: ["d", "e"] }).ids, ["a"]);
+});
+
+test("one person writes to many silent readers: writers keep most chairs, and all are back when the readers left", () => {
+  for (const max of [8, 6]) {
+    const list = IDS.slice(0, max).map((id, i) => msg(id, 10 + i)), readers = ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], all = new Set([...IDS, ...readers]), guests = [];
+    let seated = plan(list, { max }).ids;
+    readers.forEach((r, i) => {
+      list.unshift(msg("a", 7 - i, { to_id: r }));
+      guests.push(r);
+      const p = plan(list, { known: all, max, seated, guests });
+      assert.equal(p.ids.length, max);
+      assert.deepEqual(p.ids.filter((id) => all.has(id) && !guests.includes(id)), IDS.slice(0, Math.max(max - 2, max - guests.length)), "at most 2 writers make room");
+      assert.deepEqual(p.ids.slice(-Math.min(2, guests.length)), guests.slice(-2), "the readers of the newest messages sit");
+      seated = p.ids;
+    });
+    assert.deepEqual(plan(list, { known: all, max, seated }).ids, IDS.slice(0, max), "the same as after a reload");
+  }
 });

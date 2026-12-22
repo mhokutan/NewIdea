@@ -200,7 +200,7 @@ const roomLabel = (r) => r.name;
 
 // ---------- plain list and side panel (work with or without 3D) ----------
 // The meeting table: who sits there (newest writer first), on which chair, and the newest message ("the meeting room").
-const MTG = { ids: [], seat: new Map(), excused: new Map(), top: null, rect: null };
+const MTG = { ids: [], seat: new Map(), top: null, rect: null };
 const listEl = document.getElementById("of-list");
 const askEl = document.getElementById("of-ask");
 const panel = document.getElementById("of-panel");
@@ -1233,8 +1233,9 @@ function furnishMeeting(g, r) {
   put("toplanti_masasi", cx, cz, 0, { footprint: [1.35, 0.6], ao: [3.4, 2.0] });
   // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). A person sits a
   // little in front of the middle of the chair and looks at the table; "back" is the chair's own turn.
+  // The chairs at the short ends stand a bit further out, so nobody at a corner leans into the next person.
   MEET.seats = [];
-  for (const [dx, dz, back] of [[0, -0.84, Math.PI], [-1, 0.84, 0], [1, -0.84, Math.PI], [-1.84, 0, -Math.PI / 2], [1, 0.84, 0], [-1, -0.84, Math.PI], [1.84, 0, Math.PI / 2], [0, 0.84, 0]]) {
+  for (const [dx, dz, back] of [[0, -0.88, Math.PI], [-1, 0.88, 0], [1, -0.88, Math.PI], [-2.02, 0, -Math.PI / 2], [1, 0.88, 0], [-1, -0.88, Math.PI], [2.02, 0, Math.PI / 2], [0, 0.88, 0]]) {
     if (put("koltuk_sari", cx + dx, cz + dz, back, { footprint: [0.24, 0.24], ao: [0.95, 0.95] })) MEET.seats.push({ x: cx + dx - Math.sin(back) * 0.03, z: cz + dz - Math.cos(back) * 0.03, rot: back + Math.PI });
   }
   for (const [dx, dz, ry] of [[-0.85, 0.32, 0.1], [0.8, -0.3, Math.PI - 0.15]]) { vb(0.34, 0.015, 0.23, 0xc3c7cd, cx + dx, 0.77, cz + dz, { ry }); vb(0.34, 0.22, 0.012, 0x3a4d6b, cx + dx - Math.sin(ry) * 0.13, 0.87, cz + dz - Math.cos(ry) * 0.13, { ry, rx: -0.25 }); }
@@ -3004,7 +3005,8 @@ let mtgT = 0, mtgWait = 0, mtgTick = 0, mtgTalker = null;
 function maskText(t) { return String(t || "").replace(/\S+@\S+|https?:\/\/\S+|\b[A-Za-z0-9_-]{28,}\b|\d{7,}/g, "…"); }
 function shortText(t) { const s = maskText(t).replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 120).trimEnd() + "..." : s; }
 const personOf = (id) => people.find((q) => q.agent.id === id);
-const mtgFree = (q) => !!q.actor && !q.walking && !q.meeting && (!q.life || q.life.state === "desk");
+const mtgIdle = (q) => !q.walking && !q.meeting && (!q.life || q.life.state === "desk"); // no break, no letter on the way
+const mtgFree = (q) => !!q.actor && mtgIdle(q);
 const mtgSits = (q) => atTable(q) && q.life.state === "do";
 const mtgMax = () => (SIMPLE || (stage?.clientWidth || 9999) < 600 ? 6 : 8);
 // Called on load and after every poll.
@@ -3016,7 +3018,7 @@ function mtgTake() {
     if (m.from_id !== "owner" && !personOf(m.from_id)) continue; // unknown writer: only in the list
     if (!mtgLines.length) mtgWait = 0;
     mtgLines.push(m);
-    for (const id of mtgReaders(m)) (m.to_id === "all" ? mtgListen : mtgGuests).add(id);
+    for (const id of mtgReaders(m)) { const set = m.to_id === "all" ? mtgListen : mtgGuests; set.delete(id); set.add(id); } // the newest last
   }
   mtgSync();
 }
@@ -3031,9 +3033,9 @@ function mtgReaders(m) {
 // Who should be at the table now, and on which chair (everybody keeps the chair they have).
 function mtgSync() {
   const known = new Set(slots.filter((s) => s.agent).map((s) => s.agent.id));
-  const next = meetingPlan({ messages, known, now: Date.now(), max: mtgMax(), seated: MTG.ids, guests: [...mtgGuests], listeners: [...mtgListen], excused: MTG.excused });
+  const next = meetingPlan({ messages, known, now: Date.now(), max: mtgMax(), seated: MTG.ids, guests: [...mtgGuests], listeners: [...mtgListen] });
   const changed = next.ids.join() !== MTG.ids.join();
-  Object.assign(MTG, { ids: next.ids, excused: next.excused, top: next.message });
+  Object.assign(MTG, { ids: next.ids, top: next.message });
   for (const id of [...MTG.seat.keys()]) if (!next.ids.includes(id)) MTG.seat.delete(id);
   const taken = new Set(MTG.seat.values());
   for (const id of next.ids) if (!MTG.seat.has(id)) { let i = 0; while (taken.has(i)) i++; taken.add(i); MTG.seat.set(id, i); }
@@ -3055,7 +3057,7 @@ function mtgMove(now = reduce) {
       if (!seat && p.life.state !== "back") mtgLeave(p);
       continue;
     }
-    if (!seat || (!p.actor && !mtgBody(p)) || !mtgFree(p)) continue; // busy (a break, a letter): as soon as they are free
+    if (!seat || !mtgIdle(p) || (!p.actor && !mtgBody(p))) continue; // busy: as soon as they are free
     pushChair(p.slot, true);
     if (now) { p.life = { ...p.life, state: "go", kind: "mtg", target: seat, path: null }; arrive(p); } else { goTo(p, seat, "mtg"); react(p); }
   }
