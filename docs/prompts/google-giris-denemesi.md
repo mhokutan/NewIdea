@@ -15,16 +15,22 @@ Google girişinin gerçek bir kişide sonuna kadar çalıştığının da kanıt
 ## Hazırlık (bir kez)
 1. Ayrı yeni aygıt, "Google Play" imajı (android-34 google_apis_playstore), Play Store açık, dil Türkçe.
 2. Aygıtı PENCEREYLE aç. Sahip Google hesabını kendisi yazar. O anda ekran görüntüsü, ekran kaydı, ekran okuma ve logcat KAPALI. Hesap PromoVote'ta kayıtlı olmamalı (geliştirici yalnız var/yok bakar).
-3. Hesap eklendikten sonra kayıtlar açılabilir. Rapora e-posta, ad, kod yazılmaz.
+3. Play Store ayarlarında aygıt sertifikasına bak ve yaz. Sertifikasızsa ya da Play uygulamayı bu aygıta göstermiyorsa deneme durur, yedek yol gerçek telefon.
+4. Hesap eklendikten sonra kayıtlar açılabilir. Rapora e-posta, ad, kod yazılmaz.
 
 ## Bölüm 1: canlı 1.1.1
 1. Play Store'dan PromoVote'u kur. `adb shell pm list packages -i com.miapera.promovote` kaynak `com.android.vending`, sürüm 1.1.1.
-2. `adb logcat -c`, sonra `adb logcat ReactNativeJS:V GoogleSignin:V AndroidRuntime:E ActivityManager:I '*:S'` (dosyaya, yalnız Mac'te; depoya konmaz).
+2. `adb logcat -c`, sonra `adb logcat ReactNativeJS:V GoogleSignin:V Auth:V CredentialManager:V CredManProvService:V ActivityTaskManager:I ActivityManager:I AndroidRuntime:E libc:F DEBUG:F '*:S'` (dosyaya, yalnız Mac'te; depoya konmaz, e-posta geçebilir, geliştiriciye yalnız temizlenmiş satır gider). ReactNativeJS satırının boş kalması hata değildir.
 3. Girişsiz **1** tahmin. Profil sekmesi > Giriş yap > Google ile devam et > hesabı seç.
-4. Bak ve yaz: (a) hesap penceresi açıldı mı, (b) seçince ne oldu: profil adımları mı, misafir ekranı mı, hata yazısı mı (aynen), (c) 30 saniye içinde değişiyor mu, (d) uygulamayı kapatıp açınca giriş duruyor mu, (e) uygulama bellekten atıldı mı (logcat `Process ... died`).
+4. Bak ve yaz: (a) hesap penceresi açıldı mı, (b) seçince ne oldu: profil adımları mı, misafir ekranı mı, hata yazısı mı (aynen), (c) 30 saniye içinde değişiyor mu, (d) uygulamayı kapatıp açınca giriş duruyor mu, (e) uygulama bellekten atıldı mı (`adb shell dumpsys activity exit-info com.miapera.promovote`).
 5. Profil adımlarını **bitirme**; doğum tarihi alanında bırak. Uygulamayı kapat.
 
+## Sahibin onayına yazılacaklar
+* Giriş canlıda gerçek bir hesap açar; girişsiz yapılan 1 tahmin bölüm 2'de bu hesaba yazılır, 3 yeni tahmin eklenir.
+* Deneme bitince hesap SİLİNMEZ, test diye işaretlenir (`docs/prompts/derleme-1.2.0.md` bölüm 3). Sahip isterse uygulamadan silinir (30 gün sonra kalıcı).
+
 ## Bölüm 2: aynı aygıtta 1.2.0 (imzalı derleme kapalı testte olunca)
+0. Katılımdan sonra Play'in yeni sürümü göstermesi saatler sürebilir; bölüm 1 ile aynı oturumda bitecek diye planlama.
 1. Hesapla kapalı test katılımını kabul et, Play'den güncelle (kaldırma yok: 1.1.1'den yükseltme de denenmiş olur). Kaynak yine Play, sürüm 1.2.0.
 2. Giriş duruyor mu? Çıkış yap, `docs/prompts/derleme-1.2.0.md` bölüm 3'teki 7 adımı uygula.
 
