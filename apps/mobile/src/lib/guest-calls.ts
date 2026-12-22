@@ -7,7 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import { api, ApiError, type Call } from './api';
 import { call as readCall } from './api-parse';
-import { guestOwnerStep, retryLater, sendAll, singleFlight } from './guest-sync';
+import { guestOwnerStep, newestKept, retryLater, sendAll, singleFlight } from './guest-sync';
 import { setCall } from './viewer-state';
 
 export const GUEST_FREE_CALLS = 3;
@@ -50,6 +50,14 @@ export async function addGuestCall(promoId: string, choice: Call['choice']) {
   setCall(promoId, asCall(mem.list[mem.list.length - 1]));
   await save();
   return guestCallCount();
+}
+
+/** The newest kept call that would go to this account, and when it stops counting (the ticket on the sign up screen). */
+export async function newestGuestCall(accountId: string): Promise<{ promoId: string; choice: Call['choice']; until: number } | null> {
+  let owner: string | null = null;
+  try { owner = await SecureStore.getItemAsync(OWNER_KEY); } catch { /* none */ }
+  const g = newestKept(await load(), owner, accountId, Date.now(), MAX_AGE_MS);
+  return g ? { promoId: g.promoId, choice: g.choice, until: g.at + MAX_AGE_MS } : null;
 }
 
 /** For guests: puts the kept calls back on the reels after a restart. */

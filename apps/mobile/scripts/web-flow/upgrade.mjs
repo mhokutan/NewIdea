@@ -1,5 +1,11 @@
 // Upgrade: sign up, call and start a chain on 1.1.1, then open 1.2.0 on the same browser storage.
-import { chromium, serve, open, vis, S, sql, tap, see, ok, signIn, profile, site } from "./lib.mjs";
+import { chromium, serve, open, vis, S, sql, tap, see, ok, signIn, site } from "./lib.mjs";
+// The old build still has the sign up in three steps.
+async function profile(page, name, handle) {
+  await tap(page, /Scout/); await page.getByLabel("Display name", { exact: true }).fill(name); await page.getByLabel("Username", { exact: true }).fill(handle);
+  for (const [l, v] of [["Day", "05"], ["Month", "06"], ["Year", "1990"]]) await page.getByLabel(l, { exact: true }).fill(v);
+  await page.waitForTimeout(900); await tap(page, "Next"); await tap(page, "Games"); await page.getByRole("checkbox").first().click(); await tap(page, "Create profile");
+}
 site.dist = S + "/web-e2e-old"; const srv = await serve(), b = await chromium.launch(), run = Date.now().toString(36).slice(-5);
 const p = await open(b); await p.addInitScript(() => 0);
 try {

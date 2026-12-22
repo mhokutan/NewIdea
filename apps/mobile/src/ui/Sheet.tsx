@@ -1,7 +1,7 @@
 // Bottom sheet used for sign in prompts, the promo menu and confirmations.
 // iOS cannot present a new modal (sign in, edit profile) while this one is still closing, so navigation
 // after a sheet goes through onDismissed, which fires once the sheet is fully gone.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,8 +10,8 @@ import { C, R, F, themed } from '@/lib/theme';
 
 export type SheetAction = { label: string; onPress: () => void; tone?: 'primary' | 'danger' | 'plain' };
 
-export function Sheet({ visible, title, text, actions, onClose, onDismissed }: {
-  visible: boolean; title?: string; text?: string; actions: SheetAction[]; onClose: () => void; onDismissed?: () => void;
+export function Sheet({ visible, title, text, actions, onClose, onDismissed, children }: {
+  visible: boolean; title?: string; text?: string; actions: SheetAction[]; onClose: () => void; onDismissed?: () => void; children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -32,6 +32,7 @@ export function Sheet({ visible, title, text, actions, onClose, onDismissed }: {
         {title ? <Text style={styles.title} accessibilityRole="header">{title}</Text> : null}
         {text ? <Text style={styles.text}>{text}</Text> : null}
         <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ gap: 10, marginTop: 8 }} bounces={false}>
+          {children}
           {actions.map((a) => (
             <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" android_ripple={{ color: C.line }}
               style={({ pressed }) => [styles.btn, a.tone === 'primary' && styles.primary, pressed && { opacity: 0.7 }]}>

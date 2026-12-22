@@ -23,6 +23,13 @@ Dal `feat/tek-ekran-kayit`, `services/api/test/onboarding-single-screen.test.mjs
 * Onay yok, tarih yok, ad alınmış, 18 yaş altı: bugünkü cevapların aynısı.
 * Denenmedi: gerçek telefon, gerçek Apple ve Google girişi.
 
+## Tek ekran kayıt: uygulama kodu (dal `feat/bilet-kayit`)
+Yazıldı, telefonda denenmedi. Ekran `apps/mobile/src/ui/Onboarding.tsx`, kurallar `src/lib/sign-up.ts`, ilgi alanı sorusu `src/ui/InterestsSheet.tsx`. Tarayıcı denemesi: `apps/mobile/scripts/web-flow/sign-up.mjs` ve `sign-up-layout.mjs`.
+* Bilette "24 saat içinde kaydet" yerine "Tahminden sonra 24 saat içinde kaydet" yazıyor: süre tahminle başlıyor.
+* Telefonda bekleyen tahmin yoksa bilet çizilmiyor, başlık "Seni tanıyalım".
+* 18 yaş altı ekranında "Hesap açılmadı" yerine "Profil açılmadı" yazıyor: giriş yapınca kısa süre bir kullanıcı kaydı oluşuyor, API onu siliyor.
+* Tarih seçicinin sınırı değişmedi: telefonda 18 yaş altı bir tarih seçilemiyor, yani o ekran bugün telefonda görünmez. Karar sahibin ve hukukçunun.
+
 ## Önerilen kararlar
 * **İlgi alanları nerede sorulsun:** ilk kez "İzlemeye devam et"e basınca, bir kez, geçilebilir. Bugün ilgi alanı yalnız o sıralamayı etkiliyor, Günün seçkisini etkilemiyor.
 * **Üretici:** kısa ekranda "Üretici misin?" bağlantısı; üreticinin adım adım kaydı bugünkü gibi kalır (açıklama ve link zorunlu).

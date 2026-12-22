@@ -31,6 +31,6 @@ const styles = themed(() => ({
   box: { marginTop: 28, gap: 2 },
   h: { color: C.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginBottom: 6 },
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  text: { color: C.text, fontSize: 15 },
+  text: { flexShrink: 1, minWidth: 0, color: C.text, fontSize: 15 },
   arrow: { color: C.muted, fontSize: 20 },
 }));

@@ -19,7 +19,7 @@
 //   (keyboardShouldPersistTaps "handled"), dragging closes it too.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dimensions, Keyboard, LayoutAnimation, Platform, ScrollView, StyleSheet, TextInput, View,
+  AccessibilityInfo, Dimensions, Keyboard, LayoutAnimation, Platform, ScrollView, StyleSheet, TextInput, View,
   type KeyboardEvent, type KeyboardEventName, type ScrollViewProps, type ViewProps,
 } from 'react-native';
 
@@ -27,7 +27,7 @@ import { groupFor, keyboardTop, revealPlan, type Rect } from '@/lib/keyboard-ins
 import { RevealSeq, type KbEvent } from '@/lib/keyboard-seq';
 
 type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void; measureLayout?: (rel: unknown, ok: () => void, fail: () => void) => void };
-type Ctx = { add: (v: Measurable) => () => void; changed: () => void };
+type Ctx = { add: (v: Measurable) => () => void; changed: () => void; reveal: (v: Measurable | null, waitMs?: number) => void };
 const GroupCtx = createContext<Ctx | null>(null);
 
 const IOS = Platform.OS === 'ios', ANDROID = Platform.OS === 'android';
@@ -97,6 +97,17 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
   const ctx = useMemo<Ctx>(() => ({
     add: (v) => { groups.current.add(v); return () => { groups.current.delete(v); }; },
     changed: () => getSeq().changed(60),
+    reveal: (v, waitMs = 0) => {
+      if (!v) return;
+      setTimeout(async () => {
+        const node = scroll.current as unknown as Measurable | null;
+        const content = (scroll.current as unknown as { getInnerViewRef?: () => unknown } | null)?.getInnerViewRef?.() as Measurable | null | undefined;
+        if (!node || !content) return;
+        const calm = await AccessibilityInfo.isReduceMotionEnabled().catch(() => false);
+        const [view, box, r] = await Promise.all([win(node), win(content), win(v)]);
+        if (r.height > 0) scroll.current?.scrollTo({ y: Math.max(0, r.y - box.y - view.height * 0.25), animated: !calm });
+      }, waitMs);
+    },
   }), []);
 
   const base = StyleSheet.flatten(contentContainerStyle) || {};
@@ -120,6 +131,13 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
       </ScrollView>
     </GroupCtx.Provider>
   );
+}
+
+const noReveal = () => {};
+/** Scrolls a view of this container into sight, a quarter down from the top (sign up: the first missing part). Without
+ * motion when the phone asks for that. Outside the container it does nothing. */
+export function useReveal(): (v: View | null, waitMs?: number) => void {
+  return (useContext(GroupCtx)?.reveal ?? noReveal) as (v: View | null, waitMs?: number) => void;
 }
 
 /** A field and the button that sends it: kept above the keyboard together while the field has focus. */

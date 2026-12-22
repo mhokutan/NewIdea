@@ -14,6 +14,7 @@ import { openExternal } from '@/lib/links';
 import { api, ApiError, type MyPromo, type Perk, type ScoutSummary, type Studio, type UploadQuota, type WalletItem } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
 import { compact } from '@/lib/format';
+import { syncGuestCalls } from '@/lib/guest-calls';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
 import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
@@ -32,7 +33,7 @@ import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { FeedbackEntry } from '@/ui/FeedbackEntry';
 import { LegalLinks } from '@/ui/LegalLinks';
 import { Button, Pill } from '@/ui/Pill';
-import { Onboarding } from '@/ui/Onboarding';
+import { Onboarding, Under18 } from '@/ui/Onboarding';
 import { Sheet } from '@/ui/Sheet';
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
@@ -42,6 +43,10 @@ export default function MeScreen() {
   const insets = useSafeAreaInsets();
   const { loading, me, offline, why, refresh } = useMe();
   const [settings, setSettings] = useState(false);
+  // Under 18 (POST /v1/onboarding): the server deleted the sign in. This phone signs out at once and the calm end screen
+  // stays until OK, or until another account signs in.
+  const [young, setYoung] = useState<string | null>(null);
+  const showYoung = young !== null && (!me || me.user.id === young);
   const next = useRef<(() => void) | null>(null);
   const closeSettings = (then?: () => void) => { next.current = then || null; setSettings(false); };
   const [reminder, setReminder] = useState(false);
@@ -66,7 +71,8 @@ export default function MeScreen() {
   useFocusEffect(useCallback(() => { if (offline) refresh(); }, [offline, refresh]));
 
   let body;
-  if (loading) body = <ActivityIndicator color={C.accent} style={{ marginTop: 80 }} />;
+  if (showYoung) body = <Under18 onOk={() => { setYoung(null); router.navigate('/'); }} />;
+  else if (loading) body = <ActivityIndicator color={C.accent} style={{ marginTop: 80 }} />;
   else if (!me) body = (
     <View style={styles.card}>
       {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke inside a word. */}
@@ -88,7 +94,13 @@ export default function MeScreen() {
     </View>
   );
   // 1.2.0: someone sent here by an invite ("finish your profile first") goes back to it and the seat is taken.
-  else if (me.needsOnboarding) body = <Onboarding onDone={async () => { const c = inviteAfterProfile(pendingInvite.code, Date.now()); await refresh(); if (c) router.push(`/z/${c}?auto=1`); }} />;
+  else if (me.needsOnboarding) body = <Onboarding key={me.user.id} onDone={async (kind) => {
+    const c = inviteAfterProfile(pendingInvite.code, Date.now());
+    // The saved ticket goes to the account first, so the new profile opens with it (before: "No open calls yet" right
+    // after saving one). At most 4 seconds: a slow send goes on by itself, and the gate tries again later.
+    if (kind === 'scout') await Promise.race([syncGuestCalls(me.user.id).catch(() => 0), new Promise((r) => setTimeout(r, 4000))]);
+    await refresh(); if (c) router.push(`/z/${c}?auto=1`); }}
+    onUnder18={() => { setYoung(me.user.id); signOut().catch(() => {}); }} onLater={() => router.navigate('/')} />;
   // Re-audit F6: keyed by account, so another account never sees the previous one's numbers while its own load.
   else if (me.profile?.type === 'creator') body = <CreatorHome key={me.user.id} onSettings={openSettings} />;
   else body = <ScoutHome key={me.user.id} onSettings={openSettings} />;
@@ -106,14 +118,15 @@ export default function MeScreen() {
 
   return (
     // Onboarding has the text fields of this tab; the shared container keeps them above the keyboard.
-    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
+    // The key: the finished profile and the under 18 screen start at their top, not where the sign up was scrolled to.
+    <KeyboardSafeScroll key={showYoung ? 'young' : me?.needsOnboarding ? 'sign-up' : 'me'} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
       {me?.profile && !me.needsOnboarding ? <ChainEntry key={me.user.id} /> : null}
       {body}
-      {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
+      {loading || me?.needsOnboarding || showYoung ? null : <FeedbackEntry />}
       {/* Audit 2026-12-17 (store review risk): a signed in account that has not finished its profile can still delete
           the account, sign out and read the privacy and terms pages; before, all of it was hidden until the profile. */}
-      {me?.needsOnboarding && !offline ? (
-        <View style={{ gap: 8, marginTop: 24 }}>
+      {me?.needsOnboarding && !offline && !showYoung ? (
+        <View style={{ gap: 8, marginTop: 40 }}>
           <Button label={t('sign_out')} ghost onPress={async () => { await signOut(); refresh(); }} />
           <Button label={t('delete_account')} ghost onPress={confirmDelete} />
         </View>

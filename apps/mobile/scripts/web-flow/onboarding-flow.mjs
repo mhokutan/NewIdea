@@ -1,6 +1,8 @@
 // Onboarding flow in a browser against a mocked API (no live data, no network). Build the web app first:
 //   npx expo export -p web --output-dir /tmp/web-x   then   node scripts/web-flow/onboarding-flow.mjs /tmp/web-x <scenario> [shot.png]
-// Scenarios: ok, turkish, noname, flaky (first 3 username checks lose the connection), down; add "-full" to go on to "Create profile".
+// Scenarios: ok, turkish, noname, flaky (first 3 username checks lose the connection), down; add "-full" to press "Create profile", "-double-full" for a double tap,
+// "-taken409-full" for a username taken at Create.
+// 2026-12-22: the scout sign up is one screen (sign-up.mjs runs it against the real API); its button is always on.
 // Proof 2026-12-21 (docs/release/1.2.0/KOK-NEDEN-ANDROID-KAYIT.md): 1.1.1 + flaky = Next stays off with no text forever; 1.2.0 = retries, then on.
 import http from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
@@ -25,7 +27,7 @@ const b = await chromium.launch();
 const page = await b.newPage({ viewport: { width: 390, height: 844 }, locale: "en-US" });
 page.setDefaultTimeout(4000);
 if (process.env.DBG) { page.on("request", (r) => console.log("REQ", r.method(), r.url().slice(0, 100))); page.on("console", (m) => console.log("CON", m.type(), m.text().slice(0, 160))); }
-await page.route(/(api\.promovote\.com|localhost:8788)\//, async (route) => {
+await page.route(/(api\.promovote\.com|localhost:87\d\d)\//, async (route) => {
   const u = new URL(route.request().url());
   const p = u.pathname;
   const cors = { "Access-Control-Allow-Origin": `http://localhost:${port}`, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS" };
@@ -58,33 +60,16 @@ await page.route(/(api\.promovote\.com|localhost:8788)\//, async (route) => {
 await page.goto(`http://localhost:${port}/me`);
 await page.waitForTimeout(2500);
 const out = { scenario, name: NAME };
-const typeCard = page.getByText("Scout", { exact: true }).first();
-await typeCard.click({ timeout: 8000 }).catch((e) => { out.err = "no scout card: " + e.message.split("\n")[0]; });
-await page.waitForTimeout(800);
 for (const [label, v] of [["Day", "05"], ["Month", "06"], ["Year", "1990"]]) await page.getByLabel(label, { exact: true }).fill(v).catch(() => {});
 await page.waitForTimeout(scenario.includes("flaky") ? 30000 : 2500);
 const handleBox = page.getByLabel("Username", { exact: true });
 out.handle = await handleBox.inputValue().catch(() => null);
-const next = page.getByRole("button", { name: "Next", exact: true });
-out.nextDisabled = await next.isDisabled().catch(() => "missing");
-out.nextAria = await next.getAttribute("aria-disabled").catch(() => null);
 out.text = (await page.locator("body").innerText()).split("\n").filter((l) => /username|link|connect|check|letters|taken|Retry|Try again/i.test(l)).slice(0, 6);
 out.handleCalls = handleCalls;
-if (scenario.includes("full") && out.nextDisabled === false) {
-  await next.click();
-  await page.waitForTimeout(1200);
-  out.step2 = (await page.locator("body").innerText()).split("\n").slice(0, 12).join(" | ").slice(0, 400);
-  // interests: pick the first pill, then the last primary button
-  const pills = page.getByRole("button").filter({ hasNotText: /Back|Next|Feed|Explore|Chain|Profile/ });
-  out.pills = await pills.count();
-  await pills.first().click().catch(() => {});
-  const terms = page.getByRole("checkbox").first();
-  if (await terms.count()) await terms.click().catch(() => {});
-  await page.waitForTimeout(500);
-  const btns = await page.getByRole("button").allInnerTexts();
-  out.buttons = btns.filter(Boolean).slice(-6);
-  const finish = page.getByRole("button", { name: /Create|Finish|Done|Start/ }).last();
-  out.finishDisabled = await finish.isDisabled().catch(() => "missing");
+if (scenario.includes("full")) {
+  await page.getByRole("checkbox").first().click().catch(() => {});
+  const finish = page.getByRole("button", { name: /^(Create profile|Save my ticket)$/ }).last();
+  await finish.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
   if (scenario.includes("double")) {
     // Two real taps on the same spot 120 ms apart, no waiting for the button (a double tap on a phone).
     const bx = await finish.boundingBox();
@@ -96,9 +81,9 @@ if (scenario.includes("full") && out.nextDisabled === false) {
   else await finish.click().catch(() => {});
   await page.waitForTimeout(1500);
   out.onboardingPosted = onboardingPosted; out.postTimes = globalThis.postTimes;
-  out.after = (await page.locator("body").innerText()).split("\n").filter((l) => /taken|Step|Username|alex/i.test(l)).slice(0, 6);
+  out.after = (await page.locator("body").innerText()).split("\n").filter((l) => /taken|missing|Username|alex/i.test(l)).slice(0, 6);
   out.handleAfter = await page.getByLabel("Username", { exact: true }).inputValue().catch(() => null);
-  out.nameAfter = await page.getByLabel("Name", { exact: true }).inputValue().catch(() => null);
+  out.nameAfter = await page.getByLabel("Display name", { exact: true }).inputValue().catch(() => null);
 }
 if (shot) await page.screenshot({ path: shot });
 console.log(JSON.stringify(out));

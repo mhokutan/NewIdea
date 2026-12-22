@@ -155,6 +155,7 @@ export const api = {
   invite: (code: string) => call(`/v1/invites/${encodeURIComponent(code)}`, {}, P.parseInvite),
   acceptInvite: async (code: string) => call(`/v1/invites/${encodeURIComponent(code)}/accept`, { method: 'POST', body: JSON.stringify({ deviceId: await deviceId() }) }, P.parseStartChain),
   feed: () => call('/v1/feed', {}, P.parseFeed),
+  promo: (id: string) => call('/v1/promos/' + encodeURIComponent(id), {}, P.parsePromoOne),
   drop: () => call('/v1/drop', {}, P.parseDrop),
   home: (tab: 'following' | 'new' | 'top' | 'featured') => call('/v1/home?tab=' + tab, {}, P.parseHome),
   explore: (p: { q?: string; cat?: string; tag?: string }) =>

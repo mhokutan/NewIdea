@@ -40,9 +40,12 @@ export async function signIn(page, email) {
   const code = page.getByLabel("6 digit code", { exact: true }); await code.waitFor(); await page.waitForTimeout(300);
   await code.fill(otp(email) || ""); await tap(page, "Sign in");
 }
+/** The one screen sign up of a scout (sign-up.mjs tests the screen itself). */
 export async function profile(page, name, handle) {
-  await tap(page, /Scout/); await page.getByLabel("Display name", { exact: true }).fill(name);
+  await page.getByLabel("Display name", { exact: true }).fill(name);
   if (handle) await page.getByLabel("Username", { exact: true }).fill(handle);
-  for (const [l, v] of [["Day", "05"], ["Month", "06"], ["Year", "1990"]]) await page.getByLabel(l, { exact: true }).fill(v);
-  await page.waitForTimeout(900); await tap(page, "Next"); await tap(page, "Games"); await page.getByRole("checkbox").first().click(); await tap(page, "Create profile");
+  await birth(page, "05", "06", "1990");
+  await page.waitForTimeout(900); await page.getByRole("checkbox").first().click(); await save(page);
 }
+export async function birth(page, d, m, y) { for (const [l, v] of [["Day", d], ["Month", m], ["Year", y]]) await page.getByLabel(l, { exact: true }).fill(v); }
+export async function save(page) { const b = page.getByRole("button", { name: /^(Save my ticket|Create profile)$/ }).last(); await b.scrollIntoViewIfNeeded(); await b.click(); }

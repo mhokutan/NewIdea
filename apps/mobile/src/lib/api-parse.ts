@@ -96,6 +96,11 @@ function needList(o: O, key: string): unknown[] {
   return v;
 }
 export const parseFeed = (b: unknown): { promos: Promo[] } => ({ promos: promos(needList(obj(b), 'promos')) });
+export function parsePromoOne(b: unknown): { promo: Promo } {
+  const p = promo(obj(b).promo);
+  if (!p) throw new BadResponse('promo');
+  return { promo: p };
+}
 export function parseDrop(b: unknown): { day: string; size: number; promos: Promo[] } {
   const o = obj(b);
   return { day: str(o.day), size: Math.max(0, Math.round(num(o.size))), promos: promos(needList(o, 'promos')) };

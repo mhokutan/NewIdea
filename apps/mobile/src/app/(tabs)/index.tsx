@@ -28,6 +28,7 @@ import { useMe } from '@/lib/use-me';
 import { useViewerState, useViewerStateLoaded } from '@/lib/viewer-state';
 import { Button } from '@/ui/Pill';
 import { Icon } from '@/ui/Icon';
+import { useInterestsAsk } from '@/ui/InterestsSheet';
 import { PromoReel } from '@/ui/PromoReel';
 import { ResultReveal } from '@/ui/ResultReveal';
 import { Fade } from '@/ui/Fade';
@@ -150,6 +151,8 @@ export default function Feed() {
     scrollTo.current = data.findIndex((i) => i.end) + 1;
     keepWatching();
   };
+  // The first "Keep watching" asks a new scout for interests once; a fresh choice counts in this round already.
+  const interests = useInterestsAsk((picked) => { if (picked) interestsRef.current = picked; keepWatchingNow(); });
   useEffect(() => {
     const i = scrollTo.current;
     if (i == null || i <= 0 || i >= items.length) return;
@@ -234,7 +237,7 @@ export default function Feed() {
           keyExtractor={(i) => i.key}
           renderItem={({ item, index }) => item.end ? (
             <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
-              top={insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
+              top={insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={interests.keepWatching} onExplore={() => router.navigate('/explore')} />
           ) : (
             <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} onNext={() => next(index)} />
           )}
@@ -253,6 +256,7 @@ export default function Feed() {
         />
       )}
       <ResultReveal enabled={focused} />
+      {interests.sheet}
       {/* The top scrim only over video; the end card has its own solid background (UI 1.2). */}
       {onPromo ? <Fade colors={['rgba(0,0,0,0.82)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} locations={[0, 0.55, 1]} style={[styles.scrim, { height: insets.top + WEB_MENU + 150 }]} /> : null}
       <View style={[styles.top, { paddingTop: insets.top + 6 + WEB_MENU }]} pointerEvents="box-none">

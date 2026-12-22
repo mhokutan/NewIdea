@@ -32,6 +32,12 @@ export function singleFlight<R>(job: () => Promise<R>) {
   };
 }
 
+/** The kept call to show as a ticket at sign up: the newest one that still counts for this account, or null. */
+export function newestKept<T extends { at: number }>(list: T[], owner: string | null, account: string, nowMs: number, maxAgeMs: number): T | null {
+  if (guestOwnerStep(owner, account) === 'drop') return null;
+  return list.filter((g) => nowMs - g.at < maxAgeMs).reduce<T | null>((a, g) => (!a || g.at > a.at ? g : a), null);
+}
+
 /** Kept guest calls go to one account (review 2026-12-21): the first account that starts receiving them owns them; a
  * different account signing in later on the same phone never gets them ('drop'). */
 export function guestOwnerStep(owner: string | null, account: string): 'send' | 'drop' {

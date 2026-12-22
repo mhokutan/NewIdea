@@ -5,10 +5,11 @@ import { Text } from '@/ui/Text';
 // Button height from the design (UI 1.2): 50, 46 on a narrow phone (under 360 points wide).
 export const BUTTON_H = Dimensions.get('window').width < 360 ? 46 : 50;
 
-export function Pill({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
+/** tall: 44 high, for a choice that is the main thing on screen. */
+export function Pill({ label, active, onPress, tall }: { label: string; active?: boolean; onPress?: () => void; tall?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} android_ripple={{ color: C.line, borderless: false }}
-      style={({ pressed }) => [styles.pill, active && styles.on, pressed && { opacity: 0.8 }]}>
+      style={({ pressed }) => [styles.pill, tall && { minHeight: 44 }, active && styles.on, pressed && { opacity: 0.8 }]}>
       <Text style={[styles.text, active && styles.textOn]} maxFontSizeMultiplier={1.4}>{label}</Text>
     </Pressable>
   );
