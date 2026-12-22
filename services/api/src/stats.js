@@ -88,10 +88,11 @@ async function appleDay(token, date) {
 }
 
 // Play overview CSVs are UTF-16 with a header row; one file per app per month.
-function parseCsv(buf) {
+export function parseCsv(buf) {
   const u8 = new Uint8Array(buf);
   const text = u8[0] === 0xff && u8[1] === 0xfe ? new TextDecoder("utf-16le").decode(u8.subarray(2)) : new TextDecoder().decode(u8);
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return [];
   const head = lines.shift().split(",").map((h) => h.replace(/"/g, "").trim().toLowerCase());
   return lines.map((l) => { const v = l.split(",").map((x) => x.replace(/"/g, "").trim()); return Object.fromEntries(head.map((h, i) => [h, v[i]])); });
 }
@@ -137,7 +138,8 @@ export async function collectStoreStats(env) {
       const months = [day(0).slice(0, 7).replace("-", "")];
       if (Number(day(0).slice(8, 10)) <= 4) months.push(day(6).slice(0, 7).replace("-", ""));
       const noFile = [];
-      for (const app of APPS) for (const ym of months) {
+      // One app's bad report never stops the others.
+      for (const app of APPS) for (const ym of months) try {
         const inst = await playFile(token, env.PLAY_REPORTS_BUCKET, `stats/installs/installs_${app.play}_${ym}_overview.csv`);
         // Google writes no report for an app it has no stats for yet; say so instead of skipping in silence.
         if (!inst && ym === months[0]) noFile.push(app.product);
@@ -160,7 +162,7 @@ export async function collectStoreStats(env) {
           if (num(r["daily crashes"]) !== null) rows.push([app.product, "google_play", d, "crashes", num(r["daily crashes"])]);
           if (num(r["daily anrs"]) !== null) rows.push([app.product, "google_play", d, "anrs", num(r["daily anrs"])]);
         }
-      }
+      } catch (e) { notes.push(`google ${app.product} ${ym}: ${e.message}`); }
       for (const prod of noFile) {
         // Which installs reports exist at all for this app (none = Google has not made any for it, or the
         // service account cannot see this app).

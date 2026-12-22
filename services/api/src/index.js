@@ -888,7 +888,7 @@ app.delete("/v1/me/perks/:id", async (c) => {
 // The active gift of a creator, public (no code).
 app.get("/v1/creators/:handle/perk", async (c) => {
   const k = await c.env.DB.prepare(
-    `select k.* from perks k join profiles p on p.id = k.creator_profile_id where p.handle = ? and k.status = 'active'
+    `select k.* from perks k join profiles p on p.id = k.creator_profile_id where p.handle = ? and p.status = 'active' and k.status = 'active'
      and k.ends_at > ? and (k.stock_left is null or k.stock_left > 0) order by k.created_at desc limit 1`,
   ).bind(c.req.param("handle").toLowerCase(), now()).first();
   return c.json({ perk: k ? perkOut(k) : null });
@@ -899,7 +899,7 @@ app.post("/v1/perks/:id/claim", async (c) => {
   const [v, err] = await requireProfile(c);
   if (err) return err;
   const db = c.env.DB, id = c.req.param("id");
-  const k = await db.prepare("select * from perks where id = ? and status = 'active' and ends_at > ?").bind(id, now()).first();
+  const k = await db.prepare("select k.* from perks k join profiles p on p.id = k.creator_profile_id and p.status = 'active' where k.id = ? and k.status = 'active' and k.ends_at > ?").bind(id, now()).first();
   if (!k) return fail(c, 404, "perk_ended", "This gift has ended.");
   // Claim and stock in one transaction: the claim is written only while something is left, and the stock goes down only
   // for the claim this very request wrote (its time carries random digits, so two taps in one millisecond differ). Two
@@ -975,14 +975,17 @@ app.patch("/v1/me/promos/:id", async (c) => {
   if (err) return err;
   const b = await c.req.json().catch(() => ({}));
   if (typeof b.aiGenerated !== "boolean") return fail(c, 400, "bad_request", "Send aiGenerated true or false.");
-  // Drafts and fixable rejected uploads can also change their title and description before they are sent again.
-  if (b.title !== undefined || b.description !== undefined) {
+  // Drafts and fixable rejected uploads can also change their title, description, language and main button before they
+  // are sent again. The language and the button move only when the app sends them (older apps do not).
+  if (["title", "description", "lang", "ctaKind"].some((k) => b[k] !== undefined)) {
     const title = String(b.title ?? "").trim().replace(/\s+/g, " ");
     if (title.length < 3 || title.length > 60) return fail(c, 400, "bad_title", "Title must be 3 to 60 characters.");
     if (STAFF_NAME.test(title)) return fail(c, 400, "bad_title", "Titles cannot pose as PromoVote.");
     const description = b.description == null ? null : String(b.description).trim().slice(0, 280) || null;
-    const u = await c.env.DB.prepare("update promos set title = ?, description = ?, ai_generated = ?, updated_at = ? where id = ? and creator_profile_id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))")
-      .bind(title, description, b.aiGenerated ? 1 : 0, now(), c.req.param("id"), v.profile.id).run();
+    const cta = b.ctaKind === undefined ? undefined : await mainButton(c.env.DB, v.profile.id, b.ctaKind);
+    if (cta === null) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
+    const u = await c.env.DB.prepare(`update promos set title = ?, description = ?, ai_generated = ?, updated_at = ?${LANGS.includes(b.lang) ? ", lang = ?" : ""}${cta ? ", cta_kind = ?, cta_url = ?, cta_safety_status = ?" : ""} where id = ? and creator_profile_id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))`)
+      .bind(title, description, b.aiGenerated ? 1 : 0, now(), ...(LANGS.includes(b.lang) ? [b.lang] : []), ...(cta ? [cta.ctaKind, cta.ctaUrl, cta.ctaUrl ? "safe" : "pending"] : []), c.req.param("id"), v.profile.id).run();
     if (!u.meta.changes) return fail(c, 409, "not_editable", "This promo can no longer be changed.");
     return c.json({ ok: true, aiGenerated: b.aiGenerated });
   }
@@ -1001,6 +1004,15 @@ const POSTER_MAX_BYTES = 1024 * 1024;
 const VIDEO_TYPES = { "video/mp4": "mp4", "video/quicktime": "mp4" };
 const mediaBase = (c) => `${c.env.API_URL || "https://api.promovote.com"}/media/`;
 const slugify = (t) => String(t).toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40) || "promo";
+
+// Main button: the kind the creator chose, backed by their first safe matching profile link. Null: no such link.
+async function mainButton(db, profileId, kind) {
+  const plats = Object.hasOwn(CTA_PLATFORMS, kind ?? "") ? CTA_PLATFORMS[kind] : null;
+  if (!plats) return { ctaKind: null, ctaUrl: null };
+  if (!plats.length) return { ctaKind: storedCta(kind), ctaUrl: null };
+  const link = await db.prepare(`select canonical_url from profile_links where profile_id = ? and safety_status = 'safe' and platform in (${plats.map(() => "?").join(",")}) order by position limit 1`).bind(profileId, ...plats).first();
+  return link ? { ctaKind: storedCta(kind), ctaUrl: link.canonical_url } : null;
+}
 
 async function uploadQuota(db, profile) {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -1042,16 +1054,9 @@ app.post("/v1/me/promos", async (c) => {
   if (!q.left) return fail(c, 429, "upload_limit", `You can upload ${q.limit} promos in 30 days. Try again later.`);
   const drafts = (await db.prepare("select count(*) n from promos where creator_profile_id = ? and status = 'draft'").bind(v.profile.id).first()).n;
   if (drafts >= 5) return fail(c, 429, "too_many_drafts", "Finish or delete your drafts first.");
-  // Main button: the kind the creator chose, backed by their first safe matching profile link.
-  let ctaKind = null, ctaUrl = null;
-  if (b.ctaKind && CTA_PLATFORMS[b.ctaKind]) {
-    const plats = CTA_PLATFORMS[b.ctaKind];
-    if (plats.length) {
-      const link = await db.prepare(`select canonical_url from profile_links where profile_id = ? and safety_status = 'safe' and platform in (${plats.map(() => "?").join(",")}) order by position limit 1`).bind(v.profile.id, ...plats).first();
-      if (!link) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
-      ctaKind = storedCta(b.ctaKind); ctaUrl = link.canonical_url;
-    } else ctaKind = storedCta(b.ctaKind);
-  }
+  const cta = await mainButton(db, v.profile.id, b.ctaKind);
+  if (!cta) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
+  const { ctaKind, ctaUrl } = cta;
   const id = uuid();
   await db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated) values (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)")
     .bind(id, v.profile.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, ctaKind, ctaUrl, ctaUrl ? "safe" : "pending", now(), b.aiGenerated ? 1 : 0).run();
@@ -1331,14 +1336,16 @@ app.post("/v1/admin/review/:id", async (c) => {
   const pr = await db.prepare("select id from promos where id = ? and status = 'in_review'").bind(c.req.param("id")).first();
   if (!pr) return fail(c, 404, "not_found", "Not in the review queue.");
   if (b.action === "approve") {
-    await db.prepare("update promos set status = 'live', approved_at = ?, live_at = ?, resolves_at = ?, updated_at = ? where id = ?")
+    const u = await db.prepare("update promos set status = 'live', approved_at = ?, live_at = ?, resolves_at = ?, updated_at = ? where id = ? and status = 'in_review'")
       .bind(now(), now(), new Date(Date.now() + 7 * 864e5).toISOString(), now(), pr.id).run();
+    if (!u.meta.changes) return fail(c, 404, "not_found", "Not in the review queue.");
     return c.json({ ok: true, status: "live" });
   }
   if (b.action === "reject") {
     const note = String(b.note || "").trim().slice(0, 280) || "This promo does not follow the PromoVote guidelines.";
-    await db.prepare("update promos set status = 'rejected', rejection_code = ?, rejection_note = ?, fix_allowed = ?, updated_at = ? where id = ?")
+    const u = await db.prepare("update promos set status = 'rejected', rejection_code = ?, rejection_note = ?, fix_allowed = ?, updated_at = ? where id = ? and status = 'in_review'")
       .bind(String(b.code || "guidelines").slice(0, 40), note, b.fixAllowed === false ? 0 : 1, now(), pr.id).run();
+    if (!u.meta.changes) return fail(c, 404, "not_found", "Not in the review queue.");
     return c.json({ ok: true, status: "rejected" });
   }
   return fail(c, 400, "bad_action", "Use approve or reject.");
@@ -1725,7 +1732,7 @@ app.post("/v1/duel", async (c) => {
   const key = v?.profile ? `p:${v.profile.id}` : DEVICE_RE.test(b.deviceId || "") ? `d:${b.deviceId}` : null;
   if (!key) return fail(c, 400, "bad_device", "Missing device id.");
   const db = c.env.DB;
-  const live = await db.prepare("select count(*) n from promos where id in (?, ?) and status = 'live'").bind(a, d).first();
+  const live = await db.prepare("select count(*) n from promos pr join profiles p on p.id = pr.creator_profile_id where pr.id in (?, ?) and pr.status = 'live' and p.status = 'active'").bind(a, d).first();
   if (live?.n !== 2) return c.json({ ok: true, counted: false });
   const [x, y] = a < d ? [a, d] : [d, a];
   const r = await db.prepare("insert or ignore into duel_picks (day, a, b, pick, viewer_key) values (?, ?, ?, ?, ?)").bind(today(), x, y, pick, key).run();
@@ -2071,12 +2078,12 @@ async function daily(env) {
   const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.submitted_at is null and pr.updated_at < ? and not exists (select 1 from creator_details d where d.profile_id = pr.creator_profile_id and d.founder_owned = 1) limit 200")
     .bind(new Date(Date.now() - 7 * 864e5).toISOString()).all();
   const base = `${env.API_URL || "https://api.promovote.com"}/media/`;
-  for (const r of oldDrafts.results) {
+  for (const r of oldDrafts.results) try { // one draft that cannot go never stops the rest of the day's work
     // The row first, its files only when the row really went: a draft sent to review meanwhile keeps its video.
     const gone = await db.prepare("delete from promos where id = ? and status = 'draft' and submitted_at is null and updated_at < ?").bind(r.id, new Date(Date.now() - 7 * 864e5).toISOString()).run();
     if (!gone.meta.changes) continue;
     for (const u of [r.mp4_url, r.poster_url]) if (u && u.startsWith(base)) await env.MEDIA?.delete(u.slice(base.length)).catch(() => {});
-  }
+  } catch (e) { console.error("draft_cleanup_failed", e?.message); }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
   // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
   const { results } = await db.prepare(

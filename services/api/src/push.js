@@ -17,6 +17,8 @@ const TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,180}\]$/;
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
 const SEP = { en: ",", es: ".", tr: ".", pt: ".", de: ".", fr: " " };
 const MAX_PEOPLE = 300; // people per hourly run (3 Expo requests); the rest go next hour
+const OUR_PROJECT = "@mhokutan/promovote"; // owner/slug in apps/mobile/app.json
+const MAX_ASKS = 12; // Expo send requests per run, splits included
 const CANDIDATES = 3000; // phones read per run, so people in their night do not crowd out the rest
 
 // Short texts, no names (a lock screen is not private). {n} and {m} are numbers in the language's style.
@@ -141,6 +143,32 @@ async function checkReceipts(env, nowMs, fetchFn) {
   await db.prepare("delete from push_receipts where created_at < ?").bind(iso(nowMs - 864e5)).run();
 }
 
+// Expo refuses a whole request when one token in it is not ours, so one wrong token would stop everyone's news.
+// Expo names the tokens per project: the others are removed and ours are sent again. A refusal without names is split
+// in halves until the bad one is alone (it is only skipped). A busy or broken Expo is left for the next hour.
+async function sendPart(env, part, fetchFn, asks) {
+  if (!part.length || asks.left <= 0) return { tickets: [], foreign: [] };
+  asks.left--;
+  let r, body = null;
+  try {
+    r = await fetchFn(SEND_URL, { method: "POST", headers: expoHeaders(env), body: JSON.stringify(part.map((x) => x.msg)) });
+    body = await r.json().catch(() => null);
+  } catch (err) { console.error("push_send_failed", err?.message); return { tickets: [], foreign: [] }; }
+  if (r.ok) return { tickets: Array.isArray(body?.data) ? part.map((x, i) => [x, body.data[i]]) : [], foreign: [] };
+  console.error("push_send_http", r.status);
+  if (r.status < 400 || r.status >= 500 || [401, 403, 408, 429].includes(r.status)) return { tickets: [], foreign: [] };
+  const byProject = (Array.isArray(body?.errors) ? body.errors : []).find((e) => e?.code === "PUSH_TOO_MANY_EXPERIENCE_IDS")?.details;
+  if (byProject && Array.isArray(byProject[OUR_PROJECT])) {
+    const named = new Set(Object.entries(byProject).filter(([k, v]) => k !== OUR_PROJECT && Array.isArray(v)).flatMap(([, v]) => v));
+    const ours = part.filter((x) => !named.has(x.token)), foreign = part.filter((x) => named.has(x.token)).map((x) => x.token);
+    if (foreign.length) { const again = await sendPart(env, ours, fetchFn, asks); return { tickets: again.tickets, foreign: [...foreign, ...again.foreign] }; }
+  }
+  if (part.length < 2) return { tickets: [], foreign: [] };
+  const half = Math.ceil(part.length / 2);
+  const a = await sendPart(env, part.slice(0, half), fetchFn, asks), b = await sendPart(env, part.slice(half), fetchFn, asks);
+  return { tickets: [...a.tickets, ...b.tickets], foreign: [...a.foreign, ...b.foreign] };
+}
+
 // Hourly (with the chain count). Returns how many notifications Expo accepted.
 export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
   if (env.CHAINS_ON !== "1" || env.CHAIN_PUSH_ON !== "1") return 0;
@@ -183,16 +211,11 @@ export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
   }
   if (!out.length) return 0;
   const t = iso(nowMs), sentTo = new Map(), writes = [];
+  const asks = { left: MAX_ASKS };
   for (const part of chunks(out, 100)) {
-    let tickets = null;
-    try {
-      const r = await fetchFn(SEND_URL, { method: "POST", headers: expoHeaders(env), body: JSON.stringify(part.map((x) => x.msg)) });
-      if (r.ok) tickets = (await r.json())?.data;
-      else console.error("push_send_http", r.status);
-    } catch (err) { console.error("push_send_failed", err?.message); }
-    if (!Array.isArray(tickets)) continue;
-    part.forEach((x, i) => {
-      const k = tickets[i];
+    const { tickets, foreign } = await sendPart(env, part, fetchFn, asks);
+    for (const tok of foreign) writes.push(db.prepare("delete from push_tokens where token = ?").bind(tok));
+    tickets.forEach(([x, k]) => {
       if (k?.status === "ok" && k.id) { writes.push(db.prepare("insert or ignore into push_receipts (id, token, created_at) values (?, ?, ?)").bind(k.id, x.token, t)); sentTo.set(x.who, x.e); }
       else if (k?.details?.error === "DeviceNotRegistered") writes.push(db.prepare("delete from push_tokens where token = ?").bind(x.token));
     });
