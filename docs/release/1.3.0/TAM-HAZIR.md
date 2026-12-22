@@ -5,9 +5,9 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | # | Madde | Durum (2026-12-22) |
 |---|---|---|
 | 1 | Kapsam donduruldu (`KAPSAM.md`) | Geçti |
-| 2 | Otomatik testler, tip ve kural kontrolü | Geçti: 374 test. Son uçta tekrar edilecek |
+| 2 | Otomatik testler, tip ve kural kontrolü | Geçti: 375 test. Son uçta tekrar edilecek |
 | 3 | Bağımsız kod okuması, yüksek ve orta bulgu kalmadı | Dört okuma yapıldı (son: b6f01e3 ve sunucu), uygulamada yüksek ve orta yok, bulgular kapandı. Cihaz turunda değişen kod yeniden okunacak |
-| 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | Derleme ve açılış geçti (661e001, iPhone 17e simülatörü); davranış turu bekliyor |
+| 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | Sürüyor (iOS 27.0, iPhone 17e simülatörü, 15c04a9). GEÇTİ: açılış, üst boşluk, saat rengi iki temada, kaydırma, sola çekme, misafir tahmini ve bilet, düelloda sonraki çift, davet bağlantısı; çökme 0. DENENMEDİ: sonuç penceresi, düello biletinde ikon, klavye, bildirim ve hatırlatma, girişten Akış'a dönüşte saat rengi, "Takip et"te videonun durmaması, sesin kulakla kontrolü, yükleme |
 | 5 | Android gerçek derleme, emülatör turu | DENENMEDİ |
 | 6 | iPhone Duo: katlama, yan tutuş | DENENMEDİ |
 | 7 | Mağazadaki 1.1.1'in üstüne güncelleme (Android ve iOS) | DENENMEDİ |
