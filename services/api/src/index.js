@@ -12,6 +12,7 @@ import { cors } from "hono/cors";
 import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
 import { createAuth } from "./auth.js";
 import { markTestUser, isTestRequest, isRobotEmail, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
+import { officeActivity } from "./office-activity.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -1250,7 +1251,9 @@ app.get("/v1/admin/office", async (c) => {
   try {
     notes = (await c.env.OFFICE_DB.prepare("select id, created_at, text, status, answer from office_notes order by created_at desc limit 30").all()).results;
   } catch { notes = []; }
-  return c.json({ agents: results, mail, tasks, notes, skill_use: skillUse });
+  // Tracking (2026-12-22): each session's newest own message, what it does now, finished today (office-activity.js).
+  const activity = await officeActivity(c.env.OFFICE_DB, results);
+  return c.json({ ...activity, mail, tasks, notes, skill_use: skillUse });
 });
 // The owner's answer on one task card (founder 2026-11-13). Only owner_answer, owner_note and answered_at change, and
 // only on a card that waits for the owner. Everything else on the card belongs to the CEO session (D1 tool).
