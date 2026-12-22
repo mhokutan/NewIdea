@@ -36,6 +36,9 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 ## 1.2.1 listesi (CEO 2026-12-21; ayrıntı depoda değil)
 * Uygulama: başka giriş yöntemi bağlama (CEO onayladı, 2026-12-21), yaş kontrolünde yerel gün, girişten önce bekleyen işlem.
 * Sunucu denetiminin kalan küçük maddeleri (CEO listesinde).
+* Komşu taramasından kalan küçükler (2026-12-22): tahmin sıra numarası hesap silinince yinelenebiliyor (puan formülüyle birlikte bakılacak), zincir ağacında ayrılan kişilerin adı, bayrak kararının zamanı (`decided_at` sütunu), bekleyen işlemin penceresi açık bir formun üstüne gelmesin, "Tekrar dene" sırasında bekleme işareti, taslak oluşturma cevabı kaybolunca ikinci taslak, davet alma cevabı kaybolunca zincire götürme.
+* Tanıtım penceresi yeniden açılmadan ÖNCE: pencere, sonuç kartı, menü ve hediye penceresi aynı anda açılmasın (iPhone ikinciyi göstermez).
+* Testler Windows'ta çalışsın (`fileURLToPath`).
 * Dropolis kutuları: `docs/ops/dropolis-google-iade-bildirimi.md` (sahip adımı), `docs/ops/dropolis-sandbox-testers-kutusu.md` (1.2 incelemesi bitince).
 * 1.2.0 iki mağazada yayılınca tanıtım penceresini yeniden aç (`CHAIN_INTRO_ON` 1, sahip onayıyla): `docs/ops/davet-penceresi-1.1.1-kutusu.md`.
 * 4 Ocak 2027 dolayında: her dilde aynı 7 tanıtım kararına sayılarla yeniden bak (beta için onaylı, CEO 2026-12-21). Bakılacak: dile göre drop gören cihaz, tahmin sayısı, 7 tanıtımı bitiren.
