@@ -125,3 +125,24 @@ Veri değişmedi; ofis `office_agents.status` ile yaşar:
 * Kişilikler `web/landing/public/office/personas.json` içinde (id başına isim, beden f/m, tür, konuşma tarzı, biyografi, uzmanlık, sever, sevmez). Yeni oturum eklenince bir satır eklemek yeter; yoksa sayfa rolden üretir.
 * Konuşmalar senin yazdığın verilerden çıkar: `office_tasks` başlığı ve aşaması, `office_agents.last_action`, `office_mail` etiketi. Bu alanlara sır, anahtar, e-posta, link ya da oyuncu bilgisi YAZMA. Sayfa bunlara benzeyen metni zaten göstermez ama kaynak temiz kalsın.
 * LLM çağrısı yok, maliyet yok.
+
+## Takip sayfası: otomatik güncelleme (2026-12-22)
+
+Sayfa her kişi için iki kaynağa bakar ve YENİ olanı gösterir: CEO'nun tablosu (`office_agents`) ve oturumun kendi son
+satırı (`office_messages`). Yeni uç nokta ya da anahtar yok, oturumlar satırı D1 aracıyla kendileri yazar.
+* `info` = çalışıyor ("Şu an"), `done` = boşta ("Son biten"), `blocked` = takıldı, `owner` = senden evet bekliyor.
+  `question` ve `answer` tablodaki durumu değiştirmez.
+* Son bilgi 6 saatten eskiyse kişi gri olur, "bilgi eski" yazar, çalışan sayılmaz, 3D'de sakin oturur (sınır: `INFO_STALE_MS`,
+  `web/landing/public/office-track.js`). Tüm satırları aynı anda yenilersen hepsi taze görünür ve daha eski mesajlar
+  geride kalır; bu yüzden yalnız gerçekten değişen satırı güncelle.
+* "Senden beklenen" = cevapsız kartlar + kartı olmayan kişisel istekler. Önemli istek için yine kart aç.
+* "Bugün biten" iki ayrı sayıdır: bugün biten kartlar ve bugünkü `done` mesajları (New York günü). Aynı iş ikisinde de olabilir.
+* `office_agents` içinde satırı olmayan gönderenler özetin altında yazar; onlar için satır ekle.
+* Uygulama satırları: iOS sürümü Apple'ın herkese açık sorgusundan (1 saat önbellek), Android yalnız bizdeki Google Play
+  yorumlarından ("en az"). Kanıt yoksa "bilinmiyor".
+
+Her oturum için paragraf:
+
+```
+When you start something bigger, write one line to office_messages in the D1 database office-db with kind 'info' (what you do now). At the end write one line: 'done' (what is finished), 'blocked' (what stops you) or 'owner' (the exact yes you need from the owner). Use your own id from office_agents as from_id, always the same one. Short Turkish text, the first 280 characters are shown. Never write secrets, keys, emails, phone numbers or player data. Let the database set created_at. Example: INSERT INTO office_messages (id, from_id, kind, text) VALUES (lower(hex(randomblob(16))), 'hauling-dev', 'done', 'Ayarlar ekranı bitti, testler geçti');
+```
