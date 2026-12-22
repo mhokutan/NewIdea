@@ -105,7 +105,7 @@ test("the shared container: taps outside a field close the keyboard, bottom padd
   assert.match(s, /automaticallyAdjustKeyboardInsets=\{false\}/);
   assert.match(s, /'didShow'/);
   assert.match(s, /'didHide'/);
-  assert.match(s, /setPad: \(p\) => \{[^\n]*setPad\(p\); \}/, "the sequencer sets the padding from the current frame (revealPlan)");
+  assert.match(s, /new RevealSeq\(\{[\s\S]*?\n    setPad,\n/, "the sequencer sets the padding from the current frame (revealPlan)");
   // The reveal runs again once the new padding is laid out, and when a multi line field grows.
   assert.match(s, /onContentSizeChange=\{\(w, h\) => \{ getSeq\(\)\.changed\(16\);/);
   // The caller's props come first so the keyboard settings cannot be lost by accident, then the tracking ones win.

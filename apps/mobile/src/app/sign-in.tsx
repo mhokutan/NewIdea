@@ -151,7 +151,7 @@ const styles = themed(() => ({
   fill: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center' },
   box: { padding: 20, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  close: { position: 'absolute', top: Platform.OS === 'ios' ? 16 : 40, right: 16, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, zIndex: 2 },
+  close: { position: 'absolute', top: Platform.OS === 'ios' ? 16 : 40, right: 16, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.bg, zIndex: 2 },
   closeText: { color: C.text2, fontSize: 15, fontWeight: '600' },
   logo: { width: 72, height: 72, borderRadius: 18, marginBottom: 6 },
   values: { gap: 18, marginTop: 6, marginBottom: 18 },

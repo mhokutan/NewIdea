@@ -19,7 +19,7 @@
 //   (keyboardShouldPersistTaps "handled"), dragging closes it too.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  Dimensions, Keyboard, LayoutAnimation, Platform, ScrollView, StyleSheet, TextInput, View,
+  Dimensions, Keyboard, Platform, ScrollView, StyleSheet, TextInput, View,
   type KeyboardEvent, type KeyboardEventName, type ScrollViewProps, type ViewProps,
 } from 'react-native';
 
@@ -75,8 +75,9 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
     schedule: (fn, ms) => setTimeout(fn, ms),
     cancel: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     scrollTo: (y) => scroll.current?.scrollTo({ y, animated: true }),
-    // iOS: the padding moves the layout (a centered form re-centers); animate it with the keyboard instead of a jump.
-    setPad: (p) => { if (IOS) LayoutAnimation.configureNext(LayoutAnimation.create(250, 'easeInEaseOut', 'opacity')); setPad(p); },
+    // Never with React Native's LayoutAnimation: it keeps removed views alive for its fade, and Reanimated 4.7 then gets
+    // an update for a view it has already dropped and the app dies (Mac test 1.3.0: closing sign in with the keyboard up).
+    setPad,
     measure: async (kb) => {
       const f = focused();
       field.current = f; // the focus poll asks again only when the focus moves

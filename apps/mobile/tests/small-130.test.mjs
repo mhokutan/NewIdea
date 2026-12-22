@@ -2,7 +2,7 @@
 // Small fixes of 1.3.0: the reminder after a force stop, undo of a failed save, the video message, a day's date.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { stateIsOld, STATE_OLD_MS } from "../src/lib/viewer-keep.ts";
 import { clockColor } from "../src/lib/clock-color.ts";
 import { localDay } from "../src/lib/date-pick.ts";
@@ -89,4 +89,10 @@ test("reminder: on, off and the check at start run one after the other", async (
   await Promise.all([r.turnOnReminder(), r.turnOffReminder()]); assert.equal(listed, false, "on, then off");
   await r.turnOnReminder(); await Promise.all([r.keepReminder(), r.turnOffReminder()]); assert.equal(listed, false, "off while the check runs");
   await r.turnOnReminder(); await Promise.all([r.keepReminder(), r.turnOffReminder(), r.turnOnReminder()]); assert.equal(listed, true, "off and on again");
+});
+
+test("no React Native LayoutAnimation anywhere: with Reanimated 4.7 it crashes the app when a screen closes", () => {
+  const files = readdirSync(new URL("../src/", import.meta.url), { recursive: true }).filter((f) => /\.tsx?$/.test(f));
+  assert.ok(files.length > 50);
+  for (const f of files) assert.doesNotMatch(src(f), /\bLayoutAnimation\.|import \{[^}]*\bLayoutAnimation\b|KeyboardAvoidingView\b[^)]*from 'react-native'/, f);
 });
