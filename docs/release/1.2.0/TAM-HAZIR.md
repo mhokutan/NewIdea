@@ -26,7 +26,10 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | Günlük hatırlatma, paylaşma penceresi, video | denendi (emülatör) | denenmedi |
 | Yarış haberi bildirimi | denenmedi (test paketinde bildirim dosyası yok) | denenmedi |
 | Üretici kaydı ve tanıtım yükleme | denendi (emülatör, 360x640) | denenmedi |
-| Yükleme: logo ve banner, çok uzun ya da çok büyük video, kötü bağlantı | denenmedi | denenmedi |
+| Yükleme: çok uzun ya da çok büyük video, kötü bağlantı | denenmedi | denenmedi |
+| Logo ve banner yükleme (25 Aralık turu) | denenmedi | denenmedi |
+| Normal boy ekranda üretici kaydı (25 Aralık turu) | denenmedi | denenmedi |
+| İnceleme sonrası yayın: "In review" satırı, onay, canlıda görünme (25 Aralık turu, yerel sunucu) | denenmedi | denenmedi |
 | Android 10 ve 15, gerçek telefon | denenmedi | gerçek iPhone denenmedi |
 | Uygulama bağlantıları (davet) | denendi (emülatör, kapalı ve arka planda) | denenmedi |
 | Büyük yazı, küçük ekran | denendi (Mac testleri) | denendi (Mac testleri), zincirde en büyük yazı hariç |
