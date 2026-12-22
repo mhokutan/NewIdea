@@ -1,0 +1,48 @@
+// Run: node --test apps/mobile/tests/error-text.test.mjs
+// Server answers are shown in the reader's language; chain words and the age rule are right (translation check 2026-12-22).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { errorKey } from "../src/lib/error-text.ts";
+
+const root = new URL("../", import.meta.url), read = (p) => readFileSync(new URL(p, root), "utf8");
+const i18n = read("src/lib/i18n.ts"), LANGS = ["en", "es", "tr", "pt", "de", "fr"];
+const block = (l) => { const a = i18n.indexOf(l === "en" ? "const en = {" : `const ${l}: Partial`); return i18n.slice(a, i18n.indexOf("\n};", a)); };
+const val = (l, k) => { const m = new RegExp(`(?:^|[\\s,{])${k}:\\s*("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`).exec(block(l)); return m && m[1].slice(1, -1); };
+const tsx = (dir = "src") => readdirSync(new URL(`${dir}/`, root)).flatMap((n) => { const p = `${dir}/${n}`; return statSync(new URL(p, root)).isDirectory() ? tsx(p) : /\.tsx$/.test(n) ? [p] : []; });
+
+test("a code picks its text; no answer is a connection problem; unknown codes are plain, never English", () => {
+  assert.equal(errorKey({ status: 400, code: "bio_links" }), "err_bio_links");
+  assert.equal(errorKey({ status: 409, code: "no_free_seat" }), "z_no_free");
+  assert.equal(errorKey({ status: 500, code: "server_error" }), "error");
+  assert.equal(errorKey({ status: 400, code: "toString" }), "error");
+  assert.equal(errorKey({ status: 0, code: "error" }), "net_err_p");
+  assert.equal(errorKey(null), "net_err_p");
+});
+
+test("every error text exists in all 6 languages and is translated", () => {
+  const keys = [...new Set([...read("src/lib/error-text.ts").matchAll(/: '([a-z0-9_]+)'/g)].map((m) => m[1]))];
+  assert.ok(keys.length > 18);
+  for (const k of keys) for (const l of LANGS) {
+    assert.ok(val(l, k), `${l} ${k}`);
+    if (l !== "en") assert.notEqual(val(l, k), val("en", k), `${l} ${k} is English`);
+  }
+});
+
+test("no screen shows the server's English sentence", () => {
+  for (const f of tsx()) assert.doesNotMatch(read(f), /instanceof ApiError \? e\.message|: e\.message\)/, f);
+});
+
+test("a chain is made of links in the chain sense, not web links", () => {
+  const bad = { es: /enlaces?/i, pt: /\blinks?\b/i, fr: /\bliens?\b/i, de: /\blinks?\b/i };
+  const keys = ["z_live_links", "z_live_links_one", "z_start", "z_branch_p", "z_race_p", "z_behind", "z_behind_one", "z_climb_p", "z_links_to", "z_links_to_one", "z_loading_t", "z_inv_p", "z_inv_p_one"];
+  for (const [l, re] of Object.entries(bad)) for (const k of keys) assert.doesNotMatch(val(l, k), re, `${l} ${k}`);
+  assert.doesNotMatch(block("es"), /cazatalentos|Scout Score/);
+});
+
+test("Turkish: 18 year olds are included and hours are not seconds", () => {
+  assert.match(val("tr", "terms"), /18 yaşında veya daha büyüğüm/);
+  assert.match(val("tr", "legal_note"), /18 yaş ve üstü/);
+  assert.match(val("tr", "onb_birth_note"), /18 yaş ve üstü/);
+  assert.equal(val("tr", "z_hours_left"), "{n} sa");
+});

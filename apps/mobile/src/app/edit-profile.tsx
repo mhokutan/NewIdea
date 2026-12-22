@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, uploadErrorKey } from '@/lib/api';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
+import { errorKey } from '@/lib/error-text';
 import { t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { refreshMe, useMe } from '@/lib/use-me';
@@ -94,7 +95,7 @@ export default function EditProfile() {
       setOk(true);
       setTimeout(() => router.back(), 600);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('error'));
+      setErr(t(errorKey(e instanceof ApiError ? e : null)));
     } finally { setBusy(''); }
   };
 

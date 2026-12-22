@@ -66,9 +66,9 @@ test("bug 4: every count text has a singular in en, es, pt, de, fr with the same
   // The texts the report saw.
   assert.equal(val(b.en, "z_live_links_one"), "live link, ");
   assert.equal(val(b.de, "z_live_links_one"), "aktives Glied, ");
-  assert.equal(val(b.fr, "z_live_links_one"), "lien actif, ");
-  assert.equal(val(b.es, "z_live_links_one"), "enlace activo, ");
-  assert.equal(val(b.pt, "z_live_links_one"), "link ativo, ");
+  assert.equal(val(b.fr, "z_live_links_one"), "maillon actif, ");
+  assert.equal(val(b.es, "z_live_links_one"), "eslabón activo, ");
+  assert.equal(val(b.pt, "z_live_links_one"), "elo ativo, ");
   // No em or en dashes.
   for (const l of LANGS) assert.ok(!/[\u2013\u2014]/.test(b[l]), l);
 });

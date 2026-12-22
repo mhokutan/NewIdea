@@ -17,6 +17,7 @@ import { obj, parseChainBoard, parseChainTree, parseMyChain, readJson } from '@/
 import { NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot } from '@/lib/chain-intro';
 import { CHAIN_SEGMENTS, pageIndex, restingPage, startTarget, type ChainDetail } from '@/lib/chain-pager';
 import { readSeen, signatureDelta } from '@/lib/chain-text';
+import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { InviteCodeEntry } from '@/ui/chain/InviteCodeEntry';
@@ -186,14 +187,14 @@ export default function ChainScreen() {
   const invite = async () => {
     if (!data?.seats?.free) { if (cur !== 1) go(1); else Alert.alert(t('z_no_free')); return; }
     try { const r = await api.chainInvite(); await share(r.invite.url); load(); }
-    catch (e) { Alert.alert(e instanceof ApiError ? e.message : t('error')); }
+    catch (e) { Alert.alert(t(errorKey(e instanceof ApiError ? e : null))); }
   };
   const starting = useRef(false); // Return and the button can both start: one request at a time
   const start = async () => {
     if (starting.current) return;
     starting.current = true;
     try { await api.startChain(name.trim()); setName(''); load(); }
-    catch (e) { Alert.alert(e instanceof ApiError ? e.message : t('error')); }
+    catch (e) { Alert.alert(t(errorKey(e instanceof ApiError ? e : null))); }
     finally { starting.current = false; }
   };
 

@@ -9,6 +9,7 @@ import { Text, TextInput } from '@/ui/Text';
 import { api, ApiError } from '@/lib/api';
 import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '@/lib/date-pick';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
+import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
@@ -167,7 +168,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         return;
       }
       api.event('onb_fail');
-      setErr(e instanceof ApiError ? e.message : t('net_err_p'));
+      setErr(t(errorKey(e instanceof ApiError ? e : null)));
     } finally { setBusy(false); sending.current = false; }
   };
 

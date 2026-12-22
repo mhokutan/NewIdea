@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiError, fileSize, type Link, type UploadQuota, uploadErrorKey } from '@/lib/api';
 import { openExternal } from '@/lib/links';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
+import { errorKey } from '@/lib/error-text';
 import { lang as appLang, t } from '@/lib/i18n';
 import { C, F, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
@@ -135,8 +136,9 @@ export default function UploadScreen() {
       setDone(true);
     } catch (e) {
       const key = uploadErrorKey(e, 'video');
-      // Known upload problems get a translated text; other server answers (quota, review rules) keep their own message.
-      setErr(key !== 'up_failed' || !(e instanceof ApiError) || e.status === 0 ? t(key) : e.message);
+      // Known upload problems get a translated text; other server answers (quota, review rules) come from lib/error-text.
+      const known = key === 'up_failed' && e instanceof ApiError && e.status !== 0 ? errorKey(e) : 'error';
+      setErr(t(known === 'error' ? key : known));
     } finally { setBusy(false); }
   };
 
