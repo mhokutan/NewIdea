@@ -8,7 +8,7 @@ import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,8 @@ import { CHAIN_SEGMENTS, pageIndex, restingPage, startTarget, type ChainDetail }
 import { readSeen, signatureDelta } from '@/lib/chain-text';
 import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
+import { useRoom } from '@/lib/use-room';
+import { PAGE, titleSize } from '@/lib/window-shape';
 import { useMe } from '@/lib/use-me';
 import { InviteCodeEntry } from '@/ui/chain/InviteCodeEntry';
 
@@ -50,7 +52,7 @@ export default function ChainScreen() {
   // Already loaded by the root layout before the splash hides; the gate only covers a failed or slow load.
   const [fontsOk, fontErr] = useFonts(CHAIN_FONTS);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, sides } = useRoom();
   const params = useLocalSearchParams<{ v?: string }>();
   const [loadMode, setMode] = useState<Mode>('loading');
   const [data, setData] = useState<MyChain | null>(cache.data);
@@ -294,17 +296,17 @@ export default function ChainScreen() {
 
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
-    <View style={[s.root, { paddingTop: insets.top + WEB_MENU, paddingBottom: TAB_BAR ? TAB_BAR + insets.bottom : 0 }]}>
-      <View style={s.top}>
+    <View style={[s.root, sides, { paddingTop: insets.top + WEB_MENU, paddingBottom: TAB_BAR ? TAB_BAR + insets.bottom : 0 }]}>
+      <View style={[PAGE, s.top]}>
         {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke letter by letter next to Race rules. */}
-        <Text style={s.brand} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.6}>{t('tab_chain')}</Text>
+        <Text style={[s.brand, titleSize(width)]} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.6}>{t('tab_chain')}</Text>
         <Pressable onPress={() => WebBrowser.openBrowserAsync(RULES_URL).catch(() => Linking.openURL(RULES_URL))} accessibilityRole="link" style={s.rulesBtn}>
           <Text style={s.rules} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t('z_rules')}</Text>
           <Icon name="link" size={14} color={Z.white} />
         </Pressable>
       </View>
       {showTabs ? (
-        <View style={[s.tabs, width < 360 && { columnGap: 15 }]} accessibilityRole="tablist">
+        <View style={[PAGE, s.tabs, width < 360 && { columnGap: 15 }]} accessibilityRole="tablist">
           {TABS.map((k, i) => (
             <Pressable key={k} onPress={() => { if (i === 0 && cur === 0) setDetail(null); go(i); }} accessibilityRole="tab" accessibilityState={{ selected: cur === i }} style={s.tab}>
               <Text style={[s.tabText, cur === i && s.tabTextOn]} numberOfLines={2} maxFontSizeMultiplier={1.4}>{t(k)}</Text>
@@ -340,7 +342,7 @@ export default function ChainScreen() {
           if (!placed.current) { placed.current = true; pager.current?.scrollTo({ x: (showTabs ? curRef.current : 0) * width, animated: false }); }
         }}
       >
-        {(showTabs ? [0, 1, 2] : [0]).map((i) => <View key={i} style={{ width, height: pageH || undefined }}>{page(i)}</View>)}
+        {(showTabs ? [0, 1, 2] : [0]).map((i) => <View key={i} style={{ width, height: pageH || undefined }}><View style={[PAGE, s.fill]}>{page(i)}</View></View>)}
       </ScrollView>
     </View>
   );
@@ -357,7 +359,7 @@ const s = StyleSheet.create({
   small: { fontFamily: FONT.b4, fontSize: 13, color: Z.muted, lineHeight: 18 },
   input: { minHeight: 52, borderRadius: 16, backgroundColor: Z.section, color: Z.white, paddingHorizontal: 16, fontFamily: FONT.b6, fontSize: 16 },
   // Words with a line under the picked one, as on the profile and in Explore; the row wraps before a word breaks.
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, marginHorizontal: 16, marginBottom: 4 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, paddingHorizontal: 16, marginBottom: 4 },
   tab: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
   tabText: { fontFamily: FONT.b6, fontSize: 16, lineHeight: 21, color: Z.muted },
   tabTextOn: { fontFamily: FONT.b7, color: Z.white },

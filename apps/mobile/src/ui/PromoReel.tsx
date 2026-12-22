@@ -12,7 +12,7 @@ import { Link, router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/Text';
 
 import { openExternal } from '@/lib/links';
@@ -31,6 +31,8 @@ import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
 import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SHADE, SMALL_WIDTH, softEdge, videoBox } from '@/lib/reel-layout';
 import { C, D, F } from '@/lib/theme';
+import { useRoom } from '@/lib/use-room';
+import { REEL_SIDE, reelBeside } from '@/lib/window-shape';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
@@ -84,7 +86,10 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const [just, setJust] = useState<'saved' | 'kept' | null>(null);
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) { setWasActive(active); if (!active) { setJust(null); setFailed(null); } }
-  const { width, fontScale } = useWindowDimensions();
+  const { width: roomW, height: roomH, fontScale } = useRoom();
+  // A wide, low window (an open iPhone Duo on its side): the answers stand next to the video, which stays whole and big.
+  const beside = reelBeside(roomW, roomH);
+  const width = beside ? REEL_SIDE : roomW;
   // The frame the video sits in and the creator lines on it, measured: the call part under it has no fixed height.
   const [art, setArt] = useState({ w: 0, h: 0 });
   // Its height without the torn off ticket: a call never changes the size of the video.
@@ -238,7 +243,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const same = just === 'saved' ? sameCallPct(call) : null;
   const dates = ticketDates(call);
   const when = kept ? null : ticketWhen(dates);
-  const L = reelLayout({ width, body: height - topInset - bottomInset, fontScale });
+  const fit = reelLayout({ width, body: height - topInset - bottomInset, fontScale });
+  // Beside the video the two answers have the whole column: one under the other, same size.
+  const L = beside ? { ...fit, stacked: true } : fit;
   // The two date track needs room and both dates; otherwise one sentence says it.
   const track = when === 'call_range' && !L.short && !L.big ? dayTrack(dates) : null;
   const torn = mode === 'card';
@@ -248,7 +255,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // Right after a call the video is a strip: only who made it stays on it (the ticket tells the rest).
   const showTitle = L.title && !torn;
   const showFollow = L.follow && !torn;
-  const vidW = art.w || width - 16;
+  const vidW = art.w || (beside ? roomW - REEL_SIDE : roomW);
   const box = videoBox(vidW, restH || art.h || Math.round(vidW / aspect), aspect);
   // Room on each side of a whole video; from 44 points on the icons stand there and need no scrim over the video.
   const side = box.left, aside = side >= 44;
@@ -325,8 +332,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   return (
     <View style={{ height, backgroundColor: D.bg, paddingTop: topInset, paddingBottom: bottomInset }}>
       {banner ? <View style={styles.banner} pointerEvents="box-none">{banner}</View> : null}
-      <View style={[styles.art, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
-        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if (!torn) setRestH(h); }}>
+      <View style={beside ? styles.bodyRow : styles.body}>
+      <View style={[styles.art, { minHeight: torn && !beside ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
+        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if (!torn || beside) setRestH(h); }}>
       {/* The video starts at the top of its frame, under the header, edge to edge or whole (lib/reel-layout videoBox), so a
           promo's own title is never under ours. Spare space shows its own blurred colors (ui/VideoSides). */}
       {promo.video.poster ? (
@@ -484,9 +492,10 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       ) : null}
       </View>
 
+      <View style={beside ? styles.aside : styles.under}>
       {torn && call ? (
         <>
-          <ScrollView style={styles.slipScroll} contentContainerStyle={styles.slipPad} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}
+          <ScrollView style={[styles.slipScroll, beside && { marginTop: 0 }]} contentContainerStyle={styles.slipPad} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}
             scrollEnabled={slip.content > slip.view + 1} onLayout={(e) => { const h = e.nativeEvent.layout.height; setSlip((x) => ({ ...x, view: h })); }}
             onContentSizeChange={(_, h) => setSlip((x) => ({ ...x, content: h }))}>
             <TearOff play from={30} angle={call.choice === 'will_blow_up' ? -1.2 : 1.2}>
@@ -514,7 +523,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         </>
       ) : (
         <>
-          <Seam />
+          {beside ? null : <Seam />}
           <View style={[styles.stub, tight && styles.stubTight]}>
             {mode === 'ticket' && call ? (
               <View style={styles.earlier} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${oneDot(`${sub}. `)}${scoutLine}${afterLine ? ` ${afterLine}` : ''}`}>
@@ -556,6 +565,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
           </View>
         </>
       )}
+      </View>
+      </View>
 
       {note ? <View style={[styles.toast, { top: topInset + (banner ? 44 : 10) }]} pointerEvents="none"><Text maxFontSizeMultiplier={1.35} style={styles.toastText}>{note}</Text></View> : null}
 
@@ -706,6 +717,11 @@ const styles = StyleSheet.create({
   railBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   railCount: { color: '#fff', fontSize: 12, lineHeight: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rise: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  // The video and, under it or to its right, the call. One tree for both, so folding the phone never restarts a video.
+  body: { flex: 1 },
+  bodyRow: { flex: 1, flexDirection: 'row' },
+  under: { flexShrink: 1, minHeight: 0 },
+  aside: { width: REEL_SIDE, justifyContent: 'center' },
   stub: { paddingHorizontal: 16, paddingTop: 13, paddingBottom: 10 },
   stubTight: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 6 },
   ask: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginBottom: 9 },

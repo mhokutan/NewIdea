@@ -6,7 +6,7 @@
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +14,8 @@ import { api, type Creator, type Promo } from '@/lib/api';
 import { EXPLORE_CATEGORIES } from '@/lib/categories';
 import { t } from '@/lib/i18n';
 import { C, F, themed, TYPE } from '@/lib/theme';
+import { useRoom } from '@/lib/use-room';
+import { gridColumns, titleSize } from '@/lib/window-shape';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
@@ -31,7 +33,7 @@ const GAP = 3;
 export default function Explore() {
   const params = useLocalSearchParams<{ tag?: string; cat?: string }>();
   const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
+  const { width, fontScale, sides } = useRoom();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>(params.cat || 'all');
   const [mode, setMode] = useState<'creators' | 'charts'>(params.cat ? 'charts' : 'creators');
@@ -67,25 +69,25 @@ export default function Explore() {
     return () => { alive = false; clearTimeout(id); };
   }, [q, cat, tag, attempt]);
 
-  // Two columns, every third image in a column is tall, so the grid feels like Instagram Explore. The text sits under
+  // Two columns on a phone, three or four on a wide window (lib/window-shape); every third image in a column is tall, so the grid feels like Instagram Explore. The text sits under
   // the image, so a column's height is the image plus the text block.
-  const colW = (width - GAP) / 2;
+  const count = gridColumns(width), colW = (width - GAP * (count - 1)) / count;
   const columns = useMemo(() => {
-    const cols: { p: Promo; h: number }[][] = [[], []];
-    const heights = [0, 0];
+    const cols: { p: Promo; h: number }[][] = Array.from({ length: count }, () => []);
+    const heights = cols.map(() => 0);
     (promos || []).forEach((p, i) => {
-      const c = heights[0] <= heights[1] ? 0 : 1;
+      const c = heights.indexOf(Math.min(...heights));
       const h = (i % 3 === 0 ? 1.55 : 1.2) * colW;
       cols[c].push({ p, h });
       heights[c] += h + TEXT_H;
     });
     return cols;
-  }, [promos, colW]);
+  }, [promos, colW, count]);
 
   return (
-    <KeyboardSafeScroll style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12 + WEB_MENU, paddingBottom: 40 }}>
+    <KeyboardSafeScroll wide style={[{ flex: 1, backgroundColor: C.bg }, sides]} contentContainerStyle={{ paddingTop: insets.top + 12 + WEB_MENU, paddingBottom: 40 }}>
       <View style={styles.pad}>
-        <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t('tab_explore')}</Text>
+        <Text style={[styles.h1, titleSize(width)]} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t('tab_explore')}</Text>
         <View style={styles.search}>
           <Icon name="search" size={18} color={C.muted} />
           <TextInput value={q} onChangeText={setQ} placeholder={fontScale > 1.3 || width < 375 ? t('search_short') : t('search')} placeholderTextColor={C.muted} style={styles.input} numberOfLines={1} multiline={false} maxFontSizeMultiplier={1.6}
@@ -145,7 +147,7 @@ export default function Explore() {
       </>)}
 
       <View style={styles.grid}>
-        {failed ? <ErrorView onRetry={retry} style={{ flex: 1 }} /> : promos === null ? <GridSkeleton w={colW} /> : promos.length === 0 ? (
+        {failed ? <ErrorView onRetry={retry} style={{ flex: 1 }} /> : promos === null ? <GridSkeleton w={colW} count={count} /> : promos.length === 0 ? (
           <Text style={styles.empty}>{t('nothing')}</Text>
         ) : columns.map((col, ci) => (
           <View key={ci} style={{ width: colW }}>
@@ -184,11 +186,11 @@ function Words({ items, on, onPick }: { items: { id: string; label: string }[]; 
 }
 
 /** The grid before the first answer: the same two columns, breathing slowly. */
-function GridSkeleton({ w }: { w: number }) {
+function GridSkeleton({ w, count }: { w: number; count: number }) {
   return (
     <Skeleton style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
-        {[[1.55, 1.2], [1.2, 1.2]].map((col, c) => (
+        {[[1.55, 1.2], [1.2, 1.2], [1.2, 1.55], [1.55, 1.2]].slice(0, count).map((col, c) => (
           <View key={c} style={{ width: w }}>
             {col.map((k, i) => <View key={i} style={{ height: k * w + TEXT_H }}><Block w={w} h={k * w} r={0} /><Block w="70%" h={14} style={{ marginTop: 12, marginLeft: c ? 12 : 16 }} /><Block w="40%" h={11} style={{ marginTop: 8, marginLeft: c ? 12 : 16 }} /></View>)}
           </View>

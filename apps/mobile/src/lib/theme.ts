@@ -9,7 +9,7 @@
 // #B6C2D9, yellow #FFD60A with #0B1B3A on it, error #FF8A80). Every text pair stays at 4.5:1 or more
 // (tests/ui-12-theme.test.mjs).
 import * as SecureStore from 'expo-secure-store';
-import { Appearance, Dimensions, Platform, StyleSheet } from 'react-native';
+import { Appearance, Platform, StyleSheet } from 'react-native';
 
 import { FONT_600, FONT_700 } from './fonts';
 
@@ -110,10 +110,10 @@ export const F = {
   displayBold: { fontFamily: FONT_600, fontWeight: 'normal' as const, letterSpacing: -0.2 },
 };
 
+// The narrow title comes from lib/window-shape titleSize(width) at render: the window can change while the app runs.
 // Type sizes from the design (UI 1.2, TASARIM.md): page title 32/36, 26/29 on a narrow phone (under 360 points); body
 // 15/21, 14/19 small. Text still scales with the system setting (no fixed heights around it).
-const NARROW = Dimensions.get('window').width < 360;
 export const TYPE = {
-  title: NARROW ? { fontSize: 26, lineHeight: 29 } : { fontSize: 32, lineHeight: 36 },
-  body: NARROW ? { fontSize: 14, lineHeight: 19 } : { fontSize: 15, lineHeight: 21 },
+  title: { fontSize: 32, lineHeight: 36 },
+  body: { fontSize: 15, lineHeight: 21 },
 };

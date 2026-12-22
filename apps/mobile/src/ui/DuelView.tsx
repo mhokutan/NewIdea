@@ -7,15 +7,17 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Line } from 'react-native-svg';
 import { Text } from '@/ui/Text';
 
 import { api, type Promo } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { duelText, infoShade, MAX_TEXT, PICK_TEXT, SMALL_WIDTH } from '@/lib/reel-layout';
+import { duelText, infoShade, MAX_TEXT, PICK_TEXT, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
 import { D, F } from '@/lib/theme';
+import { useRoom } from '@/lib/use-room';
+import { duelBeside } from '@/lib/window-shape';
 import { ErrorView } from './ErrorView';
 import { Fade } from './Fade';
 import { Icon } from './Icon';
@@ -77,6 +79,9 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
   };
   const again = () => { if (all) setPairs(makePairs(all, blocked)); setRound(0); setPicked(null); setSound(null); setDone(false); };
 
+  const { width, height } = useRoom();
+  // Next to each other where the window is wide enough for it; then both videos show whole.
+  const beside = duelBeside(width, height);
   const [box, setBox] = useState(0);
   const [seamH, setSeamH] = useState(48);
   const pad = { paddingTop: topInset, paddingBottom: bottomInset + 10 };
@@ -95,21 +100,25 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
     );
   }
   const halves = Math.max(0, box - topInset - HEADER - seamH);
+  const seam = (
+    <View style={styles.seam} onLayout={(e) => setSeamH(Math.round(e.nativeEvent.layout.height))}>
+      <Dashes /><Text style={styles.ask} accessibilityRole="header" maxFontSizeMultiplier={1.6}>{t('d_sub')}</Text><Dashes />
+    </View>
+  );
   const at = picked ? pair.findIndex((p) => p.id === picked) : -1;
   return (
     <View key="duel" style={styles.root} onLayout={(e) => setBox(Math.round(e.nativeEvent.layout.height))}>
       <Animated.View key={round} entering={round ? FadeIn.duration(220) : undefined} style={{ flex: 1, paddingTop: topInset + HEADER }}>
+        {beside ? seam : null}
+        <View style={beside ? styles.pairRow : styles.pair}>
         {pair.map((p, i) => (
-          <Half key={p.id} promo={p} top={i === 0} active={active} halves={halves} bottom={i === 0 ? 14 : bottomInset + 14}
+          <Half key={p.id} beside={beside} promo={p} top={i === 0} active={active} halves={halves} bottom={i === 0 && !beside ? 14 : bottomInset + 14}
             sound={sound === p.id} state={at < 0 ? 'open' : at === i ? 'picked' : 'other'}
             onSound={() => setSound(sound === p.id ? null : p.id)} onPick={() => pick(p)}>
-            {i === 0 ? null : (
-              <View style={styles.seam} onLayout={(e) => setSeamH(Math.round(e.nativeEvent.layout.height))}>
-                <Dashes /><Text style={styles.ask} accessibilityRole="header" maxFontSizeMultiplier={1.6}>{t('d_sub')}</Text><Dashes />
-              </View>
-            )}
+            {i === 0 || beside ? null : seam}
           </Half>
         ))}
+        </View>
       </Animated.View>
       <View style={[styles.bars, { top: topInset }]} accessible accessibilityLabel={t('d_progress').replace('{n}', String(round + 1)).replace('{total}', String(pairs.length))}>
         {pairs.map((_, i) => <View key={i} style={[styles.bar, i < round && styles.barDone, i === round && styles.barNow]} />)}
@@ -132,9 +141,12 @@ const HEADER = 54;
 const GROW = { duration: 300, easing: Easing.out(Easing.cubic) };
 /** Share of the height the picked half takes; the other one keeps the rest and dims. Nobody is told that a promo lost. */
 const PICKED = 1.36, OTHER = 0.64;
+const PAIR_GAP = 3;
 
-function Half({ promo, top, active, halves, bottom, sound, state, onSound, onPick, children }: {
+function Half({ promo, beside, top, active, halves, bottom, sound, state, onSound, onPick, children }: {
   promo: Promo; top: boolean; active: boolean;
+  /** Both videos next to each other. */
+  beside: boolean;
   /** Height of both halves together. */
   halves: number;
   /** Space to keep free at the bottom. */
@@ -143,7 +155,8 @@ function Half({ promo, top, active, halves, bottom, sound, state, onSound, onPic
   /** The seam, above the lower half. */
   children?: ReactNode;
 }) {
-  const { width, fontScale } = useWindowDimensions();
+  const { width: roomW, fontScale } = useRoom();
+  const width = beside ? Math.floor((roomW - PAIR_GAP) / 2) : roomW, half = beside ? halves : halves / 2;
   const source = Platform.OS === 'web' ? promo.video.webm || promo.video.mp4 : promo.video.hls || promo.video.mp4;
   const player = useVideoPlayer(source ? { uri: source } : null, (p) => { p.loop = true; p.muted = true; });
   // expo-video players are configured by setting properties (see expo-video docs).
@@ -160,14 +173,18 @@ function Half({ promo, top, active, halves, bottom, sound, state, onSound, onPic
   const [textH, setTextH] = useState(112 + bottom);
   const [buttonH, setButtonH] = useState(52);
   const [shape, setShape] = useState(9 / 16);
-  const videoH = Math.round(Math.max(width / shape, (halves / 2) * PICKED));
-  const video = { position: 'absolute' as const, left: 0, top: 0, width, height: videoH };
-  const fit = duelText({ free: halves / 2 - bottom - 10, button: buttonH + 10, fontScale });
+  const videoH = Math.round(Math.max(width / shape, half * PICKED));
+  // Next to each other: edge to edge or whole, as in the feed, and always in the middle while its window grows.
+  const whole = videoBox(width, half, shape);
+  const video = beside ? { position: 'absolute' as const, left: '50%' as const, marginLeft: -Math.round(whole.width / 2), top: shape < 1 ? 0 : whole.top, width: whole.width, height: whole.height }
+    : { position: 'absolute' as const, left: 0, top: 0, width, height: videoH };
+  const fit = duelText({ free: half - bottom - 10, button: buttonH + 10, fontScale });
   const open = state === 'open';
   return (
     <>
       {children}
       <Animated.View style={[styles.half, grow]}>
+        {beside && promo.video.poster ? <Image source={{ uri: promo.video.poster }} style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} contentFit="cover" blurRadius={40} /> : null}
         {promo.video.poster ? <Image source={{ uri: promo.video.poster }} style={video} contentFit="cover"
           onLoad={(e) => { const { width: w, height: h } = e.source; if (w > 0 && h > 0 && Math.abs(w / h - shape) > 0.02) setShape(w / h); }} /> : null}
         <VideoView player={player} style={video} contentFit="cover" nativeControls={false} surfaceType="textureView" />
@@ -177,7 +194,7 @@ function Half({ promo, top, active, halves, bottom, sound, state, onSound, onPic
           {({ pressed }) => (
           <View onLayout={(e) => setTextH(Math.round(e.nativeEvent.layout.height) + bottom)}>
           {fit.who ? <Text style={styles.who} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{promo.creator.name}</Text> : null}
-          <Text style={[styles.name, (fit.big || fit.lines === 1 || halves / 2 < 260) && styles.nameSmall]} numberOfLines={fit.lines} maxFontSizeMultiplier={MAX_TEXT}>{promo.title}</Text>
+          <Text style={[styles.name, (fit.big || fit.lines === 1 || half < 260) && styles.nameSmall]} numberOfLines={fit.lines} maxFontSizeMultiplier={MAX_TEXT}>{promo.title}</Text>
           {/* The same button in both halves. A tap anywhere in the half presses it. */}
           <View style={[styles.pick, !open && { opacity: 0 }, pressed && styles.pickDown]} onLayout={(e) => setButtonH(Math.round(e.nativeEvent.layout.height))}>
             <Paper down torn="right" radius={12} color={pressed ? '#E0B800' : D.lime} dash="#6B5900"
@@ -223,6 +240,8 @@ function Stamp({ tilt, bottom }: { tilt: number; bottom: number }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: D.bg },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 },
+  pair: { flex: 1 },
+  pairRow: { flex: 1, flexDirection: 'row', gap: PAIR_GAP },
   half: { flexShrink: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', backgroundColor: D.surface },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // The same thin segments as the feed.

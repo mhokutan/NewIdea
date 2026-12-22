@@ -11,6 +11,7 @@ import { barShare, heroHeight, type ChainDetail } from '@/lib/chain-pager';
 import { branchSelect, fillText, groupNum, raceParts, selectedNode, shownCounts, upper, type RaceNear } from '@/lib/chain-text';
 import { lang, t, tn } from '@/lib/i18n';
 import { F, TYPE } from '@/lib/theme';
+import { titleSize } from '@/lib/window-shape';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Sheet';
 import { Paper } from '@/ui/Ticket';
@@ -223,11 +224,12 @@ function Seat({ look, name, sub, avatar, punches, stub, label }: { look: SeatLoo
   );
 }
 export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain; onInvite: () => void; onShare: (url: string) => void; refresh?: Refresh }) {
+  const title = titleSize(useWindowDimensions().width);
   const S = data.seats!, used = S.total - S.free;
   let no = 0;
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 26 }} showsVerticalScrollIndicator={false} refreshControl={pull(refresh)}>
-      <View style={st.h}><Text style={st.h1} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('z_seats_t')}</Text><Text style={[st.sub, st.lead]}>{fill(t('z_seats_p'), { n: used })}</Text></View>
+      <View style={st.h}><Text style={[st.h1, title]} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('z_seats_t')}</Text><Text style={[st.sub, st.lead]}>{fill(t('z_seats_p'), { n: used })}</Text></View>
       <View style={st.seats}>
         {S.people.map((p) => {
           no++;
@@ -265,6 +267,7 @@ export function SeatsView({ data, onInvite, onShare, refresh }: { data: MyChain;
 
 /* ---- 3 branch ---- */
 export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | null }) {
+  const title = titleSize(useWindowDimensions().width);
   const [size, onLayout] = useSize();
   const [selId, setSelId] = useState<string | null>(null);
   const b = data.branch || { members: 0, live: 0 };
@@ -277,7 +280,7 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
   const seatsLine = fill(tn('z_seats_filled', taken), { n: taken });
   return (
     <View style={st.fill}>
-      <View style={st.h}><Text style={st.h1} maxFontSizeMultiplier={1.3}>{fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) })}</Text><Text style={[st.sub, st.lead]}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
+      <View style={st.h}><Text style={[st.h1, title]} maxFontSizeMultiplier={1.3}>{fill(tn('z_branch_t', b.live), { n: fmt(b.live), m: fmt(b.members) })}</Text><Text style={[st.sub, st.lead]}>{b.members ? t('z_branch_p') : t('z_branch_none')}</Text></View>
       <Pressable style={st.fill} onLayout={onLayout} onPress={reset} accessible={false}>
         {nodes.length ? <Tree nodes={nodes} width={size.w} height={size.h} selected={sel?.id || null} onPick={(n) => setSelId(branchSelect(n))} onBackground={reset} /> : null}
       </Pressable>
@@ -294,6 +297,7 @@ export function BranchView({ data, tree }: { data: MyChain; tree: ChainTree | nu
 // UI 1.2 (design yaris, owner decision 2026-12-14): one row per chain in the server's order (ties keep it), a bar scaled
 // to the leader, the viewer's own row yellow with a "You" label. An empty board says so; never sample rivals.
 export function RaceView({ data, board, refresh, reportable = true }: { data: MyChain | null; board: ChainBoard | null; refresh?: Refresh; reportable?: boolean }) {
+  const title = titleSize(useWindowDimensions().width);
   const [report, setReport] = useState<null | { id: string; name: string }>(null);
   const B = board || { finish: 1000, chains: [] }, mineId = data?.chain?.id, R = data?.race;
   // First days of the season: nobody counts yet (3 calls on 2 days, 3 day old accounts), so the bars show who joined.
@@ -313,7 +317,7 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }} refreshControl={pull(refresh)}>
       <View style={st.h}>
         <Text style={st.kicker}>{t('z_race_p')}</Text>
-        <Text style={st.h1} maxFontSizeMultiplier={1.3} accessibilityRole="header">{fill(t('z_race_t'), {})}</Text>
+        <Text style={[st.h1, title]} maxFontSizeMultiplier={1.3} accessibilityRole="header">{fill(t('z_race_t'), {})}</Text>
         {gapLine && rows.length ? <Text style={[st.sub, st.lead]}>{gapLine}</Text> : null}
       </View>
       {rows.length ? (
@@ -350,10 +354,11 @@ export function RaceView({ data, board, refresh, reportable = true }: { data: My
 
 /* ---- 5 climb ---- */
 export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh }) {
+  const title = titleSize(useWindowDimensions().width);
   const live = data.chain!.live, tr = tierOf(live), text = [t('z_tier_1'), t('z_tier_2'), t('z_tier_3'), t('z_tier_4'), t('z_tier_5')];
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }} refreshControl={pull(refresh)}>
-      <View style={st.h}><Text style={st.h1} maxFontSizeMultiplier={1.3}>{t('z_climb_t')}</Text><Text style={[st.sub, st.lead]}>{t('z_climb_p')}</Text></View>
+      <View style={st.h}><Text style={[st.h1, title]} maxFontSizeMultiplier={1.3}>{t('z_climb_t')}</Text><Text style={[st.sub, st.lead]}>{t('z_climb_p')}</Text></View>
       <View style={st.ladder}>
         <View style={st.ladderLine} />
         {[...TIERS].reverse().map((n, ri) => {
@@ -382,6 +387,7 @@ export function ClimbView({ data, refresh }: { data: MyChain; refresh?: Refresh 
 // error uses the app's one error text (UI review 1.1.2, PV-16). guest: a small chain and one sentence on how it
 // works, then the caller's sign in button (PV-2: a guest used to see an empty navy page).
 export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loading' | 'error' | 'offline' | 'none' | 'guest'; onRetry?: () => void; children?: React.ReactNode; ago?: string }) {
+  const title = titleSize(useWindowDimensions().width);
   const [size, onLayout] = useSize();
   const insets = useSafeAreaInsets();
   const T = kind === 'loading' ? [t('z_loading_t'), t('z_loading_p')] : kind === 'error' ? [t('net_err_t'), t('net_err_p')] : kind === 'offline' ? [t('z_offline_t'), fill(t('z_offline_p'), { ago: when || '' })] : kind === 'guest' ? [t('z_guest_t'), t('z_guest_p')] : [t('z_none_t'), t('z_none_p')];
@@ -394,7 +400,7 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
       <View style={{ flexGrow: 1, justifyContent: 'center', paddingBottom: insets.bottom + 16 }} onLayout={onLayout}>
         <View style={{ paddingHorizontal: 16, alignItems: 'center' }}><WaveChain width={Math.min(Math.max(size.w - 32, 0), 420)} idPrefix={kind === 'guest' ? 'zg' : 'zn'} /></View>
         <View style={st.state} accessibilityLiveRegion="polite">
-          <Text style={st.h1} maxFontSizeMultiplier={1.3}>{T[0]}</Text>
+          <Text style={[st.h1, title]} maxFontSizeMultiplier={1.3}>{T[0]}</Text>
           <Text style={[st.sub, st.lead]}>{T[1]}</Text>
           {children}
         </View>
@@ -406,7 +412,7 @@ export function StateView({ kind, onRetry, children, ago: when }: { kind: 'loadi
       {kind === 'loading' || kind === 'error' ? <View style={st.fill} onLayout={onLayout}><Skeleton width={size.w} height={size.h} broken={kind === 'error'} /></View>
         : <View style={{ flex: 1 }} />}
       <View style={[st.state, { paddingBottom: 16 + insets.bottom }]} accessibilityLiveRegion="polite">
-        <Text style={st.h1} maxFontSizeMultiplier={1.3}>{T[0]}</Text>
+        <Text style={[st.h1, title]} maxFontSizeMultiplier={1.3}>{T[0]}</Text>
         <Text style={[st.sub, st.lead]}>{T[1]}</Text>
         {children}
         {onRetry ? <ArrowButton label={t('retry')} onPress={onRetry} /> : null}

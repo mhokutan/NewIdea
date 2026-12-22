@@ -49,9 +49,9 @@ test("every Text and TextInput comes from ui/Text (so body text gets the family 
 
 test("sizes from the design", () => {
   const th = src("lib/theme.ts");
-  assert.match(th, /title: NARROW \? \{ fontSize: 26, lineHeight: 29 \} : \{ fontSize: 32, lineHeight: 36 \}/);
-  assert.match(th, /body: NARROW \? \{ fontSize: 14, lineHeight: 19 \} : \{ fontSize: 15, lineHeight: 21 \}/);
-  assert.match(src("ui/Pill.tsx"), /BUTTON_H = Dimensions\.get\('window'\)\.width < 360 \? 46 : 50/);
+  assert.match(th, /title: \{ fontSize: 32, lineHeight: 36 \}/);
+  assert.match(th, /body: \{ fontSize: 15, lineHeight: 21 \}/);
+  assert.match(src("ui/Pill.tsx"), /minHeight: buttonHeight\(width\)/, "read at render: the window can change (lib/window-shape)");
   assert.match(src("app/(tabs)/_layout.tsx"), /labelStyle=\{\{ fontFamily: FONT_600, fontSize: 13,/);
   assert.match(src("app/(tabs)/explore.tsx"), /h1: \{[^}]*\.\.\.TYPE\.title/);
   assert.match(src("app/(tabs)/index.tsx"), /endCount: \{[^}]*fontSize: 84, lineHeight: 88/);

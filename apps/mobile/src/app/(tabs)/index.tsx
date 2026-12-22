@@ -28,6 +28,8 @@ import { D, theme, F } from '@/lib/theme';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
 import { goSignIn } from '@/lib/gate';
 import { guestCallCount } from '@/lib/guest-calls';
+import { useKeepPage } from '@/lib/use-keep-page';
+import { useRoom } from '@/lib/use-room';
 import { useMe } from '@/lib/use-me';
 import { useViewerState, useViewerStateLoaded } from '@/lib/viewer-state';
 import { Button } from '@/ui/Pill';
@@ -49,7 +51,7 @@ const EMPTY: Record<Tab, Parameters<typeof t>[0]> = { drop: 'new_empty', followi
 export default function Feed() {
   const { v } = useLocalSearchParams<{ v?: string }>();
   const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
+  const { width, fontScale, sides } = useRoom();
   const [tab, setTab] = useState<Tab>('drop');
   // Today's drop as shown (a linked promo included): progress in the header, kept while another list is open.
   const [dropAll, setDropAll] = useState<{ id: string; handle: string }[]>([]);
@@ -139,13 +141,15 @@ export default function Feed() {
     setTab(next);
   };
 
+  // Folding or unfolding the phone changes the height of every page: the same promo stays in view.
+  const listRef = useRef<FlatList<Item>>(null);
+  const moving = useKeepPage(listRef, height, active);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
-    if (first?.index != null) setActive(first.index);
-  }, []);
+    if (first?.index != null && !moving()) setActive(first.index);
+  }, [moving]);
 
   // Keep watching: add the next fair round and glide to its first promo (the end card stays behind it).
-  const listRef = useRef<FlatList<Item>>(null);
   const scrollTo = useRef<number | null>(null);
   const keepWatching = () => { if (all) append(all); };
   const keepWatchingNow = () => {
@@ -236,7 +240,7 @@ export default function Feed() {
   }
   return (
     <GestureDetector gesture={swipe}>
-    <View style={styles.root} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+    <View style={[styles.root, sides]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {!all || !height ? (
         <FeedSkeleton top={headH} bottom={bottomInset} />
       ) : !items.length ? (
@@ -260,6 +264,7 @@ export default function Feed() {
           key={`${tab}-${v || 'feed'}`}
           data={shownItems}
           keyExtractor={(i) => i.key}
+          extraData={height}
           renderItem={({ item, index }) => item.end ? (
             <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me && !waiting} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
               top={fontScale >= 1.3 ? headH : insets.top + WEB_MENU + 68} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
@@ -283,7 +288,7 @@ export default function Feed() {
       <ResultReveal enabled={focused} />
       {/* The header has its own space on plain navy: the video starts under it (topInset), so a promo's own title is never
           under ours. On the end card the segments go away (the card has its own counter), and the measured height stays. */}
-      <View style={[styles.top, { paddingTop: insets.top + 2 + WEB_MENU }]} pointerEvents="box-none" onLayout={(e) => { if (!onEnd) setHeadH(Math.round(e.nativeEvent.layout.height)); }}>
+      <View style={[styles.top, sides, { paddingTop: insets.top + 2 + WEB_MENU }]} pointerEvents="box-none" onLayout={(e) => { if (!onEnd) setHeadH(Math.round(e.nativeEvent.layout.height)); }}>
         <FeedHeader tab={tab} onTab={selectTab} progress={dropProgress(dropIds, vs.calls, tab === 'drop' ? active : -1)} rowHidden={onEnd}
           following={me?.profile ? vs.following.length : 0} muted={muted} onMuted={() => setMuted(!muted)} />
       </View>

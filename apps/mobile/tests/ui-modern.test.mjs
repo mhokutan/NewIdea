@@ -99,14 +99,14 @@ test("a tall video loses at most 20 percent of its height, or it shows whole and
 });
 
 test("the size of the video does not change when a call tears the ticket off", () => {
-  assert.match(src("ui/PromoReel.tsx"), /if \(!torn\) setRestH\(h\);/);
+  assert.match(src("ui/PromoReel.tsx"), /if \(!torn \|\| beside\) setRestH\(h\);/);
   assert.match(src("ui/PromoReel.tsx"), /videoBox\(vidW, restH \|\|/);
 });
 
 test("duel: both halves start under the header, each video at its own top", () => {
   const d = src("ui/DuelView.tsx");
   assert.match(d, /paddingTop: topInset \+ HEADER/);
-  assert.match(d, /const video = \{ position: 'absolute' as const, left: 0, top: 0,/);
+  assert.match(d, /: \{ position: 'absolute' as const, left: 0, top: 0, width, height: videoH \}/);
 });
 
 test("the sides of a whole video fade out without a step: layers from one edge that add up", () => {
@@ -199,7 +199,7 @@ test("the scout score keeps 'no cash value' next to it", () => {
 // ---- Explore and Chain in the same look (owner's yes 2026-12-22, for 1.3.0)
 test("Explore: pictures edge to edge, words with a line instead of boxes, the skeleton instead of a spinner", () => {
   const ex = src("app/(tabs)/explore.tsx");
-  assert.match(ex, /const colW = \(width - GAP\) \/ 2;/);
+  assert.match(ex, /colW = \(width - GAP \* \(count - 1\)\) \/ count;/);
   assert.doesNotMatch(ex, /ActivityIndicator|<Pill|borderWidth/);
   assert.match(ex, /word: \{ minHeight: 44, minWidth: 44/);
   // Link asChild takes one style object: a list crashed the whole screen on the web build.

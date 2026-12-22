@@ -148,7 +148,7 @@ test("PV-18/23: tile text sits on an opaque surface under the image, two columns
   assert.match(ex, /styles\.tileText/);
   assert.match(ex, /tile: \{ backgroundColor: C\.bg \}/, "no box since 1.3: the text sits on the page color");
   assert.match(ex, /tileTitle: \{ color: C\.text,/, "theme text color, not white on a light surface");
-  assert.match(ex, /const cols: \{ p: Promo; h: number \}\[\]\[\] = \[\[\], \[\]\]/);
+  assert.match(ex, /const cols: \{ p: Promo; h: number \}\[\]\[\] = Array\.from\(\{ length: count \}, \(\) => \[\]\)/, 'two on a phone: tests/window-shape');
 });
 
 // ---- texts

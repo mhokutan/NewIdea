@@ -25,10 +25,10 @@ export default function DuelScreen() {
   // A cold /duel link has nothing to go back to: the feed instead.
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
-    <View style={s.root}>
+    <View style={[s.root, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <DuelView active={focused} topInset={insets.top + 2} bottomInset={insets.bottom} blocked={vs.blocked} />
       {/* Under the segments, above the videos. */}
-      <View style={[s.top, { top: insets.top + 12 }]} pointerEvents="box-none">
+      <View style={[s.top, { top: insets.top + 12, left: insets.left, right: insets.right }]} pointerEvents="box-none">
         <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={s.back}>
           <Icon name="back" size={22} color={D.text} />
         </Pressable>

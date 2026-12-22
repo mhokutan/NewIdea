@@ -27,6 +27,7 @@ import { onGuestSync } from '@/lib/guest-calls';
 import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
 import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
+import { pageWidth } from '@/lib/window-shape';
 import { signOut, useMe } from '@/lib/use-me';
 import { deleteAccountFlow } from '@/lib/delete-account';
 import { goSignIn } from '@/lib/gate';
@@ -123,7 +124,7 @@ export default function MeScreen() {
 
   return (
     // Onboarding has the text fields of this tab; the shared container keeps them above the keyboard.
-    <KeyboardSafeScroll topKey={me?.needsOnboarding ? onbStep : me?.profile ? 'home' : 'guest'} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
+    <KeyboardSafeScroll topKey={me?.needsOnboarding ? onbStep : me?.profile ? 'home' : 'guest'} style={{ flex: 1, backgroundColor: C.bg, paddingLeft: insets.left, paddingRight: insets.right }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 120 }}>
       {me?.profile && !me.needsOnboarding ? <ChainEntry key={me.user.id} /> : null}
       {body}
       {loading || me?.needsOnboarding ? null : <FeedbackEntry />}
@@ -328,7 +329,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const fresh = useNewResult(p.handle, newest?.result ?? null, !!data);
   const progress = data ? levelProgress(data.score, data.level, data.nextLevelAt) : 0;
   const rest = data ? data.results.slice(1) : [];
-  const tileW = (width - 32 - 16) / 3;
+  const tileW = (pageWidth(width) - 32 - 16) / 3;
   return (
     <View style={{ gap: 16 }}>
       {/* Mac test 1.2.0, Y1: the scout's own photo (from /v1/me) was never passed, so the tab kept the letter. */}
@@ -459,7 +460,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
   ] : [];
   const doneCount = steps.filter(([d]) => d).length;
   const s = data?.stats[range];
-  const tileW = (width - 32 - 16) / 3;
+  const tileW = (pageWidth(width) - 32 - 16) / 3;
   const cat = CATEGORIES.find((c) => c.id === data?.profile.category);
 
   return (

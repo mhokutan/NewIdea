@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 
 import { groupFor, keyboardTop, revealPlan, type Rect } from '@/lib/keyboard-inset';
+import { PAGE } from '@/lib/window-shape';
 import { RevealSeq, type KbEvent } from '@/lib/keyboard-seq';
 
 type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void; measureLayout?: (rel: unknown, ok: () => void, fail: () => void) => void };
@@ -43,12 +44,14 @@ const focused = () => (Platform.OS === 'web' ? null : TextInput.State.currentlyF
 const EVENTS: KbEvent[] = IOS ? ['willShow', 'didShow', 'willChangeFrame', 'didChangeFrame', 'willHide', 'didHide'] : ['didShow', 'didHide'];
 const rnName = (e: KbEvent) => `keyboard${e[0].toUpperCase()}${e.slice(1)}` as KeyboardEventName;
 
-export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = false, topKey, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & {
+export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = false, wide = false, topKey, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & {
   /** Steps inside one scroll view: when this value changes the view starts at its top again (Mac test 1.2.0, Android
    * sign up: the last step opened in its middle, with its title and most choices above the screen). */
   topKey?: string;
   /** The screen is presented as an iOS page sheet (presentation: 'modal'). */
   sheet?: boolean;
+  /** Content from edge to edge (Explore); the others stay in a readable column in the middle of a wide window. */
+  wide?: boolean;
 }) {
   const scroll = useRef<ScrollView>(null);
   const field = useRef<Measurable | null>(null);
@@ -111,7 +114,7 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
     changed: () => getSeq().changed(60),
   }), []);
 
-  const base = StyleSheet.flatten(contentContainerStyle) || {};
+  const base = { ...(wide ? null : PAGE), ...StyleSheet.flatten(contentContainerStyle) };
   const own = [base.paddingBottom, base.paddingVertical, base.padding].find((v) => typeof v === 'number') as number | undefined;
   const padded = pad ? [base, { paddingBottom: (own ?? 0) + pad }] : base;
 
