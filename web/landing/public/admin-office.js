@@ -2370,7 +2370,7 @@ function trySpot(it, taken, far = false) {
     : { l: x + dx - w / 2, r: x + dx + w / 2, t: y + dy - h - 5 - bang, b: y + dy };
   const sy = h + GAP + 2, sx = w / 2 + GAP + 2;
   const tries = kind === "dept"
-    ? [[0, 0], [0, sy], [0, -sy], [sx, 0], [-sx, 0], [0, 2 * sy], [sx, sy], [-sx, sy], [0, -2 * sy]]
+    ? [[0, 0], [0, sy], [0, -sy], [sx, 0], [-sx, 0], [0, 2 * sy], [sx, sy], [-sx, sy], [0, -2 * sy], [sx, -sy], [-sx, -sy], [0, 3 * sy], [0, -3 * sy], [sx, 2 * sy], [-sx, 2 * sy], [sx, -2 * sy], [-sx, -2 * sy]]
     : [[0, 0], [0, -sy], [sx, 0], [-sx, 0], [sx, -sy], [-sx, -sy], [0, -2 * sy], [sx, -2 * sy], [-sx, -2 * sy], [0, -3 * sy]]; // never below the head
   // Idle and offline names only take a spot right next to the person; otherwise they become a dot, so no name
   // floats far from its owner.
@@ -2401,7 +2401,7 @@ function settle(items, taken) {
     if (it.kind === "name" && !it.full) elm.classList.add("mini"); // hover shows the name (CSS)
     let spot = trySpot(it, taken);
     if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)) || (stage.clientWidth >= 600 && trySpot(it, taken, true)) || null; }
-    if (!spot && it.kind === "dept" && !taken.some((o) => o.ui && it.x > o.l && it.x < o.r && it.y > o.t - 10 && it.y < o.b + 10)) spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // a room label always shows, except under the clock or the strip
+    if (!spot && it.kind === "dept" && stage.clientWidth >= 600 && !taken.some((o) => o.ui && it.x > o.l && it.x < o.r && it.y > o.t - 10 && it.y < o.b + 10)) spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // on a big screen a room label always shows, except under the clock or the strip; a phone shows only part of the house
     if (!spot) { elm.classList.add("nospot"); elm.style.display = "none"; continue; }
     elm.style.display = "";
     taken.push(spot.r);
