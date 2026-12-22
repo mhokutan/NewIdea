@@ -1,3 +1,4 @@
+import { extraLinks } from "./admin-links.js";
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
@@ -321,13 +322,13 @@ async function dropolisPage(env) {
     + sec("En sık olaylar (7 gün)") + evTable;
 }
 
-function adminPage(path, title, body, opts = {}) {
+function renderAdminPage(path, title, body, opts = {}) {
   const group = ADMIN_GROUPS.find(([, , items]) => items.some(([h]) => h === path));
   const page = group?.[2].find(([h]) => h === path);
   const groupsHtml = ADMIN_GROUPS.map(([name, sub, items]) => {
     const on = group?.[0] === name;
     return `<a href="${items[0][0]}" class="grp${on ? " on" : ""}"${on ? ' aria-current="true"' : ""}><b>${esc(name)}</b><span>${esc(sub)}</span></a>`;
-  }).join("");
+  }).join("") + (opts.extra || []).map((x) => `<a href="${esc(x.href)}" class="grp"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></a>`).join("");
   const subHtml = group && group[2].length > 1 ? `<nav class="subnav" aria-label="${esc(group[0])} sayfaları">${group[2].map(([h, l]) => `<a href="${h}" class="tab${h === path ? " on" : ""}"${h === path ? ' aria-current="page"' : ""}>${esc(l)}</a>`).join("")}</nav>` : "";
   const crumb = group ? `${esc(group[0])}${page && group[2].length > 1 ? ` <span class="dim">›</span> ${esc(page[1])}` : ""}` : "PromoVote yönetim paneli";
   const nav = `<div class="adminbar"><p class="kicker" style="margin:0">${crumb}</p><a href="/cdn-cgi/access/logout" class="logout">Çıkış</a></div><nav class="grps" aria-label="Ürünler">${groupsHtml}</nav>${subHtml}`;
@@ -1642,6 +1643,9 @@ async function handleAdmin(request, env, url) {
   }
   const path = url.pathname.replace(/\/+$/, "") || "/admin";
 
+  // Every page of this request gets the extra buttons of the menu (secret ADMIN_EXTRA_LINKS, src/admin-links.js).
+  const extra = extraLinks(env.ADMIN_EXTRA_LINKS);
+  const adminPage = (p, title, body, opts) => renderAdminPage(p, title, body, { ...opts, extra });
   if (path === "/admin/onay") return adminPage(path, "Onay kuyruğu", await reviewPage(env, url));
   if (path === "/admin/zincir") return adminPage(path, "Zincir yarışı", await chainsPage(env, url));
   if (path.startsWith("/admin/zincir/") && path.endsWith("/rename") && request.method === "POST") {
