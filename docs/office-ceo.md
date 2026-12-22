@@ -133,10 +133,16 @@ satırı (`office_messages`). Yeni uç nokta ya da anahtar yok, oturumlar satır
 * `info` = çalışıyor ("Şu an"), `done` = boşta ("Son biten"), `blocked` = takıldı, `owner` = senden evet bekliyor.
   `question` ve `answer` tablodaki durumu değiştirmez.
 * Son bilgi 6 saatten eskiyse kişi gri olur, "bilgi eski" yazar, çalışan sayılmaz, 3D'de sakin oturur (sınır: `INFO_STALE_MS`,
-  `web/landing/public/office-track.js`). Tüm satırları aynı anda yenilersen hepsi taze görünür ve daha eski mesajlar
-  geride kalır; bu yüzden yalnız gerçekten değişen satırı güncelle.
-* "Senden beklenen" = cevapsız kartlar + kartı olmayan kişisel istekler. Önemli istek için yine kart aç.
-* "Bugün biten" iki ayrı sayıdır: bugün biten kartlar ve bugünkü `done` mesajları (New York günü). Aynı iş ikisinde de olabilir.
+  `web/landing/public/office-track.js`). Yalnız gerçekten değişen satırı güncelle.
+* Toplu yenileme (10 saniye içinde 5 ya da daha çok satır) kimse için yeni bilgi sayılmaz: kişinin kendi mesajı varsa
+  metni, durumu ve zamanı o belirler. Mesajı yoksa satır görünür ama "Tabloda çalışıyor" yazar ve çalışan sayılmaz.
+* "Senden beklenen" = cevapsız kartlar + kartı olmayan kişisel istekler. Önemli istek için yine kart aç. Mesajla gelen
+  istek şu dört durumda kapanır: aynı oturum yeni bir mesaj yazar, satırı tek başına güncellenir, o kişinin bir kartı
+  istekten sonra cevaplanır, ya da istekten sonra açılan kartı biter. Tablodaki istek (`needs_owner`) sen silene kadar durur.
+* Son 30 günün (en çok 1000) mesajı okunur; daha eski bir istek sayfadan düşer, onun için kart aç.
+* "Bugün biten" iki ayrı sayıdır: bugün güncellenen biten kartlar ve bugünkü `done` mesajları (New York günü). Aynı iş
+  ikisinde de olabilir. Kartın ayrı bir bitiş zamanı yok: bitmiş bir kartı sonradan düzeltirken `updated_at` değerini
+  DEĞİŞTİRME, yoksa bugün bitmiş sayılır.
 * `office_agents` içinde satırı olmayan gönderenler özetin altında yazar; onlar için satır ekle.
 * Uygulama satırları: iOS sürümü Apple'ın herkese açık sorgusundan (1 saat önbellek), Android yalnız bizdeki Google Play
   yorumlarından ("en az"). Kanıt yoksa "bilinmiyor".

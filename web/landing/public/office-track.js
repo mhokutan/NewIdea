@@ -56,30 +56,57 @@ export const LABELS = {
   blocked: ["Takıldı", "chip-r"], offline: ["Kapalı", "chip-n"], stale: ["Bilgi eski", "chip-n"],
 };
 const RANK = { waiting_owner: 0, blocked: 1, working: 2, idle: 3, offline: 4, stale: 5 };
+// Label and color of a person's state. Two states are not a status of their own: "working" that only a refresh of the
+// whole table says (no proof, neutral in 3D like old information), and a request that got its answer.
+export function stateLabel(a) {
+  if (a.unproven) return ["Tabloda çalışıyor", "chip-n"];
+  if (a.ask_closed && a.status === "idle") return ["İsteği cevaplandı", "chip-n"];
+  return LABELS[a.status] || [a.status, "chip-n"];
+}
 const KIND_PREFIX = { question: "Soru: ", answer: "Cevap: " };
 
 // The API rows as the page uses them. status = what the person really shows now: the newer of row and own message,
 // and "stale" when that is older than INFO_STALE_MS (a closed session stays "offline"). row_status keeps the row's own
 // value, asks says if the person waits for the owner. Works with the older API answer too (the row alone).
-export function normalizeAgents(rows, now) {
-  return (Array.isArray(rows) ? rows : []).map((a) => {
+// unproven: the only sign of work is a refresh of the whole table (row_bulk), so the person is not counted as working.
+export function normalizeAgents(rows, now, tasks) {
+  return closeAsks((Array.isArray(rows) ? rows : []).map((a) => {
     const byMessage = a.now_source === "message" && !!a.message;
     const base = a.now_status || a.status;
     const at = timeOf(a.now_at === undefined ? a.updated_at : a.now_at);
     const old = isOld(at, now);
     const text = a.now_text === undefined ? a.last_action : a.now_text;
     const msgAsk = byMessage && a.message.kind === "owner" ? text : null;
+    const unproven = !byMessage && !!a.row_bulk && base === "working" && !old;
+    // An old message does not reopen a session that the table closed later.
+    const closed = base === "offline" || (old && a.status === "offline" && timeOf(a.row_at) > at);
     return {
-      ...a, row_status: a.status, status: old && base !== "offline" ? "stale" : base, stale: old,
+      ...a, row_status: a.status, row_needs: a.needs_owner || null, status: closed ? "offline" : old || unproven ? "stale" : base, stale: old, unproven,
       asks: a.status === "waiting_owner" || !!a.needs_owner || !!msgAsk,
       needs_owner: msgAsk || a.needs_owner || null, needs_row: msgAsk && a.needs_owner !== msgAsk ? a.needs_owner || null : null,
       now_text: text || null, now_at: at === null ? null : new Date(at).toISOString(),
       now_kind: byMessage ? a.message.kind : null, now_source: byMessage ? "message" : "row",
     };
+  }), tasks);
+}
+// A request that came as a message is closed when the owner answered a card of the same person after it, or when a card
+// opened after it is finished (cards that left the board: message.closed from the API). A request on the row itself
+// stays until the CEO clears the row. Used again when the owner answers here, before the next refresh.
+export function closeAsks(agents, tasks) {
+  return agents.map((a) => {
+    if (a.now_kind !== "owner" || a.ask_closed) return a;
+    const at = timeOf(a.now_at);
+    const closed = a.message?.closed || (tasks || []).some((t) => t.assignee_id === a.id && at !== null
+      && (t.owner_answer ? timeOf(t.answered_at || t.updated_at) > at : t.status === "done" && timeOf(t.created_at) > at));
+    if (!closed) return a;
+    const rowAsks = a.row_status === "waiting_owner" || !!a.row_needs;
+    return { ...a, ask_closed: true, asks: rowAsks, needs_owner: a.row_needs, needs_row: null, status: rowAsks || a.status !== "waiting_owner" ? a.status : "idle" };
   });
 }
 export function nowLabel(a) {
   if (a.now_kind === "done") return "Son biten";
+  if (a.ask_closed) return "Son isteği";
+  if (a.unproven) return "Tabloda";
   return a.stale ? "Son bilinen" : "Şu an";
 }
 export const nowText = (a) => (a.now_text ? (KIND_PREFIX[a.now_kind] || "") + a.now_text : "bilgi yok");
@@ -89,7 +116,7 @@ export const ageLine = (a, now) => ageText(timeOf(a.now_at), now) + (a.stale ? "
 // Departments with their people. Order inside: waiting for the owner, blocked, working, idle, closed, old information;
 // the department with the most urgent person comes first.
 export function groupPeople(agents) {
-  const rank = (a) => (a.stale ? RANK.stale : RANK[a.status] ?? RANK.idle);
+  const rank = (a) => (a.stale ? RANK.stale : a.unproven ? RANK.idle + 0.5 : RANK[a.status] ?? RANK.idle);
   const groups = new Map();
   for (const a of agents) { const k = deptOf(a.id); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
   const fixed = ["ceo", ...DEPTS.map((d) => d.key)];
@@ -102,7 +129,7 @@ export function groupPeople(agents) {
 const openCards = (tasks) => (tasks || []).filter((t) => t.status === "waiting_owner" && !t.owner_answer);
 export function peopleAsking(agents, tasks) {
   const covered = new Set(openCards(tasks).map((t) => t.assignee_id));
-  return agents.filter((a) => a.asks && !covered.has(a.id));
+  return closeAsks(agents, tasks).filter((a) => a.asks && !covered.has(a.id));
 }
 export const askTitle = (a) => a.needs_owner || "Senden evet bekliyor";
 export function askDetail(a) {
@@ -122,10 +149,11 @@ export function waitingItems(agents, tasks, answered = {}) {
 // data: { ok, agents (normalized), tasks, done_today, unknown_senders }
 export function summaryOf(data, now, answered) {
   const agents = data.agents || [], tasks = data.tasks || [];
-  const times = [...agents.map((a) => a.now_at), ...tasks.flatMap((t) => [t.updated_at, ...(t.log || []).map((l) => l.at)])]
+  const times = [...agents.map((a) => (a.unproven ? null : a.now_at)), ...tasks.flatMap((t) => [t.updated_at, ...(t.log || []).map((l) => l.at)])]
     .map(timeOf).filter((t) => t !== null && t - now <= FUTURE_MS);
   return {
     ok: data.ok !== false, people: agents.length, working: agents.filter((a) => a.status === "working").length, old: agents.filter((a) => a.stale).length,
+    unproven: agents.filter((a) => a.unproven).length,
     waiting: waitingItems(agents, tasks, answered).length, done: data.done_today || null, last: times.length ? Math.max(...times) : null,
   };
 }
@@ -136,15 +164,17 @@ export function summaryView(s, now, unknown = [], offline = false) {
   if (!s.ok) return [["p", { class: "of-sum-c wide" }, ["b", {}, "Bilinmiyor"], "Ofis verisi okunamadı, sayılar gösterilemiyor."]];
   const n = (v) => (v === null || v === undefined ? "?" : String(v));
   return [
-    ["p", { class: "of-sum-c" }, ["span", {}, "Şu an çalışan"], ["b", {}, String(s.working)], ` / ${s.people} kişi`, s.old ? ["small", {}, `${s.old} kişinin bilgisi eski`] : null],
-    ["p", { class: "of-sum-c" }, ["span", {}, "Bugün biten"], ["span", { class: "of-sum-two" }, ["span", {}, ["b", {}, n(s.done?.cards)], " kart"], ["span", {}, ["b", {}, n(s.done?.messages)], " \"bitti\" mesajı"]]],
+    ["p", { class: "of-sum-c" }, ["span", {}, "Şu an çalışan"], ["b", {}, String(s.working)], ` / ${s.people} kişi`, s.old ? ["small", {}, `${s.old} kişinin bilgisi eski`] : null,
+      s.unproven ? ["small", {}, `${s.unproven} kişi teyitsiz, yalnız tabloda`] : null],
+    ["p", { class: "of-sum-c" }, ["span", {}, "Bugün biten"], ["span", { class: "of-sum-two" }, ["span", {}, ["b", {}, n(s.done?.cards)], " kart"], ["span", {}, ["b", {}, n(s.done?.messages)], " \"bitti\" mesajı"]],
+      ["small", {}, "Kart: bugün güncellenen"]],
     ["p", { class: "of-sum-c" + (isOld(s.last, now) ? " old" : "") }, ["span", {}, "Son bilgi:"], ["b", {}, s.last === null ? "yok" : ageText(s.last, now)]],
     offline ? ["p", { class: "of-sum-note warn" }, "Sayfa yeni bilgi alamadı. Gördüğün son alınan bilgi, tekrar deneniyor."] : null,
     unknown.length ? ["p", { class: "of-sum-note" }, "Listede olmayan gönderen: " + unknown.join(", ")] : null,
   ];
 }
 export function personView(a, now, selected) {
-  const [label, css] = LABELS[a.stale && a.status !== "offline" ? "stale" : a.status] || [a.status, "chip-n"];
+  const [label, css] = stateLabel(a);
   const model = a.model || modelOf(a.role);
   return ["li", { class: "of-item" + (a.stale ? " old" : "") + (a.id === selected ? " sel" : ""), "data-id": a.id, tabindex: "0", role: "button" },
     ["div", { class: "of-item-h" }, ["b", {}, shortName(a.role), model ? ["span", { class: "of-model" }, model] : null], ["span", { class: "chip " + css }, label]],
@@ -176,7 +206,7 @@ export function appsView(apps) {
   const ios = (x) => (x?.state === "live" ? side("iOS", true, x.version, on(x.at) ? "yayın " + on(x.at) : null)
     : x?.state === "none" ? side("iOS", false, "kayıt yok", "kimliği bizde yok")
     : x?.state === "missing" ? side("iOS", false, "görünmüyor", "ABD App Store'da yok")
-    : side("iOS", false, "bilinmiyor", "App Store cevap vermedi"));
+    : side("iOS", false, "bilinmiyor", x?.listed ? "yayında, sürüm okunamadı" : "App Store cevap vermedi"));
   const android = (x) => (x?.state === "review" ? side("Android", true, "en az " + x.version, on(x.at) ? "yorum " + on(x.at) : null)
     : side("Android", false, "bilinmiyor", x?.seen ? `${x.seen} görüldü, test olabilir` : null));
   return apps.map((a) => ["li", { class: "of-app", "data-app": a.key }, ["strong", {}, a.name], ios(a.ios), android(a.android)]);
@@ -224,7 +254,7 @@ export function renderTracking(d) {
   render(byId("of-sum-rest"), summaryView(s, now, d.unknown_senders || [], d.offline));
   render(byId("of-wait-list"), waitView(waitingItems(d.agents, d.tasks, d.answered), now));
   if (d.apps) render(byId("of-apps-list"), appsView(d.apps));
-  if (d.agents.length) render(byId("of-list"), peopleView(d.agents, now, d.selected));
+  if (d.agents.length) render(byId("of-list"), peopleView(closeAsks(d.agents, d.tasks), now, d.selected));
 }
 // On a phone the people list sits before the 3D office, on a wide screen at the end of the page (as before). The HTML
 // has the phone order and CSS shows the wide order at once; here the element itself moves, so Tab follows the eye.

@@ -2,7 +2,7 @@
 //   iOS      Apple's public lookup by app id (US store)
 //   Android  the newest version a Google Play review was written on (store_reviews, only store users can review), so
 //            "at least this one"; for PromoVote also the newest version seen in our own app events (may be a test build)
-// Everything else is "unknown". The answer is cached for 1 hour, a failed Apple call for 5 minutes.
+// Everything else is "unknown". The answer is cached for 1 hour, a failed or empty Apple answer for 5 minutes.
 export const OFFICE_APPS = [
   { key: "haulingempire", name: "Hauling Empire", apple: "6815224121" },
   { key: "dropolis", name: "Dropolis", apple: null }, // no App Store id in our records (services/api/src/stats.js)
@@ -10,7 +10,8 @@ export const OFFICE_APPS = [
   { key: "poleris", name: "Poleris", apple: "6792844860" },
   { key: "promovote", name: "PromoVote", apple: "6819894584" },
 ];
-const VERSION = /^\d{1,4}(\.\d{1,5}){1,3}$/;
+const VERSION = /^\d{1,4}(\.\d{1,5}){1,3}$/; // Android reviews: a number without a dot may be a build number
+const APPLE_VERSION = /^\d{1,9}(\.\d{1,9}){0,3}$/;
 export function newest(list) {
   const parts = (v) => v.split(".").map(Number);
   return [...list].filter((v) => VERSION.test(String(v))).sort((a, b) => {
@@ -19,7 +20,8 @@ export function newest(list) {
     return 0;
   })[0] || null;
 }
-// null = Apple did not answer; a Map without an id = the app is not in the store.
+// null = Apple did not answer (an answer without any of our apps proves nothing either); a Map without an id = the app
+// is not in the store; version null = it is there, but the version is not readable.
 export async function appleVersions(fetcher, base = "https://itunes.apple.com") {
   try {
     const ids = OFFICE_APPS.map((a) => a.apple).filter(Boolean).join(",");
@@ -27,7 +29,9 @@ export async function appleVersions(fetcher, base = "https://itunes.apple.com") 
     if (!r.ok) return null;
     const j = await r.json();
     if (!Array.isArray(j?.results)) return null;
-    return new Map(j.results.filter((x) => VERSION.test(String(x?.version))).map((x) => [String(x.trackId), { version: String(x.version), at: x.currentVersionReleaseDate || null }]));
+    const found = new Map(j.results.filter((x) => OFFICE_APPS.some((a) => a.apple === String(x?.trackId)))
+      .map((x) => [String(x.trackId), { version: APPLE_VERSION.test(String(x.version ?? "").trim()) ? String(x.version).trim() : null, at: x.currentVersionReleaseDate || null }]));
+    return found.size ? found : null;
   } catch { return null; }
 }
 async function androidFacts(db) {
@@ -39,7 +43,8 @@ async function androidFacts(db) {
 }
 export function buildLines(apple, facts) {
   return OFFICE_APPS.map((a) => {
-    const ios = !a.apple ? { state: "none" } : !apple ? { state: "unknown" } : apple.has(a.apple) ? { state: "live", ...apple.get(a.apple) } : { state: "missing" };
+    const hit = apple?.get(a.apple);
+    const ios = !a.apple ? { state: "none" } : !apple ? { state: "unknown" } : !hit ? { state: "missing" } : hit.version ? { state: "live", ...hit } : { state: "unknown", listed: true };
     const rows = facts.reviews.filter((r) => r.product_id === a.key);
     const v = newest(rows.map((r) => r.version));
     const seen = a.key === "promovote" ? newest(facts.seen.map((r) => r.version)) : null;

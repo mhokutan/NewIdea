@@ -8,7 +8,7 @@
 // Every text from the data goes in through textContent or a canvas, never HTML.
 // three.js loads later, with await import() under "3D office", so a phone shows the list and the board first. Never add
 // a static import of a three file here: it would load everything at once again.
-import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
+import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, closeAsks, stateLabel, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
   renderTracking, placeList, near3d, spot3d, placePanel, sheetCard } from "/office-track.js?v=5";
 
 const STATUS = {
@@ -115,7 +115,7 @@ let ready3d = false; // true once the 3D part of this file ran (on a phone only 
 try {
   const j = JSON.parse(document.getElementById("of-data").textContent || "{}");
   track = Array.isArray(j) ? { agents: j } : j;
-  agents = normalizeAgents(track.agents, Date.now());
+  agents = normalizeAgents(track.agents, Date.now(), j.tasks);
   mail = Array.isArray(j.mail) ? j.mail : [];
   tasks = Array.isArray(j.tasks) ? j.tasks : null;
   notes = Array.isArray(j.notes) ? j.notes : [];
@@ -184,7 +184,7 @@ const pBody = document.getElementById("of-p-body");
 
 function renderList() { renderTracking({ ...track, agents, tasks, answered: answeredAsks, selected }); }
 function openPanel(id) {
-  const a = agents.find((x) => x.id === id);
+  const a = closeAsks(agents, tasks).find((x) => x.id === id);
   if (!a || !panel) return;
   selected = id;
   if (tasks) { boardFilter = id; renderBoard(); } // a click on a person filters the board to that person's cards
@@ -193,7 +193,7 @@ function openPanel(id) {
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
   const p3 = ready3d ? people.find((p) => p.agent.id === id) : null;
   pBody.replaceChildren(...row(nowLabel(a), nowText(a)), ...row("Bilgi zamanı", ageLine(a, Date.now())),
-    ...row("Birim", s ? roomLabel(s.room) : projectOf(deptOf(id)).name), ...row("Durum", st(a.status).label),
+    ...row("Birim", s ? roomLabel(s.room) : projectOf(deptOf(id)).name), ...row("Durum", stateLabel(a)[0]),
     ...row("Model", agentModel(a) ? chips([], agentModel(a)) : null), ...row("Beceriler", chips(splitSkills(a.skills))),
     ...(ready3d ? [...row("Kim", personaLine(a)), ...row("Ofiste", doingText(p3)), ...row("Son tartışma", lastTalk(p3))] : []),
     ...row("Senden beklenen", a.asks ? askTitle(a) : null),
@@ -474,7 +474,7 @@ async function refresh() {
   track = fresh ? j : { ...track, offline: true };
   if (!fresh) j = { agents: track.agents || [] };
   try {
-    const next = normalizeAgents(j.agents, Date.now());
+    const next = normalizeAgents(j.agents, Date.now(), j.tasks === undefined ? tasks : j.tasks);
     const same = JSON.stringify(next) === JSON.stringify(agents);
     agents = next;
     if (Array.isArray(j.notes)) { notes = j.notes; renderNotes(); }
@@ -1567,7 +1567,7 @@ function doingText(p) {
   if (!a) return "-";
   if (p.mtg) return "Toplantı odasında";
   if (a.status === "offline") return "Masası boş, oturum kapalı";
-  if (a.status === "stale") return "Bilgi eski, ne yaptığı bilinmiyor";
+  if (a.status === "stale") return a.unproven ? "Kendi mesajı yok, ne yaptığı bilinmiyor" : "Bilgi eski, ne yaptığı bilinmiyor";
   if (a.status === "working") return "Masasında çalışıyor";
   if (a.status === "waiting_owner") return "Masasının yanında, senden evet bekliyor";
   if (a.status === "blocked") return "Takıldı, yardım bekliyor";
@@ -1789,7 +1789,7 @@ function buildPeople() {
     peopleGroup.add(hit);
     const ss = st(a.status);
     const quiet = a.status === "idle" || a.status === "offline" || a.status === "stale";
-    const bubble = el("div", { class: "of-name" + (a.status === "offline" || a.status === "stale" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${ss.label}` },
+    const bubble = el("div", { class: "of-name" + (a.status === "offline" || a.status === "stale" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${stateLabel(a)[0]}` },
       el("i"), el("span", {}, personaOf(a).name), // Design Studio review: the persona name; the model is in the side panel
       a.status === "blocked" ? el("em", {}, "takıldı") : null,
       a.status === "waiting_owner" ? el("b", {}, "!") : null);
@@ -1824,7 +1824,7 @@ function buildPeople() {
 function roomState(r) {
   const list = slots.filter((s) => s.room === r && s.agent).map((s) => s.agent);
   const n = (st2) => list.filter((a) => a.status === st2).length;
-  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : n("idle") || !n("stale") ? "boşta" : "bilgi eski";
+  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : n("idle") || !n("stale") ? "boşta" : list.some((a) => a.stale) ? "bilgi eski" : "teyit yok";
   return ` · ${list.length} · ${top}`;
 }
 function syncBubbles() { if (ready3d) for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }

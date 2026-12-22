@@ -23,9 +23,12 @@ function answer() {
   const many = Array.from({ length: 24 }, (_, i) => person(`panel-ornek-${i}`, "idle", 90));
   return {
     agents: [person("ceo", "working", 10), said("hauling-a", "info", "working", "Test yazıyor " + EVIL, 4), said("hauling-b", "done", "idle", "Test bitti", 12), said("dropolis-a", "blocked", "blocked", "Cihaz yok", 20),
-      said("dovelet-a", "owner", "waiting_owner", "Simge için evet", 30), person("store-a", "working", 60 * 7), ...many],
+      said("dovelet-a", "owner", "waiting_owner", "Simge için evet", 30),
+      // Wrote a request, the CEO opened a card for it; and one that only a refresh of the whole table calls working.
+      said("poleris-a", "owner", "waiting_owner", "Metin için evet", 60), person("ortak-a", "working", 2, { row_bulk: true }), person("store-a", "working", 60 * 7), ...many],
     unknown_senders: ["yeni-oturum"], done_today: { day: "2026-01-01", cards: 2, messages: 5 }, mail: [], notes: [], skill_use: [],
-    tasks: [{ id: "t-ornek-0001", title: "Örnek kart", detail: null, project: "hauling", assignee_id: "hauling-b", status: "waiting_owner", kind: "yes", priority: 1, owner_answer: null, owner_note: null, answered_at: null, created_at: ago(50), updated_at: ago(50), log: [] }],
+    tasks: [{ id: "t-ornek-0001", title: "Örnek kart", detail: null, project: "hauling", assignee_id: "hauling-b", status: "waiting_owner", kind: "yes", priority: 1, owner_answer: null, owner_note: null, answered_at: null, created_at: ago(50), updated_at: ago(50), log: [] },
+      { id: "t-ornek-0002", title: "Metin için evet", detail: null, project: "poleris", assignee_id: "poleris-a", status: "waiting_owner", kind: "yes", priority: 3, owner_answer: null, owner_note: null, answered_at: null, created_at: ago(55), updated_at: ago(55), log: [] }],
   };
 }
 let mode = "new", api, web, browser;
@@ -78,12 +81,13 @@ test("phone: order, no 3D file before it is near, numbers agree, answer from the
   assert.deepEqual(heavy(), [], "nothing of the 3D office yet");
   const tops = await page.evaluate(() => [".of-sum", ".of-apps", ".of-wait", ".of-people", "#of-3d-spot"].map((s) => document.querySelector(s).getBoundingClientRect().top));
   assert.deepEqual(tops, [...tops].sort((a, b) => a - b), "order on the phone");
-  assert.equal(await text(page, "#of-ask"), "Senden beklenen: 2 evet");
-  assert.equal(await page.locator(".of-wait [data-wait]").count(), 2);
-  assert.match(await text(page, "#of-sum-rest"), /Şu an çalışan2 \/ 30 kişi1 kişinin bilgisi eski.*2 kart.*5 "bitti" mesajı.*4 dk önce.*yeni-oturum/);
+  assert.equal(await text(page, "#of-ask"), "Senden beklenen: 3 evet");
+  assert.equal(await page.locator(".of-wait [data-wait]").count(), 3);
+  assert.match(await text(page, "#of-sum-rest"), /Şu an çalışan2 \/ 32 kişi1 kişinin bilgisi eski1 kişi teyitsiz, yalnız tabloda.*2 kart.*5 "bitti" mesajı.*4 dk önce.*yeni-oturum/);
   assert.match(await text(page, '[data-id="hauling-a"]'), /Çalışıyor.*Şu an: Test yazıyor <img/);
   assert.match(await text(page, '[data-id="hauling-b"]'), /Boşta.*Son biten: Test bitti/);
   assert.match(await text(page, '[data-id="store-a"]'), /Bilgi eski.*Son bilinen.*7 saat önce · bilgi eski/);
+  assert.match(await text(page, '[data-id="ortak-a"]'), /Tabloda çalışıyor.*Tabloda: tablo ortak-a/);
   assert.equal(await page.evaluate(() => window.pwned), undefined);
   assert.match(await text(page, '[data-app="promovote"]'), /iOS9\.2\.0.*Androidbilinmiyor/);
   const small = await page.evaluate(() => [...document.querySelectorAll("#of-flow button, #of-flow a, #of-flow summary, .adminbar a, .grps a, .subnav a")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent));
@@ -95,7 +99,15 @@ test("phone: order, no 3D file before it is near, numbers agree, answer from the
   await page.waitForFunction(() => /Evet kaydedildi/.test(document.getElementById("of-d-msg")?.textContent || ""));
   assert.deepEqual(writes.at(-1), ["/v1/admin/office/tasks/t-ornek-0001/answer", { answer: "yes", note: "" }]);
   await page.locator("#of-d-back").tap();
+  assert.equal(await text(page, "#of-ask"), "Senden beklenen: 2 evet");
+  // The card of a request that also came as a message: after the answer the request does not come back.
+  await page.locator('[data-wait="t-ornek-0002"]').tap();
+  await page.locator("#of-d-answer .of-yes").tap();
+  await page.waitForFunction(() => /Evet kaydedildi/.test(document.getElementById("of-d-msg")?.textContent || ""));
+  await page.locator("#of-d-back").tap();
   assert.equal(await text(page, "#of-ask"), "Senden beklenen: 1 evet");
+  assert.equal(await page.locator('[data-wait="ask:poleris-a"]').count(), 0);
+  assert.match(await text(page, '[data-id="poleris-a"]'), /İsteği cevaplandı/);
   // The person's own request goes to the CEO as a note.
   await page.locator('[data-wait="ask:dovelet-a"]').tap();
   await page.locator("#of-d-answer .of-no").tap();
@@ -123,10 +135,12 @@ test("desktop: 3D at once, old person neutral, a failed refresh is said, old API
   const old = page.locator('.of-name[title*="Örnek store-a"]');
   assert.match(await old.getAttribute("title"), /Bilgi eski/);
   assert.match(await old.getAttribute("class"), /\boff\b/);
+  assert.match(await page.locator('.of-name[title*="Örnek ortak-a"]').getAttribute("title"), /Tabloda çalışıyor/);
+  assert.match(await page.locator('.of-name[title*="Örnek ortak-a"]').getAttribute("class"), /\boff\b/);
   mode = "down";
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await page.waitForFunction(() => /yeni bilgi alamadı/.test(document.getElementById("of-sum-rest").textContent));
-  assert.equal(await page.locator("#of-list [data-id]").count(), 30, "the last data stays");
+  assert.equal(await page.locator("#of-list [data-id]").count(), 32, "the last data stays");
   mode = "old";
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await page.waitForFunction(() => /\? kart/.test(document.getElementById("of-sum-rest").textContent));
@@ -137,8 +151,8 @@ test("desktop: 3D at once, old person neutral, a failed refresh is said, old API
 test("without JavaScript the list and the numbers are there; without data nothing is invented; full page works", { timeout: 180000 }, async () => {
   mode = "new";
   let page = await open({ ...PHONE, javaScriptEnabled: false });
-  assert.equal(await page.locator("#of-ask").textContent(), "Senden beklenen: 2 evet");
-  assert.equal(await page.locator("#of-list [data-id]").count(), 30);
+  assert.equal(await page.locator("#of-ask").textContent(), "Senden beklenen: 3 evet");
+  assert.equal(await page.locator("#of-list [data-id]").count(), 32);
   await page.context().close();
   mode = "down";
   page = await open(PHONE);
@@ -150,7 +164,7 @@ test("without JavaScript the list and the numbers are there; without data nothin
   await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 });
   assert.ok(await page.locator("#of-board").isVisible());
   assert.equal(await page.locator("#of-list").isVisible(), false);
-  assert.equal(await text(page, "#of-ask"), "Senden beklenen: 2 evet");
+  assert.equal(await text(page, "#of-ask"), "Senden beklenen: 3 evet");
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });

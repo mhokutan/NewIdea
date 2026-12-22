@@ -1215,7 +1215,7 @@ async function officePage(env, full = false) {
   const r = await officeAgents(env);
   // The same functions as the page script (public/office-track.js), so the first HTML and the browser always agree.
   // (Asks answered as a note are only known in the browser, which corrects the number after loading.)
-  const now = Date.now(), people = normalizeAgents(r.agents, now), sum = summaryOf({ ...r, agents: people }, now);
+  const now = Date.now(), people = normalizeAgents(r.agents, now, r.tasks), sum = summaryOf({ ...r, agents: people }, now);
   const list = toHtml(peopleView(people, now));
   const empty = !r.ok ? "Ofis verisi okunamadı (office-db bağlı değil ya da API cevap vermedi)." : "Henüz kimse yok. CEO oturumu ilk durumu yazınca karakterler burada görünür.";
   const peopleBox = `<section class="of-people" id="of-people" aria-labelledby="of-people-h"><div class="of-people-t"><h2 id="of-people-h">Kişiler</h2>${full ? "" : '<a href="#of-main">Görevler ve 3D ofis</a>'}</div><ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul></section>`;
