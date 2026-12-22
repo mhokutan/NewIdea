@@ -797,7 +797,7 @@ app.get("/media/*", async (c) => {
   }
   if (isPromo) {
     const promoId = key.split("/")[2];
-    const live = await c.env.DB.prepare("select 1 from promos where id = ? and status = 'live'").bind(promoId).first();
+    const live = await c.env.DB.prepare("select 1 from promos pr join profiles p on p.id = pr.creator_profile_id where pr.id = ? and pr.status = 'live' and p.status = 'active'").bind(promoId).first();
     if (!live) {
       const exp = +(c.req.query("exp") || 0), sig = c.req.query("sig") || "";
       if (!exp || exp < Date.now() / 1000 || sig !== (await mediaSig(c.env, key, exp))) return c.notFound();
@@ -1140,7 +1140,8 @@ app.post("/v1/me/promos/:id/submit", async (c) => {
     const q = await uploadQuota(db, v.profile);
     if (!q.left) return fail(c, 429, "upload_limit", `You can upload ${q.limit} promos in 30 days. Try again later.`);
   }
-  await db.prepare("update promos set status = 'in_review', submitted_at = ?, rejection_code = null, rejection_note = null, updated_at = ? where id = ?").bind(now(), now(), pr.id).run();
+  const sent = await db.prepare("update promos set status = 'in_review', submitted_at = ?, rejection_code = null, rejection_note = null, updated_at = ? where id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))").bind(now(), now(), pr.id).run();
+  if (!sent.meta.changes) return fail(c, 409, "not_editable", "This promo can no longer be changed.");
   return c.json({ ok: true, status: "in_review" });
 });
 
@@ -2042,18 +2043,20 @@ export async function sweepFiles(env, limit = 200) {
     let cursor;
     for (let page = 0; page < 20 && drop.length < limit; page++) {
       const r = await env.MEDIA.list({ prefix, limit: 500, cursor });
-      const byId = new Map();
-      for (const o of r.objects) {
-        const id = o.key.split("/")[1];
-        if (/^[a-f0-9-]{36}$/.test(id || "") && +new Date(o.uploaded) < old) (byId.get(id) || byId.set(id, []).get(id)).push(o.key);
-      }
-      const ids = [...byId.keys()];
-      for (let i = 0; i < ids.length; i += 80) {
-        const part = ids.slice(i, i + 80);
-        const { results } = await env.DB.prepare(`select id from profiles where id in (${part.map(() => "?").join(",")})`).bind(...part).all();
-        const known = new Set(results.map((x) => x.id));
-        for (const id of part) if (!known.has(id)) drop.push(...byId.get(id));
-      }
+      // A file belongs to its profile, and a promo file also to its promo.
+      const old1 = r.objects.filter((o) => +new Date(o.uploaded) < old).map((o) => [o.key, ...o.key.split("/").slice(1, 3)]).filter(([, id]) => /^[a-f0-9-]{36}$/.test(id || ""));
+      const alive = async (table, list) => {
+        const ids = [...new Set(list)], known = new Set();
+        for (let i = 0; i < ids.length; i += 80) {
+          const part = ids.slice(i, i + 80);
+          const { results } = await env.DB.prepare(`select id from ${table} where id in (${part.map(() => "?").join(",")})`).bind(...part).all();
+          for (const x of results) known.add(x.id);
+        }
+        return known;
+      };
+      const profs = await alive("profiles", old1.map((x) => x[1]));
+      const proms = prefix === "promos/" ? await alive("promos", old1.map((x) => x[2]).filter((x) => /^[a-f0-9-]{36}$/.test(x || ""))) : null;
+      for (const [key, pid, promo] of old1) if (!profs.has(pid) || (proms && /^[a-f0-9-]{36}$/.test(promo || "") && !proms.has(promo))) drop.push(key);
       if (!r.truncated) break;
       cursor = r.cursor;
     }
@@ -2090,6 +2093,14 @@ async function daily(env) {
       db.prepare(`insert into deletion_log (user_id, requested_at, completed_at) select ?1, (select min(created_at) from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending'), ?3 where ${PENDING}`).bind(u, cutoff, done),
       db.prepare(`delete from "user" where id = ?1 and ${PENDING}`).bind(u, cutoff),
     ];
+    // Open review flags that name this person lose the name with the profile, and two nameless ones of a chain would
+    // collide (chain_flags_once). A same phone flag has nobody left to decide about; a fast branch flag stays open for
+    // the held people and keeps its own mark.
+    const mine = "decision is null and profile_id in (select id from profiles where owner_user_id = ?1)";
+    const chainFlags = [
+      db.prepare(`update chain_flags set decision = 'left' where reason <> 'fast_branch' and ${mine} and ${PENDING}`).bind(u, cutoff),
+      db.prepare(`update chain_flags set reason = 'fast_branch:' || id where reason = 'fast_branch' and ${mine} and ${PENDING}`).bind(u, cutoff),
+    ];
     const extras = [
       // Push tokens also go by the profile cascade; deleted by name so it never depends on it.
       db.prepare(`delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
@@ -2100,11 +2111,13 @@ async function daily(env) {
     // The account's stored files (pictures, promo videos and posters): read before the rows go, removed once the
     // account is really gone (a person who signed in again meanwhile keeps everything).
     const files = await accountFiles(db, u, base);
-    try { await db.batch([...extras, ...logAndDelete]); }
+    // One account that cannot be deleted today never stops the others or the rest of this job; it is tried tomorrow.
+    try { await db.batch([...extras, ...chainFlags, ...logAndDelete]); }
     catch (e) {
-      // A database without the push or feedback tables (older migrations) still deletes the account.
-      if (!/no such table/i.test(String(e?.message || e))) throw e;
-      await db.batch(logAndDelete);
+      // A database without the push, feedback or chain tables (older migrations) still deletes the account.
+      const old = /no such table/i.test(String(e?.message || e));
+      const e2 = old ? await db.batch(logAndDelete).then(() => null, (x) => x) : e;
+      if (e2) { console.error("account delete", e2); continue; }
     }
     const gone = !(await db.prepare('select 1 from "user" where id = ?').bind(u).first());
     if (gone && files.length && env.MEDIA) await env.MEDIA.delete(files).catch((e) => console.error("account files", e));

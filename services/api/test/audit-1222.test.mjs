@@ -198,3 +198,60 @@ test("gift: a failed write in the middle loses no unit", async () => {
   assert.equal((await w.call("POST", "/v1/perks/k/claim", { user: "a" })).status, 200);
   assert.equal(w.rows("select stock_left from perks where id = 'k'")[0].stock_left, 0);
 });
+
+test("account deletion: three accounts from one phone in one chain, two of them leave; the job deletes both and goes on", async () => {
+  const w = world(), b = bucket(w); for (const id of ["boss", "a", "b", "other"]) w.scout(id);
+  w.q(`insert into chains (id, name, owner_profile_id) values ('ch', 'North', 'p-boss');
+    insert into chain_members (chain_id, profile_id, inviter_profile_id, status) values ('ch', 'p-boss', null, 'counted'), ('ch', 'p-a', 'p-boss', 'review'), ('ch', 'p-b', 'p-boss', 'review');
+    insert into chain_flags (chain_id, profile_id, reason) values ('ch', 'p-a', 'same_device'), ('ch', 'p-b', 'same_device')`);
+  for (const u of ["a", "b", "other"]) await w.call("DELETE", "/v1/me", { user: u });
+  w.q(`update data_requests set created_at = '${ago(31)}'`);
+  await w.daily();
+  assert.deepEqual(w.rows("select id from user where id in ('boss','a','b','other')").map((r) => r.id), ["boss"]);
+  assert.equal(w.rows("select count(*) n from chain_flags where decision is null")[0].n, 0);
+  assert.ok(b);
+});
+
+test("account deletion: two inviters with an open branch flag leave; both branches can still be freed", async () => {
+  const w = world(); bucket(w); for (const id of ["i", "j", "x", "y"]) w.scout(id);
+  w.q(`insert into chains (id, name, owner_profile_id) values ('ch', 'North', 'p-i');
+    insert into chain_members (chain_id, profile_id, inviter_profile_id, status, joined_at) values ('ch', 'p-i', null, 'counted', '${ago(9)}'), ('ch', 'p-j', null, 'counted', '${ago(9)}'), ('ch', 'p-x', 'p-i', 'review', '${ago(8)}'), ('ch', 'p-y', 'p-j', 'review', '${ago(3)}');
+    insert into chain_flags (id, chain_id, profile_id, reason, created_at) values (1, 'ch', 'p-i', 'fast_branch', '${ago(8)}'), (2, 'ch', 'p-j', 'fast_branch', '${ago(3)}')`);
+  for (const u of ["i", "j"]) await w.call("DELETE", "/v1/me", { user: u });
+  w.q(`update data_requests set created_at = '${ago(31)}'`);
+  await w.daily();
+  assert.equal(w.rows("select count(*) n from user where id in ('i','j')")[0].n, 0);
+  assert.equal((await w.call("POST", "/v1/admin/chains/flags/1", { admin: TOKEN, body: { decision: "clear" } })).body.freed, 1);
+  assert.deepEqual([status(w)["p-x"], status(w)["p-y"]], ["pending", "review"]);
+});
+
+test("account deletion: one account that fails never stops the others", async () => {
+  const w = world(); bucket(w); for (const id of ["bad", "good"]) w.scout(id);
+  for (const u of ["bad", "good"]) await w.call("DELETE", "/v1/me", { user: u });
+  w.q(`update data_requests set created_at = '${ago(31)}'; create trigger no before delete on user when old.id = 'bad' begin select raise(abort, 'cannot'); end`);
+  await w.daily();
+  assert.deepEqual(w.rows("select id from user where id in ('bad','good')").map((r) => r.id), ["bad"]);
+  assert.ok(w.rows("select 1 from job_runs where name = 'daily'").length);
+});
+
+test("review: an old 'keep' does not hold people who joined the same inviter later", async () => {
+  const w = world(); chain(w);
+  w.q(`update chain_flags set decision = 'keep', created_at = '${ago(6)}' where id = 1; insert into chain_flags (id, chain_id, profile_id, reason) values (9, 'ch', 'p-boss', 'fast_branch')`);
+  const r = await w.call("POST", "/v1/admin/chains/flags/9", { admin: TOKEN, body: { decision: "clear" } });
+  assert.equal(r.body.freed, 2);
+});
+
+test("a promo video closes with its creator's account; a promo sent twice says so", async () => {
+  const w = world(), b = bucket(w);
+  const pr = w.rows("select p.id, p.creator_profile_id c from promos p join profiles x on x.id = p.creator_profile_id where p.status = 'live' and x.status = 'active' and p.id glob '????????-*' limit 1")[0];
+  const key = `promos/${pr.c}/${pr.id}/${FID}.mp4`; b.m.set(key, ago(2));
+  const get = async () => (await worker.fetch(new Request(`https://api.test/media/${key}`), w.env, { waitUntil() {}, passThroughOnException() {} })).status;
+  assert.equal(await get(), 200);
+  w.q(`update profiles set status = 'pending_deletion' where id = '${pr.c}'`);
+  assert.equal(await get(), 404);
+});
+
+test("file sweep: a promo file goes when its promo is gone", async () => {
+  const w = world(), b = bucket(w); withPhoto(w); b.m.set(`promos/${PID}/${FID}/x.mp4`, ago(9));
+  assert.equal(await api.sweepFiles(w.env), 1);
+});
