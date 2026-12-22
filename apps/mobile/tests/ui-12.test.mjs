@@ -194,8 +194,8 @@ test("web build: the keyboard container never calls native only APIs on web", ()
 
 test("320 wide: the card is tighter, labels wrap instead of cutting", () => {
   const feed = src("app/(tabs)/index.tsx");
-  // The header lies on the video since the edge to edge look: segments instead of a counter (its number stays in the
-  // label for screen readers); the scrim under it belongs to the reel.
+  // Segments instead of a counter (its number stays in the label for screen readers). The header has its own space above
+  // the video: no scrim, nothing over the promo's own text.
   assert.match(src("ui/FeedHeader.tsx"), /accessible=\{!!count\} accessibilityLabel=\{count\}/);
   assert.doesNotMatch(feed, /<Fade/);
   assert.match(feed, /topInset=\{headH\}/);

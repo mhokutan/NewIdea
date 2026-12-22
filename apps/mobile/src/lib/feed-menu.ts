@@ -34,12 +34,12 @@ export function visibleDrop(drop: { id: string; handle: string }[], blocked: str
 /** The one extra line (lib/feed-overlay topLine) sits above the video since the ticket design, so it costs video height:
  * on a small screen the less useful ones step back. The Team picks note (never paid) always stays. */
 export function bannerFor(line: TopLine, p: { short: boolean; big: boolean }): TopLine {
-  if (line === 'score') return p.short || p.big ? null : line;
+  if (line === 'score' || line === 'fresh' || line === 'nothing_new') return p.short || p.big ? null : line;
   if (line === 'picks_note') return line;
   return stripRoom(p) ? line : null;
 }
 
-/** Room for the chain strip and the "new for you" lines. The strip is stored as shown only where this is true. */
+/** Room for the chain strip. The strip is stored as shown only where this is true. */
 export function stripRoom(p: { short: boolean; big: boolean }): boolean {
   return !(p.short && p.big);
 }

@@ -91,7 +91,7 @@ test("the founder disclosure is never one of the hidden lines, at any size", () 
   assert.doesNotMatch(reel, /styles\.founder[^\n]*numberOfLines/, "the disclosure wraps, it is never cut");
 });
 
-test("the video keeps its shape, runs edge to edge and starts at the very top", () => {
+test("the video keeps its shape, runs edge to edge and starts at the top of its frame", () => {
   assert.deepEqual(videoBox(374, 500, 9 / 16), { left: 0, top: 0, width: 374, height: 665 });
   const wide = videoBox(374, 500, 16 / 9);
   assert.equal(wide.width, 374);
@@ -102,10 +102,10 @@ test("the video keeps its shape, runs edge to edge and starts at the very top", 
   assert.equal(videoBox(374, 500, 0).height, 665, "unknown shape: a phone video");
 });
 
-test("after a call the creator lines stay in full, clear of the header on the video", () => {
-  assert.equal(artMinHeight({ info: 20, short: true, top: 100 }), 160);
-  assert.equal(artMinHeight({ info: 120, short: true, top: 100 }), 256);
-  assert.equal(artMinHeight({ info: 20, short: false, top: 0 }), 80);
+test("after a call the creator lines stay in full, as tall as they are", () => {
+  assert.equal(artMinHeight({ info: 20, short: true }), 60);
+  assert.equal(artMinHeight({ info: 120, short: true }), 156);
+  assert.equal(artMinHeight({ info: 20, short: false }), 80);
 });
 
 // ---- title menu
@@ -145,7 +145,7 @@ test("the extra line steps back on small screens, the Team picks note never does
   for (const l of ["chain", "picks_note", "fresh", "nothing_new", "score"]) assert.equal(bannerFor(l, roomy), l);
   assert.equal(bannerFor("score", { short: true, big: false }), null);
   assert.equal(bannerFor("score", { short: false, big: true }), null);
-  assert.equal(bannerFor("fresh", { short: true, big: true }), null);
+  for (const l of ["fresh", "nothing_new"]) assert.equal(bannerFor(l, { short: true, big: false }), null, "on a short screen the height goes to the video");
   assert.equal(bannerFor("chain", { short: true, big: false }), "chain");
   assert.equal(bannerFor("picks_note", { short: true, big: true }), "picks_note");
   assert.equal(bannerFor(null, roomy), null);

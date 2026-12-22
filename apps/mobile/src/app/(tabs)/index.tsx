@@ -19,7 +19,7 @@ import { chainHref, setFeedVisible, STRIP_KEY, shouldShowStrip } from '@/lib/cha
 import { dropEndCard, firstResultAt, nextDropAt } from '@/lib/drop-end';
 import { topLine } from '@/lib/feed-overlay';
 import { bannerFor, dropProgress, stripRoom, visibleDrop, type FeedTab as Tab } from '@/lib/feed-menu';
-import { reelLayout } from '@/lib/reel-layout';
+import { headerHeight, reelLayout } from '@/lib/reel-layout';
 import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
@@ -53,8 +53,8 @@ export default function Feed() {
   const [tab, setTab] = useState<Tab>('drop');
   // Today's drop as shown (a linked promo included): progress in the header, kept while another list is open.
   const [dropAll, setDropAll] = useState<{ id: string; handle: string }[]>([]);
-  // Height of the header on the video, measured (it grows with large text); a close first guess until then.
-  const [headH, setHeadH] = useState(insets.top + WEB_MENU + 58);
+  // Height of the header, measured (it grows with large text); a close first guess until then. The video starts under it.
+  const [headH, setHeadH] = useState(headerHeight({ inset: insets.top + WEB_MENU, width, fontScale }));
   // UTC date of today's drop (/v1/drop `day`), for "new drop at" on the end card.
   const [dropDay, setDropDay] = useState('');
   const [all, setAll] = useState<Promo[] | null>(null);
@@ -204,7 +204,7 @@ export default function Feed() {
       scout.streak?.weeks ? fill('strip_streak', { n: scout.streak.weeks }) : '',
       scout.resolved ? fill('strip_right', { n: scout.right, m: scout.resolved }) : ''].filter(Boolean).join('  ·  ');
   // At most one small line besides the header and the counter (lib/feed-overlay, tested). It belongs to its promo and
-  // sits on the same scrim as the header; small screens drop the less useful ones.
+  // sits between the header and the video; small screens drop the less useful ones.
   const room = reelLayout({ width, body: height - headH - bottomInset, fontScale });
   const chain = useChainStrip(isScout, height > 0 && stripRoom(room));
   const banner = (index: number) => {
@@ -281,8 +281,8 @@ export default function Feed() {
         />
       )}
       <ResultReveal enabled={focused} />
-      {/* The header lies on the video; the reel draws the scrim under it and keeps its own text clear of it (topInset). On
-          the end card the segments go away (the card has its own counter). */}
+      {/* The header has its own space on plain navy: the video starts under it (topInset), so a promo's own title is never
+          under ours. On the end card the segments go away (the card has its own counter), and the measured height stays. */}
       <View style={[styles.top, { paddingTop: insets.top + 2 + WEB_MENU }]} pointerEvents="box-none" onLayout={(e) => { if (!onEnd) setHeadH(Math.round(e.nativeEvent.layout.height)); }}>
         <FeedHeader tab={tab} onTab={selectTab} progress={dropProgress(dropIds, vs.calls, tab === 'drop' ? active : -1)} rowHidden={onEnd}
           following={me?.profile ? vs.following.length : 0} muted={muted} onMuted={() => setMuted(!muted)} />
@@ -457,7 +457,8 @@ const styles = StyleSheet.create({
   msg: { color: D.text, fontSize: 20, lineHeight: 26, ...F.display, textAlign: 'center', maxWidth: 320 },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   banner: { flexDirection: 'row', paddingHorizontal: 10 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 44, paddingHorizontal: 6 },
+  // 44 to touch, 28 of layout: the rest reaches over the top edge of the video.
+  strip: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, flexShrink: 1, minHeight: 44, marginBottom: -16, paddingHorizontal: 6 },
   stripText: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1, fontVariant: ['tabular-nums'] },
   end: { paddingHorizontal: '5%', backgroundColor: D.bg, width: '100%', maxWidth: 520, alignSelf: 'center' },
   endLabel: { color: D.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
@@ -478,7 +479,7 @@ const styles = StyleSheet.create({
   endRule: { height: StyleSheet.hairlineWidth, backgroundColor: D.line },
   endChain: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
   endChainText: { color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  note: { flex: 1, color: D.text2, fontSize: 13, lineHeight: 17, fontWeight: '600', paddingHorizontal: 6 },
+  note: { flex: 1, color: D.text2, fontSize: 13, lineHeight: 17, fontWeight: '600', paddingHorizontal: 6, paddingBottom: 11 },
   chainStrip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chainStripMain: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minHeight: 44, paddingLeft: 6, paddingVertical: 8 },
   chainStripText: { color: '#fff', fontSize: 13, lineHeight: 18, fontWeight: '600', flexShrink: 1 },

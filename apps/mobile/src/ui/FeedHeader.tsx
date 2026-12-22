@@ -1,6 +1,6 @@
 // The home feed's header (design study 2026-12): today's progress as thin segments at the very top, under it the title,
-// which opens a menu with the four lists that used to be tabs, then Duel and sound. It lies on the video, on the reel's own
-// soft scrim (ui/PromoReel). With large text the title gets its own row.
+// which opens a menu with the four lists that used to be tabs, then Duel and sound. It has its own space on
+// plain navy; the video starts under it. With large text the title gets its own row.
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';

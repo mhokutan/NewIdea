@@ -1,5 +1,5 @@
 // One full screen promo in the vertical feed. Plays only while it is the active item.
-// The reel is a ticket (design study 2026-12, the release after 1.2.0): the video edge to edge from the very top, the tear
+// The reel is a ticket (design study 2026-12, the release after 1.2.0): the video edge to edge under the screen's header, the tear
 // line, and the two answers under it, always the same size and weight. Everything on the video is bare text and icons on
 // one soft scrim, no boxes. Right after a call the lower part tears off as a ticket in the color of the answer (yellow or
 // white) with the result dates the server gave, and "Next promo". A call made earlier shows as a short line. A call that failed to save shows a retry, never a confirmation (lib/call-card, tested).
@@ -29,7 +29,7 @@ import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
-import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SMALL_WIDTH, topShade, videoBox } from '@/lib/reel-layout';
+import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
 import { C, D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
@@ -54,9 +54,9 @@ const pctText = (n: number) => { try { return new Intl.NumberFormat(lang, { styl
 
 export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, bottomInset = 0, banner: line, onNext }: {
   promo: Promo; active: boolean; height: number; muted: boolean; onSeen: (id: string) => void;
-  /** Height of the screen's own header, which lies on the video, and of a tab bar that floats over the reel. */
+  /** Height of the screen's own header, which the video starts under, and of a tab bar that floats over the reel. */
   topInset?: number; bottomInset?: number;
-  /** The one extra line (score, note, chain strip) under the header. */
+  /** The one extra line (score, note, chain strip) between the header and the video. */
   banner?: ReactNode;
   /** "Next" on the post-call card; the card has no Next button without it. */
   onNext?: () => void;
@@ -239,8 +239,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // The two date track needs room and both dates; otherwise one sentence says it.
   const track = when === 'call_range' && !L.short && !L.big ? dayTrack(dates) : null;
   const torn = mode === 'card';
-  // One thing at a time: the extra line steps back while the torn off ticket shows.
-  const banner = torn ? null : line;
+  // Large text needs the height for the torn off ticket; otherwise the line stays, so the video never jumps.
+  const banner = L.big && torn ? null : line;
   const rail = railShows({ torn, big: L.big });
   // Right after a call the video is a strip: only who made it stays on it (the ticket tells the rest).
   const showTitle = L.title && !torn;
@@ -249,7 +249,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const box = videoBox(vidW, art.h || Math.round(vidW / aspect), aspect);
   const boxStyle = { left: box.left, top: box.top, width: box.width, height: box.height };
   // Save, share and more stand next to the creator lines, on the same scrim; a row above them when the height is short.
-  const railRow = L.railRow || (art.h > 0 && art.h - topInset - (torn ? 26 : 0) < 190);
+  const railRow = L.railRow || (art.h > 0 && art.h - (torn ? 26 : 0) < 190);
   const railBottom = (torn ? 26 : 8) + (rail === 'more' ? Math.max(0, infoH - 48) : railRow ? infoH + 4 : 0);
   // Notify me at launch = follow the creator (followers hear about the launch). Tapping again does nothing.
   const following = vs.following.includes(c.handle);
@@ -282,7 +282,6 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // The scrim reaches over the taller of the creator lines and the icons, plus a soft start above them.
   const onShade = Math.max(infoH, railRow ? infoH + (rail === 'all' ? 48 : 0) : 148) + (torn ? 26 : 8);
   const shadeUp = L.big || torn ? 56 : 96;
-  const head = topShade({ top: topInset, line: !!banner });
   const notify = cta?.kind === 'notify' && !cta.url ? (
     <Pressable onPress={notifyMe} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={4}>
       {following ? <Icon name="done" size={14} /> : null}
@@ -316,11 +315,12 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
     ],
   } : undefined;
   return (
-    <View style={{ height, backgroundColor: D.bg, paddingBottom: bottomInset }}>
-      <View style={[styles.art, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short, top: topInset }) : 0 }]}
+    <View style={{ height, backgroundColor: D.bg, paddingTop: topInset, paddingBottom: bottomInset }}>
+      {banner ? <View style={styles.banner} pointerEvents="box-none">{banner}</View> : null}
+      <View style={[styles.art, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); }}>
-      {/* The video runs edge to edge from the very top (lib/reel-layout videoBox). Spare space shows a blurred, dimmed copy
-          of the poster. */}
+      {/* The video runs edge to edge from the top of its frame, which starts under the header (lib/reel-layout videoBox), so
+          a promo's own title is never under ours. Spare space shows a blurred, dimmed copy of the poster. */}
       {promo.video.poster ? (
         <>
           <Image source={{ uri: promo.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
@@ -357,12 +357,10 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       {paused ? <View style={styles.paused} pointerEvents="none"><Icon name="play" size={34} /></View> : null}
       {loading && slow ? <View style={styles.paused} pointerEvents="none" accessibilityLabel={t('loading')}><ActivityIndicator color="#fff" size="large" /></View> : null}
 
-      {/* Two soft scrims carry all text and icons: 4.5:1 over a white video from the first line on (tests/ui-modern). */}
-      <Fade colors={head.colors} locations={head.locations} style={[styles.shadeTop, { height: head.height }]} />
+      {/* One soft scrim carries the text and icons on the video: 4.5:1 over a white video from the first line on (tests/ui-modern). */}
       <Fade {...infoShade({ up: shadeUp, icons: onShade, text: infoH + (torn ? 26 : 8) })} style={[styles.shade, { height: onShade + shadeUp }]} />
-      {banner ? <View style={[styles.banner, { top: topInset }]} pointerEvents="box-none">{banner}</View> : null}
 
-      <InfoBox scroll={open} maxHeight={Math.max(80, art.h - topInset - (banner ? 56 : 16))} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
+      <InfoBox scroll={open} maxHeight={Math.max(80, art.h - 16)} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
         <View style={[styles.whoRow, L.big && { flexWrap: 'wrap' }, rail === 'more' && styles.whoRowRail]}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={StyleSheet.flatten([styles.who, L.big && { flexBasis: '100%' }])} accessibilityRole="link" hitSlop={6}>
@@ -515,7 +513,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         </>
       )}
 
-      {note ? <View style={[styles.toast, { top: topInset + (banner ? 52 : 8) }]} pointerEvents="none"><Text maxFontSizeMultiplier={1.35} style={styles.toastText}>{note}</Text></View> : null}
+      {note ? <View style={[styles.toast, { top: topInset + (banner ? 44 : 10) }]} pointerEvents="none"><Text maxFontSizeMultiplier={1.35} style={styles.toastText}>{note}</Text></View> : null}
 
       {promo.hasPerk ? <PerkSheet handle={c.handle} name={c.name} visible={gift} onClose={() => setGift(false)} onReopen={() => setGift(true)} /> : null}
       <ReportMenu visible={menu} details={details} onClose={() => setMenu(false)} onReopen={() => setMenu(true)} kind="promo" id={promo.id} handle={c.handle}
@@ -619,8 +617,8 @@ const styles = StyleSheet.create({
   video: { position: 'absolute' },
   paused: { position: 'absolute', top: '50%', left: '50%', width: 76, height: 76, marginLeft: -38, marginTop: -38, borderRadius: 38, backgroundColor: 'rgba(10,10,10,0.55)', alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  shadeTop: { position: 'absolute', left: 0, right: 0, top: 0 },
-  banner: { position: 'absolute', left: 0, right: 0 },
+  // Above the video, so a tap target may reach a little over its top edge.
+  banner: { zIndex: 1 },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
   info: { position: 'absolute', left: 16, right: 16, bottom: 8 },
   // Room for the icons next to the creator lines.
@@ -655,9 +653,9 @@ const styles = StyleSheet.create({
   railBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   railCount: { color: '#fff', fontSize: 12, lineHeight: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rise: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  stub: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  stub: { paddingHorizontal: 16, paddingTop: 13, paddingBottom: 10 },
   stubTight: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 6 },
-  ask: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginBottom: 12 },
+  ask: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginBottom: 9 },
   askText: { color: '#fff', ...F.display, letterSpacing: -0.3, fontSize: 19, lineHeight: 23 },
   waitText: { color: D.muted, fontSize: 13, lineHeight: 17 },
   keys: { flexDirection: 'row', gap: 8 },

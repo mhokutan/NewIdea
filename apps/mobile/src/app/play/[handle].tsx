@@ -63,7 +63,7 @@ export default function CreatorPlayer() {
           initialNumToRender={2}
         />
       )}
-      {/* The bar lies on the video, on the reel's own scrim (topInset), like the feed header. */}
+      {/* The bar has its own space above the video (topInset), like the feed header. */}
       <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
         <Pressable onPress={() => router.back()} style={styles.round} accessibilityRole="button" accessibilityLabel={t('back')}><Icon name="back" size={20} /></Pressable>
         <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.3}>{name}{promos?.length ? `  ·  ${active + 1} / ${promos.length}` : ''}</Text>

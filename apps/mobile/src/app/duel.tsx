@@ -27,7 +27,7 @@ export default function DuelScreen() {
   return (
     <View style={s.root}>
       <DuelView active={focused} topInset={insets.top + 2} bottomInset={insets.bottom} blocked={vs.blocked} />
-      {/* On the video, under the segments. */}
+      {/* Under the segments, above the videos. */}
       <View style={[s.top, { top: insets.top + 12 }]} pointerEvents="box-none">
         <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={s.back}>
           <Icon name="back" size={22} color={D.text} />

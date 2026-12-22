@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ticketPath } from "../src/lib/ticket-shape.ts";
 import { countUp, newestTicket, resultKey, rightWord } from "../src/lib/result-hero.ts";
-import { askHelper, duelText, infoShade, SHADE, topShade } from "../src/lib/reel-layout.ts";
+import { askHelper, duelText, headerHeight, infoShade, SHADE, videoBox } from "../src/lib/reel-layout.ts";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
@@ -42,14 +42,10 @@ const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lu
 /** The scrim over a white video, its worst case. */
 const over = (a) => [5, 12, 30].map((v) => v * a + 255 * (1 - a));
 const WHITE = [255, 255, 255], TEXT2 = [0xdc, 0xe3, 0xef], YELLOW = [0xff, 0xd6, 0x0a];
-const alpha = (rgba) => Number(rgba.match(/([\d.]+)\)$/)[1]);
 
 test("text on video reaches 4.5:1 and icons 3:1 even over a white picture", () => {
   for (const c of [WHITE, TEXT2, YELLOW]) assert.ok(ratio(c, over(SHADE.text)) >= 4.5, `${c} ${ratio(c, over(SHADE.text)).toFixed(2)}`);
   assert.ok(ratio(WHITE, over(SHADE.icons)) >= 4.5, "icons and the small save count");
-  const t = topShade({ top: 100, line: true });
-  for (const c of t.colors.slice(0, 2)) assert.ok(ratio(TEXT2, over(alpha(c))) >= 4.5);
-  assert.equal(Math.round(t.locations[1] * t.height), 140, "dark until the end of the extra line");
 });
 
 test("the scrim under the creator lines has its stops in order and is dark at the first line", () => {
@@ -63,6 +59,31 @@ test("the scrim under the creator lines has its stops in order and is dark at th
   }
 });
 
+// ---- header and video
+test("the header and the video never overlap, at every width and text size", () => {
+  for (let width = 320; width <= 430; width += 5) for (const fontScale of [0.85, 1, 1.15, 1.3, 1.6, 2, 3]) for (const inset of [0, 24, 47, 59]) for (const line of [0, 28, 44]) {
+    const head = headerHeight({ inset, width, fontScale });
+    assert.ok(head >= inset + 56, "segments and a 44 point row fit");
+    for (const aspect of [9 / 16, 3 / 4, 1, 16 / 9, 0]) for (const frameH of [200, 445, 630]) {
+      const box = videoBox(width, frameH, aspect), top = head + line + box.top;
+      assert.ok(top >= head + line, `${width} ${fontScale} ${aspect}`);
+      assert.ok(box.left === 0 && box.width === width, "edge to edge left and right");
+      if (box.height > frameH) assert.equal(box.top, 0, "only the bottom is ever cut");
+    }
+  }
+  // The frame really starts under the measured header, in the feed and in the creator player.
+  assert.match(src("ui/PromoReel.tsx"), /<View style=\{\{ height, backgroundColor: D\.bg, paddingTop: topInset, paddingBottom: bottomInset \}\}>/);
+  assert.match(src("app/(tabs)/index.tsx"), /topInset=\{headH\}/);
+  assert.match(src("app/(tabs)/index.tsx"), /setHeadH\(Math\.round\(e\.nativeEvent\.layout\.height\)\)/);
+  assert.match(src("app/play/[handle].tsx"), /topInset=\{insets\.top \+ 54\}/);
+});
+
+test("duel: both halves start under the header, each video at its own top", () => {
+  const d = src("ui/DuelView.tsx");
+  assert.match(d, /paddingTop: topInset \+ HEADER/);
+  assert.match(d, /const video = \{ position: 'absolute' as const, left: 0, top: 0,/);
+});
+
 // ---- texts
 test("one helper line at a time: nothing to lose until the first call, then how long it takes", () => {
   assert.equal(askHelper({ room: true, firstCall: true }), "call_safe");
@@ -74,11 +95,12 @@ test("one helper line at a time: nothing to lose until the first call, then how 
 });
 
 test("duel text: two title lines first, the creator's name steps back where both do not fit", () => {
-  assert.deepEqual(duelText({ free: 270, fontScale: 1 }), { lines: 2, who: true, big: false });
-  assert.deepEqual(duelText({ free: 187, fontScale: 2 }), { lines: 2, who: true, big: true }, "360 x 740 at 200%");
-  assert.deepEqual(duelText({ free: 140, fontScale: 2 }), { lines: 2, who: false, big: true });
-  assert.deepEqual(duelText({ free: 125, fontScale: 2 }), { lines: 1, who: true, big: true });
-  assert.deepEqual(duelText({ free: 90, fontScale: 2 }), { lines: 1, who: false, big: true });
+  const at = (free, fontScale, button = 62) => duelText({ free, button, fontScale });
+  assert.deepEqual(at(330, 1), { lines: 2, who: true, big: false });
+  assert.deepEqual(at(200, 1), { lines: 2, who: true, big: false }, "320 x 568");
+  assert.deepEqual(at(250, 2, 88), { lines: 2, who: true, big: true }, "390 x 844 at 200%");
+  assert.deepEqual(at(190, 2, 88), { lines: 2, who: false, big: true });
+  assert.deepEqual(at(140, 2, 88), { lines: 1, who: false, big: true });
 });
 
 // ---- results
@@ -111,6 +133,9 @@ test("duel: the whole half is the choice and says so, sound is its own button, n
   assert.match(d, /onPress=\{onPick\}[\s\S]{0,300}accessibilityLabel=\{`\$\{t\('d_pick'\)\}: \$\{promo\.creator\.name\}\. \$\{promo\.title\}`\}/);
   assert.match(d, /onPress=\{onSound\}[\s\S]{0,200}t\('sound_off'\) : t\('sound_on'\)/);
   assert.match(d, /sound: \{[^}]*width: 48, height: 48/);
+  assert.equal((d.match(/styles\.pickMain/g) || []).length, 1, "one button for both halves, so they are equal");
+  assert.match(d, /pickMain: \{[^}]*minHeight: 52/);
+  assert.match(d, /pressed && styles\.pickDown/);
   assert.match(d, /setTimeout\(next, 1100\)/);
   assert.match(d, /api\.duel\(pair\[0\]\.id, pair\[1\]\.id, p\.id\)/);
   assert.doesNotMatch(d, /t\('[a-z_]*(lost|lose|loser)[a-z_]*'\)/);

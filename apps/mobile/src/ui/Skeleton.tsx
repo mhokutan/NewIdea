@@ -29,8 +29,8 @@ export function FeedSkeleton({ top, bottom }: { top: number; bottom: number }) {
   const { width, height, fontScale } = useWindowDimensions();
   const L = reelLayout({ width, body: height - top - bottom, fontScale });
   return (
-    <Skeleton style={{ flex: 1, backgroundColor: D.bg, paddingBottom: bottom }}>
-      <View style={[styles.art, { paddingTop: top }]}>
+    <Skeleton style={{ flex: 1, backgroundColor: D.bg, paddingTop: top, paddingBottom: bottom }}>
+      <View style={styles.art}>
         <View style={styles.row}><Block dark w={36} h={36} r={11} /><Block dark w={120} h={14} /></View>
         <Block dark w="78%" h={24} />
         <Block dark w="38%" h={12} />
@@ -48,11 +48,11 @@ export function FeedSkeleton({ top, bottom }: { top: number; bottom: number }) {
 }
 
 /** The duel before its first pair: two halves and the seam. */
-export function DuelSkeleton({ bottom }: { bottom: number }) {
+export function DuelSkeleton({ top, bottom }: { top: number; bottom: number }) {
   const half = (pad: number) => (
-    <View style={[styles.half, { paddingBottom: pad }]}><Block dark w={90} h={13} /><Block dark w="66%" h={24} /><Block dark w={110} h={14} /></View>
+    <View style={[styles.half, { paddingBottom: pad }]}><Block dark w={90} h={13} /><Block dark w="66%" h={24} /><Block dark w="84%" h={52} r={12} /></View>
   );
-  return <Skeleton style={{ flex: 1, backgroundColor: D.bg }}>{half(16)}<View style={{ height: 48, backgroundColor: D.bg }} />{half(bottom + 16)}</Skeleton>;
+  return <Skeleton style={{ flex: 1, backgroundColor: D.bg, paddingTop: top }}>{half(16)}<View style={{ height: 48, backgroundColor: D.bg }} />{half(bottom + 16)}</Skeleton>;
 }
 
 /** The scout's page before the numbers: score, ticket, stats and rows. */
