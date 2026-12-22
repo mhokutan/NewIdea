@@ -3,11 +3,10 @@ const srv = await serve(), b = await chromium.launch(); const run = Date.now().t
 const page = await open(b); const shot = (n) => page.screenshot({ path: `${S}/flow/e2-${n}.png` });
 try {
   await page.goto("http://localhost:8081/");
-  ok("ilk ekranda misafir satiri", await see(page, /Will this promo blow up\? Make your call/));
+  ok("ilk ekranda soru satiri", await see(page, /Will it blow up\?/));
   ok("ilk acilista yaris penceresi yok", !/chain race is on/i.test(await vis(page)));
   await tap(page, "Will blow up"); ok("1. tahmin telefonda", await see(page, /Call kept on this phone/));
   await tap(page, /^Next promo/); await page.waitForTimeout(900);
-  ok("satir ilk tahminden sonra yok", !/Will this promo blow up/.test(await vis(page)));
   await tap(page, "Not for me"); await page.waitForTimeout(400); await tap(page, /^Next promo/); await page.waitForTimeout(900);
   await tap(page, "Will blow up"); ok("3. tahminden sonra Sakla penceresi", await see(page, /See your results/)); await shot("keep");
   await tap(page, "Sign in"); await signIn(page, `ann${run}@example.test`);

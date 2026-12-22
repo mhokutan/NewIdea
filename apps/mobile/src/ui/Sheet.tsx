@@ -1,17 +1,20 @@
 // Bottom sheet used for sign in prompts, the promo menu and confirmations.
 // iOS cannot present a new modal (sign in, edit profile) while this one is still closing, so navigation
 // after a sheet goes through onDismissed, which fires once the sheet is fully gone.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';
+import { Icon } from './Icon';
 
 export type SheetAction = { label: string; onPress: () => void; tone?: 'primary' | 'danger' | 'plain' };
 
-export function Sheet({ visible, title, text, actions, onClose, onDismissed }: {
+export function Sheet({ visible, title, text, actions, onClose, onDismissed, children, closeButton, onShow }: {
   visible: boolean; title?: string; text?: string; actions: SheetAction[]; onClose: () => void; onDismissed?: () => void;
+  /** Own content above the buttons; `closeButton` adds an X next to the title. */
+  children?: ReactNode; closeButton?: boolean; onShow?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -24,14 +27,20 @@ export function Sheet({ visible, title, text, actions, onClose, onDismissed }: {
     was.current = visible;
   }, [visible]);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent onShow={onShow}
       onDismiss={Platform.OS === 'ios' ? () => dismissed.current?.() : undefined}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('close')} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
         <View style={styles.grab} />
-        {title ? <Text style={styles.title} accessibilityRole="header">{title}</Text> : null}
+        {closeButton ? (
+          <View style={styles.head}>
+            <Text style={[styles.title, { flex: 1 }]} accessibilityRole="header">{title}</Text>
+            <Pressable onPress={onClose} style={styles.x} accessibilityRole="button" accessibilityLabel={t('close')}><Icon name="close" size={20} color={C.text} /></Pressable>
+          </View>
+        ) : title ? <Text style={styles.title} accessibilityRole="header">{title}</Text> : null}
         {text ? <Text style={styles.text}>{text}</Text> : null}
         <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ gap: 10, marginTop: 8 }} bounces={false}>
+          {children}
           {actions.map((a) => (
             <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" android_ripple={{ color: C.line }}
               style={({ pressed }) => [styles.btn, a.tone === 'primary' && styles.primary, pressed && { opacity: 0.7 }]}>
@@ -48,6 +57,8 @@ const styles = themed(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { backgroundColor: C.surface, borderTopLeftRadius: R.lg, borderTopRightRadius: R.lg, paddingHorizontal: 20, paddingTop: 10, gap: 6 },
   grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   title: { color: C.text, fontSize: 18, ...F.display },
   text: { color: C.text2, fontSize: 14, lineHeight: 21 },
   btn: { minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },

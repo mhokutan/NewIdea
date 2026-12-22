@@ -14,7 +14,6 @@ try {
   ok("1.2.0 ayni hesapla acildi", await see(p, new RegExp("uma" + run, "i"), 9000)); await p.screenshot({ path: "e4-me.png" });
   await p.goto("http://localhost:8081/"); await p.waitForTimeout(3000);
   if (/chain race is on/i.test(await vis(p))) await tap(p, "Later");
-  ok("kasifte misafir satiri yok", !/Will this promo blow up\?/.test(await vis(p)));
   await tap(p, "Will blow up"); ok("yukseltmeden sonra tahmin kaydedildi", await see(p, /Call saved/)); await p.screenshot({ path: "e4-call.png" });
   await p.waitForTimeout(600); ok("sunucuda 1 tahmin", sql(`select count(*) n from calls c join profiles p on p.id = c.scout_profile_id where p.handle = 'uma${run}'`)[0].n === 1);
   console.log("1.1.1 anahtarlari", keys.join(","), "hatalar", [...new Set(p.errs)].filter((e) => !/supported source/.test(e)));

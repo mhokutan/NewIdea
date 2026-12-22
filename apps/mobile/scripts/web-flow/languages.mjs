@@ -3,7 +3,7 @@ import { chromium, serve, open, vis, S, sql } from "./lib.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 const srv = await serve(), b = await chromium.launch(); mkdirSync("lang", { recursive: true });
 const code = sql("select code from chain_invites where used_by is null and revoked_at is null order by created_at desc")[0].code;
-const EN = ["Will blow up", "Not for me", "Make your call", "Sign in", "Take the seat", "Have an invite code", "Race rules"];
+const EN = ["Will blow up", "Not for me", "Will it blow up", "Sign in", "Take the seat", "Have an invite code", "Race rules"];
 const L = { en: "en-US", es: "es-ES", tr: "tr-TR", pt: "pt-BR", de: "de-DE", fr: "fr-FR" }; const out = [];
 const paths = { feed: "/", signin: "/sign-in", explore: "/explore", chain: "/chain", me: "/me", invite: "/z/" + code };
 await Promise.all(Object.entries(L).map(async ([l, locale]) => { for (const width of [320, 390]) {
