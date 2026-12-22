@@ -1363,7 +1363,7 @@ function wearables(meshes, face) {
   const by = 1.165, bw = 0.058, bh = 0.08;
   for (const s of [-1, 1]) {
     const pts = [];
-    for (let i = 0; i <= 5; i++) { const k = i / 5, x = s * (0.066 - 0.056 * k), y = 1.45 - (1.45 - by - bh / 2) * k, z = front(x, y); if (z > 0) pts.push([x, y, z + 0.004]); }
+    for (let i = 0; i <= 9; i++) { const k = i / 9, x = s * (0.066 - 0.056 * k), y = 1.45 - (1.45 - by - bh / 2) * k, z = front(x, y); if (z > 0) pts.push([x, y, z + 0.007]); }
     for (let i = 1; i < pts.length; i++) bar("strap", "torso", pts[i - 1], pts[i], 0.011, 0.003);
   }
   const bz = Math.max(...[-1, 1].flatMap((x) => [-1, 1].map((y) => front((x * bw) / 2, by + (y * bh) / 2))));
@@ -1378,13 +1378,25 @@ function wearables(meshes, face) {
   }
   return out;
 }
+// The hair of the files is open in the middle of the crown (a ring of about 2 cm): a flat fan over the ring closes it.
+function closeCrown(geo) {
+  const p = geo.attributes.position; let top = -1;
+  for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  const ring = [], seen = new Set();
+  for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(4) + p.getZ(i).toFixed(4); if (top - p.getY(i) < 0.0005 && !seen.has(k)) { seen.add(k); ring.push(i); } }
+  if (ring.length < 3) return geo;
+  const cx = ring.reduce((s, i) => s + p.getX(i), 0) / ring.length, cz = ring.reduce((s, i) => s + p.getZ(i), 0) / ring.length, ang = (i) => Math.atan2(p.getX(i) - cx, p.getZ(i) - cz);
+  ring.sort((a, b) => ang(a) - ang(b));
+  const fan = []; for (let i = 1; i < ring.length - 1; i++) fan.push(ring[0], ring[i], ring[i + 1]);
+  return { attributes: geo.attributes, index: new THREE.BufferAttribute(new Uint16Array([...geo.index.array, ...fan]), 1) };
+}
 // One geometry per model and wearable: position, normal, bones and, per vertex, which part it is.
 const BASE = {};
 function personBase(file, face) {
   const key = file + "|" + face;
   if (BASE[key]) return BASE[key];
   const meshes = boneMesh(file), bones = meshes[0].skeleton.bones.map((b) => b.name);
-  const list = [...meshes.map((m) => ({ part: m.material.name, geo: m.geometry })), ...wearables(meshes, face)];
+  const list = [...meshes.map((m) => ({ part: m.material.name, geo: m.material.name === "hair" ? closeCrown(m.geometry) : m.geometry })), ...wearables(meshes, face)];
   const n = list.reduce((s, q) => s + q.geo.attributes.position.count, 0), ni = list.reduce((s, q) => s + q.geo.index.count, 0);
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(ni), part = new Uint8Array(n);
   let o = 0, io = 0;
@@ -1419,16 +1431,19 @@ function smallIndex(pos, part, bone, idx) {
   }
   for (let i = 0; i < idx.length; i += 3) {
     const name = PART[part[idx[i]]], a = to[idx[i]], b = to[idx[i + 1]], c = to[idx[i + 2]];
-    if (name === "lip" || name === "frame" || name === "eyes") continue; // under a pixel from far away
+    if (name === "lip" || name === "frame" || name === "eyes" || name === "strap") continue; // under a pixel from far away
     if (a !== b && b !== c && a !== c) out.push(a, b, c);
   }
   return new THREE.BufferAttribute(new Uint16Array(out), 1);
 }
+// Real screen pixels per meter count, so a sharp screen shows faces earlier. Only people in the picture get the full model.
+const FULL_PX = 48;
 function stepDetail() {
-  const far = !walk.on && (stage.clientHeight * camera.zoom) / (camera.top - camera.bottom) < 75;
+  const far = !walk.on && ((stage.clientHeight * camera.zoom) / (camera.top - camera.bottom)) * renderer.getPixelRatio() < FULL_PX;
   for (const p of people) {
     if (!p.actor) continue;
-    const small = walk.on ? Math.hypot(p.actor.position.x - walk.x, p.actor.position.z - walk.z) > 9 : far;
+    let small = walk.on ? Math.hypot(p.actor.position.x - walk.x, p.actor.position.z - walk.z) > 9 : far;
+    if (!small) { VS.center.copy(p.actor.position); small = !VIEW.intersectsSphere(VS); }
     if (p.small !== small) { p.small = small; const B = p.mesh.geometry.userData.base; p.mesh.geometry.setIndex(small ? B.small : B.index); }
   }
 }
@@ -1465,12 +1480,12 @@ const lift = (seat) => Math.max(0, seat - 0.02 - 0.444);
 const LIFT = { chair: lift(0.51), sofa: lift(0.48), stool: lift(0.71) };
 const POSE = {
   type: { low: "type", lift: LIFT.chair, arm: -0.05 },
-  rest: { low: "sit", lift: LIFT.chair, arm: 0.19 },
+  rest: { low: "sit", lift: LIFT.chair, arm: 0.32, turn: 0.32 },
   chat: { low: "sit-talk", lift: LIFT.chair, arm: -0.05 },
   listen: { low: "sit", lift: LIFT.chair, arm: -0.06 },
   phone: { low: "sit", up: "holding-right", lift: LIFT.chair, item: "phone" },
   tablet: { low: "sit", up: "holding-both", lift: LIFT.chair, turn: 0.1, item: "tablet" },
-  sofa: { low: "sit", lift: LIFT.sofa, arm: 0.19 },
+  sofa: { low: "sit", lift: LIFT.sofa, arm: 0.32, turn: 0.32 },
   "sofa-chat": { low: "sit-talk", lift: LIFT.sofa },
   game: { low: "sit", up: "holding-both", lift: LIFT.sofa, arm: 0.12, turn: 0.2, item: "pad" },
   foosball: { low: "holding-both", arm: 0.42, turn: -0.05, swing: 0.13 },
@@ -2014,6 +2029,13 @@ function seatsOf(name) {
   for (const o of officeGroup.children) if (o.isInstancedMesh && o.geometry === parts[0].geo) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.decompose(v, q, sc); out.push({ x: v.x, z: v.z, rotY: e.setFromQuaternion(q, "YXZ").y }); }
   return out;
 }
+// Ends every talk of a person and frees their place in the house; the others in the talk go back to their desks.
+function detach(p, all) {
+  for (const mt of [...meetings]) if (mt.host === p || mt.members.includes(p)) endTalk(mt, p);
+  for (const q of all) if (q !== p && q.life?.kind === "chat" && q.life.target.host === p && q.life.state !== "back") leave(q);
+  if (p.life?.kind === "chat" && p.life.state !== "back" && p.life.target.host.life?.state === "host") home(p.life.target.host);
+  for (const x of SPOTS) if (x.used === p.agent.id) x.used = null;
+}
 let peopleHouse = null; // the house the people were built for
 const deskParts = new Map(); // screens and chair of a desk, kept when only the people change
 function buildPeople() {
@@ -2038,6 +2060,14 @@ function buildPeople() {
   people = [];
   drawScreens();
   shadowDirty = true;
+  // Somebody got another desk (a session of the room went away, another came): end what they do, they start again there.
+  const moved = new Set();
+  for (const s of slots) { const p = s.agent && before.get(s.agent.id); if (p?.actor && Math.hypot(p.slot.x - s.x, p.slot.z - s.z) > 0.01) moved.add(p); }
+  for (const p of moved) {
+    detach(p, before.values());
+    const r = mtgNow?.members.find((m) => m.p === p);
+    if (r) r.walks = false; // the meeting room sends them again from the new desk
+  }
   for (const s of slots) {
     const a = s.agent;
     if (!a || a.status === "offline") tuckChair(s); // chair pushed in, screen off
@@ -2046,7 +2076,7 @@ function buildPeople() {
     // here before keeps the same body, pose and way, so new data never makes people jump.
     const prev = before.get(a.id);
     let rec = a.status === "offline" ? { actor: null } : prev?.actor ? prev : makeActor(a) || { actor: null };
-    const same = rec === prev && !newHouse, was = prev?.agent?.status;
+    const same = rec === prev && !newHouse && !moved.has(rec), was = prev?.agent?.status;
     rec.agent = a; rec.slot = s;
     if (!same) rec.lastTopic = prev?.lastTopic || null;
     if (rec.actor) {
@@ -2055,7 +2085,7 @@ function buildPeople() {
       peopleGroup.add(rec.actor);
       if (!same) { rec.glide = null; home(rec, true); if (rec.life) rec.life.t = 2 + Math.random() * 25; rec.cur = null; blend(rec, 0); } else if (was !== a.status) {
         const L = rec.life;
-        if (!L || L.state === "desk") home(rec); // a new pose at the same desk
+        if (!L || L.state === "desk") { home(rec, reduce); if (reduce) blend(rec, 1); } // a new pose at the same desk; with reduced motion nothing blends later, so it is done at once
         else if (L.kind !== "mtg" && (L.state === "go" || L.state === "do")) leave(rec); // back to the desk, then the new pose
       } else if (rec.chair) rec.chair = s.chair;
       if (a.status === "blocked") {
@@ -2082,10 +2112,7 @@ function buildPeople() {
   }
   // Whoever left the office (or went offline): end their talks, free their places, give the memory back.
   for (const p of before.values()) if (p.actor && !people.includes(p)) {
-    for (const mt of [...meetings]) if (mt.host === p || mt.members.includes(p)) endTalk(mt, p);
-    for (const q of people) if (q.life?.kind === "chat" && q.life.target.host === p && q.life.state !== "back") leave(q);
-    if (p.life?.kind === "chat" && p.life.state !== "back" && p.life.target.host.life?.state === "host") home(p.life.target.host);
-    for (const x of SPOTS) if (x.used === p.agent.id) x.used = null;
+    detach(p, people);
     dropActor(p);
   }
   for (const [id, l] of LOOKS) if (!people.some((p) => p.actor && p.agent.id === id)) { freeGeo(l.geo); LOOKS.delete(id); }
@@ -2115,6 +2142,8 @@ function buildPeople() {
   tagsKey = "";
   // Check for the tests: nobody stands or sits inside a wall.
   if (stage && NAV.wall) stage.dataset.badSpots = String(people.filter((p) => p.actor && !freeAt(p.actor.position.x, p.actor.position.z, NAV.wall)).length);
+  // And everybody who is not out sits or stands at their own desk (with reduced motion also in the right pose at once).
+  if (stage) stage.dataset.offDesk = String(people.filter((p) => p.actor && !p.walking && !["go", "do", "back"].includes(p.life?.state) && (Math.hypot(p.at.x - p.slot.x, p.at.z - p.slot.z) > 1.3 || (reduce && p.cur !== p.pose))).length);
 }
 // "HAULING EMPIRE · 11 · 2 takıldı": the head count and the one status that matters most in the room.
 function roomState(r) {
