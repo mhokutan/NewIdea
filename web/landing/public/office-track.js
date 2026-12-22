@@ -188,6 +188,7 @@ export function peopleView(agents, now, selected, meeting) {
     ["h3", {}, ["i", { style: `--c:${g.dept.color}` }], g.dept.name, ["small", {}, `${g.people.length} kişi`]],
     ["ul", {}, ...g.people.map((a) => personView(a, now, selected, meeting))]]);
 }
+export const NOBODY = "Henüz kimse yok. CEO oturumu ilk durumu yazınca karakterler burada görünür.";
 const WAIT_SHOWN = 5;
 export function waitView(items, now) {
   if (!items.length) return [["p", { class: "of-age" }, "Senden bekleyen iş yok."]];
@@ -240,7 +241,9 @@ export function renderTracking(d) {
   render(byId("of-ask"), [askView(s)]);
   render(byId("of-sum-rest"), summaryView(s, now, d.unknown_senders || [], d.offline));
   render(byId("of-wait-list"), waitView(waitingItems(d.agents, d.tasks, d.answered), now));
+  // Nobody in a good answer: say so. When the data could not be read the server's text (or the last list) stays.
   if (d.agents.length) render(byId("of-list"), peopleView(closeAsks(d.agents, d.tasks), now, d.selected, d.meeting));
+  else if (d.ok !== false && !d.offline) render(byId("of-list"), [["li", { class: "of-item dim" }, NOBODY]]);
 }
 // On a phone the people list sits before the 3D office, on a wide screen at the end of the page (as before). The HTML
 // has the phone order and CSS shows the wide order at once; here the element itself moves, so Tab follows the eye.

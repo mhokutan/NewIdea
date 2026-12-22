@@ -140,5 +140,11 @@ test("nothing of three.js is loaded before the list: only await import(), never 
   const stat = [...src.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1].split("?")[0]);
   assert.deepEqual(stat.sort(), ["/office-meeting.js", "/office-track.js"]);
   assert.equal([...src.matchAll(/import\("\/vendor\/three-/g)].length, 5);
-  for (const f of ["office-track.js", "office-meeting.js"]) assert.doesNotMatch(readFileSync(new URL("../public/" + f, import.meta.url), "utf8"), /^import\s|import\(/m);
+  // office-meeting.js takes only the time function from office-track.js; the same address as the page, so it loads once.
+  for (const [f, only] of [["office-track.js", []], ["office-meeting.js", ["./office-track.js"]]]) {
+    const text = readFileSync(new URL("../public/" + f, import.meta.url), "utf8");
+    assert.deepEqual([...text.matchAll(/^import\s[^;]*?from\s+"([^"?]+)/gm)].map((m) => m[1]), only);
+    assert.doesNotMatch(text, /import\(/);
+    for (const v of text.matchAll(/office-track\.js(\?v=\d+)/g)) assert.ok(src.includes("/office-track.js" + v[1]), "one version of office-track.js");
+  }
 });

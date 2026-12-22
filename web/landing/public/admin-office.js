@@ -9,9 +9,9 @@
 // Every text from the data goes in through textContent or a canvas, never HTML.
 // three.js loads later, with await import() under "3D office", so a phone shows the list and the board first. Never add
 // a static import of a three file here: it would load everything at once again.
-import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, closeAsks, stateLabel, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
+import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, timeOf, closeAsks, stateLabel, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
   renderTracking, placeList, near3d, spot3d, placePanel, sheetCard } from "/office-track.js?v=6";
-import { byAge, isKarakter, meetingPlan } from "/office-meeting.js?v=6";
+import { byAge, isKarakter, meetingPlan, threads } from "/office-meeting.js?v=6";
 
 const STATUS = {
   working: { label: "Çalışıyor", css: "chip-g", dot: "#22c55e" },
@@ -31,7 +31,7 @@ const st = (s) => STATUS[s] || STATUS.idle;
 // (TOPLANTI ODASI) are rooms of the house too. World meters: x to the right, z toward the viewer.
 const WALL_H = 2.7, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
 // DEPTS, CEO_DEPT, deptOf, modelOf and shortName live in office-track.js (the Worker renders the list with them too).
-const MAX_DESKS = 16;
+const MAX_DESKS = 16; // in one room; whoever finds no desk there sits in DİĞER, which grows with its people
 let W = 40, D = 30, RX = 36, ROOMS = [], DOORS = [], layoutKey = "";
 // Rooms of the house that are not departments.
 const PLACE = {
@@ -48,9 +48,9 @@ function layout() {
   for (const d of DEPTS) if (d.key !== "diger" && count[d.key] > MAX_DESKS) { count.diger = (count.diger || 0) + count[d.key] - MAX_DESKS; count[d.key] = MAX_DESKS; }
   const depts = [];
   for (const d of DEPTS) {
-    const n = Math.min(MAX_DESKS, count[d.key] || 0);
+    const n = count[d.key] || 0;
     if (!n) continue; // a department with nobody gets no room
-    const cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4;
+    const cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= MAX_DESKS ? 4 : Math.ceil(Math.sqrt(n * 1.2));
     const rowsN = Math.ceil(n / cols);
     depts.push({ ...d, desks: n, cols, w: Math.max(5.4, cols * 2.4 + 1.6), d: rowsN * 2.6 + 1.6 });
   }
@@ -99,8 +99,8 @@ function layout() {
 let plan = { rows: [], halls: [] };
 
 const ny = (iso) => {
-  const d = new Date(iso || "");
-  if (isNaN(d)) return "-";
+  const d = timeOf(iso);
+  if (d === null) return "-";
   return new Intl.DateTimeFormat("tr-TR", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d) + " (New York)";
 };
 const el = (tag, attrs = {}, ...kids) => {
@@ -194,11 +194,12 @@ function renderList() {
   if (!ready3d) MTG.ids = meetingPlan({ messages, known: new Set(agents.map((a) => a.id)), max: matchMedia("(max-width:599px)").matches ? 6 : 8, seated: MTG.ids }).ids;
   renderTracking({ ...track, agents, tasks, answered: answeredAsks, selected, meeting: MTG.ids });
 }
-function openPanel(id) {
+// again: only new data for an open panel; the board filter is set by a tap, never by a refresh.
+function openPanel(id, again = false) {
   const a = closeAsks(agents, tasks).find((x) => x.id === id);
   if (!a || !panel) return;
   selected = id;
-  if (tasks) { boardFilter = id; renderBoard(); } // a click on a person filters the board to that person's cards
+  if (tasks && !again) { boardFilter = id; renderBoard(); } // a click on a person filters the board to that person's cards
   const s = slotOf(id);
   pTitle.replaceChildren(shortName(a.role), agentModel(a) ? el("span", { class: "of-model" }, agentModel(a)) : "");
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
@@ -272,7 +273,7 @@ const projectOf = (key) => (key === "ceo" ? CEO_DEPT : DEPTS.find((d) => d.key =
 const agentName = (id) => { const a = agents.find((x) => x.id === id); return a ? shortName(a.role) : id || "-"; };
 // Stage and timeline (founder 2026-11-14). A card in "Yapılıyor" untouched for 2 hours gets an "eski" tag.
 const STALE_MS = 2 * 60 * 60 * 1000;
-const lastTouch = (t) => Math.max(Date.parse(t.updated_at || "") || 0, ...(t.log || []).map((l) => Date.parse(l.at || "") || 0));
+const lastTouch = (t) => Math.max(timeOf(t.updated_at) || 0, ...(t.log || []).map((l) => timeOf(l.at) || 0));
 const isStale = (t) => t.status === "doing" && lastTouch(t) > 0 && Date.now() - lastTouch(t) > STALE_MS;
 const pct = (t) => (Number.isFinite(Number(t.progress)) && t.progress !== null && t.progress !== "" ? Math.max(0, Math.min(100, Math.round(Number(t.progress)))) : null);
 const byPriority = (x, y) => (x.priority ?? 3) - (y.priority ?? 3) || String(x.created_at).localeCompare(String(y.created_at));
@@ -309,7 +310,9 @@ function renderBoard() {
       cards.length ? ul : el("p", { class: "dim", style: "margin:0;font-size:13px" }, "Kart yok."));
   }));
 }
-function openTask(id, keepNote) {
+const sending = new Set(); // cards whose answer is on its way
+// again: new data for the card that is already open. Its answer box stays as it is, so typing goes on.
+function openTask(id, again) {
   const t = boardItems().find((x) => x.id === id);
   if (!t || !drawer) { closeTask(); return; }
   openTaskId = id;
@@ -321,7 +324,7 @@ function openTask(id, keepNote) {
     ...row("Durum", TASK_STATUS[t.status] || t.status), ...row("Tür", KIND[t.kind] || t.kind), ...row("Öncelik", String(t.priority ?? 3)),
     ...(t.model_used ? row("Model", chips([], t.model_used)) : []), ...(splitSkills(t.skills_used).length ? row("Beceriler", chips(splitSkills(t.skills_used))) : []),
     ...(t.stage ? row("Aşama", t.stage) : []), ...(pct(t) !== null ? row("İlerleme", "%" + pct(t)) : []),
-    ...row("Son hareket", ((ms) => (ms ? ny(new Date(ms).toISOString()) : "-"))(lastTouch(t) || Date.parse(t.created_at || "") || 0) + (isStale(t) ? " (2 saattir güncelleme yok)" : "")),
+    ...row("Son hareket", ((ms) => (ms ? ny(new Date(ms).toISOString()) : "-"))(lastTouch(t) || timeOf(t.created_at) || 0) + (isStale(t) ? " (2 saattir güncelleme yok)" : "")),
     ...row("Açıldı", ny(t.created_at)), ...(t.owner_answer ? row("Cevabın", (t.owner_answer === "yes" ? "Evet" : "Hayır") + (t.owner_note ? ": " + t.owner_note : "") + " (" + ny(t.answered_at) + ")") : []));
   document.getElementById("of-d-detail").textContent = t.detail || "";
   // Timeline, newest first, New York time.
@@ -332,17 +335,28 @@ function openTask(id, keepNote) {
       .map((l) => el("li", {}, el("time", { datetime: l.at }, ny(l.at)), l.text, l.skill ? chips([l.skill]) : null)));
   }
   const box = document.getElementById("of-d-answer");
-  const oldNote = keepNote ? document.getElementById("of-d-note")?.value : null;
-  if (t.status === "waiting_owner") {
+  const kind = t.status === "waiting_owner" ? id + "|" + (t.owner_answer || "") : "", old = document.getElementById("of-d-note");
+  if (again && kind && old && box.dataset.card?.startsWith(id + "|") && (box.dataset.card === kind || sending.has(id))) return;
+  const typed = again && old && box.dataset.card?.startsWith(id + "|") ? { text: old.value, at: [old.selectionStart, old.selectionEnd], focus: old === document.activeElement } : null;
+  box.dataset.card = kind;
+  if (kind) {
     const note = el("textarea", { id: "of-d-note", maxlength: "1000", rows: "3", placeholder: "Not (isteğe bağlı)", "aria-label": "Not" });
-    note.value = oldNote ?? "";
+    note.value = typed?.text ?? "";
     const yes = el("button", { type: "button", class: "of-yes" }, "Evet"), no = el("button", { type: "button", class: "of-no" }, "Hayır");
     const msg = el("p", { class: "of-d-small", "aria-live": "polite", id: "of-d-msg" });
+    // The card can be closed, opened again or filled with new data while the answer is on its way.
+    const show = (text2) => {
+      const line = document.getElementById("of-d-msg");
+      if (openTaskId !== id || !line) return; // closed, or the CEO moved the card on
+      line.textContent = text2;
+      for (const b of box.querySelectorAll(".of-d-btns button")) b.disabled = sending.has(id);
+    };
     const send = async (answer) => {
       const text = note.value.trim();
       if (text.length > 1000) { msg.textContent = "Not en fazla 1000 karakter olabilir."; return; }
-      yes.disabled = no.disabled = true;
-      msg.textContent = "Gönderiliyor...";
+      sending.add(id);
+      show("Gönderiliyor...");
+      let error = "Cevap kaydedilemedi. Biraz sonra tekrar dene.";
       try {
         // A session's own ask has no task row: the answer goes to the CEO as a note instead.
         const r = t.fromAgent
@@ -354,14 +368,19 @@ function openTask(id, keepNote) {
           if (t.fromAgent) {
             answeredAsks[askKey(t.agent)] = { answer, note: text || null, at };
             try { localStorage.setItem(ASKED_KEY, JSON.stringify(answeredAsks)); } catch { /* private mode */ }
-          } else Object.assign(t, { owner_answer: answer, owner_note: text || null, answered_at: at });
-          renderBoard(); openTask(t.id);
-          document.getElementById("of-d-msg").textContent = answer === "yes" ? "Evet kaydedildi. CEO görecek." : "Hayır kaydedildi. CEO görecek.";
+          } else for (const c of [t, (tasks || []).find((x) => x.id === id)]) if (c) Object.assign(c, { owner_answer: answer, owner_note: text || null, answered_at: at });
+          sending.delete(id);
+          renderBoard();
+          if (openTaskId === id) openTask(id);
+          show(answer === "yes" ? "Evet kaydedildi. CEO görecek." : "Hayır kaydedildi. CEO görecek.");
           return;
         }
-        msg.textContent = r.status === 409 ? "Bu kart artık cevap beklemiyor." : "Cevap kaydedilemedi. Biraz sonra tekrar dene.";
-      } catch { msg.textContent = "Cevap kaydedilemedi. Bağlantını kontrol et."; }
-      yes.disabled = no.disabled = false;
+        if (r.status === 409) error = "Bu kart artık cevap beklemiyor.";
+      } catch { error = "Cevap kaydedilemedi. Bağlantını kontrol et."; }
+      sending.delete(id);
+      // Not saved, and the card was closed meanwhile: open it again with the note, or the owner would never know.
+      if (!openTaskId) { openTask(id); const n = document.getElementById("of-d-note"); if (n) n.value = text; }
+      show(error);
     };
     yes.addEventListener("click", () => send("yes"));
     no.addEventListener("click", () => send("no"));
@@ -369,8 +388,10 @@ function openTask(id, keepNote) {
       t.fromAgent ? el("p", { class: "of-d-small" }, "Bu istek oturumun kendi durumundan geliyor. Cevabın CEO'ya not olarak gider; CEO oturuma iletir ve isteği kapatır.") : null,
       t.owner_answer ? el("p", { class: "of-d-small" }, t.fromAgent ? "Cevabını gönderdin. İstersen yeniden gönderebilirsin." : "Cevabını değiştirebilirsin, CEO kartı taşıyana kadar.") : null,
       note, el("div", { class: "of-d-btns" }, yes, no), msg,
-      el("p", { class: "of-d-small" }, "Mağaza, yayın, bütçe ve canlı veri işlerinde CEO sohbette bir kez daha teyit ister."),
+      el("p", { class: "of-d-small" }, "Yayın, bütçe ve canlı veri işlerinde CEO sohbette bir kez daha teyit ister."),
     ].filter(Boolean));
+    if (sending.has(id)) show("Gönderiliyor...");
+    if (typed?.focus) { note.focus({ preventScroll: true }); note.setSelectionRange(...typed.at); }
   } else box.replaceChildren();
   drawer.hidden = false;
 }
@@ -414,14 +435,14 @@ function renderSkills() {
     return;
   }
   const list = [...rows.values()].sort((x, y) => String(y.use?.last_at || "").localeCompare(String(x.use?.last_at || "")) || y.total - x.total || x.name.localeCompare(y.name));
-  const used = list.filter((r) => r.use && Date.now() - Date.parse(r.use.last_at) < WEEK_MS).length;
+  const used = list.filter((r) => r.use && Date.now() - (timeOf(r.use.last_at) || 0) < WEEK_MS).length;
   // Only departments where someone holds a skill get a column; the last use sits under the skill name, so the table
   // fits the side panel.
   const shown = cols.filter((d) => list.some((r) => r.per[d.key]));
   const head = el("tr", {}, el("th", {}, "Beceri ve son kullanım"), ...shown.map((d) => el("th", { title: d.name }, el("i", { style: `--c:${d.color}` }), d.name.split(" ")[0])));
   const body = list.map((r) => el("tr", { "data-skill": r.name },
     el("td", { class: "last" }, el("b", {}, r.name), el("br"), ...(r.use
-      ? [ny(r.use.last_at), " · ", r.use.task_title || "-", ` (${r.use.uses} kez)`, Date.now() - Date.parse(r.use.last_at) >= WEEK_MS ? el("span", { class: "of-idle", style: "margin-left:6px" }, "7 gündür boşta") : null]
+      ? [ny(r.use.last_at), " · ", r.use.task_title || "-", ` (${r.use.uses} kez)`, Date.now() - (timeOf(r.use.last_at) || 0) >= WEEK_MS ? el("span", { class: "of-idle", style: "margin-left:6px" }, "7 gündür boşta") : null]
       : [el("span", { class: "of-idle" }, "Kullanılmadı")])),
     ...shown.map((d) => (r.per[d.key] ? el("td", { class: "n", title: `${d.name}: ${r.per[d.key]} kişi` }, String(r.per[d.key])) : el("td", { class: "z" }, "·")))));
   skillsEl.replaceChildren(
@@ -493,15 +514,15 @@ async function refresh() {
     if (skillsEl && !skillsEl.hidden) renderSkills();
     if (Array.isArray(j.tasks) || j.tasks === null) { tasks = j.tasks; renderBoard(); if (openTaskId) openTask(openTaskId, true); }
     if (!same) {
-      const before = layoutKey;
       makePlan();
+      if (ready3d) mtgSync(); // whoever left the office leaves the table at once
       if (ready3d && renderer && peopleGroup) {
-        const rebuild = () => { if (layoutKey !== before) buildOffice(); buildPeople(); };
+        const rebuild = () => { if (layoutKey !== builtKey) buildOffice(); buildPeople(); };
         if (current) pendingRebuild = rebuild; else rebuild();
       }
     }
     renderList();
-    if (selected) { if (agents.some((x) => x.id === selected)) openPanel(selected); else closePanel(); }
+    if (selected) { if (agents.some((x) => x.id === selected)) openPanel(selected, true); else closePanel(); }
     if (ready3d && renderer && peopleGroup && Array.isArray(j.mail)) { enqueueMail(j.mail); startNextMail(); }
   } catch { /* keep the last data */ }
 }
@@ -520,33 +541,43 @@ function renderRoom() {
   const mine = roomMine?.checked;
   const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
   if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
-  // Oldest at the top of each thread: a reply sits under the message it answers (only when that message is shown).
-  const byId = new Map(list.map((m) => [m.id, m]));
-  const roots = list.filter((m) => !m.reply_to || !byId.has(m.reply_to));
-  const kids = (id) => list.filter((m) => m.reply_to === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  // Oldest at the top of each thread: every reply sits under the message its thread began with (see threads()).
   const row = (m, isReply) => {
     const btn = el("button", { type: "button" }, "Cevapla");
-    btn.addEventListener("click", () => { replyTo = m.id; const t = document.getElementById("of-room-text"); t.placeholder = `${who(m.from_id)} kişisine cevap`; t.focus(); });
+    btn.addEventListener("click", () => { setReply(m); document.getElementById("of-room-text").focus(); });
     return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
       el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
       el("p", {}, m.text), btn);
   };
   const out = [];
-  for (const m of roots) { out.push(row(m, false)); for (const k of kids(m.id)) out.push(row(k, true)); }
+  for (const t of threads(list)) { out.push(row(t.root, false)); for (const k of t.replies) out.push(row(k, true)); }
   roomList.replaceChildren(...out);
 }
+// Whom the next message answers: said above the field, × or Esc goes back to a message for everybody.
+function setReply(m) {
+  replyTo = m?.id || null;
+  const line = document.getElementById("of-room-reply");
+  line.hidden = !m;
+  line.firstElementChild.textContent = m ? `${who(m.from_id)} kişisine cevap` : "";
+}
+document.querySelector("#of-room-reply button")?.addEventListener("click", () => { setReply(null); document.getElementById("of-room-text").focus(); });
+document.getElementById("of-room-text")?.addEventListener("keydown", (e) => { if (e.key === "Escape" && replyTo) { e.stopPropagation(); setReply(null); } });
 roomMine?.addEventListener("change", renderRoom);
 document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg");
-  const text = t.value.trim();
-  if (!text) return;
+  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg"), btn = e.currentTarget.querySelector("button");
+  const text = t.value.trim(), answers = replyTo;
+  if (!text || btn.disabled) return;
+  btn.disabled = true;
+  msg.textContent = "Gönderiliyor...";
   try {
-    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo }) });
+    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo: answers }) });
     if (!r.ok) throw new Error(String(r.status));
-    t.value = ""; replyTo = null; t.placeholder = "Herkese yaz (bir mesaja cevap için satırdaki Cevapla)";
+    if (t.value.trim() === text) t.value = ""; // text typed while it was on its way stays
+    if (replyTo === answers) setReply(null);
     msg.textContent = "Gönderildi."; pollRoom();
   } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
+  btn.disabled = false;
 });
 async function pollRoom() {
   if (document.hidden) return;
@@ -562,11 +593,13 @@ renderList();
 setInterval(pollRoom, 10000);
 
 // ---------- 3D office ----------
+// No 3D here: the page says so. The full page is nothing without it, so it goes to the normal page, which has the list.
+const no3d = (text) => { if (mainEl?.classList.contains("full")) location.replace("/admin/office"); else spot3d(text); };
 await near3d();
 const [THREE, { GLTFLoader }, { clone: cloneSkinned }, { mergeGeometries }, { OrbitControls }] = await Promise.all([import("/vendor/three-0.160.0.module.min.js"),
   import("/vendor/three-0.160.0-GLTFLoader.js"), import("/vendor/three-0.160.0-SkeletonUtils.js"),
   import("/vendor/three-0.160.0-BufferGeometryUtils.js"), import("/vendor/three-0.160.0-OrbitControls.js")])
-  .catch((e) => { spot3d("3D ofis açılamadı. Liste ve görevler çalışmaya devam ediyor."); throw e; });
+  .catch((e) => { no3d("3D ofis açılamadı. Liste ve görevler çalışmaya devam ediyor."); throw e; });
 const stage = document.getElementById("of-stage");
 const tagsEl = document.getElementById("of-tags");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -580,6 +613,7 @@ try {
 } catch { renderer = null; }
 
 const scene = new THREE.Scene();
+scene.matrixWorldAutoUpdate = false; // syncBones() does it, once per picture
 const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
 let controls = null;
 const clock = new THREE.Clock();
@@ -610,11 +644,12 @@ const FURN = {
   oak: std(0xffffff, { roughness: 0.55 }), wal: std(0xffffff, { roughness: 0.5 }), // wood: the maps come from the models
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // bulbs and small lights
 };
+const SHORT_LAMP = 0.5; // meters from the rail to the end of the lamp in the meeting room: over the faces, not in front of them
 const NO_SHADOW = new Set(["ground", "glow"]);
 const KIT = {}; // model name -> [{ kind, geo }], measured and centered: x and z in the middle, y from the floor
 // Colors that change per variant: the seat of the chairs and the cloth of the armchairs come from one file each.
 const TINT = { siyah: 0x33373e, krem: 0xe8e4da, sari: 0xe2a72e, kahve: 0x5a3a28, turuncu: 0xd08a3e };
-const VARIANT = { koltuk_siyah: ["ofis_koltuk_siyah", null], koltuk_krem: ["ofis_koltuk_siyah", "krem"], koltuk_sari: ["ofis_koltuk_siyah", "sari"], koltuk_ceo: ["ofis_koltuk_siyah", "kahve"], berjer_turuncu: ["berjer_krem", "turuncu"] };
+const VARIANT = { sarkit_kisa: ["sarkit", null], koltuk_siyah: ["ofis_koltuk_siyah", null], koltuk_krem: ["ofis_koltuk_siyah", "krem"], koltuk_sari: ["ofis_koltuk_siyah", "sari"], koltuk_ceo: ["ofis_koltuk_siyah", "kahve"], berjer_turuncu: ["berjer_krem", "turuncu"] };
 // The files store small whole numbers (KHR_mesh_quantization); merging needs plain floats.
 function floatGeo(src) {
   const geo = new THREE.BufferGeometry();
@@ -662,6 +697,7 @@ function kit(name) {
   src.scene.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(src.scene), c = bb.getCenter(new THREE.Vector3());
   const move = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+  const cable = name === "sarkit_kisa" ? SHORT_LAMP : Infinity; // the same lamp on a shorter cable
   const by = new Map();
   src.scene.traverse((m) => {
     if (!m.isMesh) return;
@@ -680,7 +716,11 @@ function kit(name) {
     if (!by.has(kind)) by.set(kind, []);
     by.get(kind).push(part);
   });
-  return (KIT[name] = [...by.entries()].map(([kind, list]) => ({ kind, geo: bake(list) })));
+  return (KIT[name] = [...by.entries()].map(([kind, list]) => {
+    const geo = bake(list), y = geo.attributes.position;
+    if (cable < Infinity) for (let i = 0; i < y.count; i++) if (y.getY(i) > cable) y.setY(i, cable);
+    return { kind, geo };
+  }));
 }
 let PLACED = new Map(), STATIC = new Map(), AO = [];
 const TF = new THREE.Object3D();
@@ -1249,9 +1289,9 @@ function meetSign(g, x, z, rot) {
 }
 const spot = (kind, x, z, rot, extra = {}) => SPOTS.push({ kind, x, z, rot, used: null, ...extra });
 // Lamps on a thin rail between the two glass walls of a room.
-function pendants(r, z, xs) {
+function pendants(r, z, xs, short = false) {
   vb(r.w, 0.035, 0.035, 0x17181b, r.x + r.w / 2, GLASS_H - 0.025, z);
-  for (const x of xs) { put("sarkit", x, z, 0, { y: GLASS_H - 0.95 }); NIGHT.pools.push([x, z, 3.4]); }
+  for (const x of xs) { put(short ? "sarkit_kisa" : "sarkit", x, z, 0, { y: GLASS_H - (short ? SHORT_LAMP : 0.95) }); NIGHT.pools.push([x, z, 3.4]); }
 }
 function furnishKitchen(r) {
   const X = (u) => r.x + u, Z = (v) => r.z + v, w = r.w, B = 0x17181b;
@@ -1345,7 +1385,7 @@ function furnishMeeting(g, r) {
     if (put("koltuk_sari", x - Math.sin(back) * CHAIR_IN, z - Math.cos(back) * CHAIR_IN, back, { footprint: CHAIR_FOOT, ao: [0.95, 0.95] })) MEET.seats.push({ x, z, rot: back + Math.PI });
   }
   for (const [dx, dz, ry] of [[-0.85, 0.32, 0.1], [0.8, -0.3, Math.PI - 0.15]]) { vb(0.34, 0.015, 0.23, 0xc3c7cd, cx + dx, 0.77, cz + dz, { ry }); vb(0.34, 0.22, 0.012, 0x3a4d6b, cx + dx - Math.sin(ry) * 0.13, 0.87, cz + dz - Math.cos(ry) * 0.13, { ry, rx: -0.25 }); }
-  pendants(r, cz, [cx - 0.8, cx, cx + 0.8]);
+  pendants(r, cz, [cx - 0.8, cx, cx + 0.8], true);
   // A screen with numbers on the back wall, plants in the corners.
   panelPic(g, 1.7, 0.92, cx, 1.55, back(r, 0.14), faceDoor(r), SCREEN.chart);
   put("bitki_a", r.x + 0.75, back(r, 0.75), 1, { s: 0.85, ...PLANT });
@@ -1710,6 +1750,13 @@ function holdThing(p, kind) {
 // ---------- a person that moves ----------
 // setPose() only says what the person should do; stepPerson() blends to it in 0.25 s, turns the person smoothly and
 // glides over the last centimeters (from the aisle onto the chair), so nothing jumps.
+// The bones go to the screen before every picture, not only when three.js redraws the shadows: with a skipped shadow
+// pass it leaves the skeletons one picture behind, and the body trails what the hand holds.
+function syncBones() {
+  scene.updateMatrixWorld();
+  for (const p of people) if (p.actor) p.mesh.skeleton.update();
+  if (current) current.made.mesh.skeleton.update();
+}
 const FADE = 0.25, STRIDE = 2.15; // STRIDE: meters per second at which the walk clip's feet do not slide
 const BODY_SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.88, 0), 1.2);
 function makeActor(agent) {
@@ -1813,7 +1860,7 @@ function tuckChair(s) { if (s?.chair?.set) { s.chair.x = s.x; s.chair.rotY = 0; 
 const CHAT = [
   ["Kahve içtin mi?", "Az önce, sağ ol!"], ["Build geçti mi?", "Yeşil, sorun yok."], ["Yeni ikona baktın mı?", "Çok iyi olmuş!"],
   ["Testler nasıl?", "Hepsi geçti."], ["Öğlen ne yiyoruz?", "Pizza?"], ["CEO evet dedi mi?", "Bekliyoruz."],
-  ["Bir bakar mısın?", "Hemen geliyorum."], ["Mağaza notları hazır mı?", "Yarına hazır."], ["Hata çıktı mı?", "Bir tane, çözdüm."],
+  ["Bir bakar mısın?", "Hemen geliyorum."], ["Notlar hazır mı?", "Yarına hazır."], ["Hata çıktı mı?", "Bir tane, çözdüm."],
   ["Bu hafta video var mı?", "İki tane, pazar."], ["Harika iş!", "Teşekkürler!"], ["Toplantı kaçta?", "Saat üçte."],
 ];
 const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], stool: ["Kahve iyi geldi", "Kısa bir mola"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
@@ -2051,7 +2098,7 @@ function topicsNow() {
 // Lines per kind: the host opens, people answer in their own way (they may disagree), a lead closes with a decision.
 const OPEN = {
   lead: (T) => `“${T}”: kısaca durum alalım.`, dev: (T) => `“${T}” üzerindeyim, bugün bitirmek istiyorum.`, qa: (T) => `“${T}” için test listesini çıkardım.`,
-  tester: (T) => `“${T}”: oyuncu olarak denedim, konuşalım.`, design: (T) => `“${T}” için ekranlara bakmamız lazım.`, store: (T) => `“${T}” mağaza tarafını da etkiliyor.`,
+  tester: (T) => `“${T}”: oyuncu olarak denedim, konuşalım.`, design: (T) => `“${T}” için ekranlara bakmamız lazım.`, store: (T) => `“${T}” metinleri de etkiliyor.`,
   data: (T) => `“${T}”: rakamları getirdim.`, security: (T) => `“${T}” öncesi bir güvenlik turu atalım.`, pm: (T) => `“${T}”: sahibi ve tarihi netleştirelim.`,
   social: (T) => `“${T}”: bunu paylaşımlara da taşıyalım mı?`,
 };
@@ -2059,7 +2106,7 @@ const SAYK = {
   qa: [(t) => (t.stage ? `${t.stage} tamam ama telefonda bir tur daha deneyelim.` : "Kapatmadan önce bir tur daha test edelim."), () => "Açık hata kaydı var mı? Onu kapatmadan çıkmayalım."],
   dev: [() => "Bence yeterli, yarın çıkarabiliriz.", () => "Kod hazır, sadece derleme kaldı.", (t) => (t.stage ? `Şu an ${t.stage}, akşama biter.` : "Bugün bitiririm.")],
   security: [() => "Bu iş kullanıcı verisine dokunuyor mu?", () => "Anahtarlar kodda değil, değil mi? Bir bakayım."],
-  store: [() => "Mağaza metnine de yansıtmalıyız.", () => "Karakter sınırını aşmasın, sayarak yazalım.", () => "İnceleme kurallarına uyuyor mu, kontrol edeyim."],
+  store: [() => "Metinlere de yansıtmalıyız.", () => "Karakter sınırını aşmasın, sayarak yazalım.", () => "Kurallara uyuyor mu, kontrol edeyim."],
   design: [() => "Ekranlar değişiyorsa bir taslak çizeyim.", () => "Bunu daha sade gösterebiliriz."],
   data: [() => "Rakamlar bunu destekliyor.", () => "Önce son haftanın verisine bakalım."],
   tester: [() => "Oyuncu gözüyle bu kısım biraz karışık.", () => "Ben denedim, akış güzel."],
@@ -2307,14 +2354,14 @@ function place(elm, v) {
 // list of screen offsets around its anchor. Department labels go first, then working, waiting and blocked people, then
 // idle, then offline. A bubble with no free spot shrinks to its status dot, and only if even that has no room is it
 // left out until the view changes (the person stays in the list). Runs only when the view changes, not every frame.
-const GAP = 3;
+const GAP = 3, DOT_NEAR = 24;
 const hits = (a, b) => a.l < b.r + GAP && b.l < a.r + GAP && a.t < b.b + GAP && b.t < a.b + GAP;
 function sizeOf(elm) {
   const k = elm.classList.contains("mini") ? "m" : "f";
   if (!elm._size || elm._size.k !== k || elm._size.vw !== stage.clientWidth) elm._size = { k, vw: stage.clientWidth, w: elm.offsetWidth, h: elm.offsetHeight };
   return elm._size;
 }
-function trySpot(it, taken) {
+function trySpot(it, taken, far = false) {
   const { elm, x, y, kind } = it;
   const { w, h } = sizeOf(elm);
   const bang = kind === "name" && elm.querySelector("b") ? (stage.clientWidth < 600 ? 24 : 28) : 0;
@@ -2331,11 +2378,15 @@ function trySpot(it, taken) {
   // everyone when there is room.
   if (kind === "name" && elm.classList.contains("quiet") && !elm.classList.contains("mini") && stage.clientWidth < 1400) tries.splice(4);
   if (kind === "name" && elm.classList.contains("mini")) {
-    // A status dot may move a little further: a ring of spots around the person.
-    for (let k = 1, kMax = stage.clientWidth < 600 ? 3 : 10; k <= kMax; k++) for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2 - Math.PI / 2; tries.push([Math.cos(an) * k * (w + GAP + 1), Math.sin(an) * k * (h + GAP + 1)]); }
+    // A status dot stays by its person: rings of spots around the head. Only in a crowd on a big screen, where nobody
+    // may be without a dot, it goes further ("far").
+    for (let i = tries.length - 1; i >= 0; i--) if (Math.hypot(...tries[i]) > DOT_NEAR) tries.splice(i, 1);
+    for (const k of far ? [1.6, 2.4, 3.2, 4, 5, 6, 7, 8] : [0.6, 1]) for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2 - Math.PI / 2; tries.push([Math.cos(an) * k * DOT_NEAR, Math.sin(an) * k * DOT_NEAR]); }
   }
   for (const [dx, dy] of tries) {
     const c = rect(dx, dy);
+    // Whole inside the picture: no cut names at the edges.
+    if (c.l < 2 || c.r > stage.clientWidth - 2 || (kind === "dept" && (c.t < 2 || c.b > stage.clientHeight - 2))) continue;
     if (!taken.some((o) => hits(c, o))) return { dx, dy, r: c };
   }
   return null;
@@ -2349,8 +2400,8 @@ function settle(items, taken) {
     elm.classList.remove("mini", "nospot");
     if (it.kind === "name" && !it.full) elm.classList.add("mini"); // hover shows the name (CSS)
     let spot = trySpot(it, taken);
-    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)); }
-    if (!spot && it.kind === "dept") spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // a room label always shows
+    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)) || (stage.clientWidth >= 600 && trySpot(it, taken, true)) || null; }
+    if (!spot && it.kind === "dept" && !taken.some((o) => o.ui && it.x > o.l && it.x < o.r && it.y > o.t - 10 && it.y < o.b + 10)) spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // a room label always shows, except under the clock or the strip
     if (!spot) { elm.classList.add("nospot"); elm.style.display = "none"; continue; }
     elm.style.display = "";
     taken.push(spot.r);
@@ -2362,7 +2413,7 @@ let tagsKey = "";
 const head = new THREE.Vector3();
 function placeTags() {
   const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + p.pose + (p.life ? p.life.state + (p.life.kind || "") : "")), selected, ...Object.values(MTG.rect || {})].join("|");
+  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + p.pose + (p.life ? p.life.state + (p.life.kind || "") : "")), selected, MTG.shown, ...Object.values(MTG.rect || {})].join("|");
   if (key === tagsKey) return;
   tagsKey = key;
   const visible = ([x, y]) => x > -60 && x < W0 + 60 && y > -40 && y < H0 + 40;
@@ -2371,7 +2422,11 @@ function placeTags() {
     t.pos.copy(walk.on ? t.walk : t.home);
     const xy = project(t.pos), ok = visible(xy) && seen(t.pos);
     t.el.style.display = ok ? "" : "none";
-    if (ok) depts.push({ elm: t.el, x: xy[0], y: xy[1], kind: "dept" });
+    if (!ok) continue;
+    // The label stays whole inside the picture; the label of a room beyond the edge is left out.
+    const { w, h } = sizeOf(t.el);
+    if (xy[0] < 0 || xy[0] > W0 || xy[1] < 0 || xy[1] > H0) { t.el.style.display = "none"; continue; }
+    depts.push({ elm: t.el, x: Math.max(w / 2 + 4, Math.min(W0 - w / 2 - 4, xy[0])), y: Math.max(h / 2 + 4, Math.min(H0 - h / 2 - 4, xy[1])), kind: "dept" });
   }
   for (const p of people) {
     p.bubble.classList.toggle("walk", !!p.walking);
@@ -2403,7 +2458,8 @@ function placeTags() {
   for (const n of names) n.full = n.rank === -1 || n.badge || named.has(n);
   names.sort((a, b) => a.rank - b.rank || b.full - a.full || b.y - a.y);
   // Room labels win over everything (Design Studio review): placed first, and never hidden.
-  const taken = [];
+  // The clock and the "Toplantıda" strip lie on the picture: labels keep clear of them.
+  const s0 = stage.getBoundingClientRect(), taken = [clockEl, mtgStrip].filter((e) => e && !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return { l: r.left - s0.left, r: r.right - s0.left, t: r.top - s0.top, b: r.bottom - s0.top, ui: true }; });
   settle(depts, taken);
   if (MTG.rect) taken.push(MTG.rect); // names, and the marks of blocked and waiting people, step aside for the message
   taken.push(...heads);
@@ -2476,8 +2532,8 @@ function startNextMail() {
   const from = slotOf(m.from_id), to = slotOf(m.to_id);
   if (!from || !to || from === to) return startNextMail();
   const fromRec = people.find((p) => p.agent.id === m.from_id);
-  // Someone in the meeting does not get up for a letter: it is simply on the other desk.
-  if (atTable(fromRec)) { popAt(to.x, to.z, "Yeni posta: " + String(m.label || "")); return startNextMail(); }
+  // Someone in the meeting does not get up for a letter (and nobody with reduced motion): it is simply on the other desk.
+  if (reduce || atTable(fromRec)) { popAt(to.x, to.z, "Yeni posta: " + String(m.label || "")); return startNextMail(); }
   const made = makeActor(fromRec?.agent || agents.find((a) => a.id === m.from_id) || { id: m.from_id, role: "" });
   if (!made) return startNextMail();
   const path = route(from, to);
@@ -2703,15 +2759,26 @@ let fly = null;
 let focusRoom = null; // the room the camera went to (names show there first)
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 let padEl = null;
+// The camera stands in the foyer, looking down the first hall.
+function walkStart() {
+  const h = plan.halls[0];
+  walk.x = RX + FOYER / 2; walk.z = h ? (h.z0 + h.z1) / 2 : D - 1.5; walk.yaw = Math.PI / 2; walk.pitch = -0.08; walk.placed = true;
+}
+// After a new house the camera can stand in a wall or a cupboard: go to the nearest place with a way to the foyer.
+function walkOut() {
+  if (!walk.placed) return;
+  walk.path = null;
+  if (fly?.mode === "walk") fly = null;
+  const h = plan.halls[0], at = nearestFree(NAV.block, ...navIJ(walk.x, walk.z)), foyer = nearestFree(NAV.block, ...navIJ(RX + FOYER / 2, h ? (h.z0 + h.z1) / 2 : D - 1.5));
+  if (!at || !foyer || !astar(NAV.block, at, foyer)) { walkStart(); return; }
+  if (freeAt(walk.x, walk.z)) return;
+  walk.x = NAV.x0 + (at[0] + 0.5) * CELL; walk.z = NAV.z0 + (at[1] + 0.5) * CELL;
+}
 function setWalk(on) {
   walk.on = on; walk.keys.clear(); walk.path = null; walk.stick = [0, 0]; fly = null;
   activeCam = on ? pcam : camera;
   if (controls) controls.enabled = !on;
-  if (on && !walk.placed) {
-    // Start in the foyer, looking down the first hall.
-    const h = plan.halls[0];
-    walk.x = RX + FOYER / 2; walk.z = h ? (h.z0 + h.z1) / 2 : D - 1.5; walk.yaw = Math.PI / 2; walk.pitch = -0.08; walk.placed = true;
-  }
+  if (on && !walk.placed) walkStart();
   applyCut();
   const b = document.getElementById("of-walk"); if (b) { b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "Gezinti açık" : "360° gez"; }
   if (stage) { stage.dataset.walk = on ? "1" : "0"; stage.classList.toggle("walking", on); }
@@ -2937,6 +3004,7 @@ function animate() {
   if (walk.on) updatePcam();
   else { controls?.update(); if (camera.position.y < 2) camera.position.y = 2; }
   stepShadows();
+  syncBones();
   renderer.render(scene, activeCam);
   window.__placeMeet?.();
   placeTags();
@@ -2983,7 +3051,9 @@ function fewPrograms(g) {
 
 // Static house (floors, walls, rooms, garden). Built again when the room plan changes.
 let officeGroup = null, sunLight = null, roomPick = null;
+let builtKey = ""; // the room plan this house was built for (the plan can change more than once while a letter walks)
 function buildOffice() {
+  builtKey = layoutKey;
   if (officeGroup) {
     scene.remove(officeGroup);
     officeGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && !o.userData.shared) { o.geometry?.dispose?.(); } for (const t of [o.material].flat()) if (t?.userData.own) { t.map?.dispose(); t.dispose(); } });
@@ -3017,6 +3087,7 @@ function buildOffice() {
   if (stage) stage.dataset.rooms = ROOMS.map((r) => r.key).join(",");
   if (sunLight) aimSun();
   if (stage.clientWidth) frame();
+  walkOut();
 }
 // The sun stands behind the house, so light falls through the windows and shadows come toward the viewer. The shadow
 // camera covers only the house and the terrace, seen from the sun.
@@ -3182,9 +3253,9 @@ if (renderer && stage) {
     stage.classList.remove("on");
     renderer.domElement.remove();
     renderer = null;
-    spot3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
+    no3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
   });
-} else spot3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
+} else no3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
 ready3d = true;
 
 // ---------- big view: full screen button and the full page (founder 2026-11-13) ----------
@@ -3253,7 +3324,7 @@ const mtgSits = (q) => atTable(q) && q.life.state === "do";
 const mtgMax = () => (SIMPLE || (stage?.clientWidth || 9999) < 600 ? 6 : 8);
 // Called on load and after every poll.
 function mtgTake() {
-  const fresh = mtgSeen ? messages.filter((m) => !mtgSeen.has(m.id) && !isKarakter(m) && Date.now() - Date.parse(m.created_at) < 10 * 60 * 1000).sort(byAge).slice(-6) : [];
+  const fresh = mtgSeen ? messages.filter((m) => !mtgSeen.has(m.id) && !isKarakter(m) && Date.now() - timeOf(m.created_at) < 10 * 60 * 1000).sort(byAge).slice(-6) : [];
   mtgSeen = new Set(messages.map((m) => m.id));
   if (!messages.length) { mtgLines = []; mtgGuests.clear(); mtgListen.clear(); } // no messages: an empty room
   for (const m of fresh) {
@@ -3288,7 +3359,7 @@ function mtgSync() {
   mtgStrip.hidden = !names.length;
   if (stage) stage.dataset.mtgWho = next.ids.join(",");
   renderList();
-  if (selected && agents.some((a) => a.id === selected)) openPanel(selected);
+  if (selected && agents.some((a) => a.id === selected)) openPanel(selected, true);
 }
 // Send people to the table or back to the desk. now: at once, without walking (page open, new people, reduced motion).
 function mtgMove(now = reduce) {
@@ -3333,15 +3404,16 @@ function mtgSay(m) {
   if (stage) stage.dataset.mtg = m ? m.id : "";
   if (!m) return;
   mtgB = el("button", { type: "button", class: "of-mb k-" + m.kind, style: "display:none" }, el("span", {}, el("b", {}, who(m.from_id) + ": "), shortText(m.text)));
-  mtgB.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m.reply_to ? messages.find((x) => x.id === m.reply_to) || m : m); });
+  mtgB.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m); });
   mtgEl.append(mtgB);
   mtgStrip.className = "of-mstrip k-" + m.kind;
 }
-function openMsgPanel(m) {
-  if (!panel || !m) return;
+// The whole thread of a message: what it began with, and every reply.
+function openMsgPanel(msg) {
+  if (!panel || !msg) return;
   selected = null;
+  const { root: m, replies } = threads(messages).find((t) => t.root.id === msg.id || t.replies.some((r) => r.id === msg.id)) || { root: msg, replies: [] };
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
-  const replies = messages.filter((x) => x.reply_to === m.id).sort(byAge);
   pTitle.replaceChildren("Toplantı Odası");
   pBody.replaceChildren(...row("Kimden", who(m.from_id)), ...row("Kime", m.to_id === "all" ? "herkes" : who(m.to_id)),
     ...row("Tür", MTG_KIND[m.kind] || m.kind), ...row("Saat", ny(m.created_at)), ...row("Mesaj", el("span", { class: "of-mfull" }, m.text)),

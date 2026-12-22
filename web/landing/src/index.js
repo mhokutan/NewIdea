@@ -1,7 +1,7 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
-import { askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
+import { NOBODY, askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
 // Creator perks are only revealed after a verified waitlist signup (never in page source).
@@ -1216,7 +1216,7 @@ async function officePage(env, full = false) {
   // (Asks answered as a note are only known in the browser, which corrects the number after loading.)
   const now = Date.now(), people = normalizeAgents(r.agents, now, r.tasks), sum = summaryOf({ ...r, agents: people }, now);
   const list = toHtml(peopleView(people, now));
-  const empty = !r.ok ? "Ofis verisi okunamadı (office-db bağlı değil ya da API cevap vermedi)." : "Henüz kimse yok. CEO oturumu ilk durumu yazınca karakterler burada görünür.";
+  const empty = !r.ok ? "Ofis verisi okunamadı (office-db bağlı değil ya da API cevap vermedi)." : NOBODY;
   const peopleBox = `<section class="of-people" id="of-people" aria-labelledby="of-people-h"><div class="of-people-t"><h2 id="of-people-h">Kişiler</h2>${full ? "" : '<a href="#of-main">Görevler ve 3D ofis</a>'}</div><ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul></section>`;
   return `<style>
 .of-top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:-8px 0 14px}
@@ -1290,7 +1290,7 @@ async function officePage(env, full = false) {
 .of-pad button:active,.of-pad button:focus-visible{background:#0b1b3a;outline:2px solid #ffd60a}
 .of-pad [data-key=ArrowUp]{grid-column:2;grid-row:1}.of-pad [data-key=ArrowLeft]{grid-column:1;grid-row:2}.of-pad [data-key=ArrowDown]{grid-column:2;grid-row:2}.of-pad [data-key=ArrowRight]{grid-column:3;grid-row:2}
 @media (pointer:coarse),(max-width:599px){.of-stage.walking .of-stick{position:absolute;left:16px;bottom:16px;z-index:4;display:block;width:112px;height:112px;border-radius:50%;background:rgba(11,27,58,.35);border:2px solid rgba(255,255,255,.55);touch-action:none}.of-stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.3)}.of-stage.walking .of-pad{bottom:16px}.of-stage.walking .of-clock{display:none}}
-.of-stage.walking .of-mstrip{bottom:122px}
+.of-stage.walking .of-mstrip{bottom:136px}
 .of-dept.of-place{background:rgba(250,250,249,.94);color:#1c1917;border:1px solid rgba(0,0,0,.12)}
 .of-stage.of-max{position:fixed!important;inset:0;z-index:60;height:100dvh!important;min-height:0;border-radius:0;border:0}
 .of-stage:fullscreen{height:100%!important;border-radius:0;border:0}
@@ -1356,7 +1356,7 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-mstrip[hidden]{display:none}
 .of-mstrip b{color:#ffd60a}
 .of-mstrip.k-blocked{background:#991b1b}.of-mstrip.k-question{background:#854d0e}.of-mstrip.k-done{background:#166534}.of-mstrip.k-owner{background:#6d28d9}
-@media (max-width:599px){.of-mstrip{bottom:52px;font-size:12px}}
+@media (max-width:599px){.of-mstrip{bottom:52px;min-height:44px;font-size:12px}}
 .of-mfull{white-space:pre-wrap;overflow-wrap:anywhere}
 .of-room{margin:18px 0 0}.of-room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.of-room-head h2{font-size:16px;margin:0}
 .of-room-f{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:36px}
@@ -1367,6 +1367,7 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-msg .kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.08)}
 .of-msg.k-blocked .kind{color:#f87171}.of-msg.k-question .kind{color:#facc15}.of-msg.k-done .kind{color:#4ade80}
 .of-msg p{margin:4px 0 0;white-space:pre-wrap}.of-msg button{font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
+.of-reply{display:flex;align-items:center;gap:4px;margin:8px 0 -8px;font-size:13px;color:#fde68a}.of-reply[hidden]{display:none}.of-reply button{width:44px;height:44px;border:0;background:none;color:inherit;font-size:20px;cursor:pointer}
 .of-notes-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .of-note-item{padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
 .of-note-item p{margin:0;white-space:pre-wrap;line-height:1.45}
@@ -1394,8 +1395,9 @@ ${full ? "" : '<div class="of-3d-spot" id="of-3d-spot"><p id="of-3d-text">3D ofi
 <p class="of-note-msg dim" id="of-note-msg" aria-live="polite"></p>
 <section class="of-room" id="of-room" aria-labelledby="of-room-h"><div class="of-room-head"><h2 id="of-room-h">Toplantı Odası</h2><label class="of-room-f"><input type="checkbox" id="of-room-mine"> Yalnız bana sorulanlar</label></div>
 <ol class="of-room-list" id="of-room-list" aria-live="polite"><li class="dim">Henüz mesaj yok.</li></ol>
-<form class="of-note" id="of-room-form"><label for="of-room-text">Toplantı odasına yaz</label><textarea id="of-room-text" maxlength="1500" rows="1" placeholder="Herkese yaz (bir mesaja cevap için satırdaki Cevapla)" required></textarea><button type="submit">Gönder</button></form>
-<p class="of-note-msg dim" id="of-room-msg" aria-live="polite"></p></section>
+<p class="of-reply" id="of-room-reply" hidden><span></span><button type="button" aria-label="Cevaplamayı bırak">×</button></p>
+<form class="of-note" id="of-room-form"><label for="of-room-text">Toplantı odasına yaz</label><textarea id="of-room-text" maxlength="1500" rows="1" placeholder="Herkese yaz" required></textarea><button type="submit">Gönder</button></form>
+<p class="of-note-msg dim" id="of-room-msg" aria-live="polite">Bir mesaja cevap için altındaki Cevapla düğmesine dokun.</p></section>
 <section class="of-notes" aria-labelledby="of-notes-h"><h2 id="of-notes-h">Notların</h2><ul class="of-notes-list" id="of-notes-list"><li class="dim">Henüz not yok.</li></ul></section>
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
 ${full ? peopleBox : "</div>"}

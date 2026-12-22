@@ -2,7 +2,7 @@
 // Run from the repo root: node --test web/landing/tests/office-meeting.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byAge, isKarakter, meetingPlan } from "../public/office-meeting.js";
+import { byAge, isKarakter, meetingPlan, threads } from "../public/office-meeting.js";
 
 const NOW = Date.parse("2026-12-22T12:00:00.000Z"), MIN = 60000;
 const IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
@@ -113,4 +113,19 @@ test("one person writes to many silent readers: writers keep most chairs, and al
     });
     assert.deepEqual(plan(list, { known: all, max, seated }).ids, IDS.slice(0, max), "the same as after a reload");
   }
+});
+
+test("a time without a zone is UTC, as in the rest of the page", () => {
+  const plain = (min) => new Date(NOW - min * MIN).toISOString().slice(0, 19).replace("T", " ");
+  assert.deepEqual(plan([msg("a", 0, { created_at: plain(59) }), msg("b", 0, { created_at: plain(61) }), msg("c", 5)]).ids, ["c", "a"]);
+});
+
+test("threads: every reply under the message its thread began with, oldest first; loops and missing parents show too", () => {
+  const m = (id, reply_to, min) => ({ id, reply_to, text: id, created_at: new Date(NOW - min * MIN).toISOString() });
+  const show = (list) => threads(list).map((t) => [t.root.id, ...t.replies.map((r) => r.id)].join(">"));
+  assert.deepEqual(show([m("other", null, 1), m("r3", "r2", 2), m("r2", "r1", 3), m("r1", "top", 4), m("side", "top", 2.5), m("top", null, 9)]), ["other", "top>r1>r2>side>r3"]);
+  assert.deepEqual(show([m("r2", "r1", 3), m("r1", "gone", 4)]), ["r1>r2"]);
+  const loop = [m("x", "y", 1), m("y", "x", 2), m("z", "y", 0), m("self", "self", 3)];
+  assert.deepEqual(threads(loop).flatMap((t) => [t.root.id, ...t.replies.map((r) => r.id)]).sort(), ["self", "x", "y", "z"]);
+  assert.deepEqual(threads([]), []);
 });
