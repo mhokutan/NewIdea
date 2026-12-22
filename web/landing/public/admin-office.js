@@ -7,12 +7,11 @@
 // Data: /admin/office.json (same admin login). Models: public/office/models (credits in web/landing/CREDITS.md).
 // If WebGL or the models fail, the page keeps the plain list the server rendered.
 // Every text from the data goes in through textContent or a canvas, never HTML.
-import * as THREE from "/vendor/three-0.160.0.module.min.js";
-import { GLTFLoader } from "/vendor/three-0.160.0-GLTFLoader.js";
-import { clone as cloneSkinned } from "/vendor/three-0.160.0-SkeletonUtils.js";
-import { mergeGeometries } from "/vendor/three-0.160.0-BufferGeometryUtils.js";
-import { OrbitControls } from "/vendor/three-0.160.0-OrbitControls.js";
-import { byAge, isKarakter, meetingPlan } from "/office-meeting.js";
+// three.js loads later, with await import() under "3D office", so a phone shows the list and the board first. Never add
+// a static import of a three file here: it would load everything at once again.
+import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, closeAsks, stateLabel, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
+  renderTracking, placeList, near3d, spot3d, placePanel, sheetCard } from "/office-track.js?v=5";
+import { byAge, isKarakter, meetingPlan } from "/office-meeting.js?v=5";
 
 const STATUS = {
   working: { label: "Çalışıyor", css: "chip-g", dot: "#22c55e" },
@@ -20,6 +19,7 @@ const STATUS = {
   waiting_owner: { label: "Senden evet bekliyor", css: "chip-y", dot: "#facc15" },
   blocked: { label: "Takıldı", css: "chip-r", dot: "#ef4444" },
   offline: { label: "Kapalı", css: "chip-n", dot: "#d4d4d8" },
+  stale: { label: "Bilgi eski", css: "chip-n", dot: "#9ca3af" }, // older than INFO_STALE_MS (office-track.js): neutral, sits still
 };
 const st = (s) => STATUS[s] || STATUS.idle;
 
@@ -30,26 +30,7 @@ const st = (s) => STATUS[s] || STATUS.idle;
 // the pool. The CEO room is next to the entrance, the living room (SALON), the kitchen (MUTFAK) and the meeting room
 // (TOPLANTI ODASI) are rooms of the house too. World meters: x to the right, z toward the viewer.
 const WALL_H = 2.7, CUT_H = 0.95, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
-const DEPTS = [
-  { key: "hauling", name: "HAULING EMPIRE", color: "#f97316", match: (id) => /^hauling-/.test(id) || id === "empire-desktop" },
-  { key: "dropolis", name: "DROPOLIS", color: "#3b82f6", match: (id) => /^dropolis-/.test(id) || id === "robo-works" },
-  { key: "dovelet", name: "DOVELET", color: "#ec4899", match: (id) => /^dovelet-/.test(id) },
-  { key: "poleris", name: "POLERIS", color: "#06b6d4", match: (id) => /^poleris-/.test(id) },
-  { key: "promovote", name: "PROMOVOTE", color: "#8b5cf6", match: (id) => /^promovote-/.test(id) },
-  { key: "salesforce", name: "SALESFORCE", color: "#14b8c4", match: (id) => /^salesforce-/.test(id) },
-  { key: "store", name: "MAĞAZA VE BÜYÜME", color: "#f59e0b", match: (id) => /^store-/.test(id) },
-  { key: "social", name: "SOSYAL MEDYA", color: "#e11d74", match: (id) => /^social-/.test(id) },
-  { key: "panel", name: "TEST PANELİ", color: "#6366f1", match: (id) => /^panel-/.test(id) },
-  { key: "ortak", name: "ORTAK BİRİMLER", color: "#22c55e", match: (id) => /^ortak-/.test(id) || id === "analyst" || id === "mac-mini-test" },
-  { key: "dopazon", name: "DOPAZON", color: "#f05a4f", match: (id) => /^dopazon-/.test(id) },
-  { key: "diger", name: "DİĞER", color: "#64748b", match: () => true },
-];
-const CEO_DEPT = { key: "ceo", name: "GENEL MÜDÜR", color: "#facc15" };
-const deptOf = (id) => (id === "ceo" ? "ceo" : DEPTS.find((d) => d.match(id)).key);
-// Role text holds the model in brackets, for example "QA (Haiku)" (founder 2026-11-13).
-const MODEL_RE = /\s*\((Opus|Sonnet|Haiku|Fable)\)\s*$/i;
-const modelOf = (role) => (String(role || "").match(MODEL_RE)?.[1] || "").replace(/^./, (c) => c.toUpperCase());
-const shortName = (role) => String(role || "").replace(MODEL_RE, "");
+// DEPTS, CEO_DEPT, deptOf, modelOf and shortName live in office-track.js (the Worker renders the list with them too).
 const MAX_DESKS = 16;
 let W = 40, D = 30, RX = 36, ROOMS = [], DOORS = [], layoutKey = "";
 // Rooms of the house that are not departments.
@@ -128,14 +109,18 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids) if (k !== null && k !== undefined) n.append(k);
   return n;
 };
-const waitingCount = (list) => list.filter((a) => a.status === "waiting_owner" || a.needs_owner).length;
 const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 let agents = [], mail = [], tasks = null, notes = [], skillUse = []; // tasks: null until the office_tasks table exists
+let messages = []; // office_messages, newest first ("Toplantı Odası" and the meeting table)
+let track = {}; // { ok, agents (as the API sent them), done_today, unknown_senders, offline } for office-track.js
+let ready3d = false; // true once the 3D part of this file ran (on a phone only when the office is near the screen)
 try {
   const j = JSON.parse(document.getElementById("of-data").textContent || "{}");
-  agents = Array.isArray(j) ? j : j.agents || [];
+  track = Array.isArray(j) ? { agents: j } : j;
+  agents = normalizeAgents(track.agents, Date.now(), j.tasks);
   mail = Array.isArray(j.mail) ? j.mail : [];
+  messages = Array.isArray(j.messages) ? j.messages : [];
   tasks = Array.isArray(j.tasks) ? j.tasks : null;
   notes = Array.isArray(j.notes) ? j.notes : [];
   skillUse = Array.isArray(j.skill_use) ? j.skill_use : [];
@@ -152,14 +137,12 @@ const chips = (list, model) => (list.length || model ? el("span", { class: "of-c
 const ASKED_KEY = "office-asks-answered";
 let answeredAsks = {};
 try { answeredAsks = JSON.parse(localStorage.getItem(ASKED_KEY) || "{}") || {}; } catch { answeredAsks = {}; }
-const askKey = (a) => a.id + "|" + (a.needs_owner || "");
 function agentAsks() {
-  const covered = new Set((tasks || []).filter((t) => t.status === "waiting_owner" && !t.owner_answer).map((t) => t.assignee_id));
-  return agents.filter((a) => (a.status === "waiting_owner" || a.needs_owner) && !covered.has(a.id)).map((a) => {
+  return peopleAsking(agents, tasks).map((a) => {
     const done = answeredAsks[askKey(a)];
     return {
-      id: "ask:" + a.id, fromAgent: true, agent: a, title: a.needs_owner || "Senden evet bekliyor", detail: a.last_action || "",
-      project: deptOf(a.id), assignee_id: a.id, status: "waiting_owner", kind: "yes", priority: 2, created_at: a.updated_at,
+      id: "ask:" + a.id, fromAgent: true, agent: a, title: askTitle(a), detail: askDetail(a),
+      project: deptOf(a.id), assignee_id: a.id, status: "waiting_owner", kind: "yes", priority: 2, created_at: a.now_at,
       owner_answer: done?.answer || null, owner_note: done?.note || null, answered_at: done?.at || null,
     };
   });
@@ -200,38 +183,34 @@ const roomLabel = (r) => r.name;
 
 // ---------- plain list and side panel (work with or without 3D) ----------
 // The meeting table: who sits there (newest writer first), on which chair, and the newest message ("the meeting room").
-const MTG = { ids: [], seat: new Map(), top: null, rect: null };
+const MTG = { ids: [], shown: null, seat: new Map(), top: null, rect: null };
 const listEl = document.getElementById("of-list");
-const askEl = document.getElementById("of-ask");
 const panel = document.getElementById("of-panel");
 const pTitle = document.getElementById("of-p-title");
 const pBody = document.getElementById("of-p-body");
 
 function renderList() {
-  askEl.replaceChildren("Senden beklenen: ", el("b", {}, String(ownerCount())), " evet");
-  if (!agents.length) return;
-  listEl.replaceChildren(...agents.map((a) => {
-    const s = st(a.status);
-    return el("li", { class: "of-item" + (a.id === selected ? " sel" : ""), "data-id": a.id, tabindex: "0", role: "button", "aria-label": `${a.role}: ${s.label}` },
-      el("div", { class: "st-head", style: "margin:0 0 6px" }, el("b", {}, shortName(a.role), modelOf(a.role) ? el("span", { class: "of-model" }, modelOf(a.role)) : null), el("span", { class: "of-chips" }, MTG.ids.includes(a.id) ? el("span", { class: "chip chip-n" }, "toplantıda") : null, el("span", { class: "chip " + s.css }, s.label))),
-      a.last_action ? el("p", { style: "margin:0 0 6px" }, a.last_action) : null,
-      a.needs_owner ? el("p", { class: "of-need" }, el("b", {}, "Senden beklenen:"), " " + a.needs_owner) : null,
-      el("p", { class: "dim", style: "margin:0;font-size:13px" }, ny(a.updated_at)));
-  }));
+  // Until the 3D office runs (a phone far above it, or no WebGL) the list works out who sits at the table on its own.
+  if (!ready3d) MTG.ids = meetingPlan({ messages, known: new Set(agents.map((a) => a.id)), max: matchMedia("(max-width:599px)").matches ? 6 : 8, seated: MTG.ids }).ids;
+  renderTracking({ ...track, agents, tasks, answered: answeredAsks, selected, meeting: MTG.ids });
 }
 function openPanel(id) {
-  const a = agents.find((x) => x.id === id);
+  const a = closeAsks(agents, tasks).find((x) => x.id === id);
   if (!a || !panel) return;
   selected = id;
   if (tasks) { boardFilter = id; renderBoard(); } // a click on a person filters the board to that person's cards
   const s = slotOf(id);
   pTitle.replaceChildren(shortName(a.role), agentModel(a) ? el("span", { class: "of-model" }, agentModel(a)) : "");
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
-  pBody.replaceChildren(...row("Birim", s ? roomLabel(s.room) : "-"), ...row("Durum", st(a.status).label),
+  const p3 = ready3d ? people.find((p) => p.agent.id === id) : null;
+  pBody.replaceChildren(...row(nowLabel(a), nowText(a)), ...row("Bilgi zamanı", ageLine(a, Date.now())),
+    ...row("Birim", s ? roomLabel(s.room) : projectOf(deptOf(id)).name), ...row("Durum", stateLabel(a)[0]),
     ...row("Model", agentModel(a) ? chips([], agentModel(a)) : null), ...row("Beceriler", chips(splitSkills(a.skills))),
-    ...row("Kim", personaLine(a)), ...row("Şu an", doingText(people.find((p) => p.agent.id === id))),
-    ...row("Son tartışma", lastTalk(people.find((p) => p.agent.id === id))), ...row("Son iş", a.last_action),
-    ...row("Senden beklenen", a.needs_owner), ...row("Güncelleme", ny(a.updated_at)));
+    ...(ready3d ? [...row("Kim", personaLine(a)), ...row("Ofiste", doingText(p3)), ...row("Son tartışma", lastTalk(p3))] : []),
+    ...row("Senden beklenen", a.asks ? askTitle(a) : null),
+    ...row("CEO tablosu", (a.last_action ? a.last_action + ", " : "") + ny(a.updated_at)),
+    ...(a.message ? row("Kendi son mesajı", a.message.text + ", " + ny(a.message.created_at)) : []));
+  if (!panel.classList.contains("on")) placePanel(panel, document.getElementById("of-stage"));
   panel.classList.add("on");
   renderList();
   syncBubbles();
@@ -334,6 +313,7 @@ function openTask(id, keepNote) {
   const t = boardItems().find((x) => x.id === id);
   if (!t || !drawer) { closeTask(); return; }
   openTaskId = id;
+  sheetCard(true, mainEl);
   const p = projectOf(t.project);
   document.getElementById("of-d-title").textContent = t.title;
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
@@ -394,7 +374,7 @@ function openTask(id, keepNote) {
   } else box.replaceChildren();
   drawer.hidden = false;
 }
-function closeTask() { openTaskId = null; if (drawer) drawer.hidden = true; }
+function closeTask() { openTaskId = null; if (drawer) drawer.hidden = true; sheetCard(false, mainEl); }
 document.getElementById("of-d-back")?.addEventListener("click", closeTask);
 // Phone and narrow screens: the board is a tab next to the office.
 const mainEl = document.getElementById("of-main");
@@ -405,6 +385,8 @@ for (const [id, board] of [["of-tab-office", false], ["of-tab-board", true]]) {
     document.getElementById("of-tab-board").setAttribute("aria-selected", String(board));
   });
 }
+document.getElementById("of-wait-list")?.addEventListener("click", (e) => { const b = e.target.closest?.("[data-wait]"); if (b) openTask(b.getAttribute("data-wait")); });
+placeList();
 renderBoard();
 
 // ---------- "Beceriler" (founder 2026-11-14): skills x departments, and when each skill last ran on which task ----------
@@ -490,7 +472,101 @@ noteForm?.addEventListener("submit", async (e) => {
   btn.disabled = false;
 });
 
+// ---------- refresh every 30 s ----------
+async function refresh() {
+  if (document.hidden) return;
+  // When the answer does not come, the last one stays, ages on and the summary says so.
+  let j = null;
+  try {
+    const r = await fetch("/admin/office.json", { credentials: "same-origin", cache: "no-store" });
+    if (r.ok) j = await r.json();
+  } catch { /* offline */ }
+  const fresh = !!j && j.ok !== false && Array.isArray(j.agents);
+  track = fresh ? j : { ...track, offline: true };
+  if (!fresh) j = { agents: track.agents || [] };
+  try {
+    const next = normalizeAgents(j.agents, Date.now(), j.tasks === undefined ? tasks : j.tasks);
+    const same = JSON.stringify(next) === JSON.stringify(agents);
+    agents = next;
+    if (Array.isArray(j.notes)) { notes = j.notes; renderNotes(); }
+    if (Array.isArray(j.skill_use)) skillUse = j.skill_use;
+    if (skillsEl && !skillsEl.hidden) renderSkills();
+    if (Array.isArray(j.tasks) || j.tasks === null) { tasks = j.tasks; renderBoard(); if (openTaskId) openTask(openTaskId, true); }
+    if (!same) {
+      const before = layoutKey;
+      makePlan();
+      if (ready3d && renderer && peopleGroup) {
+        const rebuild = () => { if (layoutKey !== before) buildOffice(); buildPeople(); };
+        if (current) pendingRebuild = rebuild; else rebuild();
+      }
+    }
+    renderList();
+    if (selected) { if (agents.some((x) => x.id === selected)) openPanel(selected); else closePanel(); }
+    if (ready3d && renderer && peopleGroup && Array.isArray(j.mail)) { enqueueMail(j.mail); startNextMail(); }
+  } catch { /* keep the last data */ }
+}
+setInterval(refresh, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---------- "Toplantı Odası" (founder 2026-12-08): the sessions and the founder write to each other; live every 10 s ----------
+// Messages come from office_messages (newest first from the API). Text always goes in through textContent (el()).
+const roomList = document.getElementById("of-room-list");
+const roomMine = document.getElementById("of-room-mine");
+let replyTo = null;
+const KIND_TR = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
+const who = (id) => (id === "owner" ? "Sen" : id === "all" ? "herkes" : (agents.find((a) => a.id === id)?.role || id).split(/[([]/)[0].trim());
+function renderRoom() {
+  if (!roomList) return;
+  const mine = roomMine?.checked;
+  const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
+  if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
+  // Oldest at the top of each thread: a reply sits under the message it answers (only when that message is shown).
+  const byId = new Map(list.map((m) => [m.id, m]));
+  const roots = list.filter((m) => !m.reply_to || !byId.has(m.reply_to));
+  const kids = (id) => list.filter((m) => m.reply_to === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const row = (m, isReply) => {
+    const btn = el("button", { type: "button" }, "Cevapla");
+    btn.addEventListener("click", () => { replyTo = m.id; const t = document.getElementById("of-room-text"); t.placeholder = `${who(m.from_id)} kişisine cevap`; t.focus(); });
+    return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
+      el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
+      el("p", {}, m.text), btn);
+  };
+  const out = [];
+  for (const m of roots) { out.push(row(m, false)); for (const k of kids(m.id)) out.push(row(k, true)); }
+  roomList.replaceChildren(...out);
+}
+roomMine?.addEventListener("change", renderRoom);
+document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg");
+  const text = t.value.trim();
+  if (!text) return;
+  try {
+    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo }) });
+    if (!r.ok) throw new Error(String(r.status));
+    t.value = ""; replyTo = null; t.placeholder = "Herkese yaz (bir mesaja cevap için satırdaki Cevapla)";
+    msg.textContent = "Gönderildi."; pollRoom();
+  } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
+});
+async function pollRoom() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.ok !== false && Array.isArray(j.messages)) { messages = j.messages; renderRoom(); if (ready3d) mtgTake(); else renderList(); }
+  } catch { /* keep the last list */ }
+}
+renderRoom();
+renderList();
+setInterval(pollRoom, 10000);
+
 // ---------- 3D office ----------
+await near3d();
+const [THREE, { GLTFLoader }, { clone: cloneSkinned }, { mergeGeometries }, { OrbitControls }] = await Promise.all([import("/vendor/three-0.160.0.module.min.js"),
+  import("/vendor/three-0.160.0-GLTFLoader.js"), import("/vendor/three-0.160.0-SkeletonUtils.js"),
+  import("/vendor/three-0.160.0-BufferGeometryUtils.js"), import("/vendor/three-0.160.0-OrbitControls.js")])
+  .catch((e) => { spot3d("3D ofis açılamadı. Liste ve görevler çalışmaya devam ediyor."); throw e; });
 const stage = document.getElementById("of-stage");
 const tagsEl = document.getElementById("of-tags");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1268,12 +1344,14 @@ function furnishMeeting(g, r) {
   MEET.x = cx; MEET.z = cz;
   rug(4.8, 3.5, 0xe4ddd0, cx, cz); for (const dz of [-1.55, 1.55]) rug(4.5, 0.05, 0xd9a05e, cx, cz + dz, 0.016);
   put("toplanti_masasi", cx, cz, 0, { footprint: [1.35, 0.6], ao: [3.4, 2.0] });
-  // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). A person sits a
-  // little in front of the middle of the chair and looks at the table; "back" is the chair's own turn.
+  // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). The numbers
+  // are the person's place, looking at the table; the chair stands as far behind as at the desks, so its back stays
+  // behind the person. "back" is the chair's own turn.
   // The chairs at the short ends stand a bit further out, so nobody at a corner leans into the next person.
   MEET.seats = [];
-  for (const [dx, dz, back] of [[0, -0.88, Math.PI], [-1, 0.88, 0], [1, -0.88, Math.PI], [-2.02, 0, -Math.PI / 2], [1, 0.88, 0], [-1, -0.88, Math.PI], [2.02, 0, Math.PI / 2], [0, 0.88, 0]]) {
-    if (put("koltuk_sari", cx + dx, cz + dz, back, { footprint: [0.24, 0.24], ao: [0.95, 0.95] })) MEET.seats.push({ x: cx + dx - Math.sin(back) * 0.03, z: cz + dz - Math.cos(back) * 0.03, rot: back + Math.PI });
+  for (const [dx, dz, back] of [[0, -0.85, Math.PI], [-1, 0.85, 0], [1, -0.85, Math.PI], [-1.99, 0, -Math.PI / 2], [1, 0.85, 0], [-1, -0.85, Math.PI], [1.99, 0, Math.PI / 2], [0, 0.85, 0]]) {
+    const x = cx + dx, z = cz + dz, gap = CHAIR_Z - SIT_Z;
+    if (put("koltuk_sari", x + Math.sin(back) * gap, z + Math.cos(back) * gap, back, { footprint: [0.28, 0.28], ao: [0.95, 0.95] })) MEET.seats.push({ x, z, rot: back + Math.PI });
   }
   for (const [dx, dz, ry] of [[-0.85, 0.32, 0.1], [0.8, -0.3, Math.PI - 0.15]]) { vb(0.34, 0.015, 0.23, 0xc3c7cd, cx + dx, 0.77, cz + dz, { ry }); vb(0.34, 0.22, 0.012, 0x3a4d6b, cx + dx - Math.sin(ry) * 0.13, 0.87, cz + dz - Math.cos(ry) * 0.13, { ry, rx: -0.25 }); }
   pendants(r, cz, [cx - 0.8, cx, cx + 0.8]);
@@ -1729,6 +1807,7 @@ function doingText(p) {
   if (!a) return "-";
   if (MTG.ids.includes(a.id)) return "Toplantıda, masası boş" + ({ waiting_owner: "; senden evet bekliyor", blocked: "; takıldı, yardım bekliyor", offline: "; oturum şimdi kapalı" }[a.status] || "");
   if (a.status === "offline") return "Masası boş, oturum kapalı";
+  if (a.status === "stale") return a.unproven ? "Kendi mesajı yok, ne yaptığı bilinmiyor" : "Bilgi eski, ne yaptığı bilinmiyor";
   if (a.status === "working") return "Masasında çalışıyor";
   if (a.status === "waiting_owner") return "Masasının yanında, senden evet bekliyor";
   if (a.status === "blocked") return "Takıldı, yardım bekliyor";
@@ -1778,7 +1857,7 @@ function topicsNow() {
   }
   for (const a of agents) {
     const text = cleanTopic(a.last_action);
-    if (text && a.status !== "offline") out.push({ text, status: a.status === "working" ? "doing" : a.status, owner: a.id, src: "action" });
+    if (text && a.status !== "offline" && a.status !== "stale") out.push({ text, status: a.status === "working" ? "doing" : a.status, owner: a.id, src: "action" });
   }
   for (const m of mail) { const text = cleanTopic(m.label); if (text) out.push({ text, owner: m.to_id, from: m.from_id, src: "mail" }); }
   return out;
@@ -1822,7 +1901,7 @@ function talkLines(topic, host, members) {
 let meetings = [];
 const SEATS = [[STAND_X, 0.6, -Math.PI / 2], [-STAND_X, 0.6, Math.PI / 2], [0.55, 1.6, Math.PI], [-0.55, 1.6, Math.PI]];
 function startMeeting(p, budget) {
-  const present = (q) => q.actor && !q.walking && !q.meeting && (!q.life || q.life.state === "desk") && q.agent.status !== "waiting_owner";
+  const present = (q) => q.actor && !q.walking && !q.meeting && (!q.life || q.life.state === "desk") && q.agent.status !== "waiting_owner" && q.agent.status !== "stale";
   const byId = new Map(people.map((q) => [q.agent.id, q]));
   const all = topicsNow().filter((t) => byId.get(t.owner) && byId.get(t.owner) !== p && present(byId.get(t.owner)));
   if (!all.length) return false;
@@ -1992,8 +2071,8 @@ function buildPeople() {
     hit.position.set(s.x, 0.7, s.z + 0.3); hit.userData.agentId = a.id;
     peopleGroup.add(hit);
     const ss = st(a.status);
-    const quiet = a.status === "idle" || a.status === "offline";
-    const bubble = el("div", { class: "of-name" + (a.status === "offline" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${ss.label}` },
+    const quiet = a.status === "idle" || a.status === "offline" || a.status === "stale";
+    const bubble = el("div", { class: "of-name" + (a.status === "offline" || a.status === "stale" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${stateLabel(a)[0]}` },
       el("i"), el("span", {}, personaOf(a).name), // Design Studio review: the persona name; the model is in the side panel
       a.status === "blocked" ? el("em", {}, "takıldı") : null,
       a.status === "waiting_owner" ? el("b", {}, "!") : null);
@@ -2029,10 +2108,10 @@ function buildPeople() {
 function roomState(r) {
   const list = slots.filter((s) => s.room === r && s.agent).map((s) => s.agent);
   const n = (st2) => list.filter((a) => a.status === st2).length;
-  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : "boşta";
+  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : n("idle") || !n("stale") ? "boşta" : list.some((a) => a.stale) ? "bilgi eski" : "teyit yok";
   return ` · ${list.length} · ${top}`;
 }
-function syncBubbles() { for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }
+function syncBubbles() { if (ready3d) for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }
 
 const tmp = new THREE.Vector3();
 function project(v) {
@@ -2929,8 +3008,10 @@ if (renderer && stage) {
     stage.classList.remove("on");
     renderer.domElement.remove();
     renderer = null;
+    spot3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
   });
-}
+} else spot3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
+ready3d = true;
 
 // ---------- big view: full screen button and the full page (founder 2026-11-13) ----------
 // "Tam ekran" uses the Fullscreen API on the stage; where that is not allowed (iOS Safari) the stage covers the
@@ -2969,90 +3050,6 @@ if (boardToggle && mainEl) {
     boardToggle.setAttribute("aria-expanded", String(!closed));
   });
 }
-
-// ---------- refresh every 30 s ----------
-async function refresh() {
-  if (document.hidden) return;
-  try {
-    const r = await fetch("/admin/office.json", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (!j || !Array.isArray(j.agents)) return;
-    const same = JSON.stringify(j.agents) === JSON.stringify(agents);
-    agents = j.agents;
-    if (Array.isArray(j.notes)) { notes = j.notes; renderNotes(); }
-    if (Array.isArray(j.skill_use)) skillUse = j.skill_use;
-    if (skillsEl && !skillsEl.hidden) renderSkills();
-    if (Array.isArray(j.tasks) || j.tasks === null) { tasks = j.tasks; renderBoard(); if (openTaskId) openTask(openTaskId, true); }
-    if (!same) {
-      const before = layoutKey;
-      makePlan();
-      if (renderer && peopleGroup) {
-        const rebuild = () => { if (layoutKey !== before) buildOffice(); buildPeople(); };
-        if (current) pendingRebuild = rebuild; else rebuild();
-      }
-    }
-    renderList();
-    if (selected) { if (agents.some((x) => x.id === selected)) openPanel(selected); else closePanel(); }
-    if (renderer && peopleGroup && Array.isArray(j.mail)) { enqueueMail(j.mail); startNextMail(); }
-  } catch { /* keep the last data */ }
-}
-setInterval(refresh, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-
-// ---------- "Toplantı Odası" (founder 2026-12-08): the sessions and the founder write to each other; live every 10 s ----------
-// Messages come from office_messages (newest first from the API). Text always goes in through textContent (el()).
-let messages = [];
-try { const j = JSON.parse(document.getElementById("of-data").textContent || "{}"); messages = Array.isArray(j.messages) ? j.messages : []; } catch { messages = []; }
-const roomList = document.getElementById("of-room-list");
-const roomMine = document.getElementById("of-room-mine");
-let replyTo = null;
-const KIND_TR = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
-const who = (id) => (id === "owner" ? "Sen" : id === "all" ? "herkes" : (agents.find((a) => a.id === id)?.role || id).split(/[([]/)[0].trim());
-function renderRoom() {
-  if (!roomList) return;
-  const mine = roomMine?.checked;
-  const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
-  if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
-  // Oldest at the top of each thread: a reply sits under the message it answers (only when that message is shown).
-  const byId = new Map(list.map((m) => [m.id, m]));
-  const roots = list.filter((m) => !m.reply_to || !byId.has(m.reply_to));
-  const kids = (id) => list.filter((m) => m.reply_to === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  const row = (m, isReply) => {
-    const btn = el("button", { type: "button" }, "Cevapla");
-    btn.addEventListener("click", () => { replyTo = m.id; const t = document.getElementById("of-room-text"); t.placeholder = `${who(m.from_id)} kişisine cevap`; t.focus(); });
-    return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
-      el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
-      el("p", {}, m.text), btn);
-  };
-  const out = [];
-  for (const m of roots) { out.push(row(m, false)); for (const k of kids(m.id)) out.push(row(k, true)); }
-  roomList.replaceChildren(...out);
-}
-roomMine?.addEventListener("change", renderRoom);
-document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg");
-  const text = t.value.trim();
-  if (!text) return;
-  try {
-    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo }) });
-    if (!r.ok) throw new Error(String(r.status));
-    t.value = ""; replyTo = null; t.placeholder = "Herkese yaz (bir mesaja cevap için satırdaki Cevapla)";
-    msg.textContent = "Gönderildi."; pollRoom();
-  } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
-});
-async function pollRoom() {
-  if (document.hidden) return;
-  try {
-    const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (j.ok !== false && Array.isArray(j.messages)) { messages = j.messages; renderRoom(); mtgTake(); }
-  } catch { /* keep the last list */ }
-}
-renderRoom();
-setInterval(pollRoom, 10000);
 
 // ---------- the meeting room is full while people talk (founder 2026-12-08 and 2026-12-22) ----------
 // Everyone who wrote in office_messages in the last 60 minutes sits at the meeting table (nobody did: the writers of
@@ -3105,8 +3102,8 @@ function mtgReaders(m) {
 function mtgSync() {
   const known = new Set(slots.filter((s) => s.agent).map((s) => s.agent.id));
   const next = meetingPlan({ messages, known, now: Date.now(), max: mtgMax(), seated: MTG.ids, guests: [...mtgGuests], listeners: [...mtgListen] });
-  const changed = next.ids.join() !== MTG.ids.join();
-  Object.assign(MTG, { ids: next.ids, top: next.message });
+  const changed = next.ids.join() !== MTG.shown;
+  Object.assign(MTG, { ids: next.ids, shown: next.ids.join(), top: next.message });
   for (const id of [...MTG.seat.keys()]) if (!next.ids.includes(id)) MTG.seat.delete(id);
   const taken = new Set(MTG.seat.values());
   for (const id of next.ids) if (!MTG.seat.has(id)) { let i = 0; while (taken.has(i)) i++; taken.add(i); MTG.seat.set(id, i); }
@@ -3164,7 +3161,7 @@ function backFromMtg(p) {
   const a = p.agent, s = p.slot;
   if (a.status === "offline") {
     peopleGroup.remove(p.actor);
-    p.actor.traverse((o) => { if (o.isMesh && o.geometry !== SHADOW_GEO) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
+    p.actor.traverse((o) => { if (o.isMesh && o.geometry !== SHADOW_GEO && o.geometry !== SCREEN_GEO) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
     Object.assign(p, { actor: null, body: null, mx: null, mixer: null, life: null, walking: false });
     return;
   }
@@ -3176,7 +3173,7 @@ function backFromMtg(p) {
     if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
   }
   p.life = null;
-  p.mixer = reduce ? null : p.mx;
+  p.mixer = reduce || a.status === "stale" ? null : p.mx; // old information: sits still
 }
 // The speaker's hands and head move a little, with short pauses. Only bones, no clip, so it works for every model whose
 // bones have these names; a model with a talking clip can play it here instead.
