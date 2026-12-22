@@ -51,6 +51,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 
 * Robotları ayırma (CEO onayladı, 2026-12-22; ayrıntı `docs/release/1.2.0/DAVRANIS.md`): Android uygulaması Google Test Lab işaretini (`firebase.test.lab`) okuyup kendini test cihazı diye bildirir. Yedek, sunucuda: yalnız son Play yüklemesinden sonraki 24 saat VE Google ağı birlikte tutarsa test sayılır; tek koşul yetmez. Test: VPN kullanan gerçek kişi sayılmaya devam eder.
 * 1.2.0'dan sonraki iki öncelik (CEO): iOS'ta kayıt ve ilk tahmin; Android'de görünürlük (ASO oturumunda, 26 Aralık).
+* Uygulama kapalıyken Dal ya da Tırmanış bağlantısı (`/chain?v=branch`, `?v=climb`) Zincirim'i açıyor, ayrıntıyı açmıyor. Düzeltme hazır: `feat/ui-modern` 82c5c06, `app/(tabs)/chain.tsx` (hesap ilk okunduğunda ayrıntı kapanmasın). CEO 2026-12-22.
 
 ## Sonraki sürümler
 * **Bilet arayüzü** (sahip yönü beğendi, 2026-12-21; 1.2.0'dan sonraki sürüm): önce kayıt ekranı ve tahmin bileti. Plan `docs/release/bilet/PLAN.md`.
