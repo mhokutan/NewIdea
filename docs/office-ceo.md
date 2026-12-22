@@ -130,4 +130,4 @@ Veri değişmedi; ofis `office_agents.status` ile yaşar:
 
 Veri ve kurallar değişmedi, sadece görünüm: kendi mobilya modellerimiz, meşe parke, ince siyah çerçeveli cam odalar, her birimde kendi renginde pano ve halı, pencereden gelen sıcak güneş ve yumuşak gölge. Gece görünümünde lambalar ve havuz yanar (`?saat=22` ile bakılır).
 * Ekranlar yine durumu gösterir: çalışırken kod, grafik ya da tasarım; boşta logo; onay beklerken sarı; takılınca kırmızı; kapalıyken siyah.
-* Telefonda ve zayıf cihazda aynı ofis gölgesiz çizilir (`?basit=1` ya da `?basit=0` ile denenir).
+* Telefonda ve zayıf cihazda aynı ofis gölgesiz ve hafif modellerle çizilir (`?basit=1` ya da `?basit=0` ile denenir).

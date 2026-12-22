@@ -26,6 +26,9 @@ const ENV = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 const procs = [];
 // The test swaps the real OFFICE_DB line for a local only id in a throwaway config next to it (gitignored).
 const TEST_CFG = join(API_DIR, "wrangler.office-test.jsonc");
+// The admin pages allow 20 requests a minute per address. The tests make more than that from one address, and then a
+// random step got a 429, so the site runs with a high limit here (a throwaway config next to the real one, gitignored).
+const WEB_CFG = join(WEB_DIR, "wrangler.office-test.jsonc");
 const OFFICE_LINE = '{ "binding": "OFFICE_DB", "database_name": "office-db", "database_id": "00000000-0000-4000-8000-0000000000aa", "migrations_dir": "office-migrations" },';
 
 function startWorker(dir, port, vars, cfg) {
@@ -74,6 +77,9 @@ before(async () => {
   const base = readFileSync(join(API_DIR, "wrangler.jsonc"), "utf8").replace(/^\s*\{ "binding": "OFFICE_DB".*$/m, "");
   const cfg = base.replace('"d1_databases": [', '"d1_databases": [\n    ' + OFFICE_LINE);
   writeFileSync(TEST_CFG, cfg);
+  const webBase = readFileSync(join(WEB_DIR, "wrangler.jsonc"), "utf8"), webCfg = webBase.replace(/("simple": \{ "limit": )\d+/, (_, a) => a + "100000");
+  assert.notEqual(webCfg, webBase, "the rate limit line of wrangler.jsonc was not found");
+  writeFileSync(WEB_CFG, webCfg);
   for (const db of ["promovote-db", "office-db"]) execFileSync("npx", ["wrangler", "d1", "migrations", "apply", db, "-c", TEST_CFG, "--local", "--persist-to", STATE], { cwd: API_DIR, stdio: "ignore", env: ENV });
   // The CEO session writes like this (direct SQL through the D1 tool).
   const r = sql("insert into office_agents (id, role, status, last_action, needs_owner) values " + AGENTS.map((a) => `(${a.map(q).join(", ")})`).join(", "));
@@ -105,13 +111,14 @@ before(async () => {
   assert.equal(m.status, 0, m.stderr);
   await Promise.all([
     startWorker(API_DIR, 8791, { ADMIN_API_TOKEN: TOKEN }, TEST_CFG),
-    startWorker(WEB_DIR, 8792, { ADMIN_PASSWORD: PASS, ADMIN_API_TOKEN: TOKEN, API_BASE_URL: API }),
+    startWorker(WEB_DIR, 8792, { ADMIN_PASSWORD: PASS, ADMIN_API_TOKEN: TOKEN, API_BASE_URL: API }, WEB_CFG),
   ]);
 });
 // Kill the whole process group (npx, wrangler and workerd), or node --test waits for them forever.
 after(() => {
   for (const p of procs) { try { process.kill(-p.pid, "SIGTERM"); } catch { /* already gone */ } }
   rmSync(TEST_CFG, { force: true });
+  rmSync(WEB_CFG, { force: true });
 });
 
 test("promovote-db has nothing of the office", () => {
@@ -335,8 +342,9 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
         // The first mail is walking now.
         await page.waitForTimeout(1200);
         await page.screenshot({ path: join(SHOTS, `office-${name}-mail.png`) });
-        await page.waitForSelector(".of-pop", { timeout: 15000 });
-        assert.match(await page.locator(".of-pop").first().innerText(), /Yeni posta: /);
+        // The bubble lives 2.5 s, so its text is read in the same step that finds it.
+        const pop = await page.waitForFunction(() => document.querySelector(".of-pop")?.textContent, null, { timeout: 15000 });
+        assert.match(await pop.jsonValue(), /Yeni posta: /);
       }
       // Both mails play once, one after the other, then the browser remembers them.
       await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem("office-mail-shown") || "[]").length >= 2; } catch { return false; } }, null, { timeout: 30000 });

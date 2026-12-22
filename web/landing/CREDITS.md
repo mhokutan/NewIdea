@@ -10,6 +10,7 @@ Modeled in Blender by our own team for this page: `ofis_masa_bos.glb`,
 `bitki_b.glb`, `kitaplik.glb`, `kitaplik_alcak.glb`, `mutfak_ada.glb`, `bar_tabure.glb`, `sarkit.glb`,
 `toplanti_masasi.glb`. Sizes are meters. Only the storage was changed for the web: positions as 16 bit and normals as
 8 bit numbers (KHR_mesh_quantization), unused texture coordinates removed; same shapes, colors and wood textures. The
+files ending in `_hafif` are light versions of our own models for phones (fewer triangles, made with meshoptimizer). The
 cream, yellow and brown office chairs and the orange armchair are the same files with another cloth color, set in
 `public/admin-office.js`.
 
@@ -22,7 +23,7 @@ cream, yellow and brown office chairs and the orange armchair are the same files
 Code: three.js 0.160.0 (MIT, `public/vendor/three-LICENSE.txt`) with its GLTFLoader, BufferGeometryUtils,
 SkeletonUtils and OrbitControls from the same release (imports pointed at the vendored file).
 
-Total model size: about 1.0 MB (limit 5 MB).
+Total model size: about 1.2 MB (limit 5 MB); a phone or a computer loads about 1.0 MB of it.
 
 Walls, glass, rugs, windows, screens, keyboards, lamps, the garden, the envelope and the signs are drawn in code (three.js
 shapes and canvas textures). The Quaternius furniture (CC0) used until 2026-12-22 is no longer in the project.
