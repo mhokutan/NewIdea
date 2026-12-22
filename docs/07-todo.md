@@ -39,6 +39,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 * Komşu taramasından kalan küçükler (2026-12-22): tahmin sıra numarası hesap silinince yinelenebiliyor (puan formülüyle birlikte bakılacak), zincir ağacında ayrılan kişilerin adı, bayrak kararının zamanı (`decided_at` sütunu), bekleyen işlemin penceresi açık bir formun üstüne gelmesin, "Tekrar dene" sırasında bekleme işareti, taslak oluşturma cevabı kaybolunca ikinci taslak, davet alma cevabı kaybolunca zincire götürme.
 * Tanıtım penceresi yeniden açılmadan ÖNCE: pencere, sonuç kartı, menü ve hediye penceresi aynı anda açılmasın (iPhone ikinciyi göstermez).
 * Sunucu, yarış bildirimi (CEO 2026-12-22, düşük, gözlem): bir çalışmadaki sorgu ve istek sayısı testle sınırlansın; yarıda kalma ve tekrar gönderim testi genişletilsin.
+* Hediye metninde koşul süzgeci 6 dilde çalışsın (CEO 2026-12-22; şimdi yalnız İngilizce).
 * Masaüstü 4. okumasının düşükleri: yarış bildiriminde hesap başına en yeni 10 telefon kaydı; ilk turun da istek hakkına bakması; düzeltmede aynı düğme geri gelirse adrese dokunulmaması; başarısız takip ya da kaydetmenin geri alınması; üretici sayfasında geç cevapta başka ekranın kapanmaması.
 * Testler Windows'ta çalışsın (`fileURLToPath`).
 * Dropolis kutuları: `docs/ops/dropolis-google-iade-bildirimi.md` (sahip adımı), `docs/ops/dropolis-sandbox-testers-kutusu.md` (1.2 incelemesi bitince).
