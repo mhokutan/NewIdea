@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type ScoutSummary } from '@/lib/api';
 import { outcomeText, t } from '@/lib/i18n';
+import { introSignals, setSheetOpen } from '@/lib/chain-intro';
 import { getLocal, setLocal } from '@/lib/store';
 import { C, F, R, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
@@ -46,7 +47,10 @@ export function ResultReveal({ enabled }: { enabled: boolean }) {
       if (total <= seen.total) return;
       const fresh = total - seen.total;
       const summary = await api.scout().catch(() => null);
-      if (!alive) return;
+      // Closed meanwhile: it was shown already. Another sheet or the chain popup is up: iOS shows one at a time and would
+      // swallow the second, so this one waits for the next visit to the feed (lib/chain-intro introSignals).
+      const still = await getLocal(seenKey(handle));
+      if (!alive || still !== raw || introSignals.introOpen || introSignals.sheetOpen) return;
       const recent = (summary?.results || []).slice(0, fresh);
       setNews({ right: Math.max(0, right - seen.right), total: fresh, top: recent.find((r) => r.outcome === 'correct') || recent[0] || null });
     });
@@ -61,6 +65,12 @@ export function ResultReveal({ enabled }: { enabled: boolean }) {
   const dismissed = () => { const n = next.current; next.current = null; n?.(); };
   // Android and web have no onDismiss: run the next step as soon as the sheet hides.
   const open = !!news;
+  // The chain popup waits while this sheet is up, as it does for the sign in sheet.
+  useEffect(() => {
+    if (!open) return;
+    setSheetOpen(true, Date.now());
+    return () => setSheetOpen(false, Date.now());
+  }, [open]);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && !open && Platform.OS !== 'ios') dismissed();
