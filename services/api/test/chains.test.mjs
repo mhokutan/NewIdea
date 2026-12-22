@@ -72,6 +72,8 @@ test("start a chain, 5 seats, invite, accept, seat taken, no 6th invite", async 
   }
   assert.equal((await w.call("ann", "POST", "/v1/chains/invites")).status, 409, "only 5 seats");
   // Public invite page data.
+  // A link with small letters is the same invite (review 2026-12-21).
+  assert.equal((await w.call(null, "GET", "/v1/invites/" + codes[0].toLowerCase())).status, 200, "small letters");
   const pub = await w.call(null, "GET", "/v1/invites/" + codes[0]);
   assert.equal(pub.body.invite.chain, "Trucker Gang");
   assert.equal(pub.body.invite.open, true);
@@ -443,4 +445,20 @@ test("season dates come from CHAIN_SEASON_START (90 days) and reach the app", as
   assert.equal((await w.call(null, "GET", "/v1/chains/leaderboard")).body.season.endsAt, "2027-03-14T00:00:00.000Z");
   w.env.CHAIN_SEASON_START = "14.12.2026";
   assert.equal((await w.call(null, "GET", "/v1/app/flags")).body.seasonEndsAt, null, "a bad value means no date");
+});
+
+test("race neighbours: a chain not on the board gets no neighbours (never the leader as behind)", async () => {
+  const w = world();
+  w.person("ann"); await w.call("ann", "POST", "/v1/chains", { name: "Lead" });
+  w.person("zed"); await w.call("zed", "POST", "/v1/chains", { name: "Off" });
+  // Stand-in for a chain beyond the 500 row board: its row is left out of the board query.
+  w.q("update chains set status = 'closed' where name = 'Off'");
+  const r = await w.call("zed", "GET", "/v1/me/chain");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.race.ahead, null);
+  assert.equal(r.body.race.behind, null, "the leader is not my neighbour");
+  assert.equal(r.body.chain.rank, null, "a closed chain has no rank (Mac retest R8e)");
+  const lead = (await w.call("ann", "GET", "/v1/me/chain")).body;
+  assert.equal(lead.chain.rank, 1);
+  assert.equal(lead.race.total, 1, "only chains in the race count");
 });

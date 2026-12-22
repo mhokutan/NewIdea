@@ -17,6 +17,8 @@ const TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,180}\]$/;
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
 const SEP = { en: ",", es: ".", tr: ".", pt: ".", de: ".", fr: " " };
 const MAX_PEOPLE = 300; // people per hourly run (3 Expo requests); the rest go next hour
+const OUR_PROJECT = "@mhokutan/promovote"; // owner/slug in apps/mobile/app.json
+const MAX_ASKS = 12; // Expo send requests per run, splits included
 const CANDIDATES = 3000; // phones read per run, so people in their night do not crowd out the rest
 
 // Short texts, no names (a lock screen is not private). {n} and {m} are numbers in the language's style.
@@ -141,6 +143,22 @@ async function checkReceipts(env, nowMs, fetchFn) {
   await db.prepare("delete from push_receipts where created_at < ?").bind(iso(nowMs - 864e5)).run();
 }
 
+// One request. refused: Expo said no to the whole request (4xx); named: the wrong tokens when Expo names them per
+// project. Neither tickets nor refused: Expo is busy or broken, that part waits for the next hour.
+async function askExpo(env, part, fetchFn) {
+  let r, body = null;
+  try { r = await fetchFn(SEND_URL, { method: "POST", headers: expoHeaders(env), body: JSON.stringify(part.map((x) => x.msg)) }); }
+  catch (err) { console.error("push_send_failed", err?.message); return {}; }
+  try { body = await r.json(); } catch { /* unreadable answer */ }
+  // Accepted but unreadable: the news went out, so it counts as sent (without receipts), never twice.
+  if (r.ok) return { tickets: part.map((x, i) => [x, Array.isArray(body?.data) ? body.data[i] : { status: "ok" }]) };
+  console.error("push_send_http", r.status);
+  if (r.status < 400 || r.status >= 500 || [401, 403, 408, 429].includes(r.status)) return {};
+  const by = (Array.isArray(body?.errors) ? body.errors : []).find((e) => e?.code === "PUSH_TOO_MANY_EXPERIENCE_IDS")?.details;
+  const named = new Set(by && Array.isArray(by[OUR_PROJECT]) ? Object.entries(by).filter(([k, v]) => k !== OUR_PROJECT && Array.isArray(v)).flatMap(([, v]) => v) : []);
+  return { refused: true, named };
+}
+
 // Hourly (with the chain count). Returns how many notifications Expo accepted.
 export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
   if (env.CHAINS_ON !== "1" || env.CHAIN_PUSH_ON !== "1") return 0;
@@ -182,29 +200,41 @@ export async function sendRacePush(env, nowMs = Date.now(), fetchFn = fetch) {
     out.push({ who: r.profile_id, e, token: r.token, msg: { to: r.token, title: m.title, body: m.body, sound: "default", channelId: "race", priority: "default", data: { url: "/chain" } } });
   }
   if (!out.length) return 0;
-  const t = iso(nowMs), sentTo = new Map(), writes = [];
-  for (const part of chunks(out, 100)) {
-    let tickets = null;
-    try {
-      const r = await fetchFn(SEND_URL, { method: "POST", headers: expoHeaders(env), body: JSON.stringify(part.map((x) => x.msg)) });
-      if (r.ok) tickets = (await r.json())?.data;
-      else console.error("push_send_http", r.status);
-    } catch (err) { console.error("push_send_failed", err?.message); }
-    if (!Array.isArray(tickets)) continue;
-    part.forEach((x, i) => {
-      const k = tickets[i];
-      if (k?.status === "ok" && k.id) { writes.push(db.prepare("insert or ignore into push_receipts (id, token, created_at) values (?, ?, ?)").bind(k.id, x.token, t)); sentTo.set(x.who, x.e); }
+  const t = iso(nowMs), told = new Set();
+  // Written right after each answer, so a later failure never sends the same news again next hour. The week starts
+  // again for everyone who got one; the news they got is marked told.
+  const record = async (tickets, foreign) => {
+    const writes = foreign.map((tok) => db.prepare("delete from push_tokens where token = ?").bind(tok)), sentTo = new Map();
+    for (const [x, k] of tickets) {
+      if (k?.status === "ok") { sentTo.set(x.who, x.e); if (k.id) writes.push(db.prepare("insert or ignore into push_receipts (id, token, created_at) values (?, ?, ?)").bind(k.id, x.token, t)); }
       else if (k?.details?.error === "DeviceNotRegistered") writes.push(db.prepare("delete from push_tokens where token = ?").bind(x.token));
-    });
-  }
-  // The week starts again for everyone who got one; the news they got is marked told. One batch for all writes.
-  for (const [who, e] of sentTo) {
-    writes.push(db.prepare(
-      `update push_race_state set last_sent_at = ?2, since = case when ?3 then ?2 else since end,
-         close_for = coalesce(?4, close_for), season_sent = coalesce(?5, season_sent) where profile_id = ?1`,
-    ).bind(who, t, e.kind.startsWith("counted") ? 1 : 0, e.mark ?? null, e.season ?? null));
-    writes.push(db.prepare("update push_tokens set last_sent_at = ? where profile_id = ?").bind(t, who));
-  }
-  if (writes.length) await db.batch(writes);
-  return sentTo.size;
+    }
+    for (const [who, e] of sentTo) {
+      writes.push(db.prepare(
+        `update push_race_state set last_sent_at = ?2, since = case when ?3 then ?2 else since end,
+           close_for = coalesce(?4, close_for), season_sent = coalesce(?5, season_sent) where profile_id = ?1`,
+      ).bind(who, t, e.kind.startsWith("counted") ? 1 : 0, e.mark ?? null, e.season ?? null));
+      writes.push(db.prepare("update push_tokens set last_sent_at = ? where profile_id = ?").bind(t, who));
+      told.add(who);
+    }
+    if (writes.length) await db.batch(writes).catch(() => db.batch(writes));
+  };
+  // Expo refuses a whole request when one token in it is not ours. So every part is asked once as a whole first; then
+  // the refused ones, with what is left of the budget: without the named tokens (they are removed), or in halves until
+  // the bad one is alone (it is only skipped). The widest halves go first, so most phones get their news.
+  const again = [];
+  let left2 = MAX_ASKS;
+  const take = async (part) => {
+    left2--;
+    const r = await askExpo(env, part, fetchFn);
+    const foreign = r.named ? part.filter((x) => r.named.has(x.token)).map((x) => x.token) : [];
+    await record(r.tickets || [], foreign);
+    if (!r.refused) return;
+    if (foreign.length) { const ours = part.filter((x) => !r.named.has(x.token)); if (ours.length) again.unshift(ours); return; }
+    const half = Math.ceil(part.length / 2);
+    if (part.length > 1) again.push(part.slice(0, half), part.slice(half));
+  };
+  for (const part of chunks(out, 100)) await take(part);
+  while (again.length && left2 > 0) await take(again.shift());
+  return told.size;
 }

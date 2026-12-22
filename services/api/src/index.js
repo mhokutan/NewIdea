@@ -3,14 +3,16 @@
 // Payments (version 2) arrive from Apple App Store Server Notifications and Google Play RTDN (Pub/Sub push).
 import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
+import { runCron } from "./cron.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
-import { mountFeedback, deleteFeedbackOf, deleteFeedbackOfUser, cleanOldFeedback } from "./feedback.js";
+import { mountFeedback, deleteFeedbackOf, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
 import { createAuth } from "./auth.js";
-import { markTestUser, isTestRequest, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
+import { markTestUser, isTestRequest, isRobotEmail, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
+import { officeActivity } from "./office-activity.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -28,6 +30,13 @@ const uuid = () => crypto.randomUUID();
 const json = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
 // ------------------------------------------------------------------ setup
+// Slow network for the Mac test rounds (R10): only when the Worker runs with the TEST_DELAY_MS var, which exists only
+// in local dev (`npx wrangler dev --var TEST_DELAY_MS:3000`). Never set in wrangler.jsonc or on the live Worker.
+app.use("/v1/*", async (c, next) => {
+  const ms = Number(c.env?.TEST_DELAY_MS);
+  if (Number.isFinite(ms) && ms > 0) await new Promise((r) => setTimeout(r, Math.min(ms, 15000)));
+  await next();
+});
 app.use("*", async (c, next) => {
   await next();
   c.header("X-Content-Type-Options", "nosniff");
@@ -54,7 +63,7 @@ app.post("/v1/webhooks/apple", (c) => c.body(null, 200));
 app.use("/v1/*", async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "OPTIONS") return next();
   // Photo, video and poster uploads check their own (larger) limits in the route.
-  if (c.req.path !== "/v1/me/media" && c.req.path !== "/v1/admin/ingest" && !/^\/v1\/me\/promos\/[^/]+\/(video|poster)$/.test(c.req.path)) {
+  if (c.req.path !== "/v1/me/media" && c.req.path !== "/v1/admin/ingest" && !(c.req.path === "/v1/admin/promos" && adminOk(c)) && !/^\/v1\/me\/promos\/[^/]+\/(video|poster)$/.test(c.req.path)) {
     // A chunked body has no Content-Length and could skip the size check, so it is refused.
     // Requests without a body (taps like save or claim) still pass.
     if (/chunked/i.test(c.req.header("Transfer-Encoding") || "")) return c.json({ error: { code: "length_required", message: "Content-Length required." } }, 411);
@@ -105,6 +114,23 @@ app.post("/api/auth/email-otp/send-verification-otp", async (c) => {
 });
 app.on(["GET", "POST"], "/api/auth/*", (c) => authFor(c).handler(c.req.raw));
 
+// Cancels a pending account deletion for this user (see viewer). Returns true when something was cancelled. The
+// profile check costs nothing; an account without a profile needs one small query.
+// Only a session made AFTER the delete request counts (a new sign in); deleting ends every session that existed.
+async function cancelPendingDeletion(db, userId, profile, sessionCreatedAt) {
+  // Any profile status: a pending request is cancelled even when the profile is active (audit 2026-12-17: a sign in
+  // that began before the delete and wrote its session after it), only the profile row needs pending_deletion.
+  const pending = await db.prepare("select max(created_at) as at from data_requests where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(userId).first();
+  const requestedAt = pending?.at || (profile && profile.status === "pending_deletion" ? profile.deletion_requested_at : null);
+  if (!requestedAt) return false;
+  const signedInAt = sessionCreatedAt ? new Date(sessionCreatedAt).getTime() : NaN;
+  if (!(signedInAt > new Date(requestedAt).getTime())) return false;
+  const stmts = [db.prepare("update data_requests set status = 'cancelled' where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(userId)];
+  if (profile && profile.status === "pending_deletion") stmts.push(db.prepare("update profiles set status = 'active', deletion_requested_at = null, updated_at = ? where id = ?").bind(now(), profile.id));
+  await db.batch(stmts);
+  return true;
+}
+
 // Loads the signed in user, their private row and profile. Returns null for guests.
 async function viewer(c) {
   if (c.get("viewer") !== undefined) return c.get("viewer");
@@ -118,7 +144,14 @@ async function viewer(c) {
     ]);
     v = { user: s.user, priv: priv.results[0] || null, profile: profile.results[0] || null };
     // Test builds and headless browsers mark the account as a test account (never back to 0), docs/gercek-kullanici.md.
-    await markTestUser(db, c.req.raw, s.user.id);
+    await markTestUser(db, c.req.raw, s.user.id, s.user.email);
+    // Audit 2026-12-17 M-A: the delete text promises "sign in again within 30 days to keep it". Deleting ends every
+    // session, so a request with a session means the person signed in again: the pending delete is cancelled (the
+    // data_requests row stays as 'cancelled') and a profile waiting for deletion is active again. Accounts with and
+    // without a profile alike.
+    if (await cancelPendingDeletion(db, s.user.id, v.profile, s.session?.createdAt)) {
+      if (v.profile) v.profile = { ...v.profile, status: "active", deletion_requested_at: null };
+    }
   }
   c.set("viewer", v);
   return v;
@@ -180,6 +213,13 @@ const CTA_PLATFORMS = {
   shop: ["shopify", "amazon", "etsy", "website"], etsy: ["etsy"], watch: ["youtube", "tiktok", "instagram"],
   watch_live: ["twitch", "kick", "youtube"], notify: [],
 };
+
+// The kinds promos.cta_kind can hold (migration 0002). Steam, itch and live stream buttons are stored as the closest
+// one; the address behind the button stays the creator's own link.
+const CTA_STORED = new Set(["app_store", "google_play", "shop", "etsy", "watch", "website", "notify"]);
+// The button the creator picked, from the stored kind and the link behind it (sent back unchanged, it finds the same link).
+const pickedCta = (kind, platform) => (kind === "website" && (platform === "steam" || platform === "itch") ? platform : kind === "watch" && (platform === "twitch" || platform === "kick") ? "watch_live" : kind);
+const storedCta = (kind) => (CTA_STORED.has(kind) ? kind : kind === "steam" || kind === "itch" ? "website" : kind === "watch_live" ? "watch" : null);
 
 function promoOut(r, lang) {
   const i = json(r.i18n) || {};
@@ -303,6 +343,10 @@ app.get("/v1/home", async (c) => {
 // Viewer language first, then English; game promos lead so a first session opens on a trailer.
 const DROP_SIZE = 7;
 const DROP_POOL = 21;
+export const dropPool = (env) => {
+  const n = Number(env?.DROP_POOL);
+  return Number.isInteger(n) && n >= DROP_SIZE && n <= DROP_POOL ? n : DROP_POOL;
+};
 function seeded(seed) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -314,8 +358,16 @@ app.get("/v1/drop", async (c) => {
   const { results } = await c.env.DB.prepare(PROMO_SELECT + " order by pr.live_at desc limit 300").all();
   // Each promo gets its own random rank for the day (hash of day, language and promo id), so adding a new
   // promo never reshuffles the rest and the drop stays the same all day.
-  const rank = (r) => seeded(`${day}:${lang}:${r.id}`)();
-  const langRank = (r) => (r.lang === lang ? 0 : r.lang === "en" ? 1 : 2);
+  // Same drop for everyone (CEO 2026-12-21, beta): the Worker var DROP_POOL (default DROP_POOL, 21) set to 7 gives
+  // every viewer the same 7 promos of the day, so calls gather on the same promos and can be scored. The rank then
+  // leaves the language out of the seed and the pick.
+  const pool = dropPool(c.env);
+  const same = pool <= DROP_SIZE;
+  const rank = same ? (r) => seeded(`${day}:${r.id}`)() : (r) => seeded(`${day}:${lang}:${r.id}`)();
+  // In the same drop the pick ignores the viewer's language (English first for everyone); titles and texts are still
+  // shown in the viewer's language by promoOut.
+  const pickLang = same ? "en" : lang;
+  const langRank = (r) => (r.lang === pickLang ? 0 : r.lang === "en" ? 1 : 2);
   const byCreator = new Map();
   for (const r of [...results].sort((a, b) => rank(a) - rank(b))) {
     if (!byCreator.has(r.handle)) byCreator.set(r.handle, []);
@@ -326,8 +378,8 @@ app.get("/v1/drop", async (c) => {
   // Round robin across creators, viewer language and English only. The app takes the first 7 the viewer has
   // not called yet, so a pool of up to DROP_POOL keeps tomorrow's drop fresh for returning scouts.
   const out = [];
-  for (let i = 0; out.length < DROP_POOL && lists.some((l) => l[i]); i++) {
-    for (const l of lists) if (l[i] && out.length < DROP_POOL && langRank(l[i]) < 2) out.push(l[i]);
+  for (let i = 0; out.length < pool && lists.some((l) => l[i]); i++) {
+    for (const l of lists) if (l[i] && out.length < pool && langRank(l[i]) < 2) out.push(l[i]);
   }
   c.header("Cache-Control", "public, max-age=300");
   return c.json({ day, size: DROP_SIZE, promos: out.map((r) => promoOut(r, lang)) });
@@ -517,7 +569,7 @@ app.post("/v1/onboarding", async (c) => {
   if (bio && STAFF_NAME.test(bio)) return fail(c, 400, "reserved_name", "Your bio cannot say you are PromoVote staff.");
   if (bio && BIO_LINKS.test(bio)) return fail(c, 400, "bio_links", "Links go in the links section, not the bio.");
   const interests = Array.isArray(b.interests) ? [...new Set(b.interests.filter((x) => CATEGORIES.includes(x)))].slice(0, 7) : [];
-  if (!legacy && type === "scout" && !interests.length) return fail(c, 400, "interests_required", "Pick at least one thing you like to discover.");
+  if (!legacy && type === "scout" && !interests.length) return fail(c, 400, "interests_required", "Pick at least one thing you like.");
   let links = [], secondary = [], primaryCta = null;
   const releaseStatus = b.releaseStatus === "soon" ? "soon" : "live";
   if (type === "creator") {
@@ -739,9 +791,16 @@ app.get("/media/*", async (c) => {
   const isDaily = DAILY_KEY.test(key);
   if (!isProfile && !isPromo && !isDaily) return c.notFound();
   let cache = "public, max-age=31536000, immutable";
+  if (isProfile) {
+    // A profile picture is served only while its profile is active: asking for deletion hides it at once, coming back
+    // within 30 days shows it again. One day in a browser's own cache, so an old copy does not live for a year.
+    const active = await c.env.DB.prepare("select 1 from profiles where id = ? and status = 'active'").bind(key.split("/")[1]).first();
+    if (!active) return c.json({ error: { code: "not_found", message: "Not found." } }, 404, { "Cache-Control": "no-store" });
+    cache = "public, max-age=86400";
+  }
   if (isPromo) {
     const promoId = key.split("/")[2];
-    const live = await c.env.DB.prepare("select 1 from promos where id = ? and status = 'live'").bind(promoId).first();
+    const live = await c.env.DB.prepare("select 1 from promos pr join profiles p on p.id = pr.creator_profile_id where pr.id = ? and pr.status = 'live' and p.status = 'active'").bind(promoId).first();
     if (!live) {
       const exp = +(c.req.query("exp") || 0), sig = c.req.query("sig") || "";
       if (!exp || exp < Date.now() / 1000 || sig !== (await mediaSig(c.env, key, exp))) return c.notFound();
@@ -832,7 +891,7 @@ app.delete("/v1/me/perks/:id", async (c) => {
 // The active gift of a creator, public (no code).
 app.get("/v1/creators/:handle/perk", async (c) => {
   const k = await c.env.DB.prepare(
-    `select k.* from perks k join profiles p on p.id = k.creator_profile_id where p.handle = ? and k.status = 'active'
+    `select k.* from perks k join profiles p on p.id = k.creator_profile_id where p.handle = ? and p.status = 'active' and k.status = 'active'
      and k.ends_at > ? and (k.stock_left is null or k.stock_left > 0) order by k.created_at desc limit 1`,
   ).bind(c.req.param("handle").toLowerCase(), now()).first();
   return c.json({ perk: k ? perkOut(k) : null });
@@ -843,17 +902,17 @@ app.post("/v1/perks/:id/claim", async (c) => {
   const [v, err] = await requireProfile(c);
   if (err) return err;
   const db = c.env.DB, id = c.req.param("id");
-  const k = await db.prepare("select * from perks where id = ? and status = 'active' and ends_at > ?").bind(id, now()).first();
+  const k = await db.prepare("select k.* from perks k join profiles p on p.id = k.creator_profile_id and p.status = 'active' where k.id = ? and k.status = 'active' and k.ends_at > ?").bind(id, now()).first();
   if (!k) return fail(c, 404, "perk_ended", "This gift has ended.");
-  // Claim first, then take stock only for a new claim, so two taps at once never use two units.
-  const ins = await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
-  if (ins.meta.changes && k.stock_left !== null) {
-    const r = await db.prepare("update perks set stock_left = stock_left - 1 where id = ? and stock_left > 0").bind(id).run();
-    if (!r.meta.changes) {
-      await db.prepare("delete from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).run();
-      return fail(c, 410, "perk_gone", "All gifts have been claimed.");
-    }
-  }
+  // Claim and stock in one transaction: the claim is written only while something is left, and the stock goes down only
+  // for the claim this very request wrote (its time carries random digits, so two taps in one millisecond differ). Two
+  // taps at once use one unit, an empty stock never answers with the code, a failure in between changes nothing.
+  const at = now().replace("Z", String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0") + "Z");
+  await db.batch([
+    db.prepare("insert or ignore into perk_claims (perk_id, user_id, claimed_at) select ?1, ?2, ?3 where exists (select 1 from perks where id = ?1 and (stock_left is null or stock_left > 0))").bind(id, v.user.id, at),
+    db.prepare("update perks set stock_left = stock_left - 1 where id = ?1 and stock_left > 0 and exists (select 1 from perk_claims where perk_id = ?1 and user_id = ?2 and claimed_at = ?3)").bind(id, v.user.id, at),
+  ]);
+  if (!(await db.prepare("select 1 from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).first())) return fail(c, 410, "perk_gone", "All gifts have been claimed.");
   const code = await db.prepare("select code_encrypted from perk_codes where perk_id = ? limit 1").bind(id).first();
   return c.json({ ok: true, perk: perkOut(k), code: code ? await openCode(c.env, code.code_encrypted) : null });
 });
@@ -869,7 +928,7 @@ app.get("/v1/me/perks", async (c) => {
      left join perk_codes pc on pc.perk_id = k.id where cl.user_id = ? order by cl.claimed_at desc limit 100`,
   ).bind(v.user.id).all();
   const wallet = [];
-  for (const r of claimed) wallet.push({ ...perkOut(r), creator: { handle: r.handle, name: r.display_name, avatar: r.avatar_url }, claimedAt: r.claimed_at, code: r.code_encrypted ? await openCode(c.env, r.code_encrypted) : null });
+  for (const r of claimed) wallet.push({ ...perkOut(r), creator: { handle: r.handle, name: r.display_name, avatar: r.avatar_url }, claimedAt: r.claimed_at?.replace(/(\.\d{3})\d+Z$/, "$1Z"), code: r.code_encrypted ? await openCode(c.env, r.code_encrypted) : null });
   let own = [];
   if (v.profile?.type === "creator") {
     const { results } = await db.prepare("select k.*, (select count(*) from perk_claims cl where cl.perk_id = k.id) as claims from perks k where k.creator_profile_id = ? order by k.created_at desc limit 20").bind(v.profile.id).all();
@@ -919,14 +978,18 @@ app.patch("/v1/me/promos/:id", async (c) => {
   if (err) return err;
   const b = await c.req.json().catch(() => ({}));
   if (typeof b.aiGenerated !== "boolean") return fail(c, 400, "bad_request", "Send aiGenerated true or false.");
-  // Drafts and fixable rejected uploads can also change their title and description before they are sent again.
-  if (b.title !== undefined || b.description !== undefined) {
+  // Drafts and fixable rejected uploads can also change their title, description, language and main button before they
+  // are sent again. The language and the button move only when the app sends them (older apps do not).
+  if (["title", "description", "lang", "ctaKind"].some((k) => b[k] !== undefined)) {
     const title = String(b.title ?? "").trim().replace(/\s+/g, " ");
     if (title.length < 3 || title.length > 60) return fail(c, 400, "bad_title", "Title must be 3 to 60 characters.");
     if (STAFF_NAME.test(title)) return fail(c, 400, "bad_title", "Titles cannot pose as PromoVote.");
     const description = b.description == null ? null : String(b.description).trim().slice(0, 280) || null;
-    const u = await c.env.DB.prepare("update promos set title = ?, description = ?, ai_generated = ?, updated_at = ? where id = ? and creator_profile_id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))")
-      .bind(title, description, b.aiGenerated ? 1 : 0, now(), c.req.param("id"), v.profile.id).run();
+    if (description && STAFF_NAME.test(description)) return fail(c, 400, "bad_title", "Descriptions cannot pose as PromoVote.");
+    const cta = b.ctaKind === undefined ? undefined : await mainButton(c.env.DB, v.profile.id, b.ctaKind);
+    if (cta === null) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
+    const u = await c.env.DB.prepare(`update promos set title = ?, description = ?, ai_generated = ?, updated_at = ?${LANGS.includes(b.lang) ? ", lang = ?" : ""}${cta ? ", cta_kind = ?, cta_url = ?, cta_safety_status = ?" : ""} where id = ? and creator_profile_id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))`)
+      .bind(title, description, b.aiGenerated ? 1 : 0, now(), ...(LANGS.includes(b.lang) ? [b.lang] : []), ...(cta ? [cta.ctaKind, cta.ctaUrl, cta.ctaUrl ? "safe" : "pending"] : []), c.req.param("id"), v.profile.id).run();
     if (!u.meta.changes) return fail(c, 409, "not_editable", "This promo can no longer be changed.");
     return c.json({ ok: true, aiGenerated: b.aiGenerated });
   }
@@ -946,6 +1009,15 @@ const VIDEO_TYPES = { "video/mp4": "mp4", "video/quicktime": "mp4" };
 const mediaBase = (c) => `${c.env.API_URL || "https://api.promovote.com"}/media/`;
 const slugify = (t) => String(t).toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40) || "promo";
 
+// Main button: the kind the creator chose, backed by their first safe matching profile link. Null: no such link.
+async function mainButton(db, profileId, kind) {
+  const plats = Object.hasOwn(CTA_PLATFORMS, kind ?? "") ? CTA_PLATFORMS[kind] : null;
+  if (!plats) return { ctaKind: null, ctaUrl: null };
+  if (!plats.length) return { ctaKind: storedCta(kind), ctaUrl: null };
+  const link = await db.prepare(`select canonical_url from profile_links where profile_id = ? and safety_status = 'safe' and platform in (${plats.map(() => "?").join(",")}) order by position limit 1`).bind(profileId, ...plats).first();
+  return link ? { ctaKind: storedCta(kind), ctaUrl: link.canonical_url } : null;
+}
+
 async function uploadQuota(db, profile) {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const used = (await db.prepare("select count(*) n from promos where creator_profile_id = ? and created_at >= ? and submitted_at is not null").bind(profile.id, since).first()).n;
@@ -959,12 +1031,13 @@ app.get("/v1/me/promos", async (c) => {
   if (err) return err;
   const db = c.env.DB;
   const { results } = await db.prepare(`select pr.id, pr.title, pr.description, pr.lang, pr.status, pr.cta_kind, pr.ai_generated, pr.rejection_note, pr.fix_allowed,
+      (select l.platform from profile_links l where l.profile_id = pr.creator_profile_id and l.canonical_url = pr.cta_url order by l.position limit 1) as cta_platform,
       pr.created_at, pr.submitted_at, pr.live_at, v.mp4_url, v.poster_url, v.duration_ms
     from promos pr left join promo_videos v on v.promo_id = pr.id and v.label = 'A'
     where pr.creator_profile_id = ? and pr.status != 'removed' order by pr.created_at desc limit 50`).bind(v.profile.id).all();
   return c.json({
     quota: await uploadQuota(db, v.profile),
-    promos: results.map((r) => ({ id: r.id, title: r.title, description: r.description, lang: r.lang, status: r.status, ctaKind: r.cta_kind, aiGenerated: !!r.ai_generated,
+    promos: results.map((r) => ({ id: r.id, title: r.title, description: r.description, lang: r.lang, status: r.status, ctaKind: pickedCta(r.cta_kind, r.cta_platform), aiGenerated: !!r.ai_generated,
       rejectionNote: r.rejection_note, canFix: r.status === "draft" || (r.status === "rejected" && !!r.fix_allowed), video: r.mp4_url ? { mp4: r.mp4_url, poster: r.poster_url, durationMs: r.duration_ms } : null,
       createdAt: r.created_at, submittedAt: r.submitted_at, liveAt: r.live_at })),
   });
@@ -986,16 +1059,9 @@ app.post("/v1/me/promos", async (c) => {
   if (!q.left) return fail(c, 429, "upload_limit", `You can upload ${q.limit} promos in 30 days. Try again later.`);
   const drafts = (await db.prepare("select count(*) n from promos where creator_profile_id = ? and status = 'draft'").bind(v.profile.id).first()).n;
   if (drafts >= 5) return fail(c, 429, "too_many_drafts", "Finish or delete your drafts first.");
-  // Main button: the kind the creator chose, backed by their first safe matching profile link.
-  let ctaKind = null, ctaUrl = null;
-  if (b.ctaKind && CTA_PLATFORMS[b.ctaKind]) {
-    const plats = CTA_PLATFORMS[b.ctaKind];
-    if (plats.length) {
-      const link = await db.prepare(`select canonical_url from profile_links where profile_id = ? and safety_status = 'safe' and platform in (${plats.map(() => "?").join(",")}) order by position limit 1`).bind(v.profile.id, ...plats).first();
-      if (!link) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
-      ctaKind = b.ctaKind; ctaUrl = link.canonical_url;
-    } else ctaKind = b.ctaKind;
-  }
+  const cta = await mainButton(db, v.profile.id, b.ctaKind);
+  if (!cta) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
+  const { ctaKind, ctaUrl } = cta;
   const id = uuid();
   await db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated) values (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)")
     .bind(id, v.profile.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, ctaKind, ctaUrl, ctaUrl ? "safe" : "pending", now(), b.aiGenerated ? 1 : 0).run();
@@ -1008,6 +1074,9 @@ async function ownEditablePromo(c, v) {
   if (!(pr.status === "draft" || (pr.status === "rejected" && pr.fix_allowed))) return [null, fail(c, 409, "not_editable", "This promo can no longer be changed.")];
   return [pr, null];
 }
+
+// The same rule inside the write itself: a slow upload may end after the promo was sent for review or went live.
+const EDITABLE = "exists (select 1 from promos e where e.id = ?1 and (e.status = 'draft' or (e.status = 'rejected' and e.fix_allowed = 1)))";
 
 app.put("/v1/me/promos/:id/video", async (c) => {
   const [v, err] = await requireProfile(c, "creator");
@@ -1031,11 +1100,15 @@ app.put("/v1/me/promos/:id/video", async (c) => {
   const url = mediaBase(c) + key;
   const db = c.env.DB;
   const old = await db.prepare("select mp4_url from promo_videos where promo_id = ? and label = 'A'").bind(pr.id).first();
-  await db.batch([
-    db.prepare("delete from promo_videos where promo_id = ? and label = 'A'").bind(pr.id),
-    db.prepare("insert into promo_videos (id, promo_id, label, mp4_url, duration_ms, width, height) values (?, ?, 'A', ?, ?, ?, ?)").bind(uuid(), pr.id, url, durationMs, width, height),
-    db.prepare("update promos set updated_at = ? where id = ?").bind(now(), pr.id),
+  const wrote = await db.batch([
+    db.prepare(`delete from promo_videos where promo_id = ?1 and label = 'A' and ${EDITABLE}`).bind(pr.id),
+    db.prepare(`insert into promo_videos (id, promo_id, label, mp4_url, duration_ms, width, height) select ?2, ?1, 'A', ?3, ?4, ?5, ?6 where ${EDITABLE}`).bind(pr.id, uuid(), url, durationMs, width, height),
+    db.prepare(`update promos set updated_at = ?2 where id = ?1 and ${EDITABLE}`).bind(pr.id, now()),
   ]);
+  if (wrote[1].meta.changes !== 1) {
+    await c.env.MEDIA.delete(key).catch(() => {});
+    return fail(c, 409, "not_editable", "This promo can no longer be changed.");
+  }
   if (old?.mp4_url && old.mp4_url.startsWith(mediaBase(c))) await c.env.MEDIA.delete(old.mp4_url.slice(mediaBase(c).length)).catch(() => {});
   return c.json({ ok: true, url }, 201);
 });
@@ -1056,7 +1129,12 @@ app.put("/v1/me/promos/:id/poster", async (c) => {
   if (!row) return fail(c, 409, "video_first", "Upload the video first.");
   const key = `promos/${v.profile.id}/${pr.id}/${uuid()}.jpg`;
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" } });
-  await c.env.DB.prepare("update promo_videos set poster_url = ? where promo_id = ? and label = 'A'").bind(mediaBase(c) + key, pr.id).run();
+  const set = await c.env.DB.prepare(`update promo_videos set poster_url = ?2 where promo_id = ?1 and label = 'A' and ${EDITABLE}`).bind(pr.id, mediaBase(c) + key).run();
+  if (set.meta.changes !== 1) {
+    await c.env.MEDIA.delete(key).catch(() => {});
+    return fail(c, 409, "not_editable", "This promo can no longer be changed.");
+  }
+  await c.env.DB.prepare("update promos set updated_at = ? where id = ?").bind(now(), pr.id).run();
   if (row.poster_url && row.poster_url.startsWith(mediaBase(c))) await c.env.MEDIA.delete(row.poster_url.slice(mediaBase(c).length)).catch(() => {});
   return c.json({ ok: true, url: mediaBase(c) + key }, 201);
 });
@@ -1072,7 +1150,8 @@ app.post("/v1/me/promos/:id/submit", async (c) => {
     const q = await uploadQuota(db, v.profile);
     if (!q.left) return fail(c, 429, "upload_limit", `You can upload ${q.limit} promos in 30 days. Try again later.`);
   }
-  await db.prepare("update promos set status = 'in_review', submitted_at = ?, rejection_code = null, rejection_note = null, updated_at = ? where id = ?").bind(now(), now(), pr.id).run();
+  const sent = await db.prepare("update promos set status = 'in_review', submitted_at = ?, rejection_code = null, rejection_note = null, updated_at = ? where id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))").bind(now(), now(), pr.id).run();
+  if (!sent.meta.changes) return fail(c, 409, "not_editable", "This promo can no longer be changed.");
   return c.json({ ok: true, status: "in_review" });
 });
 
@@ -1189,7 +1268,9 @@ app.get("/v1/admin/office", async (c) => {
   try {
     notes = (await c.env.OFFICE_DB.prepare("select id, created_at, text, status, answer from office_notes order by created_at desc limit 30").all()).results;
   } catch { notes = []; }
-  return c.json({ agents: results, mail, tasks, notes, skill_use: skillUse, messages: await officeMessages(c.env) });
+  // Tracking (2026-12-22): each session's newest own message, what it does now, finished today (office-activity.js).
+  const activity = await officeActivity(c.env.OFFICE_DB, results);
+  return c.json({ ...activity, mail, tasks, notes, skill_use: skillUse, messages: await officeMessages(c.env) });
 });
 // Meeting room (founder 2026-12-08): last 200 messages, newest first. Falls back to none while the table is missing.
 async function officeMessages(env) {
@@ -1262,14 +1343,16 @@ app.post("/v1/admin/review/:id", async (c) => {
   const pr = await db.prepare("select id from promos where id = ? and status = 'in_review'").bind(c.req.param("id")).first();
   if (!pr) return fail(c, 404, "not_found", "Not in the review queue.");
   if (b.action === "approve") {
-    await db.prepare("update promos set status = 'live', approved_at = ?, live_at = ?, resolves_at = ?, updated_at = ? where id = ?")
+    const u = await db.prepare("update promos set status = 'live', approved_at = ?, live_at = ?, resolves_at = ?, updated_at = ? where id = ? and status = 'in_review'")
       .bind(now(), now(), new Date(Date.now() + 7 * 864e5).toISOString(), now(), pr.id).run();
+    if (!u.meta.changes) return fail(c, 404, "not_found", "Not in the review queue.");
     return c.json({ ok: true, status: "live" });
   }
   if (b.action === "reject") {
     const note = String(b.note || "").trim().slice(0, 280) || "This promo does not follow the PromoVote guidelines.";
-    await db.prepare("update promos set status = 'rejected', rejection_code = ?, rejection_note = ?, fix_allowed = ?, updated_at = ? where id = ?")
+    const u = await db.prepare("update promos set status = 'rejected', rejection_code = ?, rejection_note = ?, fix_allowed = ?, updated_at = ? where id = ? and status = 'in_review'")
       .bind(String(b.code || "guidelines").slice(0, 40), note, b.fixAllowed === false ? 0 : 1, now(), pr.id).run();
+    if (!u.meta.changes) return fail(c, 404, "not_found", "Not in the review queue.");
     return c.json({ ok: true, status: "rejected" });
   }
   return fail(c, 400, "bad_action", "Use approve or reject.");
@@ -1299,6 +1382,7 @@ app.post("/v1/admin/promos", async (c) => {
   if (durationMs < UPLOAD_MIN_MS || durationMs > 60500) return fail(c, 400, "bad_duration", "Videos must be 10 to 60 seconds.");
   const tags = [...new Set((Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).toLowerCase().replace(/^#/, "")))];
   if (tags.length > 5 || tags.some((t) => !/^[\p{L}\p{N}_]{2,30}$/u.test(t))) return fail(c, 400, "bad_tags", "Up to 5 tags, letters, digits or underscore.");
+  if (b.ctaKind && !storedCta(b.ctaKind)) return fail(c, 400, "bad_cta", "Unknown button kind.");
   const db = c.env.DB;
   const prof = await db.prepare("select p.id from profiles p join creator_details d on d.profile_id = p.id where p.handle = ? and p.type = 'creator' and p.status = 'active' and d.founder_owned = 1").bind(String(b.handle || "")).first();
   if (!prof) return fail(c, 404, "creator_not_found", "No active founder creator with that handle.");
@@ -1311,7 +1395,7 @@ app.post("/v1/admin/promos", async (c) => {
   const live = b.publish === true, t = now();
   const stmts = [
     db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated, submitted_at, approved_at, live_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, prof.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, live ? "live" : "draft", b.ctaKind || null, /^https:\/\//.test(b.ctaUrl || "") ? b.ctaUrl : null, b.ctaUrl ? "safe" : "pending", t, b.aiGenerated === true ? 1 : 0, t, live ? t : null, live ? t : null),
+      .bind(id, prof.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, live ? "live" : "draft", storedCta(b.ctaKind), /^https:\/\//.test(b.ctaUrl || "") ? b.ctaUrl : null, b.ctaUrl ? "safe" : "pending", t, b.aiGenerated === true ? 1 : 0, t, live ? t : null, live ? t : null),
     db.prepare("insert into promo_videos (id, promo_id, label, mp4_url, poster_url, duration_ms, width, height) values (?, ?, 'A', ?, ?, ?, ?, ?)").bind(uuid(), id, mediaBase(c) + vKey, mediaBase(c) + pKey, durationMs, Math.round(+b.width || 720), Math.round(+b.height || 1280)),
   ];
   tags.forEach((tag, i) => {
@@ -1409,8 +1493,11 @@ app.delete("/v1/me", async (c) => {
   if (!v) return fail(c, 401, "auth_required", "Sign in first.");
   const db = c.env.DB, t = now();
   const stmts = [db.prepare('delete from "session" where userId = ?').bind(v.user.id)];
-  if (v.profile) stmts.unshift(db.prepare("update profiles set status = 'pending_deletion', deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
-  stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) values (?, ?, 'delete_account')").bind(uuid(), v.user.id));
+  // Only an active profile turns pending_deletion (audit 2026-12-17: a suspended or limited profile keeps its status,
+  // so signing in again never lifts it); deletion_requested_at is set either way.
+  if (v.profile) stmts.unshift(db.prepare("update profiles set status = case when status = 'active' then 'pending_deletion' else status end, deletion_requested_at = ?, updated_at = ? where id = ?").bind(t, t, v.profile.id));
+  // A second tap makes no second pending request.
+  stmts.unshift(db.prepare("insert into data_requests (id, user_id, kind) select ?1, ?2, 'delete_account' where not exists (select 1 from data_requests where user_id = ?2 and kind = 'delete_account' and status = 'pending')").bind(uuid(), v.user.id));
   await db.batch(stmts);
   // Race news stops at once: the push tokens go now, not after the 30 day grace. Apart from the batch, so the
   // deletion never fails on a database without migration 0042.
@@ -1421,16 +1508,17 @@ app.delete("/v1/me", async (c) => {
 });
 
 // Signing in during the 30 day grace period offers this.
+// Since 2026-12-17 the viewer itself cancels a pending deletion on the first signed in request, so this answers
+// restored: true when that just happened for this request, and works for accounts with or without a profile.
 app.post("/v1/me/restore", async (c) => {
-  const v = await viewer(c);
-  if (!v?.profile) return fail(c, 401, "auth_required", "Sign in first.");
-  if (v.profile.status !== "pending_deletion") return c.json({ ok: true, restored: false });
   const db = c.env.DB;
-  await db.batch([
-    db.prepare("update profiles set status = 'active', deletion_requested_at = null, updated_at = ? where id = ?").bind(now(), v.profile.id),
-    db.prepare("update data_requests set status = 'cancelled' where user_id = ? and kind = 'delete_account' and status = 'pending'").bind(v.user.id),
-  ]);
-  return c.json({ ok: true, restored: true });
+  const s = await authFor(c).api.getSession({ headers: c.req.raw.headers });
+  if (!s?.user) return fail(c, 401, "auth_required", "Sign in first.");
+  const pendingNow = () => db.prepare("select (select count(*) from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending') + (select count(*) from profiles where owner_user_id = ?1 and status = 'pending_deletion') as n").bind(s.user.id).first();
+  const before = (await pendingNow())?.n || 0;
+  await viewer(c); // cancels it when this session is a new sign in
+  const after = (await pendingNow())?.n || 0;
+  return c.json({ ok: true, restored: before > 0 && after === 0 });
 });
 
 // ------------------------------------------------------------------ social actions
@@ -1480,9 +1568,10 @@ async function livePromo(db, id) {
 // Votes ("calls"): scouts only, one per promo, skip is free and not stored. A call resolves 7 days after it
 // is made (per call, so late joiners can still be right). The crowd split is returned only after voting.
 const CALL_DAYS = 7;
+const SPLIT_MIN = 5; // the crowd split is shown only from 5 valid calls (privacy, PV-3 2026-12-15)
 async function callInfo(db, promoId, profileId) {
   const [mine, split] = await db.batch([
-    db.prepare("select choice, voter_ordinal, created_at, outcome from calls where promo_id = ? and scout_profile_id = ?").bind(promoId, profileId),
+    db.prepare("select choice, voter_ordinal, created_at, outcome, (select count(*) from calls c2 where c2.promo_id = calls.promo_id and c2.is_valid = 1 and c2.voter_ordinal > calls.voter_ordinal) as after from calls where promo_id = ? and scout_profile_id = ?").bind(promoId, profileId),
     db.prepare("select sum(choice = 'will_blow_up') as up, count(*) as n from calls where promo_id = ? and is_valid = 1").bind(promoId),
   ]);
   const m = mine.results[0];
@@ -1493,7 +1582,11 @@ async function callInfo(db, promoId, profileId) {
     rank: m.voter_ordinal,
     resolvesAt: new Date(new Date(m.created_at).getTime() + CALL_DAYS * 864e5).toISOString(),
     outcome: m.outcome,
-    split: { total: s.n || 0, blowUpPct: s.n ? Math.round((100 * (s.up || 0)) / s.n) : 0 },
+    // Audit 2026-12-17 L2 (privacy): the direction of the crowd only from SPLIT_MIN valid calls, as in /v1/me/state;
+    // below that one person's call could be read. The count stays (old apps read total and show the split from 5).
+    split: { total: s.n || 0, blowUpPct: (s.n || 0) >= SPLIT_MIN ? Math.round((100 * (s.up || 0)) / s.n) : 0 },
+    // PV-3 (2026-12-15): how many valid calls came after mine; a count only, never their direction.
+    after: m.after || 0,
   };
 }
 
@@ -1522,7 +1615,14 @@ app.get("/v1/me/state", async (c) => {
   if (!v?.profile) return c.json({ calls: {}, saves: [], following: [], blocked: [] });
   const db = c.env.DB;
   const [calls, saves, follows, blocks] = await db.batch([
-    db.prepare("select promo_id, choice, voter_ordinal, created_at, outcome, score_delta from calls where scout_profile_id = ? order by created_at desc limit 500").bind(v.profile.id),
+    // PV-3 (2026-12-15): per call, the valid calls that came after it (count only) and the crowd split once 5 or more
+    // valid calls exist (shown after voting only; POST /v1/calls applies the same SPLIT_MIN since 2026-12-17, below 5
+    // one person's call could be read).
+    db.prepare(`select c.promo_id, c.choice, c.voter_ordinal, c.created_at, c.outcome, c.score_delta,
+      (select count(*) from calls c2 where c2.promo_id = c.promo_id and c2.is_valid = 1 and c2.voter_ordinal > c.voter_ordinal) as after,
+      (select count(*) from calls c3 where c3.promo_id = c.promo_id and c3.is_valid = 1) as n,
+      (select count(*) from calls c4 where c4.promo_id = c.promo_id and c4.is_valid = 1 and c4.choice = 'will_blow_up') as up
+      from calls c where c.scout_profile_id = ? order by c.created_at desc limit 500`).bind(v.profile.id),
     db.prepare("select promo_id from saves where scout_profile_id = ? order by created_at desc limit 500").bind(v.profile.id),
     db.prepare("select p.handle from follows f join profiles p on p.id = f.creator_profile_id where f.follower_profile_id = ? limit 500").bind(v.profile.id),
     db.prepare("select p.handle from blocks b join profiles p on p.id = b.blocked_profile_id where b.blocker_profile_id = ? limit 500").bind(v.profile.id),
@@ -1533,6 +1633,8 @@ app.get("/v1/me/state", async (c) => {
       choice: r.choice, rank: r.voter_ordinal, outcome: r.outcome, points: r.score_delta || 0,
       resolvesAt: new Date(new Date(r.created_at).getTime() + CALL_DAYS * 864e5).toISOString(),
       finalBy: new Date(new Date(r.created_at).getTime() + RESOLVE_MAX_DAYS * 864e5).toISOString(),
+      after: r.after || 0,
+      ...(r.n >= SPLIT_MIN ? { split: { total: r.n, blowUpPct: Math.round((100 * (r.up || 0)) / r.n) } } : {}),
     }])),
     saves: saves.results.map((r) => r.promo_id),
     following: follows.results.map((r) => r.handle),
@@ -1594,7 +1696,10 @@ async function trackEvent(c, table) {
 // Funnel steps (see docs/review: activation and D1/D7 come from these). Unknown names are ignored.
 // D7 example: select count(distinct a.viewer_key) from app_events a join app_events b on b.viewer_key = a.viewer_key
 //   and b.name = 'app_open' and b.day = date(a.day, '+7 day') where a.name = 'app_open' and a.day = ?;
-const APP_EVENTS = new Set(["app_open", "drop_view", "first_call", "call", "drop_complete", "sign_in_view", "sign_in_done", "onboarding_done", "reminder_on", "reveal_view", "share", "gift_claim", "guest_first_call", "guest_call", "guest_sync", "install_from_he", "install_from_other", "install_organic", "chain_open", "chain_invite_share", "chain_tree_view", "chain_intro_view", "chain_intro_go", "chain_strip_view", "chain_strip_go", "race_news_on", "race_news_off", "poster_make_failed", "poster_upload_failed"]);
+const APP_EVENTS = new Set(["app_open", "drop_view", "first_call", "call", "drop_complete", "sign_in_view", "sign_in_done", "onboarding_done", "reminder_on", "reveal_view", "share", "gift_claim", "guest_first_call", "guest_call", "guest_sync", "install_from_he", "install_from_other", "install_organic", "chain_open", "chain_invite_share", "chain_tree_view", "chain_intro_view", "chain_intro_go", "chain_strip_view", "chain_strip_go", "race_news_on", "race_news_off", "poster_make_failed", "poster_upload_failed",
+  // 1.2 event set (CEO 2026-12-16, apps/mobile/src/lib/app-events.ts): platform, tabs, sign in method, profile steps, invites.
+  "platform_ios", "platform_android", "tab_feed", "tab_explore", "tab_chain", "tab_profile", "sign_in_apple", "sign_in_google", "sign_in_email",
+  "onb_view", "onb_step_basics", "onb_step_interests", "onb_step_about", "onb_step_links", "onb_submit", "onb_fail", "invite_view", "invite_accept"]);
 app.post("/v1/events/app", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   if (!APP_EVENTS.has(b.name)) return c.json({ ok: true, counted: false });
@@ -1606,7 +1711,7 @@ app.post("/v1/events/app", async (c) => {
   let r;
   try {
     r = await c.env.DB.prepare("insert into app_events (name, viewer_key, day, is_test, app_version) values (?, ?, ?, ?, ?) on conflict (name, day, viewer_key) do update set is_test = 1 where excluded.is_test = 1 and app_events.is_test = 0")
-      .bind(b.name, key, today(), isTestRequest(c.req.raw) ? 1 : 0, cleanVersion(b.appVersion)).run();
+      .bind(b.name, key, today(), isTestRequest(c.req.raw) || isRobotEmail(v?.user?.email) ? 1 : 0, cleanVersion(b.appVersion)).run();
   } catch {
     r = await c.env.DB.prepare("insert or ignore into app_events (name, viewer_key, day) values (?, ?, ?)").bind(b.name, key, today()).run();
   }
@@ -1634,7 +1739,7 @@ app.post("/v1/duel", async (c) => {
   const key = v?.profile ? `p:${v.profile.id}` : DEVICE_RE.test(b.deviceId || "") ? `d:${b.deviceId}` : null;
   if (!key) return fail(c, 400, "bad_device", "Missing device id.");
   const db = c.env.DB;
-  const live = await db.prepare("select count(*) n from promos where id in (?, ?) and status = 'live'").bind(a, d).first();
+  const live = await db.prepare("select count(*) n from promos pr join profiles p on p.id = pr.creator_profile_id where pr.id in (?, ?) and pr.status = 'live' and p.status = 'active'").bind(a, d).first();
   if (live?.n !== 2) return c.json({ ok: true, counted: false });
   const [x, y] = a < d ? [a, d] : [d, a];
   const r = await db.prepare("insert or ignore into duel_picks (day, a, b, pick, viewer_key) values (?, ?, ?, ?, ?)").bind(today(), x, y, pick, key).run();
@@ -1770,10 +1875,17 @@ const levelFor = (score) => 1 + Math.floor(Math.sqrt(Math.max(0, score) / 25));
 const nextLevelAt = (level) => 25 * level * level;
 const LEVEL_SQL = `(case ${Array.from({ length: 19 }, (_, i) => 20 - i).map((l) => `when scout_score >= ${25 * (l - 1) * (l - 1)} then ${l}`).join(" ")} else 1 end)`;
 const SCORED_CALLS_PER_DAY = 7;
-async function minLater(db) {
+// Beta threshold (CEO 2026-12-21): the Worker var CALL_MIN_LATER sets how many later calls a call needs while there
+// are fewer than BETA_SCOUTS scouts a week (default RESOLVE_MIN_LATER_BETA). One setting takes it back to 5 when
+// promos get about 5 calls each. Calls that already ended void are never scored again (the resolver reads pending only).
+export const betaMinLater = (env) => {
+  const n = Number(env?.CALL_MIN_LATER);
+  return Number.isInteger(n) && n >= 1 && n <= RESOLVE_MIN_LATER ? n : RESOLVE_MIN_LATER_BETA;
+};
+async function minLater(db, env) {
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const r = await db.prepare("select count(distinct scout_profile_id) as n from calls where created_at >= ?").bind(since).first();
-  return (r?.n || 0) < BETA_SCOUTS ? RESOLVE_MIN_LATER_BETA : RESOLVE_MIN_LATER;
+  return (r?.n || 0) < BETA_SCOUTS ? betaMinLater(env) : RESOLVE_MIN_LATER;
 }
 // The bar a "Will blow up" share must reach: the median share of promos called in the last 14 days, never below 50%.
 async function crowdBar(db, need) {
@@ -1790,10 +1902,10 @@ async function crowdBar(db, need) {
 // Set based so one run stays far under the Workers Free limit of 50 D1 queries per invocation:
 // about 10 queries per run whatever the number of due calls (up to RESOLVE_BATCH).
 const RESOLVE_BATCH = 500;
-async function resolveCalls(db) {
+async function resolveCalls(db, env) {
   const due = new Date(Date.now() - CALL_DAYS * 864e5).toISOString();
   const expire = new Date(Date.now() - RESOLVE_MAX_DAYS * 864e5).toISOString();
-  const need = await minLater(db);
+  const need = await minLater(db, env);
   const bar = await crowdBar(db, need);
   const t = now();
   // Lock (2026-11-26): only one run at a time. A run takes the lock unless another run took it in the last 15
@@ -1819,13 +1931,14 @@ async function resolveCalls(db) {
        where ca.is_valid = 1 and ca.promo_id in (select value from json_each(?))`,
     ).bind(JSON.stringify(promoIds)).all();
     // Collusion guard: later calls count only from accounts at least 3 days old, so a ring of fresh accounts cannot flip a result.
-    const settled = new Date(Date.now() - 3 * 864e5).toISOString();
+    // An account counts only if it was at least 3 days old when it made that call.
+    const oldEnough = (c) => Date.parse(c.created_at) - Date.parse(c.account_at) >= 3 * 864e5;
     const byPromo = new Map();
     for (const c of all) { if (!byPromo.has(c.promo_id)) byPromo.set(c.promo_id, []); byPromo.get(c.promo_id).push(c); }
     const recheck = [], resolved = [], perScout = new Map();
     for (const call of batch) {
       const calls = byPromo.get(call.promo_id) || [];
-      const later = calls.filter((c) => c.created_at > call.created_at && c.id !== call.id && c.account_at < settled);
+      const later = calls.filter((c) => c.created_at > call.created_at && c.id !== call.id && oldEnough(c));
       const n = later.length, share = n ? later.filter((c) => c.choice === "will_blow_up").length / n : 0;
       if (n < need && call.created_at >= expire) { recheck.push(call.id); continue; } // check again tomorrow
       let o = "void", d = 0, m = null;
@@ -1916,31 +2029,112 @@ async function weeklyStreaks(db) {
   ]);
 }
 
+// R2 keys of everything an account stored with us (only files under our own /media/ address).
+async function accountFiles(db, userId, base) {
+  const keys = new Set();
+  const add = (u) => { if (typeof u === "string" && u.startsWith(base)) keys.add(u.slice(base.length)); };
+  try {
+    const [assets, profs, vids] = await db.batch([
+      db.prepare("select r2_key from media_assets where owner_user_id = ?").bind(userId),
+      db.prepare("select avatar_url, banner_url from profiles where owner_user_id = ?").bind(userId),
+      db.prepare("select v.mp4_url, v.webm_url, v.poster_url from promo_videos v join promos pr on pr.id = v.promo_id join profiles p on p.id = pr.creator_profile_id where p.owner_user_id = ?").bind(userId),
+    ]);
+    for (const r of assets.results) if (r.r2_key) keys.add(r.r2_key);
+    for (const r of profs.results) { add(r.avatar_url); add(r.banner_url); }
+    for (const r of vids.results) { add(r.mp4_url); add(r.webm_url); add(r.poster_url); }
+  } catch (e) { console.error("account files", e); }
+  return [...keys];
+}
+// Files whose profile no longer exists (a file delete that failed after an account was removed): tried again every day.
+// Careful on purpose: only our two folders, only files older than a day, at most 200 a run, and any database error or
+// an empty profile table stops it before a single delete.
+export async function sweepFiles(env, limit = 200) {
+  if (!env.MEDIA?.list) return 0;
+  const some = await env.DB.prepare("select count(*) as n from profiles").first();
+  if (!some?.n) return 0;
+  const drop = [], old = Date.now() - 864e5;
+  for (const prefix of ["profiles/", "promos/"]) {
+    let cursor;
+    for (let page = 0; page < 20 && drop.length < limit; page++) {
+      const r = await env.MEDIA.list({ prefix, limit: 500, cursor });
+      // A file belongs to its profile, and a promo file also to its promo.
+      const old1 = r.objects.filter((o) => +new Date(o.uploaded) < old).map((o) => [o.key, ...o.key.split("/").slice(1, 3)]).filter(([, id]) => /^[a-f0-9-]{36}$/.test(id || ""));
+      const alive = async (table, list) => {
+        const ids = [...new Set(list)], known = new Set();
+        for (let i = 0; i < ids.length; i += 80) {
+          const part = ids.slice(i, i + 80);
+          const { results } = await env.DB.prepare(`select id from ${table} where id in (${part.map(() => "?").join(",")})`).bind(...part).all();
+          for (const x of results) known.add(x.id);
+        }
+        return known;
+      };
+      const profs = await alive("profiles", old1.map((x) => x[1]));
+      const proms = prefix === "promos/" ? await alive("promos", old1.map((x) => x[2]).filter((x) => /^[a-f0-9-]{36}$/.test(x || ""))) : null;
+      for (const [key, pid, promo] of old1) if (!profs.has(pid) || (proms && /^[a-f0-9-]{36}$/.test(promo || "") && !proms.has(promo))) drop.push(key);
+      if (!r.truncated) break;
+      cursor = r.cursor;
+    }
+  }
+  const now200 = drop.slice(0, limit);
+  if (now200.length) { await env.MEDIA.delete(now200); console.log("file sweep", now200.length); }
+  return now200.length;
+}
 async function daily(env) {
   const db = env.DB;
-  // Drafts that were never sent within 7 days are deleted with their files (uploads, founder decision 2026-10-16).
-  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.created_at < ? limit 200")
+  // Drafts nobody touched for 7 days and never sent (a founder draft waiting for a yes has a sent time) are deleted with their files (uploads, founder decision 2026-10-16).
+  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.submitted_at is null and pr.updated_at < ? and not exists (select 1 from creator_details d where d.profile_id = pr.creator_profile_id and d.founder_owned = 1) limit 200")
     .bind(new Date(Date.now() - 7 * 864e5).toISOString()).all();
   const base = `${env.API_URL || "https://api.promovote.com"}/media/`;
-  for (const r of oldDrafts.results) {
+  for (const r of oldDrafts.results) try { // one draft that cannot go never stops the rest of the day's work
+    // The row first, its files only when the row really went: a draft sent to review meanwhile keeps its video.
+    const gone = await db.prepare("delete from promos where id = ? and status = 'draft' and submitted_at is null and updated_at < ?").bind(r.id, new Date(Date.now() - 7 * 864e5).toISOString()).run();
+    if (!gone.meta.changes) continue;
     for (const u of [r.mp4_url, r.poster_url]) if (u && u.startsWith(base)) await env.MEDIA?.delete(u.slice(base.length)).catch(() => {});
-    await db.prepare("delete from promos where id = ? and status = 'draft'").bind(r.id).run();
-  }
+  } catch (e) { console.error("draft_cleanup_failed", e?.message); }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
   // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
   const { results } = await db.prepare(
     "select dr.user_id from data_requests dr where dr.kind = 'delete_account' and dr.status = 'pending' and dr.created_at < ?",
   ).bind(cutoff).all();
+  // Audit 2026-12-17: every step is guarded by the same check in ONE batch, so a person who signs in again while this
+  // job runs (their request turns cancelled) is never deleted; deletion_log gets the first PENDING request time.
+  const PENDING = "exists (select 1 from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending' and created_at < ?2)";
   for (const r of results) {
-    const req = await db.prepare("select min(created_at) as at from data_requests where user_id = ? and kind = 'delete_account'").bind(r.user_id).first();
-    // Push tokens also go by the profile cascade; deleted by name so it never depends on it (and apart from the batch,
-    // so a database without migration 0042 still deletes the account).
-    await db.prepare("delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?)").bind(r.user_id).run().catch(() => {});
-    await deleteFeedbackOfUser(db, r.user_id); // with the guest items from the same phone (the cascade only takes the account's)
-    await db.batch([
-      db.prepare("insert into deletion_log (user_id, requested_at, completed_at) values (?, ?, ?)").bind(r.user_id, req?.at || null, now()),
-      db.prepare('delete from "user" where id = ?').bind(r.user_id),
-    ]);
+    const u = r.user_id, done = now();
+    const logAndDelete = [
+      // The creators this person followed lose one follower, in the same transaction as the delete.
+      db.prepare(`update profiles set follower_count = max(follower_count - 1, 0) where id in (select f.creator_profile_id from follows f join profiles p on p.id = f.follower_profile_id where p.owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
+      db.prepare(`insert into deletion_log (user_id, requested_at, completed_at) select ?1, (select min(created_at) from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending'), ?3 where ${PENDING}`).bind(u, cutoff, done),
+      db.prepare(`delete from "user" where id = ?1 and ${PENDING}`).bind(u, cutoff),
+    ];
+    // Open review flags that name this person lose the name with the profile, and two nameless ones of a chain would
+    // collide (chain_flags_once). A same phone flag has nobody left to decide about; a fast branch flag stays open for
+    // the held people and keeps its own mark.
+    const mine = "decision is null and profile_id in (select id from profiles where owner_user_id = ?1)";
+    const chainFlags = [
+      db.prepare(`update chain_flags set decision = 'left' where reason <> 'fast_branch' and ${mine} and ${PENDING}`).bind(u, cutoff),
+      db.prepare(`update chain_flags set reason = 'fast_branch:' || id where reason = 'fast_branch' and ${mine} and ${PENDING}`).bind(u, cutoff),
+    ];
+    const extras = [
+      // Push tokens also go by the profile cascade; deleted by name so it never depends on it.
+      db.prepare(`delete from push_tokens where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
+      // Feedback with the guest items from the same phone (the cascade only takes the account's).
+      db.prepare(`delete from feedback where profile_id is null and device_hash in (select device_hash from feedback where device_hash is not null and profile_id in (select id from profiles where owner_user_id = ?1)) and ${PENDING}`).bind(u, cutoff),
+      db.prepare(`delete from feedback where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
+    ];
+    // The account's stored files (pictures, promo videos and posters): read before the rows go, removed once the
+    // account is really gone (a person who signed in again meanwhile keeps everything).
+    const files = await accountFiles(db, u, base);
+    // One account that cannot be deleted today never stops the others or the rest of this job; it is tried tomorrow.
+    try { await db.batch([...extras, ...chainFlags, ...logAndDelete]); }
+    catch (e) {
+      // A database without the push, feedback or chain tables (older migrations) still deletes the account.
+      const old = /no such table/i.test(String(e?.message || e));
+      const e2 = old ? await db.batch(logAndDelete).then(() => null, (x) => x) : e;
+      if (e2) { console.error("account delete", e2); continue; }
+    }
+    const gone = !(await db.prepare('select 1 from "user" where id = ?').bind(u).first());
+    if (gone && files.length && env.MEDIA) await env.MEDIA.delete(files).catch((e) => console.error("account files", e));
   }
   await db.batch([
     db.prepare("update boosts set status = 'done' where status = 'running' and ends_at < ?").bind(now()),
@@ -1950,6 +2144,7 @@ async function daily(env) {
     db.prepare("insert into job_runs (name, ran_at) values ('daily', ?) on conflict (name) do update set ran_at = excluded.ran_at").bind(now()),
   ]);
   await cleanOldFeedback(db);
+  await sweepFiles(env).catch((e) => console.error("file sweep", e));
 }
 
 // ------------------------------------------------------------------ social posting (PromoVote's own X account)
@@ -2058,6 +2253,10 @@ async function postDueSocial(env, graceMs = 0) {
   const due = new Date(Date.now() - graceMs).toISOString();
   const p = await db.prepare("select id, body, media_url from social_posts where status = 'queued' and network = 'x' and scheduled_at <= ? order by scheduled_at limit 1").bind(due).first();
   if (!p) return;
+  // Taken before posting, so overlapping runs, or a run that stops after X answered, never post it again. A post that
+  // stays on 'failed' with this note was maybe sent: look at the account before queueing it again.
+  const mine = await db.prepare("update social_posts set status = 'failed', error = 'sending, no answer recorded' where id = ? and status = 'queued'").bind(p.id).run();
+  if (mine.meta.changes !== 1) return;
   try {
     const id = await xPost(env, p.body, p.media_url);
     await db.prepare("update social_posts set status = 'posted', posted_at = ?, external_id = ?, error = null where id = ?").bind(now(), id || null, p.id).run();
@@ -2075,21 +2274,31 @@ mountFeedback(app, { viewer, fail, adminOk });
 
 export default {
   fetch: app.fetch,
-  // Hourly: resolve calls (so "Result Oct 14" is true in every time zone). Daily (04:17 UTC): deletions, cleanup and the
-  // weekly streak, in their own run so the two jobs never share the per invocation query budget.
-  scheduled: (event, env, ctx) => ctx.waitUntil(
-    event.cron === "17 4 * * *"
-      ? daily(env).catch((e) => console.error("daily_failed", e?.message)).then(() => weeklyStreaks(env.DB)).catch((e) => console.error("streaks_failed", e?.message))
-      // Social posts go out on the hour (founder request: round times like 13:00).
-      : event.cron === "0 * * * *"
-        ? postDueSocial(env).catch((e) => console.error("social_failed", e?.message))
-          .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message))
-          .then(() => collectReviews(env)).catch((e) => console.error("store_reviews_failed", e?.message))
-        : resolveCalls(env.DB).catch((e) => console.error("resolve_calls_failed", e?.message))
-          .then(() => countChains(env)).catch((e) => console.error("chains_failed", e?.message))
-          .then(() => sendRacePush(env)).catch((e) => console.error("race_push_failed", e?.message))
-          .then(() => postDueSocial(env, 5 * 60 * 1000)).catch((e) => console.error("social_failed", e?.message))
-          .then(() => refreshSocialStats(env)).catch((e) => console.error("social_stats_failed", e?.message))
-          .then(() => collectStoreStats(env)).catch((e) => console.error("store_stats_failed", e?.message)),
-  ),
+  // Hourly at minute 7: resolve calls (so "Result Oct 14" is true in every time zone). Daily (04:17 UTC): deletions,
+  // cleanup and the weekly streak, in their own run so the two jobs never share the per invocation query budget.
+  // On the hour: social posts (founder request: round times like 13:00). Minutes 0 and 7 are one trigger since
+  // 2026-12-16 (src/cron.js); each step's failure is logged and the next step still runs, as before.
+  scheduled: (event, env, ctx) => ctx.waitUntil(runCron(event, cronJobs(env))),
 };
+
+export function cronJobs(env) {
+  return {
+    daily: [
+      ["daily", () => daily(env)],
+      ["streaks", () => weeklyStreaks(env.DB)],
+    ],
+    on_the_hour: [
+      ["social", () => postDueSocial(env)],
+      ["store_stats", () => collectStoreStats(env)],
+      ["store_reviews", () => collectReviews(env)],
+    ],
+    seven_past: [
+      ["resolve_calls", () => resolveCalls(env.DB, env)],
+      ["chains", () => countChains(env)],
+      ["race_push", () => sendRacePush(env)],
+      ["social", () => postDueSocial(env, 5 * 60 * 1000)],
+      ["social_stats", () => refreshSocialStats(env)],
+      ["store_stats", () => collectStoreStats(env)],
+    ],
+  };
+}

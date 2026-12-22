@@ -17,7 +17,9 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "promovote-media" }],
   // The site Worker, used to fetch videos for social posts (founder request 2026-10-09).
   "services": [{ "binding": "LANDING", "service": "promovote-landing" }],
-  "triggers": { "crons": ["17 4 * * *", "7 * * * *", "0 * * * *"] },
+  // Two triggers, not three (owner 2026-12-16, free plan limit of 5 for the account): minutes 0 and 7 share one
+  // trigger and src/cron.js picks the job from the minute.
+  "triggers": { "crons": ["17 4 * * *", "0,7 * * * *"] },
   // 60 writes per minute per IP on /v1 (votes, saves, follows, events, reports).
   "ratelimits": [{ "name": "WRITE_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
   "vars": {
@@ -26,7 +28,11 @@
     // Google OAuth client ids (iOS, Android, web), comma separated. Filled in when the founder creates them.
     "GOOGLE_CLIENT_IDS": "506724718671-t1g7ehas8tssjdjs3vhsvdgo60g4pini.apps.googleusercontent.com,506724718671-onetdf2qhmf8pgg1lrlij9gi7luqt1c3.apps.googleusercontent.com,506724718671-532i7nc7cvuoeod7qj0o20s5o5av717i.apps.googleusercontent.com,506724718671-n2jjp52p5tpnsti4pl2pct9cganm94ln.apps.googleusercontent.com",
     // App store review test account (email code sign in). Its fixed code is the secret REVIEW_CODE.
-    "REVIEW_EMAIL": "review@promovote.com"
+    "REVIEW_EMAIL": "review@promovote.com",
+    // Beta scoring (CEO 2026-12-21): a call is scored once CALL_MIN_LATER later calls come (5 before, back to "5" when
+    // promos get about 5 calls each). DROP_POOL "7": everyone gets the same 7 promos a day ("21" was the old pool).
+    "CALL_MIN_LATER": "2",
+    "DROP_POOL": "7"
   },
   // Secrets (set with `npx wrangler secret put NAME`, never commit): BETTER_AUTH_SECRET, REVIEW_CODE
   // Email sending binding is added once Email Sending is enabled for promovote.com:

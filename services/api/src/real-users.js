@@ -4,13 +4,15 @@
 // counted apart so the page can show them in a grey row. Only counts leave this file, never ids or emails.
 
 // A request from a test build (EXPO_PUBLIC_TEST_DEVICE=1 or a development build) or a headless browser.
+// Google Play pre-launch robots (Firebase Test Lab) sign in with accounts on this domain (CEO 2026-12-16): never real.
+export const isRobotEmail = (email) => /@cloudtestlabaccounts\.com$/i.test(String(email || "").trim());
 export const isTestRequest = (req) => req.headers.get("X-PromoVote-Test") === "1" || /HeadlessChrome/i.test(req.headers.get("User-Agent") || "");
 
 // Marks the signed in user as a test account. Never back to 0. Before migration 0043 the column is missing: ignored.
 // Once marked, this isolate remembers the id, so a test build's next calls send no more writes.
 const marked = new Set();
-export async function markTestUser(db, req, userId) {
-  if (!userId || marked.has(userId) || !isTestRequest(req)) return;
+export async function markTestUser(db, req, userId, email) {
+  if (!userId || marked.has(userId) || !(isTestRequest(req) || isRobotEmail(email))) return;
   try {
     await db.prepare('update "user" set is_test = 1 where id = ? and is_test = 0').bind(userId).run();
     if (marked.size > 5000) marked.clear();
@@ -35,7 +37,7 @@ export async function promovoteRealUsers(db, { reviewEmail = "", released = [], 
   const [flagged, fresh, events, testKeys] = await db.batch([
     db.prepare(`select p.id, case when lower(u.email) = ?1 then 'review' when lower(u.email) like '%@promovote.com' then 'internal' else 'test' end as why
       from profiles p join "user" u on u.id = p.owner_user_id
-      where (?1 <> '' and lower(u.email) = ?1) or lower(u.email) like '%@promovote.com' or u.is_test = 1`).bind(review),
+      where (?1 <> '' and lower(u.email) = ?1) or lower(u.email) like '%@promovote.com' or lower(u.email) like '%@cloudtestlabaccounts.com' or u.is_test = 1`).bind(review),
     db.prepare("select id, type, created_at from profiles where created_at >= ?").bind(d30),
     db.prepare("select distinct viewer_key, day, is_test, app_version from app_events where day >= ? and (viewer_key like 'p:%' or viewer_key like 'd:%')").bind(d30),
     db.prepare("select distinct viewer_key from app_events where is_test = 1"),

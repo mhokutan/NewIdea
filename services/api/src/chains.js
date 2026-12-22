@@ -134,7 +134,7 @@ const SEAT_FREE = `(select count(*) from chain_invites where inviter_profile_id 
   + (select count(*) from chain_members where inviter_profile_id = ?3 and (status = 'counted' or joined_at > ?6)) < ${SEATS}`;
 
 async function memberOf(db, profileId) {
-  return db.prepare("select m.*, c.name as chain_name, c.owner_profile_id from chain_members m join chains c on c.id = m.chain_id where m.profile_id = ?").bind(profileId).first();
+  return db.prepare("select m.*, c.name as chain_name, c.owner_profile_id, c.status as chain_status from chain_members m join chains c on c.id = m.chain_id where m.profile_id = ?").bind(profileId).first();
 }
 
 // Live, counted and all members per chain, straight from chain_members (the hourly job keeps it fresh).
@@ -230,8 +230,8 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
   app.get("/v1/invites/:code", async (c) => {
     const r = await c.env.DB.prepare(
       `select i.code, i.chain_id, i.expires_at, i.used_by, i.revoked_at, c.name as chain, p.display_name as inviter, p.handle as inviter_handle
-       from chain_invites i join chains c on c.id = i.chain_id join profiles p on p.id = i.inviter_profile_id where i.code = ?`,
-    ).bind(c.req.param("code")).first();
+       from chain_invites i join chains c on c.id = i.chain_id join profiles p on p.id = i.inviter_profile_id and p.status = 'active' where i.code = ?`,
+    ).bind(String(c.req.param("code") || "").toUpperCase()).first();
     if (!r) return fail(c, 404, "not_found", "Invite not found.");
     const open = !r.used_by && !r.revoked_at && r.expires_at > iso(Date.now());
     const totals = await chainTotals(c.env.DB, r.chain_id);
@@ -248,7 +248,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const db = c.env.DB;
     if (await memberOf(db, v.profile.id)) return fail(c, 409, "already_in_chain", "You are already in a chain.");
     const t = iso(Date.now());
-    const inv = await db.prepare("select * from chain_invites where code = ? and used_by is null and revoked_at is null and expires_at > ?").bind(c.req.param("code"), t).first();
+    const inv = await db.prepare("select i.* from chain_invites i join profiles p on p.id = i.inviter_profile_id and p.status = 'active' where i.code = ? and i.used_by is null and i.revoked_at is null and i.expires_at > ?").bind(String(c.req.param("code") || "").toUpperCase(), t).first();
     if (!inv) return fail(c, 410, "invite_closed", "This invite was used, taken back or ran out.");
     if (inv.inviter_profile_id === v.profile.id) return fail(c, 400, "own_invite", "You cannot use your own invite.");
     const parent = await memberOf(db, inv.inviter_profile_id);
@@ -292,13 +292,15 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     if (err) return err;
     const db = c.env.DB, answer = c.req.param("answer");
     if (!["accept", "decline"].includes(answer)) return fail(c, 400, "bad_answer", "Accept or decline.");
-    const req = await db.prepare("select r.*, c.owner_profile_id from chain_requests r join chains c on c.id = r.chain_id where r.id = ? and r.status = 'pending'").bind(c.req.param("id")).first();
+    const req = await db.prepare("select r.*, c.owner_profile_id, p.status as person from chain_requests r join chains c on c.id = r.chain_id join profiles p on p.id = r.profile_id where r.id = ? and r.status = 'pending'").bind(c.req.param("id")).first();
     if (!req || req.owner_profile_id !== v.profile.id) return fail(c, 404, "not_found", "Request not found.");
     const t = iso(Date.now());
     if (answer === "decline") {
       await db.prepare("update chain_requests set status = 'declined', decided_at = ? where id = ?").bind(t, req.id).run();
       return c.json({ ok: true });
     }
+    // Someone who is leaving (or suspended) takes no seat; the request waits in case they come back.
+    if (req.person !== "active") return fail(c, 404, "not_found", "Request not found.");
     if (!(await seatsOf(db, v.profile.id)).free) return fail(c, 409, "no_free_seat", "All your seats are taken.");
     if (await memberOf(db, req.profile_id)) {
       await db.prepare("update chain_requests set status = 'declined', decided_at = ? where id = ?").bind(t, req.id).run();
@@ -328,7 +330,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
         where live > (select coalesce(sum(status = 'counted' and live = 1), 0) from chain_members where chain_id = ?)`).bind(m.chain_id).first(),
     ]);
     const requests = m.owner_profile_id === v.profile.id
-      ? (await db.prepare("select r.id, p.handle, p.display_name, r.created_at from chain_requests r join profiles p on p.id = r.profile_id where r.chain_id = ? and r.status = 'pending' order by r.created_at limit 20").bind(m.chain_id).all()).results
+      ? (await db.prepare("select r.id, p.handle, p.display_name, r.created_at from chain_requests r join profiles p on p.id = r.profile_id and p.status = 'active' where r.chain_id = ? and r.status = 'pending' order by r.created_at limit 20").bind(m.chain_id).all()).results
       : [];
     const live = totals?.live || 0;
     const [order, nearQ, lately, board] = await db.batch([
@@ -352,16 +354,22 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
         where c.status = 'active' and (c.is_test = 0 or c.id = ?1) group by c.id order by live desc, count(m.profile_id) desc, c.created_at limit 500`).bind(m.chain_id),
     ]);
     const idx = board.results.findIndex((r) => r.id === m.chain_id);
+    // Mac retest R8e: a chain that is not in the race (closed) has no rank; "Rank 1 of 3" came from rank?.rank || 1.
+    // The total counts every chain in the race, not only the 500 rows of the board (a rank of 620 "of 500" was wrong).
+    const inRace = m.chain_status === "active";
+    const total = inRace ? ((await db.prepare("select count(*) as n from chains where status = 'active' and (is_test = 0 or id = ?)").bind(m.chain_id).first())?.n || board.results.length) : board.results.length;
     const near = (r) => (r ? { name: r.name, gap: Math.abs(r.live - live) } : null);
     return c.json({
-      chain: { id: m.chain_id, name: m.chain_name, owner: m.owner_profile_id === v.profile.id, members: totals?.members || 0, counted: totals?.counted || 0, live, tier: tierOf(live), rank: rank?.rank || 1 },
+      chain: { id: m.chain_id, name: m.chain_name, owner: m.owner_profile_id === v.profile.id, members: totals?.members || 0, counted: totals?.counted || 0, live, tier: tierOf(live), rank: inRace ? rank?.rank || 1 : null },
       me: { status: m.status, live: !!m.live, memberNo: m.member_no, depth: m.depth, countsFrom: { calls: COUNT_CALLS, days: COUNT_DAYS } },
       seats: { total: SEATS, free: seats.free, open: seats.open.map((i) => ({ code: i.code, expiresAt: i.expires_at, url: `https://promovote.com/z/${i.code}` })), people: seats.people.map((p) => ({ handle: p.handle, name: p.display_name, status: shownStatus(p.status), live: !!p.live, joinedAt: p.joined_at, calls: Math.min(p.calls, COUNT_CALLS), lastCallAt: p.last_call_at })) },
       branch: { members: branch?.members || 0, live: branch?.live || 0 },
       drawing: { ...chainDrawing(order.results, v.profile.id, nearQ.results.map((r) => r.id)), live, nextMark: tierOf(live).next },
       season: seasonOf(c.env),
       lately: lately.results.map((r) => ({ handle: r.handle, name: r.name, kind: r.kind, at: r.at, via: r.via === v.profile.handle ? "you" : r.via })),
-      race: { ahead: near(board.results[idx - 1]), behind: near(board.results[idx + 1]), chains: board.results.length },
+      // Off the 500 row board (idx -1) there are no known neighbours: both null, never the leader as "behind" (audit
+      // 2026-12-16, P5); the app then says nothing instead of "You lead the race".
+      race: { ahead: idx > 0 ? near(board.results[idx - 1]) : null, behind: idx >= 0 ? near(board.results[idx + 1]) : null, chains: board.results.length, total },
       requests,
     });
   });
@@ -422,11 +430,35 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     return r.meta.changes ? c.json({ ok: true }) : fail(c, 404, "not_found", "Chain not found.");
   });
 
+  // Moderator: the answer to one open flag. "clear": the people it put on hold go back to waiting (they still have to
+  // make their calls to count); a person another open flag names stays on hold. "keep": only the decision is stored.
+  app.post("/v1/admin/chains/flags/:id", async (c) => {
+    if (!adminOk?.(c)) return fail(c, 403, "forbidden", "Forbidden.");
+    const db = c.env.DB, id = Number(c.req.param("id"));
+    const { decision } = await c.req.json().catch(() => ({}));
+    if (!["clear", "keep"].includes(decision)) return fail(c, 400, "bad_decision", "Use clear or keep.");
+    const f = Number.isInteger(id) ? await db.prepare("select id, chain_id, profile_id, reason, created_at from chain_flags where id = ? and decision is null").bind(id).first() : null;
+    if (!f) return fail(c, 404, "not_found", "Flag not found.");
+    // fast_branch names the inviter: the held people are the ones they invited. same_device names the person.
+    // An inviter who left (account deleted) has no id any more: their held people joined in the minutes before the flag.
+    const fast = f.reason.startsWith("fast_branch"), left = fast && !f.profile_id;
+    const who = left ? "inviter_profile_id is null and joined_at between ?3 and ?4" : fast ? "inviter_profile_id = ?3" : "profile_id = ?3";
+    const stmts = [db.prepare("update chain_flags set decision = ? where id = ? and decision is null").bind(decision, id)];
+    if (decision === "clear" && (f.profile_id || left)) {
+      const at = Date.parse(f.created_at) || Date.now();
+      stmts.push(db.prepare(`update chain_members set status = 'pending' where chain_id = ?1 and ${who} and status = 'review'
+        and not exists (select 1 from chain_flags x where x.chain_id = ?1 and (x.decision is null or x.decision = 'keep') and x.id <> ?2 and (
+          (x.reason = 'same_device' and x.profile_id = chain_members.profile_id) or (x.reason = 'fast_branch' and x.profile_id = chain_members.inviter_profile_id and (x.decision is null or chain_members.joined_at <= x.created_at))))`).bind(...(left ? [f.chain_id, id, iso(at - 11 * 60e3), iso(at + 60e3)] : [f.chain_id, id, f.profile_id])));
+    }
+    const r = await db.batch(stmts);
+    return c.json({ ok: true, freed: r[1]?.meta?.changes || 0 });
+  });
+
   // The race: chains by live members.
   app.get("/v1/chains/leaderboard", async (c) => {
     const { results } = await c.env.DB.prepare(
       `select c.id, c.name, fp.handle as flag, count(m.profile_id) as members, coalesce(sum(m.status = 'counted' and m.live = 1), 0) as live
-       from chains c left join chain_members m on m.chain_id = c.id left join profiles fp on fp.id = c.flag_profile_id
+       from chains c left join chain_members m on m.chain_id = c.id left join profiles fp on fp.id = c.flag_profile_id and fp.status = 'active'
        where c.status = 'active' and c.is_test = 0 group by c.id order by live desc, members desc, c.created_at limit 50`,
     ).all();
     c.header("Cache-Control", "public, max-age=60");
@@ -476,7 +508,8 @@ export async function countChains(env, nowMs = Date.now()) {
     having count(distinct ca.scout_profile_id) > max(${HERD_LIMIT}, (select count(*) from chain_members x where x.chain_id = m.chain_id and x.live = 1) / 4)`;
   await db.batch([
     // Flag each herd once (open flags are unique per chain and reason).
-    db.prepare(`insert or ignore into chain_flags (chain_id, reason) select chain_id, 'herd_calls:' || promo_id || '@' || h from (${HERD.replace("?2", "?1")})`).bind(herdSince),
+    db.prepare(`insert or ignore into chain_flags (chain_id, reason) select chain_id, 'herd_calls:' || promo_id || '@' || h from (${HERD.replace("?2", "?1")}) hc
+      where not exists (select 1 from chain_flags f where f.chain_id = hc.chain_id and f.reason = 'herd_calls:' || hc.promo_id || '@' || hc.h)`).bind(herdSince),
     // Counted: 3 calls on 2 different UTC days since joining, account at least 3 days old, herd calls left out.
     // Review members never count.
     db.prepare(
@@ -503,11 +536,13 @@ export async function countChains(env, nowMs = Date.now()) {
       `update chains set owner_profile_id = (select profile_id from chain_members m where m.chain_id = chains.id
          order by m.member_no is null, m.member_no, m.joined_at limit 1) where owner_profile_id is null`,
     ),
-    // Numbered founder badge: order of counting inside the chain, given once.
+    // Numbered founder badge: order of counting inside the chain, given once, after the highest number in the chain
+    // (a count of the people who are left would give a number again after someone leaves).
     db.prepare(
-      `update chain_members set member_no = (select count(*) from chain_members x where x.chain_id = chain_members.chain_id and x.counted_at is not null
-         and (x.counted_at < chain_members.counted_at or (x.counted_at = chain_members.counted_at and x.profile_id <= chain_members.profile_id)))
-       where counted_at is not null and member_no is null`,
+      `update chain_members set member_no = j.no from (select x.profile_id as pid,
+           (select coalesce(max(y.member_no), 0) from chain_members y where y.chain_id = x.chain_id) + row_number() over (partition by x.chain_id order by x.counted_at, x.profile_id) as no
+         from chain_members x where x.counted_at is not null and x.member_no is null) j
+       where chain_members.profile_id = j.pid`,
     ),
     db.prepare(
       `insert into chain_daily (chain_id, day, members, counted, live)

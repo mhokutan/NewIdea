@@ -132,3 +132,39 @@ test("two overlapping resolver runs never add the same points twice", async () =
   await run();
   assert.equal(w.rows("select scout_score from scout_stats where profile_id = 'p-scout'")[0].scout_score, first.score_delta);
 });
+
+// PV-3 (2026-12-15): after a call, a count of the valid calls that came later (never their direction), and the crowd
+// split only from 5 valid calls; /v1/me/state carries both so the ticket works after a restart.
+test("PV-3: 'after' counts later valid calls; split only from 5 calls; me/state carries both", async () => {
+  const w = world();
+  const state = async (who) => (await (await app.fetch(new Request("https://api.test/v1/me/state", { headers: { cookie: await cookieFor("tok-" + who) } }),
+    { DB: w.DB, BETTER_AUTH_SECRET: SECRET, API_URL: "https://api.test" }, { waitUntil() {}, passThroughOnException() {} })).json());
+  const first = await w.vote("scout", { promoId: "live1", choice: "will_blow_up" });
+  assert.equal(first.status, 201);
+  assert.equal(first.body.call.after, 0);
+  for (let i = 0; i < 3; i++) { w.person("sct" + i, "scout", "sct" + i); assert.equal((await w.vote("sct" + i, { promoId: "live1", choice: "not_for_me" })).status, 201); }
+  // Audit 2026-12-17 L2: the vote answer itself never shows the direction below 5 calls (count only); from the 5th it
+  // does. On a real promo (bulk0), all "will blow up", so a leaked direction would read 100.
+  for (let i = 1; i <= 5; i++) {
+    w.person("bv" + i, "scout", "bv" + i);
+    const r = await w.vote("bv" + i, { promoId: "bulk0", choice: "will_blow_up" });
+    assert.equal(r.status, 201, `vote ${i}`);
+    assert.equal(r.body.call.split.total, i);
+    if (i < 5) assert.equal(r.body.call.split.blowUpPct, 0, `${i} calls: no direction`);
+    else assert.equal(r.body.call.split.blowUpPct, 100, "5 calls: the direction shows");
+  }
+  let st = await state("scout");
+  assert.equal(st.calls.live1.after, 3, "three later calls");
+  assert.equal(st.calls.live1.split, undefined, "4 calls: no split (one person's call could be read)");
+  // An invalid later call does not count.
+  w.person("badone", "scout", "badone");
+  await w.vote("badone", { promoId: "live1", choice: "will_blow_up" });
+  w.q("update calls set is_valid = 0 where scout_profile_id = 'p-badone'");
+  st = await state("scout");
+  assert.equal(st.calls.live1.after, 3);
+  w.person("sct9", "scout", "sct9"); await w.vote("sct9", { promoId: "live1", choice: "will_blow_up" });
+  st = await state("scout");
+  assert.equal(st.calls.live1.after, 4);
+  assert.deepEqual(st.calls.live1.split, { total: 5, blowUpPct: 40 });
+  assert.equal(JSON.stringify(st).includes("not_for_me\",\"rank\":2"), false, "no other person's choice in my state");
+});
