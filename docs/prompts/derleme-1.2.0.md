@@ -12,7 +12,8 @@
 2. `git merge --no-ff <DONAN UÇ>`. 22 Aralık provasında çakışma yoktu. Çakışma çıkarsa DUR, geliştiriciye yaz.
 3. `cd apps/mobile && npm ci && npx tsc --noEmit && npx expo lint && node --test tests/*.test.mjs`. tsc temiz, lint 0 hata, testlerin hepsi geçmeli.
 4. `app.json` sürümü `1.2.0`. `git diff <DONAN UÇ> -- apps/mobile` boş olmalı.
-5. Canlı sunucu: `https://api.promovote.com/health` ok; `feat/api-1222` yayında olmalı.
+5. Canlı sunucu: `https://api.promovote.com/health` ok; `feat/api-1222` ikinci parçası (76fdfcb) yayında olmalı.
+   **SIRA (CEO 2026-12-22): ÖNCE sunucu, SONRA uygulama.** Yayında değilse derleme yok: eski sunucu, düzeltilen tanıtımın yeni dilini ve düğmesini sessizce yok sayar. Eski uygulama yeni sunucuyla çalışır: 1.1.1 web derlemesiyle kayıt, tahmin, takip, zincir, engelleme, profil ve Keşfet denendi, 10/10, sunucu hatası yok (2026-12-22, yerel sunucu). Tanıtımı eski uygulama gibi düzeltmek ayrı sunucu testinde (`neighbours-1222.test.mjs`).
 6. İşaretsiz mesajla commit ve push.
 
 ## 2. Derleme (sahibin sözü alındıktan sonra)
