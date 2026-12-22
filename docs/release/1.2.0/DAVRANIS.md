@@ -1,9 +1,37 @@
-# 1.2.0 kapısı, belge 2: DAVRANIŞ (ilk hal, 2026-12-21, promovote-dev)
+# 1.2.0 kapısı, belge 2: DAVRANIŞ (2026-12-21, düzeltme 2026-12-22, promovote-dev)
 
 Kaynak: canlı `promovote-db`, yalnız SELECT, yalnız toplu sayılar (kişi, e-posta, cihaz kimliği yok). Okuma 2026-12-21 22:10 UTC.
 Pencereler: 7 gün = 15 ile 21 Aralık, 30 gün = 22 Kasım ile 21 Aralık (UTC, bugün dahil).
 **Hariç:** `is_test` işaretli hesap ve cihazlar, test satırı gönderen her cihaz, @promovote.com hesapları (kurucu üreticiler, inceleme hesabı, ofis), Google Play robotları (@cloudtestlabaccounts.com).
 Canlı uygulama 1.1.0 ve 1.1.1; 1.2'nin yeni olayları (platform, sekme, kayıt adımları) henüz canlıda yok, bu yüzden platform ayrımı dolaylı: Android = Play kurulum kaynağı olayı (`install_*`) gönderen cihaz, geri kalanı iOS (ya da kaynağı okunmayan eski Android).
+
+## DÜZELTME (2026-12-22): Android sayıları robotlardı
+Aşağıdaki ilk hal Android'i yanlış okudu. Doğrusu (yalnız toplu sayılar):
+* **Google Play'in kendi raporu:** 20 Kasım ile 16 Aralık arası toplam **1 kurulum** (21 Kasım), günde 1 ya da 2 aktif cihaz. Bizim saydığımız 32 Android cihazı mağazadan gelmedi.
+* **32 cihazın 24'ü** bir Android derlemesi Play'e yüklendikten sonraki 24 saat içinde ilk kez göründü (Play'in otomatik ön denemesi). Kalan 8'i (18 ve 21 Aralık) ikişer üçer, dakikalar içinde geldi ve 12 saniyeden kısa kaldı; kişi olduklarına dair iz yok, robot oldukları da kanıtlı değil.
+* **10 Google hesabının 9'u** aynı yüklemelerden 29 ile 96 dakika sonra açıldı. Kalan 1 hesap, Play'deki tek kurulumla aynı gün (21 Kasım): büyük olasılıkla tek gerçek Android kullanıcısı. Profil açmamış.
+
+| Adım (30 gün) | Eski Android | Yükleme penceresi dışı Android (8) | iOS (değişmedi) |
+|---|---|---|---|
+| Uygulamayı açtı | 30 | 8 | 15 |
+| Günün seçkisini gördü | 29 | 6 | 15 |
+| İlk tahmin (misafir) | 1 | 0 | 2 |
+| Giriş ekranı | 6 | 0 | 12 |
+| Girişi bitirdi | 3 | 0 | 4 |
+| Profili bitirdi | 0 | 0 | 2 |
+
+**Hangi sonuç değişti:**
+1. "Android'de giriş yapanların 0'ı profil açıyor": **GEÇERSİZ.** Üç girişin üçü de robot penceresinde.
+2. "Android'de seçkiyi gören 29 kişiden 1'i tahmin yaptı": **GEÇERSİZ.** O tek tahmin de robot penceresinde.
+3. "Yarış penceresi Android'de 12 kişiyi durdurdu": **GEÇERSİZ** (kişi sayısı bilinmiyor). Düzeltmenin kendisi yine doğru.
+4. "Android cihazı ikinci gün dönmüyor": **GEÇERSİZ.**
+5. Android'in gerçek sorunu huni değil, **indirme yok**: bilinen gerçek kurulum 1.
+**Değişmeyen:** iOS sütunu, "hiçbir tahmin puanlanmadı" bulgusu, gerçek zincir daveti 0. iOS'ta da Apple inceleme cihazları olabilir; ayırt edilemiyor, sayılar küçük.
+**Başarı ölçütü:** "Android'de giriş yapanların en az yarısı" ölçütü ancak en az 10 gerçek girişten sonra okunur. Yayın günlerinin ilk 24 saati Android'de sayılmaz.
+
+### Robotları ayırma kuralı (1.2.1 önerisi, dar)
+* Tercih edilen: uygulama, Android'in Google Test Lab işaretini (`firebase.test.lab` sistem ayarı) okuyup kendini test cihazı diye bildirir. Gerçek kullanıcıda bu işaret yoktur, VPN etkilemez. Küçük yerel kod ister, telefonda denenmeli.
+* Yedek: sunucu yalnız iki koşul BİRLİKTE tutunca işaretler: son Play yüklemesinden sonraki 24 saat VE Google ağı. Tek koşul yetmez; yalnız biri tutuyorsa sayılır.
 
 ## 1. Kayıt (hesap açma)
 | | Toplam | 30 gün | 7 gün | Profilini bitiren (toplam / 30 g / 7 g) |
