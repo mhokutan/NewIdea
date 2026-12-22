@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import worker from "../src/index.js";
+import worker, * as api from "../src/index.js";
 import { countChains } from "../src/chains.js";
 import { d1 } from "./d1-shim.mjs";
 
@@ -34,6 +34,56 @@ function world() {
   const daily = async () => { let job; await worker.scheduled({ cron: "17 4 * * *", scheduledTime: Date.now() }, env, { waitUntil(p) { job = p; } }); await job; };
   return { DB, q, rows, env, files, scout, call, daily };
 }
+const PID = "11111111-2222-4333-8444-555555555555", FID = "99999999-2222-4333-8444-555555555555", PHOTO = `profiles/${PID}/avatar-${FID}.jpg`;
+// A small R2: list with pages, delete that can fail.
+function bucket(w) {
+  const m = new Map(); let fail = false;
+  w.env.MEDIA = {
+    get: async (k) => (m.has(k) ? { body: "x", size: 1, httpMetadata: { contentType: "image/jpeg" } } : null),
+    delete: async (k) => { if (fail) throw new Error("r2 down"); for (const x of [k].flat()) m.delete(x); },
+    list: async ({ prefix, limit, cursor }) => { const all = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), a = +(cursor || 0), n = Math.min(limit, 2); return { objects: all.slice(a, a + n).map((key) => ({ key, uploaded: new Date(m.get(key)) })), truncated: a + n < all.length, cursor: String(a + n) }; },
+  };
+  return { m, down: (x) => { fail = x; } };
+}
+function withPhoto(w) {
+  w.scout("ph"); w.q(`pragma foreign_keys = off; update profiles set id = '${PID}', avatar_url = 'https://api.test/media/${PHOTO}' where id = 'p-ph'; delete from scout_stats where profile_id = 'p-ph'; insert into scout_stats (profile_id) values ('${PID}'); pragma foreign_keys = on;
+    insert into media_assets (id, owner_user_id, kind, r2_key, public_url, bytes, mime, moderation_status) values ('${FID}', 'ph', 'avatar', '${PHOTO}', 'x', 1, 'image/jpeg', 'approved')`);
+}
+const photo = async (w) => (await worker.fetch(new Request(`https://api.test/media/${PHOTO}`), w.env, { waitUntil() {}, passThroughOnException() {} }));
+
+test("profile picture: hidden as soon as deletion is asked, back when the person comes back, short browser cache", async () => {
+  const w = world(), b = bucket(w); withPhoto(w); b.m.set(PHOTO, ago(3));
+  const first = await photo(w); assert.equal(first.status, 200); assert.equal(first.headers.get("cache-control"), "public, max-age=86400");
+  await w.call("DELETE", "/v1/me", { user: "ph" });
+  const hidden = await photo(w); assert.equal(hidden.status, 404); assert.equal(hidden.headers.get("cache-control"), "no-store");
+  w.q(`insert into session (id, expiresAt, token, createdAt, updatedAt, userId) values ('s2', '${later}', 'tok-ph', '${later}', '${later}', 'ph')`);
+  await w.call("GET", "/v1/me", { user: "ph" });
+  assert.equal((await photo(w)).status, 200);
+});
+
+test("profile picture: a file delete that fails is tried again the next day; the address is closed meanwhile", async () => {
+  const w = world(), b = bucket(w); withPhoto(w); b.m.set(PHOTO, ago(3));
+  await w.call("DELETE", "/v1/me", { user: "ph" }); w.q(`update data_requests set created_at = '${ago(31)}'`);
+  b.down(true); await w.daily();
+  assert.equal(w.rows("select count(*) n from user where id = 'ph'")[0].n, 0);
+  assert.equal(b.m.has(PHOTO), true); assert.equal((await photo(w)).status, 404);
+  b.down(false); await w.daily();
+  assert.equal(b.m.has(PHOTO), false);
+});
+
+test("file sweep: only files of profiles that are gone, never new files, other folders, or anything after a database error", async () => {
+  const w = world(), b = bucket(w); withPhoto(w);
+  const gone = "aaaaaaaa-2222-4333-8444-555555555555", keep = [PHOTO, `profiles/${gone}/avatar-new.jpg`, "daily/2026-12-01/x.mp4", "profiles/readme.txt"];
+  for (const k of keep) b.m.set(k, k.includes("new") ? new Date().toISOString() : ago(9));
+  for (let i = 0; i < 5; i++) b.m.set(`promos/${gone}/p/${i}.mp4`, ago(9));
+  b.m.set(`profiles/${gone}/avatar-old.jpg`, ago(9));
+  const prep = w.DB.prepare.bind(w.DB);
+  w.DB.prepare = (sql) => { if (/where id in/.test(sql)) throw new Error("d1 down"); return prep(sql); };
+  await assert.rejects(api.sweepFiles(w.env)); assert.equal(b.m.size, 10);
+  w.DB.prepare = prep;
+  assert.equal(await api.sweepFiles(w.env, 4), 4, "a limit per run"); assert.equal(await api.sweepFiles(w.env), 2);
+  assert.deepEqual([...b.m.keys()].sort(), [...keep].sort());
+});
 function chain(w) {
   for (const id of ["boss", "a", "b", "c"]) w.scout(id);
   w.q(`insert into chains (id, name, owner_profile_id) values ('ch', 'North', 'p-boss');

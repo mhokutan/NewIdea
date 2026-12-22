@@ -788,6 +788,13 @@ app.get("/media/*", async (c) => {
   const isDaily = DAILY_KEY.test(key);
   if (!isProfile && !isPromo && !isDaily) return c.notFound();
   let cache = "public, max-age=31536000, immutable";
+  if (isProfile) {
+    // A profile picture is served only while its profile is active: asking for deletion hides it at once, coming back
+    // within 30 days shows it again. One day in a browser's own cache, so an old copy does not live for a year.
+    const active = await c.env.DB.prepare("select 1 from profiles where id = ? and status = 'active'").bind(key.split("/")[1]).first();
+    if (!active) return c.json({ error: { code: "not_found", message: "Not found." } }, 404, { "Cache-Control": "no-store" });
+    cache = "public, max-age=86400";
+  }
   if (isPromo) {
     const promoId = key.split("/")[2];
     const live = await c.env.DB.prepare("select 1 from promos where id = ? and status = 'live'").bind(promoId).first();
@@ -2005,6 +2012,38 @@ async function accountFiles(db, userId, base) {
   } catch (e) { console.error("account files", e); }
   return [...keys];
 }
+// Files whose profile no longer exists (a file delete that failed after an account was removed): tried again every day.
+// Careful on purpose: only our two folders, only files older than a day, at most 200 a run, and any database error or
+// an empty profile table stops it before a single delete.
+export async function sweepFiles(env, limit = 200) {
+  if (!env.MEDIA?.list) return 0;
+  const some = await env.DB.prepare("select count(*) as n from profiles").first();
+  if (!some?.n) return 0;
+  const drop = [], old = Date.now() - 864e5;
+  for (const prefix of ["profiles/", "promos/"]) {
+    let cursor;
+    for (let page = 0; page < 20 && drop.length < limit; page++) {
+      const r = await env.MEDIA.list({ prefix, limit: 500, cursor });
+      const byId = new Map();
+      for (const o of r.objects) {
+        const id = o.key.split("/")[1];
+        if (/^[a-f0-9-]{36}$/.test(id || "") && +new Date(o.uploaded) < old) (byId.get(id) || byId.set(id, []).get(id)).push(o.key);
+      }
+      const ids = [...byId.keys()];
+      for (let i = 0; i < ids.length; i += 80) {
+        const part = ids.slice(i, i + 80);
+        const { results } = await env.DB.prepare(`select id from profiles where id in (${part.map(() => "?").join(",")})`).bind(...part).all();
+        const known = new Set(results.map((x) => x.id));
+        for (const id of part) if (!known.has(id)) drop.push(...byId.get(id));
+      }
+      if (!r.truncated) break;
+      cursor = r.cursor;
+    }
+  }
+  const now200 = drop.slice(0, limit);
+  if (now200.length) { await env.MEDIA.delete(now200); console.log("file sweep", now200.length); }
+  return now200.length;
+}
 async function daily(env) {
   const db = env.DB;
   // Drafts nobody touched for 7 days and never sent (a founder draft waiting for a yes has a sent time) are deleted with their files (uploads, founder decision 2026-10-16).
@@ -2063,6 +2102,7 @@ async function daily(env) {
     db.prepare("insert into job_runs (name, ran_at) values ('daily', ?) on conflict (name) do update set ran_at = excluded.ran_at").bind(now()),
   ]);
   await cleanOldFeedback(db);
+  await sweepFiles(env).catch((e) => console.error("file sweep", e));
 }
 
 // ------------------------------------------------------------------ social posting (PromoVote's own X account)
