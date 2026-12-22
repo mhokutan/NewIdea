@@ -1,7 +1,7 @@
 # Credits: 3D models on promovote.com/admin/office
 
-Files live in `public/office/models/`. The furniture is **our own work**; the people are **CC0 1.0** (public domain
-dedication; crediting is not required, we credit anyway). A model that is neither our own nor CC0 is never added.
+Files live in `public/office/models/`. The furniture and the people are **our own work**. A model that is neither our own
+nor CC0 is never added.
 
 ## Furniture: own work (2026-12-22)
 
@@ -13,16 +13,17 @@ Modeled in Blender by our own team for this page: `ofis_masa_bos.glb`,
 cream, yellow and brown office chairs and the orange armchair are the same files with another cloth color, set in
 `public/admin-office.js`.
 
-## People: CC0
+## People: own work (2026-12-22)
 
-| File(s) | Original | Author | License (where it was checked) | What we changed |
-|---|---|---|---|---|
-| `mini_male_a.glb` to `mini_male_c.glb`, `mini_female_a.glb` to `mini_female_c.glb` | Mini Characters 1.0, https://kenney.nl/assets/mini-characters | Kenney (www.kenney.nl) | CC0; the pack's License.txt reads "Creative Commons Zero, CC0". Taken from the CC0 copy in the npm package `@netforge/asset-library-files` 0.2.0 (its NOTICE lists the pack and the license check) | meshopt compression removed with glTF Transform 4.1.1 (no WebAssembly needed on the page); geometry and the 32 animations unchanged |
+Modeled, rigged and animated in Blender by our own team for this page: `kisi_erkek_a.glb` to `kisi_erkek_c.glb` and
+`kisi_kadin_a.glb` to `kisi_kadin_c.glb` (six people, 1.73 m, one shared skeleton, 11 clips, no textures). Skin, hair and
+clothes get their colors in `public/admin-office.js`; the badge, glasses, headphones, phone, tablet and cup are drawn in
+code. The Kenney Mini Characters (CC0) used until 2026-12-22 are no longer in the project.
 
 Code: three.js 0.160.0 (MIT, `public/vendor/three-LICENSE.txt`) with its GLTFLoader, BufferGeometryUtils,
 SkeletonUtils and OrbitControls from the same release (imports pointed at the vendored file).
 
-Total model size: about 1.0 MB (limit 5 MB).
+Total model size: about 1.1 MB (limit 5 MB).
 
 Walls, glass, rugs, windows, screens, keyboards, lamps, the garden, the envelope and the signs are drawn in code (three.js
 shapes and canvas textures). The Quaternius furniture (CC0) used until 2026-12-22 is no longer in the project.
