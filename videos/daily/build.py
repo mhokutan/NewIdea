@@ -3,7 +3,7 @@
 Usage: build.py <project_dir> <app_key>   (assets s1..sN.jpg, icon.jpg already in <project_dir>/assets)
 Configs below are per day. Edit APPS for the new day's angle."""
 import sys, json, pathlib
-from PIL import Image
+from PIL import Image, ImageFilter
 
 APPS = {
  "hauling-empire": dict(ground="#0b1220", ink="#f5f5f7", muted="#9aa6bb", acc="#ff7a1a", accink="#0b1220",
@@ -37,6 +37,7 @@ APPS = {
 
 # Safe area (CEO rule 2026-12-22): nothing important in the top 300 or bottom 450 px of 1080x1920.
 SAFE_TOP, SAFE_BOTTOM = 300, 450
+KEY_BOTTOM = 1150  # while PromoVote 1.1.1/1.2.0 cover the lower 35 to 40 percent: key text, map source and logo stay between 300 and 1150
 IMG_TOP = 300  # screenshot headline lands below the attribution line
 ATTRIB = {"hauling-empire": "Map data © OpenStreetMap contributors · © OpenMapTiles",
           "dovelet": "Weather: MET Norway · City data: GeoNames"}
@@ -48,6 +49,12 @@ def full_width(a, s):
     canvas = Image.new("RGB", (1080, 1920), im.getpixel((5, im.height - 5)))
     canvas.paste(im.crop((0, 0, 1080, 4)).resize((1080, IMG_TOP)), (0, 0))
     canvas.paste(im, (0, IMG_TOP))
+    # below 1470 only picture, no readable text: soft blur with a short ramp
+    y = 1920 - SAFE_BOTTOM
+    mask = Image.new("L", (1080, 1920), 0)
+    for row in range(y - 60, 1920):
+        mask.paste(min(255, (row - (y - 60)) * 255 // 60), (0, row, 1080, row + 1))
+    canvas = Image.composite(canvas.filter(ImageFilter.GaussianBlur(14)), canvas, mask)
     canvas.save(a/f"{s}_f.jpg", quality=92)
 
 for _k, _v in APPS.items():
@@ -86,7 +93,7 @@ def build(proj, key):
 html, body {{ width:1080px; height:1920px; overflow:hidden; background:var(--ground); }}
 #root {{ position:relative; width:1080px; height:1920px; font-family:"Geist",sans-serif; color:var(--ink); background:var(--ground); }}
 .clip {{ position:absolute; inset:0; overflow:hidden; }}
-.center {{ padding:300px 90px 450px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
+.center {{ padding:300px 90px 770px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
 .big {{ font-size:160px; font-weight:760; letter-spacing:-0.045em; line-height:1; }}
 .mid {{ font-size:84px; font-weight:720; letter-spacing:-0.04em; line-height:1.05; }}
 .small {{ font-size:42px; font-weight:500; color:var(--muted); }}
