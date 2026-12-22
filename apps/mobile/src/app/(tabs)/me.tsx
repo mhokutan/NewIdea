@@ -319,7 +319,10 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const [tab, setTab] = useState<'open' | 'saved' | 'following' | 'gifts'>('open');
   const [wallet, setWallet] = useState<WalletItem[] | null>(null);
   const [walletFailed, setWalletFailed] = useState(false);
-  const loadWallet = useCallback(() => { setWalletFailed(false); api.myPerks().then((r) => setWallet(r.wallet)).catch(() => setWalletFailed(true)); }, []);
+  // After "Try again" a sign that it is loading; the quiet read each time the tab opens shows none over a filled list.
+  const [walletBusy, setWalletBusy] = useState(false);
+  const loadWallet = useCallback(() => { setWalletFailed(false); api.myPerks().then((r) => { setWallet(r.wallet); setWalletBusy(false); }).catch(() => { setWalletFailed(true); setWalletBusy(false); }); }, []);
+  const retryWallet = () => { setWalletBusy(true); loadWallet(); };
   const [failed, setFailed] = useState(false);
   const loadScout = useCallback(() => { setFailed(false); api.scout().then(setData).catch(() => setFailed(true)); }, []);
   useFocusEffect(useCallback(() => {
@@ -383,9 +386,10 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
             line={outcomeText('pending', 0, o.resolvesAt, o.finalBy) || `${t('result_on')} ${shortDate(o.resolvesAt)}`} />
         )) : data.results.length ? null : <EmptyLine text={t('no_open_calls')} action={t('home_drop')} onPress={() => router.navigate('/')} />}
       </>) : tab === 'gifts' ? (
-        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? (<>
+        walletFailed && !wallet?.length ? <LoadFailed onRetry={retryWallet} /> : !wallet || (walletBusy && !wallet.length) ? <ActivityIndicator color={C.accent} /> : wallet.length ? (<>
           {/* The list is from an earlier read: a code taken since then is missing until a new read works. */}
-          {walletFailed ? <LoadFailed onRetry={loadWallet} /> : null}
+          {walletFailed ? <LoadFailed onRetry={retryWallet} /> : null}
+          {walletBusy ? <ActivityIndicator color={C.accent} /> : null}
           {wallet.map((w) => <WalletRow key={w.id} item={w} />)}
         </>) : <EmptyLine text={t('no_gifts')} action={t('home_drop')} onPress={() => router.navigate('/')} />
       ) : tab === 'saved' ? (

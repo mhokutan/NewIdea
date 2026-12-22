@@ -45,6 +45,9 @@ export function datePickNext(s: DatePick, e: DatePickEvent): { state: DatePick; 
   }
 }
 
+/** Today where the person is, as 2027-01-05: the server counts the age by it (at most a day from its own). */
+export const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 /** The date the dialog starts on: the picked one, else the latest allowed (18 years ago). */
 export function dialogStart(value: Date | null, maxDate: Date): Date {
   return value && value.getTime() <= maxDate.getTime() ? value : maxDate;

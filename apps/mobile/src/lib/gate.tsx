@@ -9,7 +9,7 @@ import { introSignals, setSheetOpen } from './chain-intro';
 import { t } from './i18n';
 import { useMe } from './use-me';
 import { guestCallCount, showGuestCalls, syncGuestCalls } from './guest-calls';
-import { STATE_RETRY_MS } from './viewer-keep';
+import { STATE_RETRY_MS, stateIsOld } from './viewer-keep';
 import { clearViewerState, loadViewerState } from './viewer-state';
 import { Sheet } from '@/ui/Sheet';
 
@@ -120,7 +120,7 @@ export function GateHost() {
       });
     };
     // The state read (calls, saves, follows, blocks) is asked again the same way when it fails.
-    let missing = false, stateRound = 0;
+    let missing = false, stateRound = 0, readAt = Date.now();
     let stateTimer: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       if (!alive || !uid) return;
@@ -128,6 +128,7 @@ export function GateHost() {
       loadViewerState(uid).then((ok) => {
         if (!alive) return;
         missing = !ok;
+        if (ok) readAt = Date.now();
         if (missing && stateRound < STATE_RETRY_MS.length) stateTimer = setTimeout(read, STATE_RETRY_MS[stateRound++]);
         sync();
       });
@@ -135,7 +136,7 @@ export function GateHost() {
     read();
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;
-      if (missing) read(); else if (guestCallCount()) sync();
+      if (missing || stateIsOld(readAt, Date.now())) read(); else if (guestCallCount()) sync();
     });
     return () => { alive = false; clearTimeout(timer); clearTimeout(stateTimer); sub.remove(); };
   }, [handle, loading, offline, uid, waiting]);

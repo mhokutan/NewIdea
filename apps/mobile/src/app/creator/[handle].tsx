@@ -14,7 +14,7 @@ import { C, F, themed } from '@/lib/theme';
 import { categoryLabel, ctaLabel, ctaVisible, linkName } from '@/lib/categories';
 import { asMember } from '@/lib/gate';
 import { useMe } from '@/lib/use-me';
-import { setBlocked, setFollowing } from '@/lib/viewer-state';
+import { setBlocked, setFollowing, followsNow } from '@/lib/viewer-state';
 import { PerkSheet } from '@/ui/PerkSheet';
 import { ReportMenu } from '@/ui/ReportMenu';
 import { Avatar } from '@/ui/Avatar';
@@ -44,13 +44,13 @@ export default function CreatorScreen() {
   useEffect(() => { load(); }, [load, me]);
 
   const toggleFollow = () => asMember(() => {
-    const on = !p?.viewer?.following;
+    const on = !p?.viewer?.following, was = followsNow(handle);
     const bump = (x: Profile, n: number | null) => ({ ...x, viewer: { isMe: false, following: on }, followers: n, stats: x.stats ? { ...x.stats, followers: n } : x.stats });
     setP((x) => x && bump(x, x.followers != null ? Math.max(0, x.followers + (on ? 1 : -1)) : null));
     setFollowing(handle, on);
     api.follow(p?.handle || handle, on, 'profile')
       .then((r) => { if (r.followers != null) setP((x) => x && x.followers != null ? bump(x, r.followers) : x); })
-      .catch(() => { setFollowing(handle, !on); load(); });
+      .catch(() => { setFollowing(handle, was); load(); });
   });
 
   const share = () => {

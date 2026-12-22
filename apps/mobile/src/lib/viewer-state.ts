@@ -42,6 +42,10 @@ export function setCall(promoId: string, call: Call | null) {
     return { ...s, calls };
   });
 }
+/** What the state says right now. A tap can wait for sign in, so what the screen showed back then may be old: a failed
+ * request goes back to this, and never removes what was there before. */
+export const savedNow = (promoId: string) => state.saves.includes(promoId);
+export const followsNow = (handle: string) => state.following.includes(handle);
 export function setSaved(promoId: string, on: boolean) {
   change((s) => ({ ...s, saves: on ? [promoId, ...without(s.saves, promoId)] : without(s.saves, promoId) }));
 }

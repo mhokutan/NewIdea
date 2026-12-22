@@ -32,7 +32,7 @@ test("the greeting waits for this account's real counts", () => {
 });
 
 test("gifts: a failed read shows a way to try again, also over a filled list", () => {
-  assert.match(src("app/(tabs)/me.tsx"), /\{walletFailed \? <LoadFailed onRetry=\{loadWallet\} \/> : null\}\s*\{wallet\.map/);
+  assert.match(src("app/(tabs)/me.tsx"), /\{walletFailed \? <LoadFailed onRetry=\{retryWallet\} \/> : null\}\s*\{walletBusy \? <ActivityIndicator[^\n]*\s*\{wallet\.map/);
 });
 
 test("one sheet at a time: the greeting waits for the chain popup and the popup for the greeting", () => {

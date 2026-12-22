@@ -1,0 +1,39 @@
+// Run: node --test apps/mobile/tests/small-130.test.mjs
+// Small fixes of 1.3.0: the reminder after a force stop, undo of a failed save, the video message, a day's date.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { stateIsOld, STATE_OLD_MS } from "../src/lib/viewer-keep.ts";
+import { localDay } from "../src/lib/date-pick.ts";
+const src = (p) => readFileSync(new URL("../src/" + p, import.meta.url), "utf8");
+
+test("reminder: set again at each start, only when it was on and allowed, never asks", () => {
+  const s = src("lib/reminder.ts");
+  const keep = s.slice(s.indexOf("export async function keepReminder"), s.indexOf("/** Asks permission"));
+  assert.match(keep, /if \(!all\.some\([^\n]*\) return;\s*if \([^\n]*getPermissionsAsync\(\)\)\.status !== 'granted'\) return;\s*await schedule\(\);/);
+  assert.doesNotMatch(keep, /requestPermissions/);
+  assert.match(src("app/_layout.tsx"), /keepReminder\(\); \}, \[\]\);/);
+});
+
+test("a failed save or follow goes back to what was there, not to 'off'", () => {
+  const p = src("ui/PromoReel.tsx"), c = src("app/creator/[handle].tsx");
+  assert.match(p, /catch \{ setSaved\(promo\.id, was\); setSaveDelta\(\(d\) => d - step\)/);
+  assert.equal((p.match(/catch \{ setFollowing\(c\.handle, was\)/g) || []).length, 2);
+  assert.doesNotMatch(p + c, /set(Saved|Following)\([^)]*, !on\)/);
+  assert.match(c, /was = followsNow\(handle\)/);
+});
+
+test("upload: what is wrong with the video is said right under its button", () => {
+  assert.match(src("app/upload.tsx"), /onPress=\{pick\}[^\n]*\n\s*\{videoErr \? /);
+});
+
+test("the calls are read again after an hour away, not on each return", () => {
+  assert.equal(stateIsOld(0, STATE_OLD_MS - 1), false);
+  assert.equal(stateIsOld(0, STATE_OLD_MS), true);
+});
+
+test("sign up sends the day where the person is", () => {
+  assert.equal(localDay(new Date(2027, 0, 5, 0, 10)), "2027-01-05");
+  assert.equal(localDay(new Date(2026, 11, 31, 23, 50)), "2026-12-31");
+  assert.match(src("ui/Onboarding.tsx"), /today: localDay\(new Date\(\)\)/);
+});

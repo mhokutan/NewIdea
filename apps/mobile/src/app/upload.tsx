@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { createVideoPlayer, useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -65,6 +65,9 @@ export default function UploadScreen() {
   const [busy, setBusy] = useState(false);
   const [posterMissing, setPosterMissing] = useState(false);
   const [err, setErr] = useState('');
+  // About the picked video: shown right under its button, where the creator is looking, not at the end of the page.
+  const [videoErr, setVideoErr] = useState('');
+  const badVideo = (msg: string) => { setVideoErr(msg); AccessibilityInfo.announceForAccessibility(msg); };
   const [done, setDone] = useState(false);
   // Draft made by an earlier try that failed during the video upload; reused so retries do not pile up drafts.
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -85,7 +88,7 @@ export default function UploadScreen() {
   const player = useVideoPlayer(video?.uri ?? null, (p) => { p.loop = true; p.muted = true; p.play(); });
 
   const pick = async () => {
-    setErr('');
+    setErr(''); setVideoErr('');
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['videos'], allowsEditing: true, videoMaxDuration: 30, quality: 1,
       videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
@@ -94,10 +97,10 @@ export default function UploadScreen() {
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
     const ms = a.duration ?? 0;
-    if (!ms || ms < MIN_MS) return setErr(t('up_short'));
-    if (ms > MAX_MS) return setErr(t('up_long'));
+    if (!ms || ms < MIN_MS) return badVideo(t('up_short'));
+    if (ms > MAX_MS) return badVideo(t('up_long'));
     const bytes = a.fileSize ?? (await fileSize(a.uri));
-    if (bytes && bytes > MAX_BYTES) return setErr(t('up_big'));
+    if (bytes && bytes > MAX_BYTES) return badVideo(t('up_big'));
     setVideo({ uri: a.uri, durationMs: ms, width: a.width, height: a.height });
   };
 
@@ -180,6 +183,7 @@ export default function UploadScreen() {
           </View>
         ) : null}
         <Button label={video ? t('up_change') : t('up_pick')} ghost={!!video} onPress={pick} disabled={busy || noQuota} />
+        {videoErr ? <Text style={{ color: C.danger }}>{videoErr}</Text> : null}
         <Text style={styles.small}>{t('up_rules')}</Text>
         <Text style={styles.small}>{t('up_safe')}</Text>
 

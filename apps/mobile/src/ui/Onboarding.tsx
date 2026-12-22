@@ -7,7 +7,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 
 import { api, ApiError } from '@/lib/api';
-import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '@/lib/date-pick';
+import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent, localDay } from '@/lib/date-pick';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
@@ -149,7 +149,7 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
     api.event('onb_submit');
     try {
       await api.onboarding({
-        accountType: kind, handle, displayName: name.trim(), birthDay: birth!.day, birthMonth: birth!.month, birthYear: birth!.year,
+        accountType: kind, handle, displayName: name.trim(), birthDay: birth!.day, birthMonth: birth!.month, birthYear: birth!.year, today: localDay(new Date()),
         acceptTerms: terms, language: lang, bio: bio.trim(),
         ...(kind === 'creator'
           ? { category, secondaryCategories: secondary, releaseStatus: soon ? 'soon' : 'live', links: cleanLinks.map((url) => ({ url })), primaryCta: cta }

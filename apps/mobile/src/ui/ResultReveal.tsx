@@ -13,6 +13,7 @@ import { getLocal, setLocal } from '@/lib/store';
 import { C, F, R, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
 import { useViewerState, useViewerStateReadFor, viewerStateReadFor } from '@/lib/viewer-state';
+import { useHoldIntro } from '@/lib/use-hold-intro';
 import { PAGE } from '@/lib/window-shape';
 import { Button } from './Pill';
 import { ResultTicket } from './ScoutResults';
@@ -71,6 +72,7 @@ export function ResultReveal({ enabled }: { enabled: boolean }) {
     setSheetOpen(true, Date.now());
     return () => setSheetOpen(false, Date.now());
   }, [open]);
+  useHoldIntro(open); // and a moment longer, while iOS still closes it
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && !open && Platform.OS !== 'ios') dismissed();

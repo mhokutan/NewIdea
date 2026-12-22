@@ -38,7 +38,7 @@ test("signed in state: a failed read keeps calls, follows and blocks of the same
   assert.equal(STATE_RETRY_MS.length, 3);
   assert.match(src("lib/viewer-state.ts"), /if \(my !== meta\.gen\) return true;/);
   const g = src("lib/gate.tsx");
-  assert.match(g, /setTimeout\(read, STATE_RETRY_MS\[stateRound\+\+\]\)/); assert.match(g, /if \(missing\) read\(\);/);
+  assert.match(g, /setTimeout\(read, STATE_RETRY_MS\[stateRound\+\+\]\)/); assert.match(g, /if \(missing \|\| stateIsOld\(readAt, Date\.now\(\)\)\) read\(\);/);
 });
 
 test("block: after a sign in the request itself runs, not a step of the closed menu", () => {
@@ -81,7 +81,7 @@ test("chain popup: a signed in person whose account is not read yet is not a gue
 test("a failed block or report is said on the creator page, a failed wallet read is not 'no gifts'", () => {
   assert.match(src("app/creator/[handle].tsx"), /onError=\{\(\) => Alert\.alert\(t\('error'\)\)\}/);
   const m = src("app/(tabs)/me.tsx");
-  assert.doesNotMatch(m, /setWallet\(\[\]\)/); assert.match(m, /walletFailed && !wallet\?\.length \? <LoadFailed onRetry=\{loadWallet\}/);
+  assert.doesNotMatch(m, /setWallet\(\[\]\)/); assert.match(m, /walletFailed && !wallet\?\.length \? <LoadFailed onRetry=\{retryWallet\}/);
 });
 
 test("a tap made while the state read is on its way survives the answer", async () => {

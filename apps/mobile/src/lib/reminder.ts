@@ -14,6 +14,31 @@ export async function reminderOn(): Promise<boolean> {
   } catch { return true; }
 }
 
+async function schedule() {
+  if (Platform.OS === 'android') {
+    // eslint-disable-next-line import/namespace -- expo-notifications 58 exports this enum in a form the rule cannot read; TypeScript checks it
+    await Notifications.setNotificationChannelAsync('daily', { name: t('reminder_channel'), importance: Notifications.AndroidImportance.DEFAULT });
+  }
+  await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
+  await Notifications.scheduleNotificationAsync({
+    identifier: ID,
+    content: { title: t('reminder_t'), body: t('reminder_p') },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 18, minute: 0, channelId: 'daily' },
+  });
+}
+
+/** Android removes the alarm when the app is force stopped, but the library still lists the reminder, so the setting
+ * looked on and nothing came. At each start a listed reminder is set again. Never asks for permission. */
+export async function keepReminder(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    if (!all.some((n) => n.identifier === ID)) return;
+    if ((await Notifications.getPermissionsAsync()).status !== 'granted') return;
+    await schedule();
+  } catch { /* the next start tries again */ }
+}
+
 /** Asks permission and schedules the daily reminder. Returns false if the user said no. */
 export async function turnOnReminder(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -21,16 +46,7 @@ export async function turnOnReminder(): Promise<boolean> {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
     if (status !== 'granted') return false;
-    if (Platform.OS === 'android') {
-      // eslint-disable-next-line import/namespace -- expo-notifications 58 exports this enum in a form the rule cannot read; TypeScript checks it
-      await Notifications.setNotificationChannelAsync('daily', { name: t('reminder_channel'), importance: Notifications.AndroidImportance.DEFAULT });
-    }
-    await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
-    await Notifications.scheduleNotificationAsync({
-      identifier: ID,
-      content: { title: t('reminder_t'), body: t('reminder_p') },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 18, minute: 0, channelId: 'daily' },
-    });
+    await schedule();
     return true;
   } catch { return false; }
 }

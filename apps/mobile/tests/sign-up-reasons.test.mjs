@@ -41,7 +41,7 @@ test("plain sign in buttons go on to the profile; an account without a profile i
 
 test("kept calls are tried again, and a waiting tap ends with the account it belonged to", () => {
   const g = src("lib/gate.tsx");
-  assert.match(g, /SYNC_RETRY_MS\[round\+\+\]/); assert.match(g, /if \(missing\) read\(\); else if \(guestCallCount\(\)\) sync\(\);/);
+  assert.match(g, /SYNC_RETRY_MS\[round\+\+\]/); assert.match(g, /if \(missing \|\| stateIsOld\(readAt, Date\.now\(\)\)\) read\(\); else if \(guestCallCount\(\)\) sync\(\);/);
   assert.match(g, /lastUid\.current && lastUid\.current !== uid\) \{ queue\.action = null/);
   assert.match(src("lib/guest-calls.ts"), /for \(const g of kept\) setCall\(g\.promoId, asCall\(g\)\)/);
 });

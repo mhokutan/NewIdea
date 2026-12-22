@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { api } from '@/lib/api';
 import { reportInstallSource } from '@/lib/install-source';
+import { keepReminder } from '@/lib/reminder';
 import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
 import { ChainIntroHost } from '@/ui/chain/ChainIntro';
@@ -27,7 +28,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ ...APP_FONTS });
   const ready = fontGate(fontsLoaded, fontError);
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
-  useEffect(() => { api.event('app_open'); const pe = platformEvent(Platform.OS); if (pe) api.event(pe); reportInstallSource(); }, []);
+  useEffect(() => { api.event('app_open'); const pe = platformEvent(Platform.OS); if (pe) api.event(pe); reportInstallSource(); keepReminder(); }, []);
   // Tabs and the invite screen seen (lib/app-events): one request per name and app run, the server keeps one a day.
   const path = usePathname();
   const sentScreens = useRef(new Set<string>());
