@@ -383,7 +383,11 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
             line={outcomeText('pending', 0, o.resolvesAt, o.finalBy) || `${t('result_on')} ${shortDate(o.resolvesAt)}`} />
         )) : data.results.length ? null : <EmptyLine text={t('no_open_calls')} action={t('home_drop')} onPress={() => router.navigate('/')} />}
       </>) : tab === 'gifts' ? (
-        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? wallet.map((w) => <WalletRow key={w.id} item={w} />) : <EmptyLine text={t('no_gifts')} action={t('home_drop')} onPress={() => router.navigate('/')} />
+        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? (<>
+          {/* The list is from an earlier read: a code taken since then is missing until a new read works. */}
+          {walletFailed ? <LoadFailed onRetry={loadWallet} /> : null}
+          {wallet.map((w) => <WalletRow key={w.id} item={w} />)}
+        </>) : <EmptyLine text={t('no_gifts')} action={t('home_drop')} onPress={() => router.navigate('/')} />
       ) : tab === 'saved' ? (
         data.saved.length ? (
           <View style={styles.grid}>

@@ -8,8 +8,11 @@ const EMPTY: ViewerState = { calls: {}, saves: [], following: [], blocked: [] };
 let state: ViewerState = EMPTY;
 // True once the signed in state arrived (or there is nobody signed in), so screens that pick content by it can wait.
 // uid: whose state this is. gen: goes up on sign out and on each read, so a late answer never lands on another account.
-const meta: { loaded: boolean; uid: string | null; gen: number; reading: number; taps: ((s: ViewerState) => ViewerState)[] } = { loaded: false, uid: null, gen: 0, reading: 0, taps: [] };
+// read: the account whose state really arrived at least once; `loaded` is also true after a failed read or signed out.
+const meta: { loaded: boolean; read: string | null; uid: string | null; gen: number; reading: number; taps: ((s: ViewerState) => ViewerState)[] } = { loaded: false, read: null, uid: null, gen: 0, reading: 0, taps: [] };
 export const viewerStateLoaded = () => meta.loaded;
+/** Counts in the state are this account's real ones, not the empty start or what a failed read left. */
+export const viewerStateReadFor = (uid: string | null | undefined) => !!uid && meta.read === uid && meta.uid === uid;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -22,11 +25,12 @@ export async function loadViewerState(uid: string): Promise<boolean> {
   if (my !== meta.gen) return true;
   // A block, call, save or follow made while this read was on its way is not in the answer yet: put it on top.
   state = meta.taps.reduce((s, f) => f(s), keepState(got, state, meta.uid === uid, EMPTY));
+  meta.read = got || meta.read === uid ? uid : null;
   meta.uid = uid; meta.loaded = true;
   emit();
   return !!got;
 }
-export function clearViewerState() { meta.gen++; meta.taps = []; meta.uid = null; state = EMPTY; meta.loaded = true; emit(); }
+export function clearViewerState() { meta.gen++; meta.taps = []; meta.uid = null; meta.read = null; state = EMPTY; meta.loaded = true; emit(); }
 
 const change = (f: (s: ViewerState) => ViewerState) => { if (meta.reading) meta.taps.push(f); state = f(state); emit(); };
 const without = (list: string[], x: string) => list.filter((y) => y !== x);
@@ -58,6 +62,18 @@ export function useViewerStateLoaded() {
     return () => { listeners.delete(l); };
   }, []);
   return loaded;
+}
+
+/** Hook for viewerStateReadFor. */
+export function useViewerStateReadFor(uid: string | null | undefined) {
+  const [ok, setOk] = useState(() => viewerStateReadFor(uid));
+  useEffect(() => {
+    const l = () => setOk(viewerStateReadFor(uid));
+    listeners.add(l);
+    l();
+    return () => { listeners.delete(l); };
+  }, [uid]);
+  return ok;
 }
 
 export function useViewerState() {

@@ -30,10 +30,10 @@ export function useNewResult(handle: string, newest: Result | null, loaded: bool
   useEffect(() => {
     if (!loaded) return;
     let alive = true;
-    getLocal(`${SEEN}:${handle}`).then((was) => {
+    getLocal(`${SEEN}.${handle}`).then((was) => {
       if (!alive) return;
       setFresh(!!key && was !== key);
-      if (key && was !== key) setLocal(`${SEEN}:${handle}`, key);
+      if (key && was !== key) setLocal(`${SEEN}.${handle}`, key);
     });
     return () => { alive = false; };
   }, [handle, key, loaded]);
