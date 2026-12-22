@@ -41,6 +41,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 * Tanıtım penceresi yeniden açılmadan ÖNCE: pencere, sonuç kartı, menü ve hediye penceresi aynı anda açılmasın (iPhone ikinciyi göstermez).
 * Sunucu, yarış bildirimi (CEO 2026-12-22, düşük, gözlem): bir çalışmadaki sorgu ve istek sayısı testle sınırlansın; yarıda kalma ve tekrar gönderim testi genişletilsin.
 * Hediye metninde koşul süzgeci 6 dilde çalışsın (CEO 2026-12-22; şimdi yalnız İngilizce).
+* Yükleme ekranı: video hatası (kısa, uzun, büyük) sayfanın en altında çıkıyor, küçük ekranda görünmüyor; "Video seç" düğmesinin altında göster. Stüdyo başlığında uzun ad 360 genişlikte erken kısalıyor.
 * Masaüstü 4. okumasının düşükleri: yarış bildiriminde hesap başına en yeni 10 telefon kaydı; ilk turun da istek hakkına bakması; düzeltmede aynı düğme geri gelirse adrese dokunulmaması; başarısız takip ya da kaydetmenin geri alınması; üretici sayfasında geç cevapta başka ekranın kapanmaması.
 * Testler Windows'ta çalışsın (`fileURLToPath`).
 * Dropolis kutuları: `docs/ops/dropolis-google-iade-bildirimi.md` (sahip adımı), `docs/ops/dropolis-sandbox-testers-kutusu.md` (1.2 incelemesi bitince).

@@ -25,7 +25,8 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | 1.1.1'den yükseltme | denendi (emülatör) | denenmedi (web'de denendi) |
 | Günlük hatırlatma, paylaşma penceresi, video | denendi (emülatör) | denenmedi |
 | Yarış haberi bildirimi | denenmedi (test paketinde bildirim dosyası yok) | denenmedi |
-| Üretici kaydı | denenmedi | denenmedi |
+| Üretici kaydı ve tanıtım yükleme | denendi (emülatör, 360x640) | denenmedi |
+| Yükleme: logo ve banner, çok uzun ya da çok büyük video, kötü bağlantı | denenmedi | denenmedi |
 | Android 10 ve 15, gerçek telefon | denenmedi | gerçek iPhone denenmedi |
 | Uygulama bağlantıları (davet) | denendi (emülatör, kapalı ve arka planda) | denenmedi |
 | Büyük yazı, küçük ekran | denendi (Mac testleri) | denendi (Mac testleri), zincirde en büyük yazı hariç |
