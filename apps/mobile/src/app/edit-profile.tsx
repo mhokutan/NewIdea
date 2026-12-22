@@ -68,12 +68,17 @@ export default function EditProfile() {
     load.then(() => setLoadFailed(false), () => { loadedFor.current = null; setLoadFailed(true); }).finally(() => setLoaded(true));
   }, [me, isCreator, loadTry]);
 
+  // One photo at a time: a second one picked while the first is still on its way could end up under it.
+  const picking = useRef(false);
   const pick = async (kind: 'avatar' | 'banner') => {
-    // No crop screen for the cover on iOS: it is always square there and would cut a wide picture. The middle is used.
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'avatar' || Platform.OS === 'android', aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
-    if (r.canceled || !r.assets[0]) return;
+    if (picking.current) return;
+    picking.current = true;
     setBusy(kind); setPhotoErr('');
     try {
+      // No crop screen for the cover on iOS: it is always square there and would cut a wide picture. The middle is used.
+      // A photo that is only in iCloud is downloaded here, after the picker closed, and that can fail.
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'avatar' || Platform.OS === 'android', aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
+      if (r.canceled || !r.assets[0]) return;
       const size = kind === 'avatar' ? { width: 512, height: 512 } : { width: 1500, height: 500 };
       // The size of the decoded photo, not the picker's numbers: those can be of the photo before it was turned.
       const photo = await ImageManipulator.manipulate(r.assets[0].uri).renderAsync();
@@ -85,7 +90,7 @@ export default function EditProfile() {
       refreshMe().catch(() => {});
     } catch (e) {
       setPhotoErr(t(uploadErrorKey(e, 'photo')));
-    } finally { setBusy(''); }
+    } finally { picking.current = false; setBusy(''); }
   };
 
   // Cancelled while saving: the answer must not close the screen underneath.

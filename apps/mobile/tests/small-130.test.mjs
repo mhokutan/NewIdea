@@ -89,6 +89,9 @@ test("reminder: on, off and the check at start run one after the other", async (
   await Promise.all([r.turnOnReminder(), r.turnOffReminder()]); assert.equal(listed, false, "on, then off");
   await r.turnOnReminder(); await Promise.all([r.keepReminder(), r.turnOffReminder()]); assert.equal(listed, false, "off while the check runs");
   await r.turnOnReminder(); await Promise.all([r.keepReminder(), r.turnOffReminder(), r.turnOnReminder()]); assert.equal(listed, true, "off and on again");
+  // Android never answers the permission question: turning it off still works.
+  N.getPermissionsAsync = () => new Promise(() => {}); r.turnOnReminder();
+  await r.turnOffReminder(); assert.equal(listed, false, "off is not held up by an open question");
 });
 
 test("no React Native LayoutAnimation anywhere: with Reanimated 4.7 it crashes the app when a screen closes", () => {
@@ -108,4 +111,11 @@ test("a fixed top on iOS only in screens that open as a sheet; every other one l
     assert.doesNotMatch(s, /'ios' \? \d+ : insets\.top/, f);
     assert.match(s, /insets\.top/, f);
   }
+});
+
+test("a photo that cannot be read says so, and only one is picked at a time", () => {
+  const p = src("app/edit-profile.tsx"), f = p.slice(p.indexOf("const pick = async"), p.indexOf("// Cancelled while saving"));
+  assert.ok(f.indexOf("try {") < f.indexOf("launchImageLibraryAsync"));
+  assert.match(f, /if \(picking\.current\) return;/);
+  assert.match(f, /finally \{ picking\.current = false; setBusy\(''\); \}/);
 });

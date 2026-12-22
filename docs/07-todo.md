@@ -58,6 +58,10 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 * Geliştirme derlemesinde telefona yazma ya da okuma hatası sessiz kalmasın (uyarı yazsın).
 * Uygulama kapalıyken Dal ya da Tırmanış bağlantısı (`/chain?v=branch`, `?v=climb`) Zincirim'i açıyor, ayrıntıyı açmıyor. Düzeltme hazır: `feat/ui-modern` 82c5c06, `app/(tabs)/chain.tsx` (hesap ilk okunduğunda ayrıntı kapanmasın). CEO 2026-12-22.
 
+## 1.3.0 sonrası (okuma 2026-12-22, düşük)
+* Kapak ve logo seçiminde büyük fotoğrafların belleği hemen bırakılsın (`edit-profile.tsx`: iki bağlam ve iki resim `release()`, yüklemede `maxWidth` / `maxHeight`).
+* `fix/1.3.0-hazir` dalı: iCloud fotoğrafı inmezse hata yazısı, Android'de izin sorusu cevapsız kalınca hatırlatmanın kapatılabilmesi. 1.3.0'a yalnız başka bir düzeltme gerekirse girer (CEO).
+
 ## Sonraki sürümler
 * **Bilet arayüzü** (sahip yönü beğendi, 2026-12-21; 1.2.0'dan sonraki sürüm): önce kayıt ekranı ve tahmin bileti. Plan `docs/release/bilet/PLAN.md`.
 * (CEO 2026-12-21) Mağaza görseli çekim betiğinde tahmin bileti ve drop sonu tarihini örnek veriyle gönderim gününden sonraya al (1.2.0 kareleri "December 22/23" ile gitti).
