@@ -16,5 +16,5 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | 10 | Sunucu `feat/api-1.3` yayında | Bekliyor (sahibin sözü) |
 | 11 | Mağaza resimleri (CEO, 2026-12-22): 5 ekran, bu sırayla: akış, doğru tahmin bileti (+30), düello, Kaşif Puanı (profil), Zincirini büyüt (davet biletleri). Sürüm donup denendikten sonra GERÇEK ekrandan: iOS simülatöründen 6 dil, Google Play için Android'den 6 dil (60 ekran). Seri, Yarış, zincir ve tarihli bilet (2b) resmi yok; Dovelet görünmez. Android akışında "Google Play'de aç" kalır; düelloda "Bu patlar" düğmeleri görünür | Bekliyor |
 | 12 | Mağaza metni 6 dilde son ekranlarla karşılaştırıldı | Taslak var |
-| 13 | iOS derleme makinesi `xcode-27`'ye geçirildi ve ilk derlemede doğrulandı | Bekliyor |
+| 13 | iOS derleme makinesi `xcode-27` | Dosya hazır, orada derleme DENENMEDİ |
 | 14 | Sahibin sözü | Bekliyor |
