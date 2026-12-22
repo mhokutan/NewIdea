@@ -81,7 +81,7 @@ test("chain popup: a signed in person whose account is not read yet is not a gue
 test("a failed block or report is said on the creator page, a failed wallet read is not 'no gifts'", () => {
   assert.match(src("app/creator/[handle].tsx"), /onError=\{\(\) => Alert\.alert\(t\('error'\)\)\}/);
   const m = src("app/(tabs)/me.tsx");
-  assert.doesNotMatch(m, /setWallet\(\[\]\)/); assert.match(m, /!wallet && walletFailed \? <LoadFailed onRetry=\{loadWallet\}/);
+  assert.doesNotMatch(m, /setWallet\(\[\]\)/); assert.match(m, /walletFailed && !wallet\?\.length \? <LoadFailed onRetry=\{loadWallet\}/);
 });
 
 test("a tap made while the state read is on its way survives the answer", async () => {
@@ -99,4 +99,6 @@ test("a tap made while the state read is on its way survives the answer", async 
   p = v.loadViewerState("u1"); v.setFollowing("a", true); v.clearViewerState(); answer.ok(empty()); await p;
   assert.deepEqual(v.now().following, [], "signed out meanwhile: nothing of the old account comes back");
   p = v.loadViewerState("u2"); answer.no(new Error("x")); await p; assert.deepEqual(v.now().blocked, [], "another account starts empty");
+  v.clearViewerState(); p = v.loadViewerState("u3"); v.setBlocked("mk"); answer.no(new Error("x")); await p;
+  assert.deepEqual(v.now().blocked, ["mk"], "first read of an account failed: the block made meanwhile stays");
 });

@@ -21,7 +21,7 @@ export async function loadViewerState(uid: string): Promise<boolean> {
   meta.reading--;
   if (my !== meta.gen) return true;
   // A block, call, save or follow made while this read was on its way is not in the answer yet: put it on top.
-  state = got ? meta.taps.reduce((s, f) => f(s), got) : keepState(null, state, meta.uid === uid, EMPTY);
+  state = meta.taps.reduce((s, f) => f(s), keepState(got, state, meta.uid === uid, EMPTY));
   meta.uid = uid; meta.loaded = true;
   emit();
   return !!got;
