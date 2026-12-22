@@ -154,3 +154,24 @@ test("an old session (from before the delete) never restores; a second tap makes
   assert.equal(w.rows("select status from profiles where owner_user_id = 'susp'")[0].status, "suspended", "never lifted by a sign in");
   assert.equal(w.rows("select status from data_requests where user_id = 'susp'")[0].status, "cancelled", "the delete is cancelled though");
 });
+
+test("the daily delete also removes the account's stored pictures and promo files; a kept account keeps them", async () => {
+  const w = world();
+  const deleted = [];
+  w.env.MEDIA = { delete: async (k) => { deleted.push(...(Array.isArray(k) ? k : [k])); } };
+  const base = "https://api.test/media/";
+  for (const [id, handle] of [["pics", "picsgone"], ["stay", "staysx"]]) {
+    w.user(id);
+    const tok = w.signIn(id);
+    assert.equal((await w.onboard(tok, handle)).status, 201);
+    const pid = w.rows(`select id from profiles where owner_user_id = '${id}'`)[0].id;
+    w.q(`insert into media_assets (id, owner_user_id, kind, r2_key, public_url, mime, moderation_status) values ('m-${id}', '${id}', 'avatar', 'profiles/${pid}/avatar-1.jpg', '${base}profiles/${pid}/avatar-1.jpg', 'image/jpeg', 'approved')`);
+    w.q(`update profiles set avatar_url = '${base}profiles/${pid}/avatar-1.jpg', banner_url = '${base}profiles/${pid}/banner-1.jpg' where id = '${pid}'`);
+    if (id === "pics") await w.call(tok, "DELETE", "/v1/me");
+  }
+  await w.after30Days("pics");
+  assert.equal(w.exists("pics"), false);
+  assert.ok(deleted.some((k) => /avatar-1\.jpg$/.test(k)), "avatar removed");
+  assert.ok(deleted.some((k) => /banner-1\.jpg$/.test(k)), "banner removed");
+  assert.ok(deleted.every((k) => !k.includes(w.rows("select id from profiles where owner_user_id = 'stay'")[0].id)), "the kept account's files stay");
+});

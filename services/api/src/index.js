@@ -62,7 +62,7 @@ app.post("/v1/webhooks/apple", (c) => c.body(null, 200));
 app.use("/v1/*", async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "OPTIONS") return next();
   // Photo, video and poster uploads check their own (larger) limits in the route.
-  if (c.req.path !== "/v1/me/media" && c.req.path !== "/v1/admin/ingest" && !/^\/v1\/me\/promos\/[^/]+\/(video|poster)$/.test(c.req.path)) {
+  if (c.req.path !== "/v1/me/media" && c.req.path !== "/v1/admin/ingest" && !(c.req.path === "/v1/admin/promos" && adminOk(c)) && !/^\/v1\/me\/promos\/[^/]+\/(video|poster)$/.test(c.req.path)) {
     // A chunked body has no Content-Length and could skip the size check, so it is refused.
     // Requests without a body (taps like save or claim) still pass.
     if (/chunked/i.test(c.req.header("Transfer-Encoding") || "")) return c.json({ error: { code: "length_required", message: "Content-Length required." } }, 411);
@@ -213,6 +213,11 @@ const CTA_PLATFORMS = {
   watch_live: ["twitch", "kick", "youtube"], notify: [],
 };
 
+// The kinds promos.cta_kind can hold (migration 0002). Steam, itch and live stream buttons are stored as the closest
+// one; the address behind the button stays the creator's own link.
+const CTA_STORED = new Set(["app_store", "google_play", "shop", "etsy", "watch", "website", "notify"]);
+const storedCta = (kind) => (CTA_STORED.has(kind) ? kind : kind === "steam" || kind === "itch" ? "website" : kind === "watch_live" ? "watch" : null);
+
 function promoOut(r, lang) {
   const i = json(r.i18n) || {};
   const pi = json(r.p_i18n) || {};
@@ -335,6 +340,10 @@ app.get("/v1/home", async (c) => {
 // Viewer language first, then English; game promos lead so a first session opens on a trailer.
 const DROP_SIZE = 7;
 const DROP_POOL = 21;
+export const dropPool = (env) => {
+  const n = Number(env?.DROP_POOL);
+  return Number.isInteger(n) && n >= DROP_SIZE && n <= DROP_POOL ? n : DROP_POOL;
+};
 function seeded(seed) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -346,8 +355,16 @@ app.get("/v1/drop", async (c) => {
   const { results } = await c.env.DB.prepare(PROMO_SELECT + " order by pr.live_at desc limit 300").all();
   // Each promo gets its own random rank for the day (hash of day, language and promo id), so adding a new
   // promo never reshuffles the rest and the drop stays the same all day.
-  const rank = (r) => seeded(`${day}:${lang}:${r.id}`)();
-  const langRank = (r) => (r.lang === lang ? 0 : r.lang === "en" ? 1 : 2);
+  // Same drop for everyone (CEO 2026-12-21, beta): the Worker var DROP_POOL (default DROP_POOL, 21) set to 7 gives
+  // every viewer the same 7 promos of the day, so calls gather on the same promos and can be scored. The rank then
+  // leaves the language out of the seed and the pick.
+  const pool = dropPool(c.env);
+  const same = pool <= DROP_SIZE;
+  const rank = same ? (r) => seeded(`${day}:${r.id}`)() : (r) => seeded(`${day}:${lang}:${r.id}`)();
+  // In the same drop the pick ignores the viewer's language (English first for everyone); titles and texts are still
+  // shown in the viewer's language by promoOut.
+  const pickLang = same ? "en" : lang;
+  const langRank = (r) => (r.lang === pickLang ? 0 : r.lang === "en" ? 1 : 2);
   const byCreator = new Map();
   for (const r of [...results].sort((a, b) => rank(a) - rank(b))) {
     if (!byCreator.has(r.handle)) byCreator.set(r.handle, []);
@@ -358,8 +375,8 @@ app.get("/v1/drop", async (c) => {
   // Round robin across creators, viewer language and English only. The app takes the first 7 the viewer has
   // not called yet, so a pool of up to DROP_POOL keeps tomorrow's drop fresh for returning scouts.
   const out = [];
-  for (let i = 0; out.length < DROP_POOL && lists.some((l) => l[i]); i++) {
-    for (const l of lists) if (l[i] && out.length < DROP_POOL && langRank(l[i]) < 2) out.push(l[i]);
+  for (let i = 0; out.length < pool && lists.some((l) => l[i]); i++) {
+    for (const l of lists) if (l[i] && out.length < pool && langRank(l[i]) < 2) out.push(l[i]);
   }
   c.header("Cache-Control", "public, max-age=300");
   return c.json({ day, size: DROP_SIZE, promos: out.map((r) => promoOut(r, lang)) });
@@ -771,6 +788,13 @@ app.get("/media/*", async (c) => {
   const isDaily = DAILY_KEY.test(key);
   if (!isProfile && !isPromo && !isDaily) return c.notFound();
   let cache = "public, max-age=31536000, immutable";
+  if (isProfile) {
+    // A profile picture is served only while its profile is active: asking for deletion hides it at once, coming back
+    // within 30 days shows it again. One day in a browser's own cache, so an old copy does not live for a year.
+    const active = await c.env.DB.prepare("select 1 from profiles where id = ? and status = 'active'").bind(key.split("/")[1]).first();
+    if (!active) return c.json({ error: { code: "not_found", message: "Not found." } }, 404, { "Cache-Control": "no-store" });
+    cache = "public, max-age=86400";
+  }
   if (isPromo) {
     const promoId = key.split("/")[2];
     const live = await c.env.DB.prepare("select 1 from promos where id = ? and status = 'live'").bind(promoId).first();
@@ -877,14 +901,20 @@ app.post("/v1/perks/:id/claim", async (c) => {
   const db = c.env.DB, id = c.req.param("id");
   const k = await db.prepare("select * from perks where id = ? and status = 'active' and ends_at > ?").bind(id, now()).first();
   if (!k) return fail(c, 404, "perk_ended", "This gift has ended.");
-  // Claim first, then take stock only for a new claim, so two taps at once never use two units.
-  const ins = await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
-  if (ins.meta.changes && k.stock_left !== null) {
-    const r = await db.prepare("update perks set stock_left = stock_left - 1 where id = ? and stock_left > 0").bind(id).run();
-    if (!r.meta.changes) {
-      await db.prepare("delete from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).run();
-      return fail(c, 410, "perk_gone", "All gifts have been claimed.");
-    }
+  // Take one from the stock first (only when this person has no claim yet), then write the claim; a second tap at the
+  // same moment gives its unit back. A claim row therefore always had stock behind it, and an empty stock never answers
+  // with the code (2026-12-22).
+  const has = () => db.prepare("select 1 from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).first();
+  if (!(await has())) {
+    const limited = k.stock_left !== null;
+    if (limited) {
+      const r = await db.prepare("update perks set stock_left = stock_left - 1 where id = ? and stock_left > 0").bind(id).run();
+      if (!r.meta.changes && !(await has())) return fail(c, 410, "perk_gone", "All gifts have been claimed.");
+      if (r.meta.changes) {
+        const ins = await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
+        if (!ins.meta.changes) await db.prepare("update perks set stock_left = stock_left + 1 where id = ?").bind(id).run();
+      }
+    } else await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
   }
   const code = await db.prepare("select code_encrypted from perk_codes where perk_id = ? limit 1").bind(id).first();
   return c.json({ ok: true, perk: perkOut(k), code: code ? await openCode(c.env, code.code_encrypted) : null });
@@ -1025,8 +1055,8 @@ app.post("/v1/me/promos", async (c) => {
     if (plats.length) {
       const link = await db.prepare(`select canonical_url from profile_links where profile_id = ? and safety_status = 'safe' and platform in (${plats.map(() => "?").join(",")}) order by position limit 1`).bind(v.profile.id, ...plats).first();
       if (!link) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
-      ctaKind = b.ctaKind; ctaUrl = link.canonical_url;
-    } else ctaKind = b.ctaKind;
+      ctaKind = storedCta(b.ctaKind); ctaUrl = link.canonical_url;
+    } else ctaKind = storedCta(b.ctaKind);
   }
   const id = uuid();
   await db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated) values (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)")
@@ -1040,6 +1070,9 @@ async function ownEditablePromo(c, v) {
   if (!(pr.status === "draft" || (pr.status === "rejected" && pr.fix_allowed))) return [null, fail(c, 409, "not_editable", "This promo can no longer be changed.")];
   return [pr, null];
 }
+
+// The same rule inside the write itself: a slow upload may end after the promo was sent for review or went live.
+const EDITABLE = "exists (select 1 from promos e where e.id = ?1 and (e.status = 'draft' or (e.status = 'rejected' and e.fix_allowed = 1)))";
 
 app.put("/v1/me/promos/:id/video", async (c) => {
   const [v, err] = await requireProfile(c, "creator");
@@ -1063,11 +1096,15 @@ app.put("/v1/me/promos/:id/video", async (c) => {
   const url = mediaBase(c) + key;
   const db = c.env.DB;
   const old = await db.prepare("select mp4_url from promo_videos where promo_id = ? and label = 'A'").bind(pr.id).first();
-  await db.batch([
-    db.prepare("delete from promo_videos where promo_id = ? and label = 'A'").bind(pr.id),
-    db.prepare("insert into promo_videos (id, promo_id, label, mp4_url, duration_ms, width, height) values (?, ?, 'A', ?, ?, ?, ?)").bind(uuid(), pr.id, url, durationMs, width, height),
-    db.prepare("update promos set updated_at = ? where id = ?").bind(now(), pr.id),
+  const wrote = await db.batch([
+    db.prepare(`delete from promo_videos where promo_id = ?1 and label = 'A' and ${EDITABLE}`).bind(pr.id),
+    db.prepare(`insert into promo_videos (id, promo_id, label, mp4_url, duration_ms, width, height) select ?2, ?1, 'A', ?3, ?4, ?5, ?6 where ${EDITABLE}`).bind(pr.id, uuid(), url, durationMs, width, height),
+    db.prepare(`update promos set updated_at = ?2 where id = ?1 and ${EDITABLE}`).bind(pr.id, now()),
   ]);
+  if (wrote[1].meta.changes !== 1) {
+    await c.env.MEDIA.delete(key).catch(() => {});
+    return fail(c, 409, "not_editable", "This promo can no longer be changed.");
+  }
   if (old?.mp4_url && old.mp4_url.startsWith(mediaBase(c))) await c.env.MEDIA.delete(old.mp4_url.slice(mediaBase(c).length)).catch(() => {});
   return c.json({ ok: true, url }, 201);
 });
@@ -1088,7 +1125,12 @@ app.put("/v1/me/promos/:id/poster", async (c) => {
   if (!row) return fail(c, 409, "video_first", "Upload the video first.");
   const key = `promos/${v.profile.id}/${pr.id}/${uuid()}.jpg`;
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" } });
-  await c.env.DB.prepare("update promo_videos set poster_url = ? where promo_id = ? and label = 'A'").bind(mediaBase(c) + key, pr.id).run();
+  const set = await c.env.DB.prepare(`update promo_videos set poster_url = ?2 where promo_id = ?1 and label = 'A' and ${EDITABLE}`).bind(pr.id, mediaBase(c) + key).run();
+  if (set.meta.changes !== 1) {
+    await c.env.MEDIA.delete(key).catch(() => {});
+    return fail(c, 409, "not_editable", "This promo can no longer be changed.");
+  }
+  await c.env.DB.prepare("update promos set updated_at = ? where id = ?").bind(now(), pr.id).run();
   if (row.poster_url && row.poster_url.startsWith(mediaBase(c))) await c.env.MEDIA.delete(row.poster_url.slice(mediaBase(c).length)).catch(() => {});
   return c.json({ ok: true, url: mediaBase(c) + key }, 201);
 });
@@ -1331,6 +1373,7 @@ app.post("/v1/admin/promos", async (c) => {
   if (durationMs < UPLOAD_MIN_MS || durationMs > 60500) return fail(c, 400, "bad_duration", "Videos must be 10 to 60 seconds.");
   const tags = [...new Set((Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).toLowerCase().replace(/^#/, "")))];
   if (tags.length > 5 || tags.some((t) => !/^[\p{L}\p{N}_]{2,30}$/u.test(t))) return fail(c, 400, "bad_tags", "Up to 5 tags, letters, digits or underscore.");
+  if (b.ctaKind && !storedCta(b.ctaKind)) return fail(c, 400, "bad_cta", "Unknown button kind.");
   const db = c.env.DB;
   const prof = await db.prepare("select p.id from profiles p join creator_details d on d.profile_id = p.id where p.handle = ? and p.type = 'creator' and p.status = 'active' and d.founder_owned = 1").bind(String(b.handle || "")).first();
   if (!prof) return fail(c, 404, "creator_not_found", "No active founder creator with that handle.");
@@ -1343,7 +1386,7 @@ app.post("/v1/admin/promos", async (c) => {
   const live = b.publish === true, t = now();
   const stmts = [
     db.prepare("insert into promos (id, creator_profile_id, slug, lang, title, description, status, cta_kind, cta_url, cta_safety_status, rights_confirmed_at, ai_generated, submitted_at, approved_at, live_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, prof.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, live ? "live" : "draft", b.ctaKind || null, /^https:\/\//.test(b.ctaUrl || "") ? b.ctaUrl : null, b.ctaUrl ? "safe" : "pending", t, b.aiGenerated === true ? 1 : 0, t, live ? t : null, live ? t : null),
+      .bind(id, prof.id, `${slugify(title)}-${id.slice(0, 6)}`, lang, title, description, live ? "live" : "draft", storedCta(b.ctaKind), /^https:\/\//.test(b.ctaUrl || "") ? b.ctaUrl : null, b.ctaUrl ? "safe" : "pending", t, b.aiGenerated === true ? 1 : 0, t, live ? t : null, live ? t : null),
     db.prepare("insert into promo_videos (id, promo_id, label, mp4_url, poster_url, duration_ms, width, height) values (?, ?, 'A', ?, ?, ?, ?, ?)").bind(uuid(), id, mediaBase(c) + vKey, mediaBase(c) + pKey, durationMs, Math.round(+b.width || 720), Math.round(+b.height || 1280)),
   ];
   tags.forEach((tag, i) => {
@@ -1823,10 +1866,17 @@ const levelFor = (score) => 1 + Math.floor(Math.sqrt(Math.max(0, score) / 25));
 const nextLevelAt = (level) => 25 * level * level;
 const LEVEL_SQL = `(case ${Array.from({ length: 19 }, (_, i) => 20 - i).map((l) => `when scout_score >= ${25 * (l - 1) * (l - 1)} then ${l}`).join(" ")} else 1 end)`;
 const SCORED_CALLS_PER_DAY = 7;
-async function minLater(db) {
+// Beta threshold (CEO 2026-12-21): the Worker var CALL_MIN_LATER sets how many later calls a call needs while there
+// are fewer than BETA_SCOUTS scouts a week (default RESOLVE_MIN_LATER_BETA). One setting takes it back to 5 when
+// promos get about 5 calls each. Calls that already ended void are never scored again (the resolver reads pending only).
+export const betaMinLater = (env) => {
+  const n = Number(env?.CALL_MIN_LATER);
+  return Number.isInteger(n) && n >= 1 && n <= RESOLVE_MIN_LATER ? n : RESOLVE_MIN_LATER_BETA;
+};
+async function minLater(db, env) {
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const r = await db.prepare("select count(distinct scout_profile_id) as n from calls where created_at >= ?").bind(since).first();
-  return (r?.n || 0) < BETA_SCOUTS ? RESOLVE_MIN_LATER_BETA : RESOLVE_MIN_LATER;
+  return (r?.n || 0) < BETA_SCOUTS ? betaMinLater(env) : RESOLVE_MIN_LATER;
 }
 // The bar a "Will blow up" share must reach: the median share of promos called in the last 14 days, never below 50%.
 async function crowdBar(db, need) {
@@ -1843,10 +1893,10 @@ async function crowdBar(db, need) {
 // Set based so one run stays far under the Workers Free limit of 50 D1 queries per invocation:
 // about 10 queries per run whatever the number of due calls (up to RESOLVE_BATCH).
 const RESOLVE_BATCH = 500;
-async function resolveCalls(db) {
+async function resolveCalls(db, env) {
   const due = new Date(Date.now() - CALL_DAYS * 864e5).toISOString();
   const expire = new Date(Date.now() - RESOLVE_MAX_DAYS * 864e5).toISOString();
-  const need = await minLater(db);
+  const need = await minLater(db, env);
   const bar = await crowdBar(db, need);
   const t = now();
   // Lock (2026-11-26): only one run at a time. A run takes the lock unless another run took it in the last 15
@@ -1872,13 +1922,14 @@ async function resolveCalls(db) {
        where ca.is_valid = 1 and ca.promo_id in (select value from json_each(?))`,
     ).bind(JSON.stringify(promoIds)).all();
     // Collusion guard: later calls count only from accounts at least 3 days old, so a ring of fresh accounts cannot flip a result.
-    const settled = new Date(Date.now() - 3 * 864e5).toISOString();
+    // An account counts only if it was at least 3 days old when it made that call.
+    const oldEnough = (c) => Date.parse(c.created_at) - Date.parse(c.account_at) >= 3 * 864e5;
     const byPromo = new Map();
     for (const c of all) { if (!byPromo.has(c.promo_id)) byPromo.set(c.promo_id, []); byPromo.get(c.promo_id).push(c); }
     const recheck = [], resolved = [], perScout = new Map();
     for (const call of batch) {
       const calls = byPromo.get(call.promo_id) || [];
-      const later = calls.filter((c) => c.created_at > call.created_at && c.id !== call.id && c.account_at < settled);
+      const later = calls.filter((c) => c.created_at > call.created_at && c.id !== call.id && oldEnough(c));
       const n = later.length, share = n ? later.filter((c) => c.choice === "will_blow_up").length / n : 0;
       if (n < need && call.created_at >= expire) { recheck.push(call.id); continue; } // check again tomorrow
       let o = "void", d = 0, m = null;
@@ -1969,15 +2020,65 @@ async function weeklyStreaks(db) {
   ]);
 }
 
+// R2 keys of everything an account stored with us (only files under our own /media/ address).
+async function accountFiles(db, userId, base) {
+  const keys = new Set();
+  const add = (u) => { if (typeof u === "string" && u.startsWith(base)) keys.add(u.slice(base.length)); };
+  try {
+    const [assets, profs, vids] = await db.batch([
+      db.prepare("select r2_key from media_assets where owner_user_id = ?").bind(userId),
+      db.prepare("select avatar_url, banner_url from profiles where owner_user_id = ?").bind(userId),
+      db.prepare("select v.mp4_url, v.webm_url, v.poster_url from promo_videos v join promos pr on pr.id = v.promo_id join profiles p on p.id = pr.creator_profile_id where p.owner_user_id = ?").bind(userId),
+    ]);
+    for (const r of assets.results) if (r.r2_key) keys.add(r.r2_key);
+    for (const r of profs.results) { add(r.avatar_url); add(r.banner_url); }
+    for (const r of vids.results) { add(r.mp4_url); add(r.webm_url); add(r.poster_url); }
+  } catch (e) { console.error("account files", e); }
+  return [...keys];
+}
+// Files whose profile no longer exists (a file delete that failed after an account was removed): tried again every day.
+// Careful on purpose: only our two folders, only files older than a day, at most 200 a run, and any database error or
+// an empty profile table stops it before a single delete.
+export async function sweepFiles(env, limit = 200) {
+  if (!env.MEDIA?.list) return 0;
+  const some = await env.DB.prepare("select count(*) as n from profiles").first();
+  if (!some?.n) return 0;
+  const drop = [], old = Date.now() - 864e5;
+  for (const prefix of ["profiles/", "promos/"]) {
+    let cursor;
+    for (let page = 0; page < 20 && drop.length < limit; page++) {
+      const r = await env.MEDIA.list({ prefix, limit: 500, cursor });
+      const byId = new Map();
+      for (const o of r.objects) {
+        const id = o.key.split("/")[1];
+        if (/^[a-f0-9-]{36}$/.test(id || "") && +new Date(o.uploaded) < old) (byId.get(id) || byId.set(id, []).get(id)).push(o.key);
+      }
+      const ids = [...byId.keys()];
+      for (let i = 0; i < ids.length; i += 80) {
+        const part = ids.slice(i, i + 80);
+        const { results } = await env.DB.prepare(`select id from profiles where id in (${part.map(() => "?").join(",")})`).bind(...part).all();
+        const known = new Set(results.map((x) => x.id));
+        for (const id of part) if (!known.has(id)) drop.push(...byId.get(id));
+      }
+      if (!r.truncated) break;
+      cursor = r.cursor;
+    }
+  }
+  const now200 = drop.slice(0, limit);
+  if (now200.length) { await env.MEDIA.delete(now200); console.log("file sweep", now200.length); }
+  return now200.length;
+}
 async function daily(env) {
   const db = env.DB;
-  // Drafts that were never sent within 7 days are deleted with their files (uploads, founder decision 2026-10-16).
-  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.created_at < ? limit 200")
+  // Drafts nobody touched for 7 days and never sent (a founder draft waiting for a yes has a sent time) are deleted with their files (uploads, founder decision 2026-10-16).
+  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.submitted_at is null and pr.updated_at < ? and not exists (select 1 from creator_details d where d.profile_id = pr.creator_profile_id and d.founder_owned = 1) limit 200")
     .bind(new Date(Date.now() - 7 * 864e5).toISOString()).all();
   const base = `${env.API_URL || "https://api.promovote.com"}/media/`;
   for (const r of oldDrafts.results) {
+    // The row first, its files only when the row really went: a draft sent to review meanwhile keeps its video.
+    const gone = await db.prepare("delete from promos where id = ? and status = 'draft' and submitted_at is null").bind(r.id).run();
+    if (!gone.meta.changes) continue;
     for (const u of [r.mp4_url, r.poster_url]) if (u && u.startsWith(base)) await env.MEDIA?.delete(u.slice(base.length)).catch(() => {});
-    await db.prepare("delete from promos where id = ? and status = 'draft'").bind(r.id).run();
   }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
   // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
@@ -2000,12 +2101,22 @@ async function daily(env) {
       db.prepare(`delete from feedback where profile_id is null and device_hash in (select device_hash from feedback where device_hash is not null and profile_id in (select id from profiles where owner_user_id = ?1)) and ${PENDING}`).bind(u, cutoff),
       db.prepare(`delete from feedback where profile_id in (select id from profiles where owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
     ];
+    // The account's stored files (pictures, promo videos and posters): read before the rows go, removed once the
+    // account is really gone (a person who signed in again meanwhile keeps everything).
+    const files = await accountFiles(db, u, base);
+    const { results: followed } = await db.prepare("select f.creator_profile_id as id from follows f join profiles p on p.id = f.follower_profile_id where p.owner_user_id = ?").bind(u).all();
     try { await db.batch([...extras, ...logAndDelete]); }
     catch (e) {
       // A database without the push or feedback tables (older migrations) still deletes the account.
       if (!/no such table/i.test(String(e?.message || e))) throw e;
       await db.batch(logAndDelete);
     }
+    const gone = !(await db.prepare('select 1 from "user" where id = ?').bind(u).first());
+    // The creators this person followed: count again (the follows went with the account).
+    if (gone) for (let i = 0; i < followed.length; i += 50) {
+      await db.batch(followed.slice(i, i + 50).map((f) => db.prepare("update profiles set follower_count = (select count(*) from follows where creator_profile_id = profiles.id) where id = ?").bind(f.id)));
+    }
+    if (gone && files.length && env.MEDIA) await env.MEDIA.delete(files).catch((e) => console.error("account files", e));
   }
   await db.batch([
     db.prepare("update boosts set status = 'done' where status = 'running' and ends_at < ?").bind(now()),
@@ -2015,6 +2126,7 @@ async function daily(env) {
     db.prepare("insert into job_runs (name, ran_at) values ('daily', ?) on conflict (name) do update set ran_at = excluded.ran_at").bind(now()),
   ]);
   await cleanOldFeedback(db);
+  await sweepFiles(env).catch((e) => console.error("file sweep", e));
 }
 
 // ------------------------------------------------------------------ social posting (PromoVote's own X account)
@@ -2123,6 +2235,10 @@ async function postDueSocial(env, graceMs = 0) {
   const due = new Date(Date.now() - graceMs).toISOString();
   const p = await db.prepare("select id, body, media_url from social_posts where status = 'queued' and network = 'x' and scheduled_at <= ? order by scheduled_at limit 1").bind(due).first();
   if (!p) return;
+  // Taken before posting, so overlapping runs, or a run that stops after X answered, never post it again. A post that
+  // stays on 'failed' with this note was maybe sent: look at the account before queueing it again.
+  const mine = await db.prepare("update social_posts set status = 'failed', error = 'sending, no answer recorded' where id = ? and status = 'queued'").bind(p.id).run();
+  if (mine.meta.changes !== 1) return;
   try {
     const id = await xPost(env, p.body, p.media_url);
     await db.prepare("update social_posts set status = 'posted', posted_at = ?, external_id = ?, error = null where id = ?").bind(now(), id || null, p.id).run();
@@ -2159,7 +2275,7 @@ export function cronJobs(env) {
       ["store_reviews", () => collectReviews(env)],
     ],
     seven_past: [
-      ["resolve_calls", () => resolveCalls(env.DB)],
+      ["resolve_calls", () => resolveCalls(env.DB, env)],
       ["chains", () => countChains(env)],
       ["race_push", () => sendRacePush(env)],
       ["social", () => postDueSocial(env, 5 * 60 * 1000)],
