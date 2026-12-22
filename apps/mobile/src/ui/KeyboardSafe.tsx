@@ -17,7 +17,7 @@
 //   the keyboard. Positions are taken relative to the scroll view, so a sheet offset cancels out; `sheet` marks a screen
 //   shown as an iOS page sheet, whose bottom is the screen bottom. A tap outside a field closes the keyboard
 //   (keyboardShouldPersistTaps "handled"), dragging closes it too.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Dimensions, Keyboard, LayoutAnimation, Platform, ScrollView, StyleSheet, TextInput, View,
   type KeyboardEvent, type KeyboardEventName, type ScrollViewProps, type ViewProps,
@@ -53,7 +53,7 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
   /** Content from edge to edge (Explore); the others stay in a readable column in the middle of a wide window. */
   wide?: boolean;
 }) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const field = useRef<Measurable | null>(null);
   const groups = useRef(new Set<Measurable>());
   const isSheet = useRef(sheet);
@@ -140,7 +140,7 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
 /** A field and the button that sends it: kept above the keyboard together while the field has focus. */
 export function KeyboardGroup({ children, onLayout, ...rest }: ViewProps) {
   const ctx = useContext(GroupCtx);
-  const ref = useRef<View>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const v = ref.current as unknown as Measurable | null;
     if (!ctx || !v) return;

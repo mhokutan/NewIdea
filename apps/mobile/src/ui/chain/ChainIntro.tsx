@@ -7,7 +7,7 @@
 import { useFonts } from 'expo-font';
 import { toChainTab } from '@/ui/chain/nav';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, AppState, findNodeHandle, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/ui/Text';
 
@@ -27,7 +27,7 @@ import { ArrowButton, FONT } from './ChainViews';
 import { InviteCodeEntry } from './InviteCodeEntry';
 
 // Moves the screen reader to one element (sendAccessibilityEvent where it exists, setAccessibilityFocus otherwise).
-function focusOn(el: View | null) {
+function focusOn(el: ComponentRef<typeof View> | null) {
   if (!el) return;
   try {
     if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function') { AccessibilityInfo.sendAccessibilityEvent(el as never, 'focus'); return; }
@@ -39,7 +39,7 @@ function focusOn(el: View | null) {
 /** shown: the popup window is on screen (Modal onShow); the title takes the screen reader focus only after that. */
 export function ChainIntroCard({ onGo, onLater, invite, guest = false, shown = true }: { onGo: () => void; onLater: () => void; invite: string | null; guest?: boolean; shown?: boolean }) {
   const { width } = useWindowDimensions();
-  const title = useRef<View>(null);
+  const title = useRef<ComponentRef<typeof View>>(null);
   const [laid, setLaid] = useState(false);
   const action = introAction(invite, guest);
   const heading = t('z_intro_t'), sentence = fillText(t('z_intro_p'), {}, lang);

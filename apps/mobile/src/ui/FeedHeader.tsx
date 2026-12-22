@@ -2,7 +2,7 @@
 // which opens a menu with the four lists that used to be tabs, then Duel and sound. It has its own space on
 // plain navy; the video starts under it. With large text the title gets its own row.
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FEED_MENU, menuHelper, type DropProgress, type FeedTab } from '@/lib/feed-menu';
@@ -14,7 +14,7 @@ import { Sheet } from './Sheet';
 import { Text } from './Text';
 
 /** Moves the screen reader (web: the keyboard focus) to a view. */
-function focusOn(v: View | null) {
+function focusOn(v: ComponentRef<typeof View> | null) {
   if (!v) return;
   if (Platform.OS === 'web') (v as unknown as { focus?: () => void }).focus?.();
   else AccessibilityInfo.sendAccessibilityEvent(v, 'focus');
@@ -42,8 +42,8 @@ export function FeedHeader({ tab, onTab, progress, rowHidden, following, muted, 
   const { width, fontScale } = useWindowDimensions();
   const big = fontScale >= 1.3;
   const [menu, setMenu] = useState(false);
-  const title = useRef<View>(null);
-  const row = useRef<View>(null);
+  const title = useRef<ComponentRef<typeof View>>(null);
+  const row = useRef<ComponentRef<typeof View>>(null);
   const now = FEED_MENU.find((x) => x.id === tab) ?? FEED_MENU[0];
   const pick = (id: FeedTab) => { setMenu(false); onTab(id); };
   const count = progress?.at ? `${progress.at} / ${progress.size}` : '';

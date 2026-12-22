@@ -6,9 +6,9 @@
 // Following (founder request 2026-10-07): new promos from followed creators, newest first, no ranking and no Boost.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { FlatList, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewToken } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ListViewToken } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -144,7 +144,7 @@ export default function Feed() {
   // Folding or unfolding the phone changes the height of every page: the same promo stays in view.
   const listRef = useRef<FlatList<Item>>(null);
   const moving = useKeepPage(listRef, height, active);
-  const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
     if (first?.index != null && !moving()) setActive(first.index);
   }, [moving]);
@@ -334,7 +334,7 @@ function EndCard({ active, height, day, guest, drop, top, bottom, onMore, onExpl
   // scroll and pushed it to the end, so the date and counter sat under the tabs. The card's scroll stays off while the
   // feed is still moving and turns on once the card has settled as the active page (turning it on at touch lost the
   // first swipe on Android). Every time the card becomes the active page it starts at its top again.
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!active) { const off = setTimeout(() => setSettled(false), 0); return () => clearTimeout(off); }

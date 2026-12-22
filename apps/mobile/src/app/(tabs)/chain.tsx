@@ -7,7 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,7 +71,7 @@ export default function ChainScreen() {
   const [sig, setSig] = useState({ delta: 0, key: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [name, setName] = useState('');
-  const pager = useRef<ScrollView>(null);
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   // One writer per source (Mac mini test 4, 2026-12-11: on iOS a tap on SEATS opened BRANCH). The pager used to get
   // its position twice for one tap: scrollTo({ animated: true }) and a contentOffset prop that followed `cur`. On iOS
   // (Fabric) a changed contentOffset prop is written straight into the UIScrollView while the animated scroll is

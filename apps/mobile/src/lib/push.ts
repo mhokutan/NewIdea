@@ -39,6 +39,7 @@ export async function turnOnRaceNews(me: string): Promise<RaceNewsResult> {
   try {
     // Android 13 and up: the channel exists before the permission question and before the token (Expo's rule), so
     // the system prompt shows and the token can be made. A channel alone shows nothing to the person.
+    // eslint-disable-next-line import/namespace -- expo-notifications 58 exports this enum in a form the rule cannot read; TypeScript checks it
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('race', { name: t('race_news'), importance: Notifications.AndroidImportance.DEFAULT });
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());

@@ -22,6 +22,7 @@ export async function turnOnReminder(): Promise<boolean> {
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
     if (status !== 'granted') return false;
     if (Platform.OS === 'android') {
+      // eslint-disable-next-line import/namespace -- expo-notifications 58 exports this enum in a form the rule cannot read; TypeScript checks it
       await Notifications.setNotificationChannelAsync('daily', { name: t('reminder_channel'), importance: Notifications.AndroidImportance.DEFAULT });
     }
     await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});

@@ -9,7 +9,7 @@
 // #B6C2D9, yellow #FFD60A with #0B1B3A on it, error #FF8A80). Every text pair stays at 4.5:1 or more
 // (tests/ui-12-theme.test.mjs).
 import * as SecureStore from 'expo-secure-store';
-import { Appearance, Platform, StyleSheet } from 'react-native';
+import { Appearance, Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
 import { FONT_600, FONT_700 } from './fonts';
 
@@ -90,7 +90,8 @@ Appearance.addChangeListener(() => { if (theme.pref === 'system') apply(); });
  * Styles that follow the theme. Use like StyleSheet.create: `const styles = themed(() => ({ ... }))`, then
  * `styles.box` as usual. The sheet is built from the current palette, once per scheme.
  */
-export function themed<T extends StyleSheet.NamedStyles<T>>(make: () => T): T {
+type AnyStyle = ViewStyle | TextStyle | ImageStyle;
+export function themed<const T extends Record<string, AnyStyle>>(make: () => T): T {
   const cache: Partial<Record<Scheme, T>> = {};
   return new Proxy({} as T, {
     get: (_, key) => {

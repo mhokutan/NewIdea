@@ -1,7 +1,7 @@
 // One creator's promos as a vertical player (opened from the creator page grid). iOS edge back works as usual.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View, type ViewToken } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -37,7 +37,7 @@ export default function CreatorPlayer() {
   }, [handle, start]);
 
   const moving = useKeepPage(listRef, height, active);
-  const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
     if (first?.index != null && !moving()) setActive(first.index);
   }, [moving]);

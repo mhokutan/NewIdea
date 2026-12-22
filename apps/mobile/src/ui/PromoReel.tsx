@@ -10,7 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type ComponentRef } from 'react';
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/Text';
@@ -591,7 +591,7 @@ function RailButton({ icon, label, count, onPress, on }: { icon: IconName; label
  * next to the text. One ScrollView for both, so the button that was pressed stays and keeps its focus. */
 function InfoBox({ scroll, maxHeight, style, onHeight, children }: { scroll: boolean; maxHeight: number; style: StyleProp<ViewStyle>; onHeight: (h: number) => void; children: ReactNode }) {
   const inner = <View onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))} pointerEvents="box-none">{children}</View>;
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => { if (!scroll) ref.current?.scrollTo({ y: 0, animated: false }); }, [scroll]);
   return (
     <ScrollView ref={ref} style={[style, scroll ? { maxHeight } : styles.boxNone]} contentContainerStyle={scroll ? null : styles.boxNone} scrollEnabled={scroll}
