@@ -1,6 +1,6 @@
 # Masaüstü kutusu: PromoVote 1.2.0 derleme ve göndermeden önceki son deneme (promovote-dev, 2026-12-22)
 
-**Bekliyor.** Yalnız sahibin "build al" sözüyle başlar. Hedef gün 28 Aralık Pazartesi. Mağazaya gönderme ayrı kutu: `docs/prompts/magaza-gonderim-1.2.0.md` (sahibin "gönder" sözüyle).
+**Bekliyor.** Önce `docs/release/1.2.0/TAM-HAZIR.md` dolar (sahip kuralı 2026-12-22: tam hazır olmadan derleme ve gönderme yok), sonra yalnız sahibin "build al" sözüyle başlar. Hedef gün 28 Aralık Pazartesi. Mağazaya gönderme ayrı kutu: `docs/prompts/magaza-gonderim-1.2.0.md` (sahibin "gönder" sözüyle).
 Şifre, kod, e-posta ve anahtar hiçbir rapora, commit'e ya da sohbete yazılmaz.
 
 ## 0. Donma
@@ -12,7 +12,7 @@
 2. `git merge --no-ff <DONAN UÇ>`. 22 Aralık provasında çakışma yoktu. Çakışma çıkarsa DUR, geliştiriciye yaz.
 3. `cd apps/mobile && npm ci && npx tsc --noEmit && npx expo lint && node --test tests/*.test.mjs`. tsc temiz, lint 0 hata, testlerin hepsi geçmeli.
 4. `app.json` sürümü `1.2.0`. `git diff <DONAN UÇ> -- apps/mobile` boş olmalı.
-5. Canlı sunucu: `https://api.promovote.com/health` ok; API sürümü en az 5e95fc7b (yayında).
+5. Canlı sunucu: `https://api.promovote.com/health` ok; `feat/api-1222` yayında olmalı.
 6. İşaretsiz mesajla commit ve push.
 
 ## 2. Derleme (sahibin sözü alındıktan sonra)
