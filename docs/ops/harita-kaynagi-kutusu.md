@@ -1,6 +1,8 @@
 # Harita kaynağı satırı: kutu (2026-12-22, promovote-dev)
 
-**CANLIYA YAZILMADI.** Sahibin sözü gerekir. CEO uygun buldu.
+**CANLIDA: 22 Aralık 2026, sahibin "evet"i ile.** 54 canlı tanıtıma yazıldı, eksik 0, en uzun açıklama 275 karakter, API'de görüldü. Uygulama ekranında bakılmadı. Eski metinlerin yedeği promovote-dev oturumunda (repoda değil).
+
+Not: "Auto refuel at your stations." metninden yer için "Search Hauling Empire on the App Store." cümlesi çıktı; geri alma dosyası bu cümleyi geri koymaz, yedek koyar.
 
 Neden: Hauling Empire videolarında "Map data © OpenStreetMap" yazısı en altta ve uygulamada düğmelerin altında kalıyor. Kaynak satırı tanıtımın açıklamasına da eklenir ("daha fazla" ile açılır). Bu bir önlemdir, hukuk görüşü değildir; asıl düzeltme yeni videolarda yazının üst yarıda olması.
 

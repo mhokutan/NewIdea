@@ -1,6 +1,12 @@
 # Yeni ofis sayfası: yayın kutusu (2026-12-22)
 
-**YAYINLANMADI. Sahibin açık "evet"i gerekir** (iki yayın için de: önce API, sonra site; veritabanı satırı için de).
+**YAYINDA: 22 Aralık 2026, sahibin "evet"i ile.** Aşağıdaki adımlar yapıldı, tekrar yapılmaz.
+
+* `office-db` zaman dizini eklendi.
+* promovote-api `9b467bb5-11c2-46c7-8190-e85e96608450` (`8ed20e2`). Geri alma: `e7aa90e8-1190-45d6-b932-238b52c8b4c6`.
+* promovote-landing `ab803ed6-2964-45a2-b8b8-42da02116f16` (`52be4b0`). Geri alma: `0ad5c058-0f30-4bf3-98a1-dc1547e5c3e4`.
+* Bakıldı: `/health`, akış, site sayfaları, 3D kütüphaneleri ve 27 model dosyası açılıyor.
+* Bakılamadı: giriş arkasındaki canlı ofis sayfası (3. bölüm). Sahibi bir kez açıp bakacak.
 
 ## Ne yayınlanıyor
 
