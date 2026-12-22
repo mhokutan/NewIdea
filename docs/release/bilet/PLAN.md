@@ -28,7 +28,7 @@ Yazıldı, telefonda denenmedi. Ekran `apps/mobile/src/ui/Onboarding.tsx`, kural
 * Bilette "24 saat içinde kaydet" yerine "Tahminden sonra 24 saat içinde kaydet" yazıyor: süre tahminle başlıyor.
 * Telefonda bekleyen tahmin yoksa bilet çizilmiyor, başlık "Seni tanıyalım".
 * 18 yaş altı ekranında "Hesap açılmadı" yerine "Profil açılmadı" yazıyor: giriş yapınca kısa süre bir kullanıcı kaydı oluşuyor, API onu siliyor.
-* Tarih seçicinin sınırı değişmedi: telefonda 18 yaş altı bir tarih seçilemiyor, yani o ekran bugün telefonda görünmez. Karar sahibin ve hukukçunun.
+* Tarih seçicinin sınırı değişmedi: telefonda 18 yaş altı bir tarih neredeyse seçilemiyor. İstisna: sınır telefonun yerel gününe göre, sunucu yaşı UTC'ye göre sayıyor. UTC'nin doğusunda (örneğin İstanbul'da 00:00 ile 03:00 arası) tam bugün 18 olan tarih sunucuda 17 sayılır ve 18 yaş altı ekranı çıkar; seçici de o tarihte açılıyor. Sınır ve bu saat farkı birlikte karara bağlanmalı. Karar sahibin ve hukukçunun.
 
 ## Önerilen kararlar
 * **İlgi alanları nerede sorulsun:** ilk kez "İzlemeye devam et"e basınca, bir kez, geçilebilir. Bugün ilgi alanı yalnız o sıralamayı etkiliyor, Günün seçkisini etkilemiyor.

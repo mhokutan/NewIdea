@@ -84,6 +84,32 @@ const jobs = {
     const session = await p.evaluate(async () => (await fetch("http://localhost:8798/v1/me", { credentials: "include" })).status); ok("signed out", session === 401, session);
     await tap(p, "OK"); ok("goes on as a guest", await see(p, /Will blow up/, 6000)); await tap(p, "Profile", { role: "tab", ms: 1500 }).catch(() => tap(p, "Profile")); ok("guest card", await see(p, /Sign in/));
   },
+  // Refused, left by the tab bar (not OK); then an adult signs in on the same phone and signs out: never told "under 18".
+  async young2() {
+    const e = `yo${run}@example.test`, e2 = `adult${run}@example.test`, p = await start(e, { call: false }), tab = (n) => tap(p, n, { role: "tab", ms: 1500 }).catch(() => tap(p, n));
+    await p.getByLabel("Display name", { exact: true }).fill("Yo " + run); await birth(p, "05", "06", String(new Date().getFullYear() - 15)); await p.getByRole("checkbox").first().click(); await save(p);
+    await see(p, /18 and older\./, 9000); await tab("Feed"); await see(p, /Will blow up/); await tab("Profile"); ok("the end screen waits for OK", await see(p, /No profile was made/)); await tab("Feed");
+    const swipe = async () => { await p.mouse.move(195, 420); await p.mouse.wheel(0, 844); await p.waitForTimeout(800); };
+    for (let i = 0; i < 3; i++) { await tap(p, "Will blow up"); await p.waitForTimeout(500); if (i < 2) await swipe(); }
+    await see(p, /See your results|Keep your calls|Sign in/); await tap(p, /^(Sign in|See your results|Keep my calls)/); await signIn(p, e2); await p.waitForTimeout(2000);
+    if (!/Last step/.test(await vis(p))) await tap(p, "Finish profile", { ms: 2000 }).catch(() => tab("Profile"));
+    ok("the second account gets the form", await see(p, /Last step/, 9000)); await tap(p, "Sign out"); await p.waitForTimeout(1500);
+    const t = await vis(p); ok("signed out: a guest, no under 18 words", !/18 and older|No profile was made/.test(t) && /Sign in/.test(t), t.slice(0, 160));
+  },
+  // Create overtakes the username check on a slow network: the field ends with an answer about the name it shows.
+  async slow() {
+    const e = `slow${run}@example.test`, p = await start(e, { call: false }), h = p.getByLabel("Username", { exact: true });
+    await p.getByLabel("Display name", { exact: true }).fill("Slow"); await birth(p, "05", "06", "1990"); await p.getByRole("checkbox").first().click(); await p.waitForTimeout(900);
+    await p.route("**/v1/handles/**", async (r) => { await p.waitForTimeout(700); await r.fallback(); }); await p.route("**/v1/onboarding?*", async (r) => { if (r.request().method() === "POST") await p.waitForTimeout(3000); await r.fallback(); });
+    await p.getByLabel("Display name", { exact: true }).fill("App Review"); await save(p); await p.waitForTimeout(2200); // "appreview" is taken, and written by the app itself
+    ok("the name does not change while it is sent", (await h.inputValue()) === "appreview" && !/taken/.test(await vis(p)));
+    ok("then taken, with a suggestion", await see(p, /That username is taken.*Use @appreview_\d+/, 9000)); await p.waitForTimeout(1500);
+    ok("the name still stands, nothing hangs", (await h.inputValue()) === "appreview" && !/Checking this username/.test(await vis(p))); await p.shot("slow");
+    // The person types another name while the taken one is on its way.
+    await h.fill("haulingempire"); await save(p); await p.waitForTimeout(500); await h.fill("s" + run); await p.waitForTimeout(6000);
+    ok("the refused name was sent", post(p).at(-1).handle === "haulingempire" && post(p).length === 2);
+    const t = await vis(p); ok("the new name keeps its own answer, and the old one is named", /\| Free \|/.test(t) && /@haulingempire: That username is taken/.test(t) && !/Checking this/.test(t), t.slice(-300));
+  },
   async creator() {
     const e = `biz${run}@example.test`, p = await start(e);
     await p.getByLabel("Display name", { exact: true }).fill("Fox " + run); await birth(p, "05", "06", "1990");

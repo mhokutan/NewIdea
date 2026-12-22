@@ -135,3 +135,13 @@ test("the screen: scout first, the button is never off, the creator steps and th
   const home = src("app/(tabs)/index.tsx");
   assert.match(home, /useInterestsAsk\(/);
 });
+
+test("iPhone wheel: a turned date counts at once, and opening it scrolls to it", () => {
+  const o = src("ui/Onboarding.tsx"), wheel = o.slice(o.indexOf("open={!!wheel}"), o.indexOf("open={!!wheel}") + 900);
+  assert.match(wheel, /onValueChange=\{\(_, v\) => \{ setWheel\(v\); onPick\(\{ type: 'set', date: v \}\); \}\}/);
+  assert.match(o, /const openWheel = [\s\S]{0,300}reveal\(birthBox\.current/);
+});
+
+test("the under 18 end screen is forgotten once another account signs in", () => {
+  assert.match(src("app/(tabs)/me.tsx"), /if \(young !== null && me && me\.user\.id !== young\) setYoung\(null\);/);
+});

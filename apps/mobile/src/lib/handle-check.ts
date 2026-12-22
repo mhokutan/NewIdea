@@ -3,11 +3,23 @@ export type HandleState = 'idle' | 'checking' | 'ok' | 'bad' | 'format' | 'error
 export type HandleResult = { for: string; state: Exclude<HandleState, 'idle' | 'checking'> };
 
 /** What the field shows. An answer for another (older) username never counts: until the answer for the current one
- * comes, the field says checking and Next stays off. */
-export function handleStatus(handle: string, result: HandleResult | null): HandleState {
+ * comes, the field says checking and Next stays off. `sending`: Create is on its way and may already have taken the name
+ * for this very person, so "taken" waits for Create's own answer. */
+export function handleStatus(handle: string, result: HandleResult | null, sending = false): HandleState {
   if (handle.length < 3) return 'idle';
   if (!result || result.for !== handle) return 'checking';
-  return result.state;
+  return sending && result.state === 'bad' ? 'checking' : result.state;
+}
+
+/** A taken name the app wrote itself (from the display name) gets a number, up to 4 times. Never while Create is on its
+ * way with it, and never after Create refused it: the person was told about that name, so it stays in the field. */
+export function mayRename(f: { handle: string; edited: boolean; base: string; tries: number; sending: boolean; refused: string | null }): boolean {
+  return !f.edited && !f.sending && f.refused !== f.handle && f.base.length >= 3 && f.tries < 4;
+}
+
+/** Create refused `sent`: "taken", unless the field holds another name by now, which keeps its own answer. */
+export function keepNewer(result: HandleResult | null, sent: string, now: string): HandleResult | null {
+  return now === sent ? { for: sent, state: 'bad' } : result;
 }
 
 /** The server answer as a state: a name that breaks the rules is a format problem, not "taken". */

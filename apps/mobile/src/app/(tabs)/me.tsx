@@ -46,6 +46,7 @@ export default function MeScreen() {
   // Under 18 (POST /v1/onboarding): the server deleted the sign in. This phone signs out at once and the calm end screen
   // stays until OK, or until another account signs in.
   const [young, setYoung] = useState<string | null>(null);
+  if (young !== null && me && me.user.id !== young) setYoung(null);
   const showYoung = young !== null && (!me || me.user.id === young);
   const next = useRef<(() => void) | null>(null);
   const closeSettings = (then?: () => void) => { next.current = then || null; setSettings(false); };

@@ -21,7 +21,7 @@ import { useReveal } from './KeyboardSafe';
 import { Button, Pill } from './Pill';
 import { SignUpTicket } from './SignUpTicket';
 import { onbStepEvent } from '@/lib/app-events';
-import { handleAnswer, handleFrom, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
+import { handleAnswer, handleFrom, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, keepNewer, mayRename, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
 
 type Kind = 'scout' | 'creator';
 type Step = 'basics' | 'about' | 'links';
@@ -70,8 +70,8 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
   useEffect(() => () => {
     if (Platform.OS === 'android' && pick.current.open) { DateTimePickerAndroid.dismiss('date'); pick.current = datePickNext(pick.current, { type: 'dismissed' }).state; }
   }, [step, kind]);
-  // iPhone: the wheel opens under the date button and Done takes the date it shows (the compact picker always showed a
-  // date, chosen or not).
+  // iPhone: the wheel opens under the date button. A turned date counts at once; OK takes the one it starts on (the
+  // compact picker always showed a date, chosen or not).
   const [wheel, setWheel] = useState<Date | null>(null);
   const [d, setD] = useState({ day: '', month: '', year: '' });
   const [category, setCategory] = useState('');
@@ -91,6 +91,11 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
   // Audit 2026-12-17 F2, F4 (lib/handle-check): an answer only counts for the username it was asked for; failed checks
   // try again after 3, 6, 12 and 30 seconds (one timer, cleared on every change), then a Retry button.
   const fails = useRef(0);
+  // One Create at a time: a double tap never sends the profile twice.
+  const sending = useRef(false);
+  const refusedName = useRef<string | null>(null);
+  const handleNow = useRef(handle);
+  useEffect(() => { handleNow.current = handle; }, [handle]);
   // Audit 2026-12-17 L5: a new username starts with a clean failure count (its own 3, 6, 12, 30 seconds).
   const failsFor = useRef(handle);
   useEffect(() => {
@@ -100,7 +105,7 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
     let again: ReturnType<typeof setTimeout> | undefined;
     const id = setTimeout(() => api.handle(handle).then((r) => {
       if (!alive) return;
-      if (!r.available && r.reason !== 'format' && !handleEdited && base.current.length >= 3 && tries.current < 4) {
+      if (!r.available && r.reason !== 'format' && mayRename({ handle, edited: handleEdited, base: base.current, tries: tries.current, sending: sending.current, refused: refusedName.current })) {
         tries.current += 1;
         setHandle(`${base.current.slice(0, 20)}${10 + Math.floor(Math.random() * 90)}`);
         return;
@@ -116,7 +121,7 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
     }), 300);
     return () => { alive = false; clearTimeout(id); if (again) clearTimeout(again); };
   }, [handle, handleEdited, handleTry]);
-  const handleState = handleStatus(handle, handleResult);
+  const handleState = handleStatus(handle, handleResult, busy);
   const onName = (v: string) => {
     setName(v);
     if (handleEdited) return;
@@ -204,8 +209,6 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
   };
   const toggle = (list: string[], id: string, max: number) => (list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list);
 
-  // One Create at a time: a double tap never sends the profile twice.
-  const sending = useRef(false);
   // The button stays busy until the profile is on screen: a second press in between would count as a second sign up.
   const finish = async () => { try { await onDone(kind); } catch { /* the profile is made; the parent reads it again */ } };
   const submit = async () => {
@@ -230,8 +233,16 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
       // with everything typed kept, and the field says "taken" in the viewer's language.
       if (handleTakenAtCreate(e instanceof ApiError ? { status: e.status, code: e.code } : null)) {
         api.event('onb_fail');
-        setHandleResult({ for: handle, state: 'bad' });
+        refusedName.current = handle;
+        setHandleResult((r) => keepNewer(r, handle, handleNow.current));
         setStep('basics');
+        if (handleNow.current !== handle) {
+          // Another name was typed meanwhile: say which one was refused, the field keeps the new one's answer.
+          const said = `@${handle}: ${t('handle_taken')}`;
+          setErr(said);
+          if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(said);
+          return;
+        }
         goTo('handle', 'handle_taken');
         return;
       }
@@ -253,6 +264,13 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
   );
 
   const maxDate = new Date(); maxDate.setFullYear(maxDate.getFullYear() - 18);
+  // The wheel opens below the button, past the tab bar on a small iPhone: the field goes up so that OK is in view too.
+  const openWheel = () => {
+    const wait = Keyboard.isVisible() ? 400 : 120;
+    Keyboard.dismiss();
+    setWheel(dialogStart(dob, maxDate));
+    reveal(birthBox.current, wait);
+  };
   const creator = kind === 'creator';
   const nameErr = scout ? partKey('name') : null, handleErr = scout ? partKey('handle') : null, birthErr = scout ? partKey('birth') : null, termsErr = scout ? partKey('terms') : null;
   const free = scout && handleState === 'ok';
@@ -309,11 +327,11 @@ export function Onboarding({ onDone, onUnder18, onLater }: { onDone: (kind: Kind
             }} />
           ) : (
             <>
-              <DateButton date={dob} open={!!wheel} onPress={() => { Keyboard.dismiss(); setWheel(wheel ? null : dialogStart(dob, maxDate)); }} />
+              <DateButton date={dob} open={!!wheel} onPress={() => { if (wheel) setWheel(null); else openWheel(); }} />
               {wheel ? (
                 <View style={styles.dateBox}>
                   <DateTimePicker value={wheel} maximumDate={maxDate} minimumDate={MIN_BIRTH} mode="date"
-                    display="spinner" themeVariant={theme.scheme} onValueChange={(_, v) => setWheel(v)} accessibilityLabel={t('birth')} />
+                    display="spinner" themeVariant={theme.scheme} onValueChange={(_, v) => { setWheel(v); onPick({ type: 'set', date: v }); }} accessibilityLabel={t('birth')} />
                   <Button label={t('ok')} onPress={() => { onPick({ type: 'set', date: wheel }); setWheel(null); }} />
                 </View>
               ) : null}
