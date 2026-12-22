@@ -216,6 +216,8 @@ const CTA_PLATFORMS = {
 // The kinds promos.cta_kind can hold (migration 0002). Steam, itch and live stream buttons are stored as the closest
 // one; the address behind the button stays the creator's own link.
 const CTA_STORED = new Set(["app_store", "google_play", "shop", "etsy", "watch", "website", "notify"]);
+// The button the creator picked, from the stored kind and the link behind it (sent back unchanged, it finds the same link).
+const pickedCta = (kind, platform) => (kind === "website" && (platform === "steam" || platform === "itch") ? platform : kind === "watch" && (platform === "twitch" || platform === "kick") ? "watch_live" : kind);
 const storedCta = (kind) => (CTA_STORED.has(kind) ? kind : kind === "steam" || kind === "itch" ? "website" : kind === "watch_live" ? "watch" : null);
 
 function promoOut(r, lang) {
@@ -982,6 +984,7 @@ app.patch("/v1/me/promos/:id", async (c) => {
     if (title.length < 3 || title.length > 60) return fail(c, 400, "bad_title", "Title must be 3 to 60 characters.");
     if (STAFF_NAME.test(title)) return fail(c, 400, "bad_title", "Titles cannot pose as PromoVote.");
     const description = b.description == null ? null : String(b.description).trim().slice(0, 280) || null;
+    if (description && STAFF_NAME.test(description)) return fail(c, 400, "bad_title", "Descriptions cannot pose as PromoVote.");
     const cta = b.ctaKind === undefined ? undefined : await mainButton(c.env.DB, v.profile.id, b.ctaKind);
     if (cta === null) return fail(c, 400, "cta_link_missing", "Add that link to your profile first.");
     const u = await c.env.DB.prepare(`update promos set title = ?, description = ?, ai_generated = ?, updated_at = ?${LANGS.includes(b.lang) ? ", lang = ?" : ""}${cta ? ", cta_kind = ?, cta_url = ?, cta_safety_status = ?" : ""} where id = ? and creator_profile_id = ? and (status = 'draft' or (status = 'rejected' and fix_allowed = 1))`)
@@ -1027,12 +1030,13 @@ app.get("/v1/me/promos", async (c) => {
   if (err) return err;
   const db = c.env.DB;
   const { results } = await db.prepare(`select pr.id, pr.title, pr.description, pr.lang, pr.status, pr.cta_kind, pr.ai_generated, pr.rejection_note, pr.fix_allowed,
+      (select l.platform from profile_links l where l.profile_id = pr.creator_profile_id and l.canonical_url = pr.cta_url order by l.position limit 1) as cta_platform,
       pr.created_at, pr.submitted_at, pr.live_at, v.mp4_url, v.poster_url, v.duration_ms
     from promos pr left join promo_videos v on v.promo_id = pr.id and v.label = 'A'
     where pr.creator_profile_id = ? and pr.status != 'removed' order by pr.created_at desc limit 50`).bind(v.profile.id).all();
   return c.json({
     quota: await uploadQuota(db, v.profile),
-    promos: results.map((r) => ({ id: r.id, title: r.title, description: r.description, lang: r.lang, status: r.status, ctaKind: r.cta_kind, aiGenerated: !!r.ai_generated,
+    promos: results.map((r) => ({ id: r.id, title: r.title, description: r.description, lang: r.lang, status: r.status, ctaKind: pickedCta(r.cta_kind, r.cta_platform), aiGenerated: !!r.ai_generated,
       rejectionNote: r.rejection_note, canFix: r.status === "draft" || (r.status === "rejected" && !!r.fix_allowed), video: r.mp4_url ? { mp4: r.mp4_url, poster: r.poster_url, durationMs: r.duration_ms } : null,
       createdAt: r.created_at, submittedAt: r.submitted_at, liveAt: r.live_at })),
   });

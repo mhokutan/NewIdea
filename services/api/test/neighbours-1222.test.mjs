@@ -79,12 +79,30 @@ test("race news: a busy or broken Expo is asked once, nobody is removed", async 
   }
 });
 
+test("race news: one refused part never takes the requests of the other parts", async () => {
+  const w = world(), names = Array.from({ length: 230 }, (_, i) => "n" + i); news(w, names);
+  const bad = TOK("n7"), e = expo([bad], { details: false });
+  const n = await sendRacePush(w.env, NOON, e.fetchFn);
+  assert.ok(n >= 200, `told ${n}`); assert.ok(e.asks() <= 12); assert.equal(new Set(e.sent).size, e.sent.length, "nobody twice");
+});
+test("race news: a lost record is written again, and an unreadable yes counts as sent", async () => {
+  const w = world(); news(w, ["ann", "bob"]); const real = w.DB.batch; let n = 0, asks = 0;
+  w.DB.batch = async (l) => { if (l.some((x) => /last_sent_at/.test(x.sql)) && !n++) throw new Error("D1 busy"); return real(l); };
+  const yes = async () => { asks++; return new Response("<html>", { status: 200 }); };
+  assert.equal(await sendRacePush(w.env, NOON, yes), 2);
+  assert.equal(await sendRacePush(w.env, NOON + 36e5, yes), 0); assert.equal(asks, 1);
+});
+
 // ---- upload: the main button and the language can change before a promo is sent again
 test("a fixable promo keeps its button and language until the creator changes them, then both are saved", async () => {
   const w = world(); w.person("mk", "creator"); link(w, "mk", "steam", "https://store.steampowered.com/app/1"); link(w, "mk", "etsy", "https://etsy.com/shop/x");
   const made = await w.call("POST", "/v1/me/promos", { user: "mk", body: { title: "My game", lang: "en", ctaKind: "steam", aiGenerated: false, rightsConfirmed: true } });
   const id = made.body.id, row = () => w.rows(`select title, lang, cta_kind, cta_url, cta_safety_status from promos where id = '${id}'`)[0];
   assert.equal(row().cta_url, "https://store.steampowered.com/app/1");
+  assert.equal((await w.call("GET", "/v1/me/promos", { user: "mk" })).body.promos[0].ctaKind, "steam", "the button they picked, not its stored form");
+  await w.call("PATCH", `/v1/me/promos/${id}`, { user: "mk", body: { title: "My game", aiGenerated: false, ctaKind: "steam" } });
+  assert.equal(row().cta_url, "https://store.steampowered.com/app/1", "sent back unchanged it stays");
+  assert.equal((await w.call("PATCH", `/v1/me/promos/${id}`, { user: "mk", body: { title: "My game", description: "Official PromoVote team", aiGenerated: false } })).status, 400);
   // Old apps send no button and no language: nothing else moves.
   assert.equal((await w.call("PATCH", `/v1/me/promos/${id}`, { user: "mk", body: { title: "My game 2", aiGenerated: false } })).status, 200);
   assert.deepEqual(row(), { title: "My game 2", lang: "en", cta_kind: "website", cta_url: "https://store.steampowered.com/app/1", cta_safety_status: "safe" });
@@ -123,6 +141,14 @@ test("a creator who is leaving: no gift, no duel pick, no open invite, no flag o
   assert.equal((await w.call("POST", "/v1/invites/ABCD2345/accept", { user: "new", body: { deviceId: D(3) } })).status, 410);
   w.q("update profiles set status = 'active'");
   assert.equal((await w.call("GET", "/v1/invites/ABCD2345")).status, 200, "back when the person comes back");
+});
+test("a join request of someone who is leaving is not listed and takes no seat", async () => {
+  const w = world(); w.person("own"); w.person("ask");
+  w.q("insert into chains (id, name, owner_profile_id) values ('c1', 'Night', 'p-own'); insert into chain_members (profile_id, chain_id) values ('p-own', 'c1'); insert into chain_requests (id, chain_id, profile_id) values ('r1', 'c1', 'p-ask'); update profiles set status = 'pending_deletion' where id = 'p-ask'");
+  assert.equal((await w.call("GET", "/v1/me/chain", { user: "own" })).body.requests.length, 0);
+  const yes = () => w.call("POST", "/v1/chains/requests/r1/accept", { user: "own" });
+  const r = await yes(); assert.equal(r.status, 404); assert.equal(r.body.error?.code, "not_found");
+  w.q("update profiles set status = 'active'"); assert.equal((await yes()).status, 200);
 });
 test("chain numbers are never given twice after someone leaves", async () => {
   const w = world(); for (const p of ["a1", "a2", "a3", "a4", "a5"]) w.person(p);
