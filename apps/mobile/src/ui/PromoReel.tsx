@@ -1,5 +1,5 @@
 // One full screen promo in the vertical feed. Plays only while it is the active item.
-// The reel is a ticket (design study 2026-12, the release after 1.2.0): the video edge to edge under the screen's header, the tear
+// The reel is a ticket (design study 2026-12, the release after 1.2.0): the video under the screen's header, the tear
 // line, and the two answers under it, always the same size and weight. Everything on the video is bare text and icons on
 // one soft scrim, no boxes. Right after a call the lower part tears off as a ticket in the color of the answer (yellow or
 // white) with the result dates the server gave, and "Next promo". A call made earlier shows as a short line. A call that failed to save shows a retry, never a confirmation (lib/call-card, tested).
@@ -29,7 +29,7 @@ import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
-import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
+import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SHADE, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
 import { C, D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
@@ -86,6 +86,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const { width, fontScale } = useWindowDimensions();
   // The frame the video sits in and the creator lines on it, measured: the call part under it has no fixed height.
   const [art, setArt] = useState({ w: 0, h: 0 });
+  // Its height without the torn off ticket: a call never changes the size of the video.
+  const [restH, setRestH] = useState(0);
   const [infoH, setInfoH] = useState(0);
   const [aspect, setAspect] = useState(9 / 16);
   const [keyH, setKeyH] = useState({ no: 0, yes: 0 });
@@ -246,7 +248,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const showTitle = L.title && !torn;
   const showFollow = L.follow && !torn;
   const vidW = art.w || width - 16;
-  const box = videoBox(vidW, art.h || Math.round(vidW / aspect), aspect);
+  const box = videoBox(vidW, restH || art.h || Math.round(vidW / aspect), aspect);
+  // Room on each side of a whole video; from 44 points on the icons stand there and need no scrim over the video.
+  const side = box.left, aside = side >= 44;
   const boxStyle = { left: box.left, top: box.top, width: box.width, height: box.height };
   // Save, share and more stand next to the creator lines, on the same scrim; a row above them when the height is short.
   const railRow = L.railRow || (art.h > 0 && art.h - (torn ? 26 : 0) < 190);
@@ -277,19 +281,22 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const tight = L.big && L.short;
   const canOpen = !!promo.description || promo.tags.length > 0;
   const showMore = showTitle && !L.big && canOpen;
-  const extras = promo.aiGenerated || (!tight && !torn && (showMore || promo.hasPerk || (cta?.kind === 'notify' && !cta.url) || reelLink));
+  const extras = promo.aiGenerated || (!tight && !torn && (showMore || (!L.big && canFollow) || promo.hasPerk || (cta?.kind === 'notify' && !cta.url) || reelLink));
+  // Large text and the strip after a call keep the creator on their own line.
+  const compactInfo = showTitle && !L.big;
   const helper = askHelper({ room: L.wait, firstCall: Object.keys(vs.calls).length === 0 });
   // The scrim reaches over the taller of the creator lines and the icons, plus a soft start above them.
-  const onShade = Math.max(infoH, railRow ? infoH + (rail === 'all' ? 48 : 0) : 148) + (torn ? 26 : 8);
-  const shadeUp = L.big || torn ? 56 : 96;
+  const railH = railRow ? infoH + (rail === 'all' ? 48 : 0) : 148;
+  const onShade = Math.max(infoH, aside && !railRow ? 0 : railH) + (torn ? 26 : 8);
+  const shadeUp = aside && !railRow ? 36 : L.big || torn ? 56 : 96;
   const notify = cta?.kind === 'notify' && !cta.url ? (
-    <Pressable onPress={notifyMe} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={4}>
+    <Pressable onPress={notifyMe} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={LINK_SLOP}>
       {following ? <Icon name="done" size={14} /> : null}
       <Text maxFontSizeMultiplier={1.35} style={styles.linkText}>{following ? t('notify_on') : t('cta_notify')}</Text>
     </Pressable>
   ) : null;
   const store = reelLink && cta ? (
-    <Pressable onPress={openCta} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="link" hitSlop={4}>
+    <Pressable onPress={openCta} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="link" hitSlop={LINK_SLOP}>
       <Text maxFontSizeMultiplier={1.35} style={styles.linkText}>{t(ctaLabel(cta.kind))}</Text>
       <Icon name="link" size={13} />
     </Pressable>
@@ -318,9 +325,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
     <View style={{ height, backgroundColor: D.bg, paddingTop: topInset, paddingBottom: bottomInset }}>
       {banner ? <View style={styles.banner} pointerEvents="box-none">{banner}</View> : null}
       <View style={[styles.art, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
-        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); }}>
-      {/* The video runs edge to edge from the top of its frame, which starts under the header (lib/reel-layout videoBox), so
-          a promo's own title is never under ours. Spare space shows a blurred, dimmed copy of the poster. */}
+        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if (!torn) setRestH(h); }}>
+      {/* The video starts at the top of its frame, under the header, edge to edge or whole (lib/reel-layout videoBox), so a
+          promo's own title is never under ours. Spare space shows a blurred, dimmed copy of the poster. */}
       {promo.video.poster ? (
         <>
           <Image source={{ uri: promo.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
@@ -330,6 +337,11 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         </>
       ) : null}
       <VideoView player={player} style={[styles.video, boxStyle]} contentFit="contain" nativeControls={false} surfaceType="textureView" />
+      {/* The seam between the whole video and its blurred sides: both darken softly toward it, so no hard line shows. */}
+      {side > 0 ? [0, 1].map((r) => (
+        <Fade key={r} across colors={['rgba(5,12,30,0)', SEAM, 'rgba(5,12,30,0)']} locations={[0, 0.65, 1]}
+          style={[styles.seam, r ? { right: side - 52, transform: [{ scaleX: -1 }] } : { left: side - 52 }]} />
+      )) : null}
       {/* The video area is also the reel summary for VoiceOver and TalkBack, with every action in the actions rotor. */}
       <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaused(!paused)} accessibilityRole="button"
         accessibilityLabel={`${c.name}. ${promo.title}.${call ? ` ${t('called')}: ${t(call.choice)}. ${sub}` : ''}`}
@@ -359,8 +371,30 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
 
       {/* One soft scrim carries the text and icons on the video: 4.5:1 over a white video from the first line on (tests/ui-modern). */}
       <Fade {...infoShade({ up: shadeUp, icons: onShade, text: infoH + (torn ? 26 : 8) })} style={[styles.shade, { height: onShade + shadeUp }]} />
+      {aside && !railRow ? <Fade colors={['rgba(5,12,30,0)', `rgba(5,12,30,${SHADE.icons})`, `rgba(5,12,30,${SHADE.icons})`]} locations={[0, 0.25, 1]} style={[styles.sideShade, { width: side, height: railH + (torn ? 26 : 8) + 44 }]} /> : null}
 
       <InfoBox scroll={open} maxHeight={Math.max(80, art.h - 16)} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
+        {/* Normal text: title and creator next to the logo, so our lines cover as little of the video as they can. */}
+        {compactInfo ? (
+          <View style={styles.block}>
+            <Link href={`/creator/${c.handle}`} asChild>
+              <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" hitSlop={4}><Avatar uri={c.avatar} mono={c.mono} size={36} /></Pressable>
+            </Link>
+            <View style={{ flex: 1 }}>
+              <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={{ top: 12, bottom: 2 }}>
+                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.titleLow} numberOfLines={open ? undefined : 2}>{promo.title}</Text>
+              </Pressable>
+              <Link href={`/creator/${c.handle}`} asChild>
+                <Pressable style={styles.by} accessibilityRole="link" hitSlop={{ top: 2, bottom: 4 }}>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.byName} numberOfLines={1}>{c.name}</Text>
+                  {/* A disclosure: it wraps instead of being cut and never leaves the reel. */}
+                  {c.founderOwned ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.founder}>{t('founder_made')}</Text>
+                    : c.kind ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.whoKind} numberOfLines={1}>{c.kind}</Text> : null}
+                </Pressable>
+              </Link>
+            </View>
+          </View>
+        ) : (
         <View style={[styles.whoRow, L.big && { flexWrap: 'wrap' }, rail === 'more' && styles.whoRowRail]}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={StyleSheet.flatten([styles.who, L.big && { flexBasis: '100%' }])} accessibilityRole="link" hitSlop={6}>
@@ -380,8 +414,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
             </Pressable>
           ) : null}
         </View>
+        )}
         {/* Collapsed by default so the video stays visible. Tapping the text opens the full details. */}
-        {showTitle ? (
+        {compactInfo ? (open && promo.description ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.desc}>{promo.description}</Text> : null) : showTitle ? (
           <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={4} style={styles.titleBox}>
             <Text maxFontSizeMultiplier={L.short ? 1.6 : MAX_TEXT} style={[styles.title, (L.short || L.big) && styles.titleShort]} numberOfLines={open ? undefined : L.short && L.big ? 1 : 2}>{promo.title}</Text>
             {open && promo.description ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.desc}>{promo.description}</Text> : null}
@@ -404,8 +439,13 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         {/* One quiet row of plain text links. The AI label is a disclosure: it stays at every size. */}
         {extras ? (
           <View style={styles.extras}>
+            {compactInfo && canFollow ? (
+              <Pressable onPress={follow} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${t('follow')} ${c.name}`} hitSlop={LINK_SLOP}>
+                <Text maxFontSizeMultiplier={1.35} style={[styles.linkText, { color: '#fff' }]}>{t('follow')}</Text>
+              </Pressable>
+            ) : null}
             {showMore && !torn ? (
-              <Pressable onPress={() => setOpen(!open)} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" hitSlop={4}>
+              <Pressable onPress={() => setOpen(!open)} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" hitSlop={LINK_SLOP}>
                 <Text maxFontSizeMultiplier={1.35} style={styles.linkText}>{t(open ? 'less' : 'more')}</Text>
               </Pressable>
             ) : null}
@@ -415,7 +455,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
               </View>
             ) : null}
             {promo.hasPerk && !tight && !torn ? (
-              <Pressable onPress={() => { tap(); setGift(true); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={4}>
+              <Pressable onPress={() => { tap(); setGift(true); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={LINK_SLOP}>
                 <Icon name="ticket" size={15} color={D.lime} />
                 <Text maxFontSizeMultiplier={1.35} style={[styles.linkText, { color: D.lime }]}>{t('gift')}</Text>
               </Pressable>
@@ -436,7 +476,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         <RailButton icon="more" label={t('more_actions')} onPress={() => { tap(); setMenu(true); }} />
       </View>
       {torn && call && !L.short && !L.big ? (
-        <Rise down={call.choice === 'not_for_me'} color={accentInk} bottom={onShade + 24} />
+        <Rise down={call.choice === 'not_for_me'} color={accentInk} bottom={railH + 50} />
       ) : null}
       </View>
 
@@ -610,25 +650,31 @@ function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
   );
 }
 
+const LINK_SLOP = { top: 4, bottom: 10, left: 6, right: 6 };
+/** The darkest point of the soft seam next to a whole video. */
+const SEAM = 'rgba(5,12,30,0.74)';
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(0,0,0,0.45)' },
+  dim: { backgroundColor: 'rgba(5,12,30,0.3)' },
   art: { flex: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', backgroundColor: D.surface },
   // Explicit size: on web the <video> element ignores left/right/top/bottom and would draw at its natural size.
   video: { position: 'absolute' },
   paused: { position: 'absolute', top: '50%', left: '50%', width: 76, height: 76, marginLeft: -38, marginTop: -38, borderRadius: 38, backgroundColor: 'rgba(10,10,10,0.55)', alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  sideShade: { position: 'absolute', right: 0, bottom: 0 },
+  seam: { position: 'absolute', top: 0, bottom: 0, width: 80 },
   // Above the video, so a tap target may reach a little over its top edge.
   banner: { zIndex: 1 },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
-  info: { position: 'absolute', left: 16, right: 16, bottom: 8 },
+  info: { position: 'absolute', left: 16, right: 16, bottom: 4 },
   // Room for the icons next to the creator lines.
-  infoRail: { right: 64 },
+  infoRail: { right: 58 },
   // Above the part of the strip the slip lies on.
   infoTorn: { bottom: 26 },
-  extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36 },
+  extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 },
+  // Low on the video; LINK_SLOP makes them 44 to touch.
+  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 30 },
   linkText: { color: D.text2, fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  ai: { minHeight: 36, justifyContent: 'center' },
+  ai: { minHeight: 30, justifyContent: 'center' },
   aiText: { color: D.text2, fontSize: 13, lineHeight: 17, fontWeight: '600' },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // The "..." button lies next to the creator lines on the short strip.
@@ -640,6 +686,10 @@ const styles = StyleSheet.create({
   whoName: { color: '#fff', fontWeight: '700', fontSize: 15, lineHeight: 19 },
   whoKind: { color: D.text2, fontSize: 12, lineHeight: 15 },
   founder: { color: D.text2, fontSize: 12, lineHeight: 15 },
+  block: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  titleLow: { color: '#fff', ...F.display, letterSpacing: -0.4, fontSize: 20, lineHeight: 24 },
+  by: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 },
+  byName: { color: '#fff', fontWeight: '700', fontSize: 13, lineHeight: 16 },
   titleBox: { minHeight: 44, justifyContent: 'center', paddingTop: 2 },
   title: { color: '#fff', ...F.display, letterSpacing: -0.6, fontSize: 26, lineHeight: 30 },
   titleShort: { fontSize: 21, lineHeight: 25, letterSpacing: -0.4 },

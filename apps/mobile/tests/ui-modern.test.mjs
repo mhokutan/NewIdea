@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ticketPath } from "../src/lib/ticket-shape.ts";
 import { countUp, newestTicket, resultKey, rightWord } from "../src/lib/result-hero.ts";
-import { askHelper, duelText, headerHeight, infoShade, SHADE, videoBox } from "../src/lib/reel-layout.ts";
+import { askHelper, duelText, headerHeight, infoShade, MAX_CUT, reelLayout, SHADE, videoBox } from "../src/lib/reel-layout.ts";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
@@ -67,8 +67,7 @@ test("the header and the video never overlap, at every width and text size", () 
     for (const aspect of [9 / 16, 3 / 4, 1, 16 / 9, 0]) for (const frameH of [200, 445, 630]) {
       const box = videoBox(width, frameH, aspect), top = head + line + box.top;
       assert.ok(top >= head + line, `${width} ${fontScale} ${aspect}`);
-      assert.ok(box.left === 0 && box.width === width, "edge to edge left and right");
-      if (box.height > frameH) assert.equal(box.top, 0, "only the bottom is ever cut");
+      if (box.height > frameH) assert.deepEqual([box.top, box.left], [0, 0], "only the bottom is ever cut");
     }
   }
   // The frame really starts under the measured header, in the feed and in the creator player.
@@ -76,6 +75,32 @@ test("the header and the video never overlap, at every width and text size", () 
   assert.match(src("app/(tabs)/index.tsx"), /topInset=\{headH\}/);
   assert.match(src("app/(tabs)/index.tsx"), /setHeadH\(Math\.round\(e\.nativeEvent\.layout\.height\)\)/);
   assert.match(src("app/play/[handle].tsx"), /topInset=\{insets\.top \+ 54\}/);
+});
+
+test("a tall video loses at most 20 percent of its height, or it shows whole and centered", () => {
+  let whole = 0, wide = 0;
+  for (let width = 320; width <= 430; width += 5) for (let screen = 568; screen <= 932; screen += 14) for (const fontScale of [1, 1.15, 1.3, 1.6, 2]) {
+    // The frame as the feed builds it: header, tab bar and the two answers taken off.
+    const head = headerHeight({ inset: 24, width, fontScale }), body = screen - head - 64;
+    const L = reelLayout({ width, body, fontScale }), stub = 55 + (L.stacked ? 2 * L.keyMin + 6 : L.keyMin);
+    const frame = Math.max(80, body - stub);
+    for (const a of [9 / 16, 9 / 19.5, 4 / 5]) {
+      const b = videoBox(width, frame, a);
+      assert.ok(Math.abs(b.width / b.height - a) < 0.02, "never stretched");
+      if (b.height > frame) { wide++; assert.ok((b.height - frame) / b.height <= MAX_CUT + 0.002 && b.width === width); }
+      else if (b.width < width) { whole++; assert.ok(b.height === frame && b.top === 0 && Math.abs(2 * b.left + b.width - width) <= 1, "whole, centered, from the top"); }
+    }
+    // Landscape and square as before: as wide as the screen.
+    for (const a of [1, 16 / 9]) assert.deepEqual([videoBox(width, frame, a).left, videoBox(width, frame, a).width], [0, width]);
+  }
+  assert.ok(whole > 0 && wide > 0, "both cases happen");
+  assert.deepEqual(videoBox(390, 555, 9 / 16), { left: 0, top: 0, width: 390, height: 693 }, "19.9 percent");
+  assert.equal(videoBox(390, 553, 9 / 16).height, 553, "20.2 percent");
+});
+
+test("the size of the video does not change when a call tears the ticket off", () => {
+  assert.match(src("ui/PromoReel.tsx"), /if \(!torn\) setRestH\(h\);/);
+  assert.match(src("ui/PromoReel.tsx"), /videoBox\(vidW, restH \|\|/);
 });
 
 test("duel: both halves start under the header, each video at its own top", () => {

@@ -56,12 +56,16 @@ export function reelLayout(p: { width: number; body: number; fontScale: number }
 
 export type Box = { left: number; top: number; width: number; height: number };
 
-/** Where the video sits in its frame, which starts under the header: edge to edge and from the top, so a promo's own title
- * is never under ours or cut; what does not fit is cut at the bottom. A landscape video is centered. On a wide screen (tablet) the whole video shows. */
+/** The most of a video's height that full width may cut. App promos have their key text at the top and at the bottom. */
+export const MAX_CUT = 0.2;
+
+/** Where the video sits in its frame, which starts under the header, always from its top. Edge to edge while that cuts at
+ * most MAX_CUT of its height (at the bottom); otherwise the whole video, smaller and centered, with its own blurred colors
+ * left and right. A landscape or square video is as wide as the screen and centered. On a tablet the whole video shows. */
 export function videoBox(frameW: number, frameH: number, aspect: number): Box {
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 9 / 16;
   const full = Math.round(frameW / a);
-  if (frameW > 500 && full > frameH) {
+  if (full > frameH && (frameW > 500 || (a < 1 && full - frameH > full * MAX_CUT))) {
     const w = Math.round(frameH * a);
     return { left: Math.round((frameW - w) / 2), top: 0, width: w, height: frameH };
   }

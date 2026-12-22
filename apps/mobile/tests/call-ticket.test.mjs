@@ -91,15 +91,16 @@ test("the founder disclosure is never one of the hidden lines, at any size", () 
   assert.doesNotMatch(reel, /styles\.founder[^\n]*numberOfLines/, "the disclosure wraps, it is never cut");
 });
 
-test("the video keeps its shape, runs edge to edge and starts at the top of its frame", () => {
-  assert.deepEqual(videoBox(374, 500, 9 / 16), { left: 0, top: 0, width: 374, height: 665 });
+test("the video keeps its shape and starts at the top of its frame", () => {
+  assert.deepEqual(videoBox(374, 560, 9 / 16), { left: 0, top: 0, width: 374, height: 665 }, "edge to edge");
+  assert.deepEqual(videoBox(374, 500, 9 / 16), { left: 47, top: 0, width: 281, height: 500 }, "the whole video");
   const wide = videoBox(374, 500, 16 / 9);
   assert.equal(wide.width, 374);
   assert.ok(wide.top > 0 && wide.height < 500, "a landscape video is centered, never cut");
   const tablet = videoBox(800, 900, 9 / 16);
   assert.deepEqual([tablet.height, tablet.top], [900, 0], "on a tablet the whole video shows");
   assert.ok(tablet.left > 0);
-  assert.equal(videoBox(374, 500, 0).height, 665, "unknown shape: a phone video");
+  assert.equal(videoBox(374, 560, 0).height, 665, "unknown shape: a phone video");
 });
 
 test("after a call the creator lines stay in full, as tall as they are", () => {
