@@ -6,9 +6,9 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | # | Şart | Durum (2026-12-22) | Kanıt |
 |---|---|---|---|
 | 1 | Kapsam donmuş | AÇIK | 25 Aralık akşamı, commit buraya yazılır |
-| 2 | Bütün testler son uçta yeşil | bugün yeşil, donunca yeniden | uygulama 304/304, sunucu 140/140, tsc temiz, lint 0 hata |
+| 2 | Bütün testler son uçta yeşil | bugün yeşil, donunca yeniden | uygulama 304/304, tsc temiz, lint 0 hata; birleştirme provasında sunucu 154/154 |
 | 3 | Bağımsız okumada açık yüksek ya da orta bulgu yok | TAMAM, donunca yalnız yeni fark | masaüstü 5 tur okudu; son uç 51e14ac kodu temiz |
-| 4 | Sunucu düzeltmeleri canlıda | TAMAM (76fdfcb, sürüm e7aa90e8, 2026-12-22) | `docs/ops/api-1222-yayin-kutusu.md` |
+| 4 | Sunucu düzeltmeleri canlıda | TAMAM (8ed20e2, sürüm 9b467bb5, 2026-12-22; 76fdfcb içinde) | `docs/ops/api-1222-yayin-kutusu.md` |
 | 5 | Ekran ve 6 dil kontrolü | bugün tamam, donunca yeniden | 72 ekran, 320 ve 390 genişlik; yeni metinler ana dili konuşan biri tarafından okunmadı |
 | 6 | Kayıtta son adım baştan açılıyor (emülatör) | GEÇTİ (Android 14 emülatör, 360x640) | 1.1.1'de kayıyordu, 1.2.0'da en üstten açılıyor (51e14ac) |
 | 7 | Android kayıt yolu A, A2, B, D | GEÇTİ | emülatör, e-posta yolu |
