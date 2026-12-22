@@ -80,9 +80,22 @@ export function requestClosed(id, at, cards) {
   return at !== null && cards.some((t) => t.assignee_id === id && (t.owner_answer ? timeOf(t.answered_at || t.updated_at) > at : t.status === "done" && timeOf(t.created_at) > at));
 }
 
+// One id per request, made from the text before it is masked: two requests that look the same on the page stay two, and
+// an answer belongs to one of them only. A request in a message has the message's own id.
+export async function rowAskIds(rows) {
+  const out = new Map(), enc = new TextEncoder();
+  await Promise.all(rows.map(async (a) => {
+    if (!a.needs_owner && a.status !== "waiting_owner") return;
+    const raw = JSON.stringify([a.id, a.needs_owner || "", a.needs_owner ? "" : a.last_action || ""]);
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(raw)));
+    out.set(a.id, [...h.slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join(""));
+  }));
+  return out;
+}
+
 // rows: office_agents. latest: each sender's newest message { from_id, kind, text, created_at }. cards: answered or
 // finished office_tasks.
-export function addActivity(rows, latest, now = Date.now(), cards = []) {
+export function addActivity(rows, latest, now = Date.now(), cards = [], askIds = new Map()) {
   const bySender = new Map(latest.map((m) => [m.from_id, m]));
   const bulk = bulkRows(rows);
   return rows.map((a) => {
@@ -90,7 +103,7 @@ export function addActivity(rows, latest, now = Date.now(), cards = []) {
     const rowT = realTime(a.updated_at, now), msgT = m ? realTime(m.created_at, now) : null;
     const newer = msgT !== null && (rowT === null || msgT > rowT);
     const byMessage = newer || (msgT !== null && row_bulk);
-    const message = m ? { kind: m.kind, text: cleanText(m.text), created_at: m.created_at, ...(m.kind === "owner" ? { closed: requestClosed(a.id, msgT, cards) } : {}) } : null;
+    const message = m ? { kind: m.kind, text: cleanText(m.text), created_at: m.created_at, ...(m.kind === "owner" ? { closed: requestClosed(a.id, msgT, cards), ask_id: m.id ?? null } : {}) } : null;
     const at = byMessage ? msgT : rowT;
     const action = a.last_action ? cleanText(a.last_action) : null;
     const rowAsks = !newer && a.status === "waiting_owner"; // the refresh repeats an open request: it stays open
@@ -99,6 +112,7 @@ export function addActivity(rows, latest, now = Date.now(), cards = []) {
       last_action: a.last_action ? maskText(a.last_action) : a.last_action,
       needs_owner: a.needs_owner ? maskText(a.needs_owner) : a.needs_owner,
       message,
+      ask_id: askIds.get(a.id) ?? null, // the request on the row itself
       now_text: byMessage ? message.text : action,
       now_at: at === null ? null : new Date(at).toISOString(),
       now_status: (byMessage && !rowAsks && FROM_KIND[m.kind]) || a.status,
@@ -138,7 +152,7 @@ export async function officeActivity(db, agents, now = Date.now()) {
   const day = (ms) => new Date(ms).toISOString().slice(0, 10);
   const since = now - 26 * 3600 * 1000, until = day(now + 2 * DAY_MS); // a New York day has up to 25 h
   const [recent, cards, reports] = await Promise.all([
-    rowsOr(null, db.prepare("select from_id, kind, text, created_at from office_messages where created_at >= ? and created_at < ? order by created_at desc, rowid desc limit ?").bind(day(now - READ_DAYS * DAY_MS), until, READ_ROWS)),
+    rowsOr(null, db.prepare("select id, from_id, kind, text, created_at from office_messages where created_at >= ? and created_at < ? order by created_at desc, rowid desc limit ?").bind(day(now - READ_DAYS * DAY_MS), until, READ_ROWS)),
     rowsOr(null, db.prepare("select updated_at as at from office_tasks where status = 'done' and julianday(updated_at) >= julianday(?)").bind(new Date(since).toISOString())),
     rowsOr(null, db.prepare("select created_at as at from office_messages where created_at >= ? and created_at < ? and kind = 'done' and from_id != 'owner'").bind(day(since - DAY_MS), until)),
   ]);
@@ -147,7 +161,7 @@ export async function officeActivity(db, agents, now = Date.now()) {
     ? await rowsOr([], db.prepare("select assignee_id, status, owner_answer, answered_at, created_at, updated_at from office_tasks where assignee_id is not null and (owner_answer is not null or status = ?)").bind("done")) : [];
   const count = (rows) => (rows ? countToday(rows.map((r) => r.at), now) : null);
   return {
-    agents: addActivity(agents, latest, now, closers),
+    agents: addActivity(agents, latest, now, closers, await rowAskIds(agents)),
     unknown_senders: unknownSenders(agents, latest),
     done_today: { day: newYorkDay(now), cards: count(cards), messages: count(reports) },
   };

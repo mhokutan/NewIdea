@@ -335,9 +335,11 @@ function openTask(id, again) {
       .map((l) => el("li", {}, el("time", { datetime: l.at }, ny(l.at)), l.text, l.skill ? chips([l.skill]) : null)));
   }
   const box = document.getElementById("of-d-answer");
-  const kind = t.status === "waiting_owner" ? id + "|" + (t.owner_answer || "") : "", old = document.getElementById("of-d-note");
-  if (again && kind && old && box.dataset.card?.startsWith(id + "|") && (box.dataset.card === kind || sending.has(id))) return;
-  const typed = again && old && box.dataset.card?.startsWith(id + "|") ? { text: old.value, at: [old.selectionStart, old.selectionEnd], focus: old === document.activeElement } : null;
+  // Another request of the same person is another box: an answer never goes to the one that stood here before.
+  const req = id + "|" + (t.fromAgent ? askKey(t.agent) + "|" : "");
+  const kind = t.status === "waiting_owner" ? req + (t.owner_answer || "") : "", old = document.getElementById("of-d-note");
+  if (again && kind && old && box.dataset.card?.startsWith(req) && (box.dataset.card === kind || sending.has(id))) return;
+  const typed = again && old && box.dataset.card?.startsWith(req) ? { text: old.value, at: [old.selectionStart, old.selectionEnd], focus: old === document.activeElement } : null;
   box.dataset.card = kind;
   if (kind) {
     const note = el("textarea", { id: "of-d-note", maxlength: "1000", rows: "3", placeholder: "Not (isteğe bağlı)", "aria-label": "Not" });
@@ -361,7 +363,7 @@ function openTask(id, again) {
         // A session's own ask has no task row: the answer goes to the CEO as a note instead.
         const r = t.fromAgent
           ? await fetch("/admin/office/note", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: `${answer === "yes" ? "EVET" : "HAYIR"} (${t.agent.id}, ${shortName(t.agent.role)}): ${t.title}${text ? "\nNot: " + text : ""}`.slice(0, 1000) }) })
+            body: JSON.stringify({ text: `${answer === "yes" ? "EVET" : "HAYIR"} (${t.agent.id}, ${shortName(t.agent.role)}): ${t.title.slice(0, 400)}${t.agent.ask_id ? `\nİstek no: ${t.agent.ask_id}` : ""}${text ? "\nNot: " + text : ""}`.slice(0, 1000) }) })
           : await fetch(`/admin/office/task/${encodeURIComponent(t.id)}/answer`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer, note: text }) });
         if (r.ok) {
           const at = new Date().toISOString();

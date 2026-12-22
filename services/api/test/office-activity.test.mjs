@@ -224,3 +224,20 @@ test("finished today: New York day, cards and messages apart, right on both cloc
 test("unknownSenders keeps ids short and unique", () => {
   assert.deepEqual(unknownSenders([{ id: "a" }], [{ from_id: "b" }, { from_id: "b" }, { from_id: "a" }, { from_id: "owner" }]), ["b"]);
 });
+
+test("each request has its own id, also when the masked texts are the same", async () => {
+  const w = world(), text = (n) => `Onay bekliyor: https://example.test/${n}`;
+  w.agent("ses-a", "waiting_owner", "x", ago(5), text(1));
+  w.msg("ses-b", "owner", text(1), ago(4)); w.agent("ses-b", "idle", "x", ago(60));
+  const one = (await w.get()).body, rowOne = by(one, "ses-a"), msgOne = by(one, "ses-b");
+  assert.match(rowOne.ask_id, /^[0-9a-f]{16}$/);
+  assert.equal(by((await w.get()).body, "ses-a").ask_id, rowOne.ask_id, "the same request keeps its id");
+  w.db.prepare("update office_agents set needs_owner = ? where id = 'ses-a'").run(text(2));
+  w.msg("ses-b", "owner", text(2), ago(1));
+  const two = (await w.get()).body;
+  assert.equal(by(two, "ses-a").needs_owner, rowOne.needs_owner, "the page sees the same words");
+  assert.notEqual(by(two, "ses-a").ask_id, rowOne.ask_id);
+  assert.equal(by(two, "ses-b").message.text, msgOne.message.text);
+  assert.notEqual(by(two, "ses-b").message.ask_id, msgOne.message.ask_id, "a message request has the message's id");
+  w.agent("ses-c", "working", "x", ago(1)); assert.equal(by((await w.get()).body, "ses-c").ask_id, null, "no request, no id");
+});

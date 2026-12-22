@@ -148,3 +148,20 @@ test("nothing of three.js is loaded before the list: only await import(), never 
     for (const v of text.matchAll(/office-track\.js(\?v=\d+)/g)) assert.ok(src.includes("/office-track.js" + v[1]), "one version of office-track.js");
   }
 });
+
+test("an answer belongs to one request, not to its words", () => {
+  const row = (ask_id) => N([{ id: "a", role: "Rol", status: "waiting_owner", needs_owner: "Onay bekliyor: …", ask_id, updated_at: at(60e3) }]);
+  const done = { [askKey(row("aaaa")[0])]: { answer: "yes" } };
+  assert.equal(waitingItems(row("aaaa"), [], done).length, 0, "answered");
+  assert.equal(waitingItems(row("bbbb"), [], done).length, 1, "same words, another request: it waits");
+  assert.equal(waitingItems(row(undefined), [], done).length, 1, "an answer to a known request never covers an unknown one");
+  const msg = (id) => N([{ ...said("a", "working", "owner", "Onay bekliyor: …", 60e3), message: { kind: "owner", text: "Onay bekliyor: …", created_at: at(60e3), ask_id: id } }]);
+  assert.notEqual(askKey(msg("m-1")[0]), askKey(msg("m-2")[0]));
+});
+
+test("the open answer box and the note to the CEO name the request", async () => {
+  const page = (await import("node:fs")).readFileSync(new URL("../public/admin-office.js", import.meta.url), "utf8");
+  assert.match(page, /const req = id \+ "\|" \+ \(t\.fromAgent \? askKey\(t\.agent\) \+ "\|" : ""\);/);
+  assert.equal(page.split("box.dataset.card?.startsWith(req)").length - 1, 2);
+  assert.match(page, /İstek no: \$\{t\.agent\.ask_id\}/);
+});

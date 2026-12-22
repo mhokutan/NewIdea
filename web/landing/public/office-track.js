@@ -84,6 +84,8 @@ export function normalizeAgents(rows, now, tasks) {
       ...a, row_status: a.status, row_needs: a.needs_owner || null, status: closed ? "offline" : old || unproven ? "stale" : base, stale: old, unproven,
       asks: a.status === "waiting_owner" || !!a.needs_owner || !!msgAsk,
       needs_owner: msgAsk || a.needs_owner || null, needs_row: msgAsk && a.needs_owner !== msgAsk ? a.needs_owner || null : null,
+      // Which request this is (from the API): the message's when the message asks, else the row's.
+      ask_id: (msgAsk ? a.message.ask_id : a.ask_id) || null, row_ask_id: a.ask_id || null,
       now_text: text || null, now_at: at === null ? null : new Date(at).toISOString(),
       now_kind: byMessage ? a.message.kind : null, now_source: byMessage ? "message" : "row",
     };
@@ -100,7 +102,7 @@ export function closeAsks(agents, tasks) {
       && (t.owner_answer ? timeOf(t.answered_at || t.updated_at) > at : t.status === "done" && timeOf(t.created_at) > at));
     if (!closed) return a;
     const rowAsks = a.row_status === "waiting_owner" || !!a.row_needs;
-    return { ...a, ask_closed: true, asks: rowAsks, needs_owner: a.row_needs, needs_row: null, status: rowAsks || a.status !== "waiting_owner" ? a.status : "idle" };
+    return { ...a, ask_closed: true, ask_id: a.row_ask_id || null, asks: rowAsks, needs_owner: a.row_needs, needs_row: null, status: rowAsks || a.status !== "waiting_owner" ? a.status : "idle" };
   });
 }
 export function nowLabel(a) {
@@ -135,8 +137,9 @@ export const askTitle = (a) => a.needs_owner || "Senden evet bekliyor";
 export function askDetail(a) {
   return [a.needs_row ? "Önceki istek: " + a.needs_row : "", a.last_action || ""].filter(Boolean).join("\n");
 }
-// answered: { "id|ask": ... } of this browser (asks answered as a note have no card to change).
-export const askKey = (a) => a.id + "|" + (a.needs_owner || "");
+// answered: { "id|ask": ... } of this browser (asks answered as a note have no card to change). The request's own id, not
+// its text: the page only has the masked text, which can be the same for two requests. Text alone with an older API.
+export const askKey = (a) => a.id + "|" + (a.ask_id ? "#" + a.ask_id : a.needs_owner || "");
 export function waitingItems(agents, tasks, answered = {}) {
   const name = (id) => { const a = agents.find((x) => x.id === id); return a ? shortName(a.role) : id || "-"; };
   return [
