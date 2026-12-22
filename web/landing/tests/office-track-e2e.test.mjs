@@ -89,7 +89,7 @@ test("phone: order, no 3D file before it is near, numbers agree, answer from the
   assert.match(await text(page, '[data-id="store-a"]'), /Bilgi eski.*Son bilinen.*7 saat önce · bilgi eski/);
   assert.match(await text(page, '[data-id="ortak-a"]'), /Tabloda çalışıyor.*Tabloda: tablo ortak-a/);
   assert.equal(await page.evaluate(() => window.pwned), undefined);
-  assert.match(await text(page, '[data-app="promovote"]'), /iOS9\.2\.0.*Androidbilinmiyor/);
+  assert.doesNotMatch(await text(page, '#of-flow'), /App Store|Google Play|Uygulamalar\b/, 'no store things on the office page');
   const small = await page.evaluate(() => [...document.querySelectorAll("#of-flow button, #of-flow a, #of-flow summary, .adminbar a, .grps a, .subnav a")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent));
   assert.deepEqual(small, [], "touch targets");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
