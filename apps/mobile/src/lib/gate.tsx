@@ -9,6 +9,7 @@ import { introSignals, setSheetOpen } from './chain-intro';
 import { t } from './i18n';
 import { useMe } from './use-me';
 import { guestCallCount, showGuestCalls, syncGuestCalls } from './guest-calls';
+import { STATE_RETRY_MS } from './viewer-keep';
 import { clearViewerState, loadViewerState } from './viewer-state';
 import { Sheet } from '@/ui/Sheet';
 
@@ -52,6 +53,10 @@ export function goSignIn() {
   queue.action = () => {}; queue.needsScout = false; queue.from = null;
   router.push('/sign-in');
 }
+
+/** The sign in screen was closed without a sign in: the tap that led there is over. Kept, it would send itself when the
+ * person signs in later from somewhere else, and a call cannot be taken back (review 2026-12-22). */
+export function dropWaitingTap() { queue.action = null; queue.from = null; }
 
 /** Same for actions any finished account can do (follow, report, block). */
 export function asMember(action: () => void) {
@@ -114,9 +119,25 @@ export function GateHost() {
         if (alive && guestCallCount() && round < SYNC_RETRY_MS.length) timer = setTimeout(sync, SYNC_RETRY_MS[round++]);
       });
     };
-    loadViewerState().then(sync);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && guestCallCount()) sync(); });
-    return () => { alive = false; clearTimeout(timer); sub.remove(); };
+    // The state read (calls, saves, follows, blocks) is asked again the same way when it fails.
+    let missing = false, stateRound = 0;
+    let stateTimer: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      if (!alive || !uid) return;
+      clearTimeout(stateTimer);
+      loadViewerState(uid).then((ok) => {
+        if (!alive) return;
+        missing = !ok;
+        if (missing && stateRound < STATE_RETRY_MS.length) stateTimer = setTimeout(read, STATE_RETRY_MS[stateRound++]);
+        sync();
+      });
+    };
+    read();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      if (missing) read(); else if (guestCallCount()) sync();
+    });
+    return () => { alive = false; clearTimeout(timer); clearTimeout(stateTimer); sub.remove(); };
   }, [handle, loading, offline, uid, waiting]);
   // Signed in and onboarded: go back to where the tap happened and run the call, save or follow.
   useEffect(() => {

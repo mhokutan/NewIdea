@@ -178,13 +178,15 @@ export default function ChainScreen() {
     shownFor.current = { who, gen: cache.gen };
     if (was.who === null && was.gen === cache.gen) {
       // The first answer for the same session, nothing to hide. Signed in from this tab: the page asked before the
-      // account was known and shows the guest view, so it asks again.
-      if (who && modeRef.current === 'signin') load();
+      // account was known and shows the guest view or an error, so it asks again.
+      if (who && (modeRef.current === 'signin' || modeRef.current === 'error')) load();
       return;
     }
     const id = setTimeout(() => { setData(null); setTree(null); setBoard(null); setDetail(null); setMode('loading'); if (who) load(); }, 0);
     return () => clearTimeout(id);
   }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Signed in, but the account could not be read yet: the sign in view from before the sign in must not stay.
+  useEffect(() => { if (waiting && modeRef.current === 'signin') load(); }, [waiting, load]);
   const onRefresh = useCallback(async () => { setRefreshing(true); await load(true); setRefreshing(false); }, [load]);
   const refresh = { refreshing, onRefresh };
 
@@ -201,7 +203,12 @@ export default function ChainScreen() {
     if (starting.current) return;
     starting.current = true;
     try { await api.startChain(name.trim()); setName(''); load(); }
-    catch (e) { Alert.alert(t(errorKey(e instanceof ApiError ? e : null, 'chain'))); }
+    catch (e) {
+      const err = e instanceof ApiError ? e : null;
+      Alert.alert(t(errorKey(err, 'chain')));
+      // The chain may exist already (an earlier answer got lost): look, and show it instead of the empty name form.
+      if (!err || err.status === 0 || err.code === 'already_in_chain') load(true);
+    }
     finally { starting.current = false; }
   };
 

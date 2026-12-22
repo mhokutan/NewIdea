@@ -27,6 +27,8 @@ import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/pu
 import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
 import { signOut, useMe } from '@/lib/use-me';
+import { deleteAccountFlow } from '@/lib/delete-account';
+import { goSignIn } from '@/lib/gate';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
@@ -82,7 +84,7 @@ export default function MeScreen() {
       {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke inside a word. */}
       <Text style={styles.h1} maxFontSizeMultiplier={1.6}>{t('guest_t')}</Text>
       <Text style={styles.text} maxFontSizeMultiplier={2}>{t('guest_p')}</Text>
-      <Button label={t('sign_in')} onPress={() => router.push('/sign-in')} />
+      <Button label={t('sign_in')} onPress={goSignIn} />
     </View>
   );
   // No network at start: the last known account stays signed in (lib/me-cache, Mac mini test 2 bug 3). The scout and
@@ -107,8 +109,10 @@ export default function MeScreen() {
     Alert.alert(t('delete_account'), t('delete_q'), [
       { text: t('cancel'), style: 'cancel' },
       { text: t('delete_account'), style: 'destructive', onPress: async () => {
-        try { await api.deleteAccount(); } catch { Alert.alert(t('delete_account'), t('delete_failed')); return; }
-        Alert.alert(t('delete_account'), t('delete_done'));
+        const r = await deleteAccountFlow(me?.user.id || '', api.deleteAccount, api.me,
+          (e) => ({ signedOut: e instanceof ApiError && e.status === 401, noAnswer: !(e instanceof ApiError) || e.status === 0 }));
+        if (r === 'failed') { Alert.alert(t('delete_account'), t('delete_failed')); return; }
+        Alert.alert(t('delete_account'), t(r === 'done' ? 'delete_done' : 'err_signed_out'));
         await signOut();
       } },
     ]);
@@ -286,6 +290,16 @@ function Bell() {
   );
 }
 
+// A read that failed: say so with a way to try again, never zeros or an endless spinner (review 2026-12-22).
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={{ gap: 10 }} accessibilityLiveRegion="polite">
+      <Text style={styles.text}>{t('net_err_p')}</Text>
+      <Button label={t('retry')} ghost onPress={onRetry} />
+    </View>
+  );
+}
+
 // ------------------------------------------------------------------ scout
 function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const { me } = useMe();
@@ -294,10 +308,12 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const [data, setData] = useState<ScoutSummary | null>(null);
   const [tab, setTab] = useState<'open' | 'saved' | 'following' | 'gifts'>('open');
   const [wallet, setWallet] = useState<WalletItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const loadScout = useCallback(() => { setFailed(false); api.scout().then(setData).catch(() => setFailed(true)); }, []);
   useFocusEffect(useCallback(() => {
-    api.scout().then(setData).catch(() => {});
+    loadScout();
     api.myPerks().then((r) => setWallet(r.wallet)).catch(() => setWallet([]));
-  }, []));
+  }, [loadScout]));
   // Calls made before sign in reach the account a moment after this page opened: read the numbers again then.
   useEffect(() => onGuestSync(() => { api.scout().then(setData).catch(() => {}); }), []);
 
@@ -311,9 +327,9 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View>
             <Text style={styles.label}>{t('scout_score')}</Text>
-            <Text style={styles.score}>{data?.score ?? 0}</Text>
+            <Text style={styles.score}>{data?.score ?? '-'}</Text>
           </View>
-          <Text style={styles.levelChip}>{t('level')} {data?.level ?? 1}</Text>
+          <Text style={styles.levelChip}>{t('level')} {data?.level ?? '-'}</Text>
         </View>
         <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
         <Text style={styles.small}>{data ? fmt(t('to_next'), { n: Math.max(0, data.nextLevelAt - data.score), l: data.level + 1 }) : ' '}</Text>
@@ -328,9 +344,9 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
           </View>
         ) : null}
         <View style={styles.statRow}>
-          <Stat n={data?.open.length ?? 0} label={t('open_calls')} />
-          <Stat n={data?.right ?? 0} label={t('right_calls')} />
-          <Stat n={data?.calledIt ?? 0} label={t('called_it')} />
+          <Stat n={data?.open.length ?? '-'} label={t('open_calls')} />
+          <Stat n={data?.right ?? '-'} label={t('right_calls')} />
+          <Stat n={data?.calledIt ?? '-'} label={t('called_it')} />
         </View>
       </View>
 
@@ -342,7 +358,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
         ))}
       </View>
 
-      {!data ? <ActivityIndicator color={C.accent} /> : tab === 'open' ? (<>
+      {!data && failed ? <LoadFailed onRetry={loadScout} /> : !data ? <ActivityIndicator color={C.accent} /> : tab === 'open' ? (<>
         {data.results.length ? <Text style={styles.h2}>{t('tab_results')}{data.accuracy != null ? `  ·  ${t('accuracy')} ${data.accuracy}%` : ''}</Text> : null}
         {data.results.map((o) => (
           <Pressable key={'r' + o.promo.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: o.promo.creator.handle, start: o.promo.slug } })} style={[styles.callRow, o.outcome === 'correct' && { borderColor: C.lime }]} accessibilityRole="button">
@@ -426,8 +442,11 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
   const [gift, setGift] = useState<(Perk & { claims: number }) | null | undefined>(undefined);
   const [uploads, setUploads] = useState<{ quota: UploadQuota; promos: MyPromo[] } | null>(null);
   const loadUploads = useCallback(() => { api.myPromos().then(setUploads).catch(() => {}); }, []);
+  // "Offer a gift" only after a good read: a new gift ends the running one, so a failed read must not look like "none".
+  const [giftFailed, setGiftFailed] = useState(false);
   const loadGift = useCallback(() => {
-    api.myPerks().then((r) => setGift(r.own.find((k) => k.status === 'active' && new Date(k.endsAt) > new Date()) || null)).catch(() => setGift(null));
+    setGiftFailed(false);
+    api.myPerks().then((r) => setGift(r.own.find((k) => k.status === 'active' && new Date(k.endsAt) > new Date()) || null)).catch(() => setGiftFailed(true));
   }, []);
   useFocusEffect(useCallback(() => { api.studio().then(setData).catch(() => {}); loadGift(); loadUploads(); }, [loadGift, loadUploads]));
   const endGift = () => {
@@ -515,7 +534,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
 
       <View style={styles.card}>
         <Text style={styles.h2}>{gift ? t('perk_active') : t('perk_t')}</Text>
-        {gift === undefined ? <ActivityIndicator color={C.accent} /> : gift ? (
+        {giftFailed && !gift ? <LoadFailed onRetry={loadGift} /> : gift === undefined ? <ActivityIndicator color={C.accent} /> : gift ? (
           <>
             <Text style={styles.rowTitle}>{gift.title}</Text>
             <Text style={styles.small}>

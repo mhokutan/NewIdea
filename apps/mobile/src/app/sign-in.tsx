@@ -10,6 +10,7 @@ import { Text, TextInput } from '@/ui/Text';
 
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth';
+import { dropWaitingTap } from '@/lib/gate';
 import { t } from '@/lib/i18n';
 import { appleAvailable, EMAIL_LOGIN, googleAvailable, type Result, signInWithApple, signInWithGoogle } from '@/lib/social-sign-in';
 import { C, F, themed, theme } from '@/lib/theme';
@@ -25,6 +26,9 @@ export default function SignIn() {
   const [err, setErr] = useState('');
   const [emailOpen, setEmailOpen] = useState(EMAIL_LOGIN);
   useEffect(() => { appleAvailable().then(setApple); api.event('sign_in_view'); }, []);
+  // Closed in any way (Not now, swipe, Android back) without a sign in: the tap that opened it is over.
+  const signedIn = useRef(false);
+  useEffect(() => () => { if (!signedIn.current) dropWaitingTap(); }, []);
   const google = googleAvailable();
 
   const done = async (r: Result, provider?: 'apple' | 'google') => {
@@ -32,6 +36,7 @@ export default function SignIn() {
     // Close the modal instead of replacing it: replace stacked a second copy of the tabs (and its video
     // players) under the first one, which also broke the iOS share sheet.
     if (r.ok) {
+      signedIn.current = true;
       // Dismiss first, then load the account once the modal is gone: the account update can open the
       // onboarding sheet, and iOS refuses to show a sheet while this modal is still closing.
       api.event('sign_in_done');

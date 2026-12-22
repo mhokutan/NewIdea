@@ -196,7 +196,7 @@ export const api = {
   uploadPromoVideo: (id: string, uri: string, durationMs: number, width?: number, height?: number) =>
     uploadFile(`/v1/me/promos/${id}/video?duration_ms=${Math.round(durationMs)}${width ? `&width=${Math.round(width)}` : ''}${height ? `&height=${Math.round(height)}` : ''}`, uri, 'video/mp4'),
   uploadPromoPoster: (id: string, uri: string) => uploadFile(`/v1/me/promos/${id}/poster`, uri, 'image/jpeg'),
-  updatePromo: (id: string, b: { title: string; description?: string | null; aiGenerated: boolean }) => call(`/v1/me/promos/${id}`, { method: 'PATCH', body: JSON.stringify(b) }, P.parseOk),
+  updatePromo: (id: string, b: { title: string; description?: string | null; aiGenerated: boolean; lang?: string; ctaKind?: string | null }) => call(`/v1/me/promos/${id}`, { method: 'PATCH', body: JSON.stringify(b) }, P.parseOk),
   submitPromo: (id: string) => call(`/v1/me/promos/${id}/submit`, { method: 'POST' }, P.parseSubmit),
   deletePromo: (id: string) => call(`/v1/me/promos/${id}`, { method: 'DELETE' }, P.parseOk),
 };

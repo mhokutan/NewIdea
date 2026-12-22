@@ -2,20 +2,28 @@
 // locally, so buttons show the right state everywhere and after a restart.
 import { useEffect, useState } from 'react';
 import { api, type Call, type ViewerState } from './api';
+import { keepState } from './viewer-keep';
 
-let state: ViewerState = { calls: {}, saves: [], following: [], blocked: [] };
+const EMPTY: ViewerState = { calls: {}, saves: [], following: [], blocked: [] };
+let state: ViewerState = EMPTY;
 // True once the signed in state arrived (or there is nobody signed in), so screens that pick content by it can wait.
-const meta = { loaded: false };
+// uid: whose state this is. gen: goes up on sign out and on each read, so a late answer never lands on another account.
+const meta: { loaded: boolean; uid: string | null; gen: number } = { loaded: false, uid: null, gen: 0 };
 export const viewerStateLoaded = () => meta.loaded;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export async function loadViewerState() {
-  try { state = await api.state(); } catch { state = { calls: {}, saves: [], following: [], blocked: [] }; }
-  meta.loaded = true;
+/** False when the read failed: the same account keeps what it had, and the caller asks again later. */
+export async function loadViewerState(uid: string): Promise<boolean> {
+  const my = ++meta.gen;
+  const got = await api.state().catch(() => null);
+  if (my !== meta.gen) return true;
+  state = keepState(got, state, meta.uid === uid, EMPTY);
+  meta.uid = uid; meta.loaded = true;
   emit();
+  return !!got;
 }
-export function clearViewerState() { state = { calls: {}, saves: [], following: [], blocked: [] }; meta.loaded = true; emit(); }
+export function clearViewerState() { meta.gen++; meta.uid = null; state = EMPTY; meta.loaded = true; emit(); }
 
 export function setCall(promoId: string, call: Call | null) {
   const calls = { ...state.calls };

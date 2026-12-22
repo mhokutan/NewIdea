@@ -105,13 +105,13 @@ function readAgain() {
 function reconnect() {
   retries.forEach(clearTimeout);
   readAgain();
-  retries = RECONNECT_RETRY_MS.map((ms) => setTimeout(() => { if (state.offline) readAgain(); }, ms));
+  retries = RECONNECT_RETRY_MS.map((ms) => setTimeout(() => { if (state.offline || needRetry) readAgain(); }, ms));
 }
 // Back online, or back to the front: read the account again while it is the offline copy (Mac mini test 3).
 function watchNetwork() {
   if (Platform.OS === 'web') return;
   try {
-    Network.addNetworkStateListener((n) => { if (rereadMe('network', state.offline, n)) reconnect(); });
+    Network.addNetworkStateListener((n) => { if (rereadMe('network', state.offline || needRetry, n)) reconnect(); });
   } catch { /* no listener on this platform */ }
   try {
     AppState.addEventListener('change', (a) => { if (a === 'active') refreshSession(); });

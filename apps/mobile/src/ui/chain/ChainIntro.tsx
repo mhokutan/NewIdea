@@ -84,7 +84,7 @@ export function ChainIntroCard({ onGo, onLater, invite, guest = false, shown = t
 export function ChainIntroHost() {
   useFonts(CHAIN_FONTS);
   const flags = useFlags();
-  const { me, loading, offline } = useMe();
+  const { me, loading, offline, waiting } = useMe();
   const [open, setOpen] = useState(false);
   // The keep your calls sheet waits while this popup is up (lib/gate askToKeepCalls).
   useEffect(() => { introSignals.introOpen = open; }, [open]);
@@ -126,10 +126,11 @@ export function ChainIntroHost() {
   const vs = useViewerState();
   const calls = useRef(0);
   useEffect(() => { calls.current = Object.keys(vs.calls).length; }, [vs.calls]);
-  const guest = !loading && !me;
+  // waiting: signed in, but the account could not be read yet. Not a guest, and no popup until it is known.
+  const guest = !loading && !me && !waiting;
   // Checked once a second while it may still open: the moment depends on the feed, the sheets and the calls, which
   // change outside React. Not over account creation; after it the next check opens it.
-  const mayOpen = !loading && !me?.needsOnboarding && shouldShowIntro(flags, null);
+  const mayOpen = !loading && !waiting && !me?.needsOnboarding && shouldShowIntro(flags, null);
   // Mac retest R8l: with a pending invite the popup opened over the invite screen itself and "Take your seat" pushed
   // a second copy of it. It never opens while the invite screen is in view; it waits until the viewer leaves it.
   const onInviteScreen = useRef(false);

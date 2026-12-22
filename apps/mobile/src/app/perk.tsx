@@ -1,7 +1,7 @@
 // Offer a gift (modal, creators only): a code, a discount or a beta invite for scouts.
 // One active gift per creator; starting a new one ends the old one. Gifts can never ask for votes or follows.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,11 +28,14 @@ export default function PerkScreen() {
   const [err, setErr] = useState('');
   const ready = title.trim().length >= 3 && code.trim().length >= 2;
 
+  // Cancelled while saving: the answer must not close the screen underneath.
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const submit = async () => {
     setBusy(true); setErr('');
     try {
       await api.createPerk({ kind, title: title.trim(), code: code.trim(), redeemUrl: link.trim() || undefined, days, stock: stock ? +stock : undefined });
-      router.back();
+      if (open.current) router.back();
     } catch (e) {
       setErr(t(errorKey(e instanceof ApiError ? e : null)));
     } finally { setBusy(false); }

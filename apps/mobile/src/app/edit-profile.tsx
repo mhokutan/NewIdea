@@ -83,6 +83,9 @@ export default function EditProfile() {
     } finally { setBusy(''); }
   };
 
+  // Cancelled while saving: the answer must not close the screen underneath.
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const save = async () => {
     setBusy('save'); setErr(''); setOk(false);
     try {
@@ -93,7 +96,7 @@ export default function EditProfile() {
       if (isCreator) await api.setLinks(links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: l.label.trim() || null })));
       await refreshMe();
       setOk(true);
-      setTimeout(() => router.back(), 600);
+      setTimeout(() => { if (open.current) router.back(); }, 600);
     } catch (e) {
       setErr(t(errorKey(e instanceof ApiError ? e : null)));
     } finally { setBusy(''); }

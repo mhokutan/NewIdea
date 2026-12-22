@@ -7,7 +7,8 @@ import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openExternal } from '@/lib/links';
-import { api, type Perk } from '@/lib/api';
+import { api, ApiError, type Perk } from '@/lib/api';
+import { errorKey } from '@/lib/error-text';
 import { asMember } from '@/lib/gate';
 import { lang, t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';
@@ -20,23 +21,28 @@ export function PerkSheet({ handle, name, visible, onClose, onReopen }: { handle
   const insets = useSafeAreaInsets();
   const { me } = useMe();
   const [perk, setPerk] = useState<Perk | null | undefined>(undefined);
-  const [code, setCode] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tryN, setTryN] = useState(0);
+  // The code belongs to the account that claimed it: another account on this phone never sees it here.
+  const uid = me?.user.id ?? null;
+  const [got, setGot] = useState<{ uid: string | null; code: string | null }>({ uid: null, code: null });
+  const code = got.uid === uid ? got.code : null;
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     if (!visible) return;
     let alive = true;
-    api.creatorPerk(handle).then((r) => { if (alive) setPerk(r.perk); }).catch(() => { if (alive) setPerk(null); });
+    api.creatorPerk(handle).then((r) => { if (alive) { setFailed(false); setPerk(r.perk); } }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [visible, handle]);
+  }, [visible, handle, tryN]);
 
   const claim = async () => {
     if (!perk) return;
     // Guests sign in first. The gate sheet can only open once this sheet is gone (iOS stacks one modal at a time).
     if (!me?.profile) { signInNext.current = true; onClose(); return; }
     setErr('');
-    try { const r = await api.claimPerk(perk.id); setCode(r.code); api.event('gift_claim'); } catch (e: any) { setErr(e?.message || t('error')); }
+    try { const r = await api.claimPerk(perk.id); setGot({ uid, code: r.code }); api.event('gift_claim'); } catch (e) { setErr(t(errorKey(e instanceof ApiError ? e : null))); }
   };
   const signInNext = useRef(false);
   const afterClose = () => { if (signInNext.current) { signInNext.current = false; asMember(() => onReopen?.()); } };
@@ -53,7 +59,12 @@ export function PerkSheet({ handle, name, visible, onClose, onReopen }: { handle
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
         <View style={styles.grab} />
         <Text style={styles.kicker}>{fmt(t('gift_t'), { name })}</Text>
-        {perk === undefined ? <ActivityIndicator color={C.accent} style={{ marginVertical: 24 }} /> : !perk ? (
+        {failed && !perk ? (
+          <>
+            <Text style={styles.text}>{t('net_err_p')}</Text>
+            <Button label={t('retry')} ghost onPress={() => { setFailed(false); setPerk(undefined); setTryN((n) => n + 1); }} />
+          </>
+        ) : perk === undefined ? <ActivityIndicator color={C.accent} style={{ marginVertical: 24 }} /> : !perk ? (
           <Text style={styles.text}>{t('gift_none')}</Text>
         ) : (
           <>

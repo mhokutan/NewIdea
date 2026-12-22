@@ -26,18 +26,15 @@ export function ReportMenu({ visible, onClose, kind, id, handle, onBlocked, onEr
   const next = useRef<(() => void) | null>(null);
   const close = (then?: () => void) => { next.current = then || null; onClose(); };
   const dismissed = () => { setStep('menu'); const n = next.current; next.current = null; n?.(); };
-  // Guests and users without a profile sign in first; the menu comes back afterwards on the same step.
-  const member = (step2: 'report' | 'block', run: () => void) => {
-    if (me?.profile) return run();
-    // After sign in the menu opens again on the report step (or the block runs).
-    close(() => asMember(step2 === 'report' ? () => { setStep('report'); onReopen?.(); } : run));
-  };
-  const report = (reason: string) => member('report', async () => {
+  // Guests and users without a profile sign in first; then the menu comes back on the report step, or the block runs.
+  const report = async (reason: string) => {
+    if (!me?.profile) { close(() => asMember(() => { setStep('report'); onReopen?.(); })); return; }
     try { await api.report(kind, id, reason); setStep('done'); } catch { close(onError); }
-  });
-  const block = () => member('block', () => close(async () => {
-    try { await api.block(handle); onBlocked(); } catch { onError?.(); }
-  }));
+  };
+  // The bare request waits for the sign in (review 2026-12-22): a step that first closes this menu never ran, because
+  // the menu was already closed by then, and the block was lost without a word.
+  const doBlock = async () => { try { await api.block(handle); onBlocked(); } catch { onError?.(); } };
+  const block = () => close(me?.profile ? doBlock : () => asMember(doBlock));
 
   const content = step === 'menu' ? {
     actions: [

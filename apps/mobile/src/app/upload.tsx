@@ -53,6 +53,10 @@ export default function UploadScreen() {
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [cta, setCta] = useState<string | null>(null);
+  // Changed by hand: only then an existing promo gets a new button or language. A stored button can be one this phone
+  // cannot offer (a Steam link is kept as "website", Google Play is hidden on iPhone), so it is never cleared by itself.
+  const [ctaTouched, setCtaTouched] = useState(false);
+  const [langTouched, setLangTouched] = useState(false);
   const [vlang, setVlang] = useState<string>(LANGS.some(([l]) => l === appLang) ? appLang : 'en');
   const [ai, setAi] = useState<boolean | null>(null);
   const [rights, setRights] = useState(false);
@@ -66,7 +70,7 @@ export default function UploadScreen() {
   const [draftId, setDraftId] = useState<string | null>(null);
 
   useEffect(() => {
-    api.studio().then((s) => { setLinks(s.links); if (s.profile.primaryCta) setCta(s.profile.primaryCta); }).catch(() => {});
+    api.studio().then((s) => { setLinks(s.links); if (!fixId && s.profile.primaryCta) setCta(s.profile.primaryCta); }).catch(() => {});
     api.myPromos().then((r) => {
       setQuota(r.quota);
       const f = fixId ? r.promos.find((p) => p.id === fixId) : null;
@@ -124,10 +128,10 @@ export default function UploadScreen() {
   const send = async () => {
     if (!video || ai === null) return;
     setBusy(true); setErr('');
-    const now = JSON.stringify([title.trim(), desc.trim(), ai, video.uri]);
+    const now = JSON.stringify([title.trim(), desc.trim(), ai, video.uri, ctaPick, vlang]);
     try {
       let id = fixId || draftId;
-      if (id) await api.updatePromo(id, { title: title.trim(), description: desc.trim() || null, aiGenerated: ai });
+      if (id) await api.updatePromo(id, { title: title.trim(), description: desc.trim() || null, aiGenerated: ai, ...(ctaTouched ? { ctaKind: ctaPick } : {}), ...(langTouched ? { lang: vlang } : {}) });
       if (!id) { id = (await api.createPromo({ title: title.trim(), description: desc.trim() || undefined, lang: vlang, ctaKind: ctaPick, aiGenerated: ai, rightsConfirmed: true })).id; setDraftId(id); }
       await api.uploadPromoVideo(id, video.uri, video.durationMs, video.width, video.height);
       // The poster is optional: a failure never blocks the promo, but it is counted (no content, only the step name)
@@ -183,14 +187,14 @@ export default function UploadScreen() {
 
         <Field label={t('up_cta')}>
           <View style={styles.wrap}>
-            <Pill label={t('up_cta_none')} active={ctaPick === null} onPress={() => setCta(null)} />
-            {ctaChoices.map((k) => <Pill key={k} label={t(ctaLabel(k))} active={ctaPick === k} onPress={() => setCta(k)} />)}
+            <Pill label={t('up_cta_none')} active={ctaPick === null && !(fixId && cta && !ctaTouched)} onPress={() => { setCta(null); setCtaTouched(true); }} />
+            {ctaChoices.map((k) => <Pill key={k} label={t(ctaLabel(k))} active={ctaPick === k} onPress={() => { setCta(k); setCtaTouched(true); }} />)}
           </View>
           <Text style={styles.small}>{t('up_cta_hint')}</Text>
         </Field>
 
         <Field label={t('up_lang')}>
-          <View style={styles.wrap}>{LANGS.map(([id, name]) => <Pill key={id} label={name} active={vlang === id} onPress={() => setVlang(id)} />)}</View>
+          <View style={styles.wrap}>{LANGS.map(([id, name]) => <Pill key={id} label={name} active={vlang === id} onPress={() => { setVlang(id); setLangTouched(true); }} />)}</View>
         </Field>
 
         <Field label={t('up_ai')}>
