@@ -73,5 +73,5 @@ test("a refused chain name gets its own reason; a promo that was already sent is
   assert.equal(errorKey({ status: 400, code: "bad_name" }, "chain"), "err_chain_name");
   assert.equal(errorKey({ status: 400, code: "reserved_name" }), "err_reserved");
   assert.equal(errorKey({ status: 409, code: "not_editable" }), "err_sent");
-  assert.match(read("src/app/upload.tsx"), /e\.code === 'not_editable' && draftId && !fixId\) \{ setDone\(true\)/);
+  assert.match(read("src/app/upload.tsx"), /e\.code === 'not_editable' && draftId && !fixId && submitted\.current === now\) \{ setDone\(true\)/);
 });

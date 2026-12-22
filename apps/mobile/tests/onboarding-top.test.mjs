@@ -15,6 +15,6 @@ test("the form tells its step, the page gives it to the scroll view, the scroll 
 });
 
 test("guest calls saved: listeners run only after a save, and the profile listens", () => {
-  assert.match(src("lib/guest-calls.ts"), /if \(saved\) \{ api\.event\('guest_sync'\); for \(const fn of listeners\) fn\(\); \}/);
+  assert.match(src("lib/guest-calls.ts"), /if \(saved \|\| already\) for \(const fn of listeners\) fn\(\);/);
   assert.match(src("app/(tabs)/me.tsx"), /useEffect\(\(\) => onGuestSync\(/);
 });

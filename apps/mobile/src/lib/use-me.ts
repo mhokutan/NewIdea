@@ -92,7 +92,8 @@ function scheduleRetry() {
   if (firstRetries.length || retryRounds >= 3) return;
   retryRounds += 1;
   firstRetries = [...RECONNECT_RETRY_MS, 30000].map((ms) => setTimeout(() => { if (needRetry) readAgain(); }, ms));
-  setTimeout(() => { firstRetries = []; }, 31000);
+  // Free just before the last try: when that one fails fast, it can start the next round.
+  setTimeout(() => { firstRetries = []; }, 29500);
 }
 let retries: ReturnType<typeof setTimeout>[] = [];
 let pending: Promise<void> | null = null;

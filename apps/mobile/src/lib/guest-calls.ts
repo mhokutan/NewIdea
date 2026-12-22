@@ -77,6 +77,7 @@ const syncOnce = singleFlight(async () => {
   if (guestOwnerStep(owner, account) === 'drop') { await clearGuestCalls(); return 0; }
   if (!alive()) return 0;
   if (!owner) { try { await SecureStore.setItemAsync(OWNER_KEY, account); } catch { /* kept in memory only */ } }
+  let already = 0; // calls the account had before: nothing new saved, but the profile's numbers may be older
   const { saved, kept } = await sendAll(list, async (g) => {
     try {
       const r = await api.vote(g.promoId, g.choice);
@@ -84,6 +85,7 @@ const syncOnce = singleFlight(async () => {
       return 'saved';
     } catch (e) {
       const was = e instanceof ApiError && e.code === 'already_voted' ? readCall((e.body as { call?: unknown } | undefined)?.call) : null;
+      if (was) already++;
       if (was && alive()) setCall(g.promoId, was);
       return retryLater(e instanceof ApiError ? e.status : null) ? 'retry' : 'settled';
     }
@@ -94,7 +96,8 @@ const syncOnce = singleFlight(async () => {
   for (const g of kept) setCall(g.promoId, asCall(g));
   if (kept.length) await save();
   else { try { await SecureStore.deleteItemAsync(KEY); await SecureStore.deleteItemAsync(OWNER_KEY); } catch { /* nothing kept */ } }
-  if (saved) { api.event('guest_sync'); for (const fn of listeners) fn(); }
+  if (saved) api.event('guest_sync');
+  if (saved || already) for (const fn of listeners) fn();
   return saved;
 });
 const pendingAccount: { id: string } = { id: '' };

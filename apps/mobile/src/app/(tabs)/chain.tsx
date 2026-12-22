@@ -94,8 +94,10 @@ export default function ChainScreen() {
   const [pageH, setPageH] = useState(0);
   // A guest gets the sign in view at once, without asking the server (UI review 1.1.2, PV-2 and PV-16: a broken
   // answer once showed a guest the chain name field). A signed in account without a profile finishes it first.
-  const { me, loading: meLoading } = useMe();
-  const guest = !meLoading && !me;
+  // waiting: signed in, but the account could not be read yet. Never the guest view: the page asks the server itself and
+  // shows the connection error with Try again.
+  const { me, loading: meLoading, waiting, refresh: readAccount } = useMe();
+  const guest = !meLoading && !me && !waiting;
   const guestRef = useRef(guest);
   useEffect(() => { guestRef.current = guest; }, [guest]);
   const mode: Mode = guest ? 'signin' : loadMode;
@@ -278,7 +280,7 @@ export default function ChainScreen() {
     // not fit, so the top starts under the header and the button stays reachable.
     if (mode === 'signin') return <KeyboardSafeScroll style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="guest"><ArrowButton label={me?.needsOnboarding ? t('finish_profile') : t('sign_in')} onPress={() => (me?.needsOnboarding ? router.navigate('/me') : asMember(() => { load(); }))} /><InviteCodeEntry /></StateView></KeyboardSafeScroll>;
     if (mode === 'closed') return <ScrollView style={s.fill} contentContainerStyle={{ flexGrow: 1 }}><StateView kind="none"><Text style={s.small}>{t('soon')}</Text></StateView></ScrollView>;
-    return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => load() : undefined} />;
+    return <StateView kind={mode === 'error' ? 'error' : 'loading'} onRetry={mode === 'error' ? () => { if (waiting) readAccount(); load(); } : undefined} />;
   };
 
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;

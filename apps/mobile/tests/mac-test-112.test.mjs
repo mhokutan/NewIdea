@@ -77,5 +77,5 @@ test("signing in from 'Keep your calls' without a profile goes on to 'Finish you
   assert.ok(!/queue\.action = null/.test(keep), "the queue is not emptied");
   // The account effect opens the onboarding sheet whenever an action waits and the account has no profile.
   assert.match(g, /if \(!queue\.action\) return;/);
-  assert.match(g, /if \(current\.reason\) \{ const r = current\.reason; setTimeout\(\(\) => host\.open\?\.\(r\), 500\); \}/);
+  assert.match(g, /if \(current\.reason\) \{ const r = current\.reason; setTimeout\(\(\) => \{ if \(r === current\.reason\) host\.open\?\.\(r\); \}, 500\); \}/);
 });

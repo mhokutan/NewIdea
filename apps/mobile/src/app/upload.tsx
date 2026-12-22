@@ -6,7 +6,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { createVideoPlayer, useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -118,9 +118,13 @@ export default function UploadScreen() {
   const noQuota = !fixId && quota !== null && quota.left <= 0;
   const ready = !!video && title.trim().length >= 3 && ai !== null && rights && !busy && !noQuota;
 
+  // What the last submit carried: when its answer is lost and the next try says "already sent", only the very same
+  // content counts as done. Changed since: the creator hears that the changes did not go.
+  const submitted = useRef<string | null>(null);
   const send = async () => {
     if (!video || ai === null) return;
     setBusy(true); setErr('');
+    const now = JSON.stringify([title.trim(), desc.trim(), ai, video.uri]);
     try {
       let id = fixId || draftId;
       if (id) await api.updatePromo(id, { title: title.trim(), description: desc.trim() || null, aiGenerated: ai });
@@ -132,13 +136,14 @@ export default function UploadScreen() {
       let posterOk = false;
       if (poster.uri) posterOk = await api.uploadPromoPoster(id, poster.uri).then(() => true, () => false);
       if (!posterOk) { api.event(poster.uri ? 'poster_upload_failed' : 'poster_make_failed'); setPosterMissing(true); }
+      submitted.current = now;
       await api.submitPromo(id);
       setDone(true);
     } catch (e) {
       const key = uploadErrorKey(e, 'video');
       // Known upload problems get a translated text; other server answers (quota, review rules) come from lib/error-text.
       // The earlier send reached the server but its answer was lost: the promo is already in review.
-      if (e instanceof ApiError && e.code === 'not_editable' && draftId && !fixId) { setDone(true); return; }
+      if (e instanceof ApiError && e.code === 'not_editable' && draftId && !fixId && submitted.current === now) { setDone(true); return; }
       setErr(t(key === 'up_failed' && e instanceof ApiError && e.status !== 0 ? errorKey(e) : key));
     } finally { setBusy(false); }
   };

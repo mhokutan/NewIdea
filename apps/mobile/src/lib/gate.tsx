@@ -12,7 +12,8 @@ import { guestCallCount, showGuestCalls, syncGuestCalls } from './guest-calls';
 import { clearViewerState, loadViewerState } from './viewer-state';
 import { Sheet } from '@/ui/Sheet';
 
-type Reason = 'guest' | 'onboarding' | 'creator' | 'keep';
+// waiting: signed in, but the account could not be read yet (use-me): Try again, never "Sign in".
+type Reason = 'guest' | 'onboarding' | 'creator' | 'keep' | 'waiting';
 // Module state lives in plain objects: the React Compiler mishandles reassigned module level variables.
 const queue: { action: (() => void) | null; needsScout: boolean; from: string | null } = { action: null, needsScout: true, from: null };
 const host: { open: ((r: Reason | null) => void) | null } = { open: null };
@@ -61,7 +62,7 @@ export function asMember(action: () => void) {
 }
 
 export function GateHost() {
-  const { loading, me, isScout, offline } = useMe();
+  const { loading, me, isScout, offline, waiting, refresh } = useMe();
   const pathname = usePathname();
   const [reason, setReason] = useState<Reason | null>(null);
   // The sheet keeps its last content while it slides away, and the next screen opens only after it is gone.
@@ -84,7 +85,7 @@ export function GateHost() {
     return () => { host.open = null; };
   }, []);
   useEffect(() => {
-    Object.assign(current, { loading, isScout, hasProfile, reason: !me ? 'guest' : me.needsOnboarding ? 'onboarding' : isScout ? null : 'creator' });
+    Object.assign(current, { loading, isScout, hasProfile, reason: !me ? (waiting ? 'waiting' : 'guest') : me.needsOnboarding ? 'onboarding' : isScout ? null : 'creator' });
     if (loading) return;
     // Signed out (or another account): a tap that waited for the previous person is over.
     if (lastUid.current && lastUid.current !== uid) { queue.action = null; queue.from = null; }
@@ -93,10 +94,12 @@ export function GateHost() {
     // A tap made while loading, or while signed in without a profile, now gets its answer.
     if (hasProfile && (isScout || !queue.needsScout)) return;
     if (current.reason === 'creator' && queue.needsScout) { queue.action = null; setTimeout(() => host.open?.('creator'), 500); return; }
-    if (current.reason) { const r = current.reason; setTimeout(() => host.open?.(r), 500); }
-  }, [me, isScout, loading, hasProfile, uid]);
+    // The profile form is already on screen: no sheet over it.
+    if (current.reason === 'onboarding' && where.current === '/me') return;
+    if (current.reason) { const r = current.reason; setTimeout(() => { if (r === current.reason) host.open?.(r); }, 500); }
+  }, [me, isScout, loading, hasProfile, uid, waiting]);
   useEffect(() => {
-    if (loading) return;
+    if (loading || waiting) return;
     // Guests see the calls they made without signing in; a new scout gets them saved to the account.
     // Offline with the last known account: read again once the account answers (offline goes false).
     if (!handle) { clearViewerState(); showGuestCalls().catch(() => {}); return; }
@@ -114,7 +117,7 @@ export function GateHost() {
     loadViewerState().then(sync);
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && guestCallCount()) sync(); });
     return () => { alive = false; clearTimeout(timer); sub.remove(); };
-  }, [handle, loading, offline, uid]);
+  }, [handle, loading, offline, uid, waiting]);
   // Signed in and onboarded: go back to where the tap happened and run the call, save or follow.
   useEffect(() => {
     const a = queue.action;
@@ -143,6 +146,10 @@ export function GateHost() {
     ] },
     onboarding: { title: t('gate_onb_t'), text: t('gate_onb_p'), actions: [
       { label: t('finish_profile'), tone: 'primary' as const, onPress: () => close(() => router.navigate('/me')) },
+      { label: t('not_now'), onPress: () => close() },
+    ] },
+    waiting: { title: t('net_err_t'), text: t('net_err_p'), actions: [
+      { label: t('retry'), tone: 'primary' as const, onPress: () => close(() => { refresh(); }) },
       { label: t('not_now'), onPress: () => close() },
     ] },
     creator: { title: t('gate_creator_t'), text: t('gate_creator_p'), actions: [{ label: t('ok'), onPress: () => close() }] },

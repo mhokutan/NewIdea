@@ -70,7 +70,7 @@ export default function Feed() {
     return () => { setFocused(false); setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); };
   }, []));
   const vs = useViewerState();
-  const { me, loading: meLoading } = useMe();
+  const { me, loading: meLoading, waiting, refresh: readAccount } = useMe();
   const blocked = vs.blocked;
   const callsNow = useRef(vs.calls);
   useEffect(() => { callsNow.current = vs.calls; }, [vs.calls]);
@@ -218,12 +218,13 @@ export default function Feed() {
         <View style={styles.center}><ActivityIndicator color={D.lime} /></View>
       ) : !items.length ? (
         <View style={styles.center}>
-          <Text style={styles.msg}>{t(tab === 'following' && !me?.profile ? (me ? 'gate_onb_t' : 'following_guest') : EMPTY[tab])}</Text>
+          <Text style={styles.msg}>{t(tab === 'following' && !me?.profile ? (me ? 'gate_onb_t' : waiting ? 'net_err_p' : 'following_guest') : EMPTY[tab])}</Text>
           {tab === 'following' ? (
             <View style={{ width: 220, marginTop: 18 }}>
               {me?.profile
                 ? <Button onDark label={t('find_creators')} onPress={() => router.navigate('/explore')} />
                 : me ? <Button onDark label={t('finish_profile')} onPress={() => router.navigate('/me')} />
+                : waiting ? <Button onDark label={t('retry')} onPress={() => { readAccount(); }} />
                 : <Button onDark label={t('sign_in')} onPress={goSignIn} />}
             </View>
           ) : null}
@@ -235,7 +236,7 @@ export default function Feed() {
           data={shownItems}
           keyExtractor={(i) => i.key}
           renderItem={({ item, index }) => item.end ? (
-            <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
+            <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me && !waiting} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
               top={insets.top + 6 + WEB_MENU + 52} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
           ) : (
             <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} bottomInset={bottomInset} onNext={() => next(index)} />

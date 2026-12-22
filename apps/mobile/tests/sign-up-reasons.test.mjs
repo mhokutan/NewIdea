@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { handleFrom, handleLetsNext, handleStatus, handleTooShort } from "../src/lib/handle-check.ts";
+import { RECONNECT_RETRY_MS } from "../src/lib/reconnect.ts";
 import { decideMe } from "../src/lib/me-cache.ts";
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
@@ -43,4 +44,28 @@ test("kept calls are tried again, and a waiting tap ends with the account it bel
   assert.match(g, /SYNC_RETRY_MS\[round\+\+\]/); assert.match(g, /s === 'active' && guestCallCount\(\)\) sync\(\)/);
   assert.match(g, /lastUid\.current && lastUid\.current !== uid\) \{ queue\.action = null/);
   assert.match(src("lib/guest-calls.ts"), /for \(const g of kept\) setCall\(g\.promoId, asCall\(g\)\)/);
+});
+
+test("signed in but not read yet: Chain, Following and the gate offer Try again, never Sign in", () => {
+  assert.match(src("app/(tabs)/chain.tsx"), /const guest = !meLoading && !me && !waiting;/);
+  const i = src("app/(tabs)/index.tsx");
+  assert.match(i, /waiting \? <Button onDark label=\{t\('retry'\)\}/); assert.match(i, /guest=\{!me && !waiting\}/);
+  const g = src("lib/gate.tsx");
+  assert.match(g, /reason: !me \? \(waiting \? 'waiting' : 'guest'\)/); assert.match(g, /waiting: \{ title: t\('net_err_t'\)/);
+  assert.match(g, /if \(loading \|\| waiting\) return;\n    \/\/ Guests see the calls/);
+});
+
+test("the last quick failure can start the next round of account reads", () => {
+  const free = +/firstRetries = \[\]; \}, (\d+)\)/.exec(src("lib/use-me.ts"))[1];
+  assert.ok(free < 30000 && free > Math.max(...RECONNECT_RETRY_MS), String(free));
+});
+
+test("no sheet opens over the profile form that is already on screen", () => {
+  assert.match(src("lib/gate.tsx"), /current\.reason === 'onboarding' && where\.current === '\/me'\) return;/);
+});
+
+test("the username rule names the letters that count, in every language", () => {
+  const all = [...src("lib/i18n.ts").matchAll(/handle_format: "([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(all.length, 6);
+  for (const t of all) assert.match(t, /\((a to z|de la a a la z|a ile z|de a a z|a bis z|de a à z)/);
 });
