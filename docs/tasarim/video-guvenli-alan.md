@@ -1,39 +1,26 @@
 # Dikey videoda güvenli alan (1080x1920)
 
-Video ve mağaza ekipleri için. Ölçüler `feat/ui-modern` dalındaki yeni görünümden, 2026-12-22.
-
-**Kural: önemli yazıyı ve kaynak satırlarını (harita, hava durumu, şehir verisi) en alttaki yüzde 20'ye, yani alttaki 384 piksele koymayın.** Orada uygulamanın başlığı, üretici adı ve butonları durur.
+**Tek kural (CEO 2026-12-22): üstte 300 piksel, altta 450 piksel boş. Yanlara bulanık şerit gömme, video tam genişlik olsun.**
+Başlık, önemli yazı ve kaynak satırları (harita, hava durumu, şehir verisi) bu iki alanın ARASINDA durur: yukarıdan 300 ile 1470 arası.
 
 ```
         1080
   +----------------+  0
-  |  üst tamamen   |
-  |  görünür       |     başlık burada olabilir
+  |  yazı koyma    |     üstteki 300 px
+  +- - - - - - - - +  300
   |                |
-  |                |  1200
-  |            [ ] |     sağdaki 155 px: simgeler
-  |            [ ] |     (yalnız üretici sayfasında)
-  +- - - - - - - - +  1536
-  |  yazı koyma    |     en alttaki 384 px
+  |  önemli yazı   |
+  |  ve kaynaklar  |     sağdaki 155 px'e de önemli
+  |  burada        |     yazı koyma (simgeler)
+  |                |
+  +- - - - - - - - +  1470
+  |  yazı koyma    |     alttaki 450 px
   +----------------+  1920
 ```
 
-* **Akış:** video başlığın altında başlar ve denenen telefonlarda (360x640, 375x667, 390x844) tamamı görünür. Üst taraf açıktır. Simgeler videonun yanında durur.
-* **Küçük telefon:** yazılarımız alttan yüzde 23'e (yaklaşık 450 px) kadar çıkabilir. Yer varsa 450 px boş bırakın.
-* **Üretici sayfası:** büyük telefonda video tam genişliktedir. Alttan yüzde 15'i kesilir, üstüne yazılarımız gelir: toplam yaklaşık 540 px. Sağdaki 155 px'e de önemli yazı koymayın (simgeler). Akışta sağ taraf için bu gerekmez.
-* **Kaynak satırı** okunmak zorundaysa 384 px sınırının üstüne koyun. Bugünkü Hauling Empire videosunda "Map data © OpenStreetMap" satırı en altta ve zor okunuyor.
-
-## Yeni görünüm çıkana kadar (1.1.1 ve 1.2.0)
-
-Bu sürümlerde akışın başlığı videonun üstüne de biner. **İki uç da güvenli değil.**
-
-| Sürüm, telefon | Üstte kapanan | Piksel (1920 içinde) |
-|---|---|---|
-| 1.2.0, iPhone 390x844, ilk tanıtım | yüzde 15 | 290 |
-| 1.2.0, iPhone 390x844, sonrakiler | yüzde 9 | 165 |
-| 1.1.1, iPhone 390x844, ilk tanıtım | yüzde 13 | 250 |
-
-* 1.2.0 tarayıcıda, iPhone ölçüsünde ölçüldü; 1.1.1 koddan hesaplandı. Gerçek telefonda ölçülmedi.
-* Küçük Android'de (360x640) hesapla yüzde 27'ye kadar çıkar.
-* Altta kapanan yer de daha büyük: 390x844'te yaklaşık yüzde 35 ile 40.
-* O zamana kadar başlığı üstten en az 290 px aşağıya koyun.
+## Neden bu sayılar (ayrıntı, kural değil)
+* **1.1.1 ve 1.2.0:** akışın başlığı videonun üstüne biner. iPhone 390x844'te ilk tanıtımda 1.2.0'da 290, 1.1.1'de yaklaşık 250 piksel. Altta da başlık, düğmeler ve yazılar var; 390x844'te videonun yaklaşık yüzde 35 ile 40'ı. Bu yüzden bu sürümlerde en önemli yazı orta ve üst yarıda olsun.
+* **Yeni görünüm (sonraki sürüm):** video başlığın altından başlar ve akışta tam görünür; yazılarımız alttan 384 ile 450 piksele kadar çıkar. Üretici sayfasında büyük telefonda bu yaklaşık 540 pikseldir.
+* Küçük Android'de (360x640) üstte kapanan yer hesapla yüzde 27'ye çıkabilir.
+* 1.2.0 tarayıcıda iPhone ölçüsünde ölçüldü, 1.1.1 koddan hesaplandı. Gerçek telefonda ölçülmedi.
+* Uygulamadaki yükleme ipucu üreticilere kısa hâlini söyler: "Önemli yazıyı videonun en alt beşte birine koyma."
