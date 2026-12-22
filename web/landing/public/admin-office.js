@@ -1338,9 +1338,9 @@ function furnishMeeting(g, r) {
   // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). The numbers
   // are the person's place, looking at the table; the chair stands under them as at the desks. "back" is the chair's
   // own turn.
-  // The chairs at the short ends stand a bit further out, so nobody at a corner leans into the next person.
+  // The chairs at the short ends stand a bit further out: hands reach the table and stay clear of the corner people.
   MEET.seats = [];
-  for (const [dx, dz, back] of [[0, -0.85, Math.PI], [-1, 0.85, 0], [1, -0.85, Math.PI], [-1.99, 0, -Math.PI / 2], [1, 0.85, 0], [-1, -0.85, Math.PI], [1.99, 0, Math.PI / 2], [0, 0.85, 0]]) {
+  for (const [dx, dz, back] of [[0, -0.85, Math.PI], [-1, 0.85, 0], [1, -0.85, Math.PI], [-1.68, 0, -Math.PI / 2], [1, 0.85, 0], [-1, -0.85, Math.PI], [1.68, 0, Math.PI / 2], [0, 0.85, 0]]) {
     const x = cx + dx, z = cz + dz;
     if (put("koltuk_sari", x - Math.sin(back) * CHAIR_IN, z - Math.cos(back) * CHAIR_IN, back, { footprint: CHAIR_FOOT, ao: [0.95, 0.95] })) MEET.seats.push({ x, z, rot: back + Math.PI });
   }
