@@ -1382,7 +1382,7 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
 <ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul>
 <script type="application/json" id="of-data">${JSON.stringify({ agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages }).replace(/</g, "\\u003c")}</script>
-<script type="module" src="/admin-office.js?v=4"></script>`;
+<script type="module" src="/admin-office.js?v=5"></script>`;
 }
 
 // Small Dropolis summary for the status page (dropolis-db through DROPOLIS_DB, online count through DROPOLIS).

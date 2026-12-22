@@ -125,3 +125,9 @@ Veri değişmedi; ofis `office_agents.status` ile yaşar:
 * Kişilikler `web/landing/public/office/personas.json` içinde (id başına isim, beden f/m, tür, konuşma tarzı, biyografi, uzmanlık, sever, sevmez). Yeni oturum eklenince bir satır eklemek yeter; yoksa sayfa rolden üretir.
 * Konuşmalar senin yazdığın verilerden çıkar: `office_tasks` başlığı ve aşaması, `office_agents.last_action`, `office_mail` etiketi. Bu alanlara sır, anahtar, e-posta, link ya da oyuncu bilgisi YAZMA. Sayfa bunlara benzeyen metni zaten göstermez ama kaynak temiz kalsın.
 * LLM çağrısı yok, maliyet yok.
+
+## Gerçekçi görünüm (2026-12-22)
+
+Veri ve kurallar değişmedi, sadece görünüm: kendi mobilya modellerimiz, meşe parke, ince siyah çerçeveli cam odalar, her birimde kendi renginde pano ve halı, pencereden gelen sıcak güneş ve yumuşak gölge. Gece görünümünde lambalar ve havuz yanar (`?saat=22` ile bakılır).
+* Ekranlar yine durumu gösterir: çalışırken kod, grafik ya da tasarım; boşta logo; onay beklerken sarı; takılınca kırmızı; kapalıyken siyah.
+* Telefonda ve zayıf cihazda aynı ofis gölgesiz çizilir (`?basit=1` ya da `?basit=0` ile denenir).
