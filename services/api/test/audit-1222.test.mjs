@@ -153,12 +153,13 @@ test("old drafts: a founder's draft stays; a draft sent to review during the job
     w.files.set(`promos/${id}.mp4`, 1);
   };
   add("founder", own); add("old", "p-m"); add("sent", "p-m");
+  add("touched", "p-m");
   // "sent" goes to review after the job read its list and before it deletes.
   const prep = w.DB.prepare.bind(w.DB);
-  w.DB.prepare = (sql) => { if (/^delete from promos/.test(sql)) w.q("update promos set status = 'in_review', submitted_at = '2026-12-22T00:00:00Z' where id = 'sent'"); return prep(sql); };
+  w.DB.prepare = (sql) => { if (/^delete from promos/.test(sql)) w.q("update promos set status = 'in_review', submitted_at = '2026-12-22T00:00:00Z' where id = 'sent'; update promos set updated_at = '" + new Date().toISOString() + "' where id = 'touched'"); return prep(sql); };
   await w.daily();
-  assert.deepEqual(w.rows("select id from promos where id in ('founder','old','sent') order by id").map((r) => r.id), ["founder", "sent"]);
-  assert.deepEqual([...w.files.keys()].sort(), ["promos/founder.mp4", "promos/sent.mp4"]);
+  assert.deepEqual(w.rows("select id from promos where id in ('founder','old','sent','touched') order by id").map((r) => r.id), ["founder", "sent", "touched"]);
+  assert.deepEqual([...w.files.keys()].sort(), ["promos/founder.mp4", "promos/sent.mp4", "promos/touched.mp4"]);
 });
 
 test("a deleted account no longer counts as a follower", async () => {
@@ -171,4 +172,29 @@ test("a deleted account no longer counts as a follower", async () => {
   await w.daily();
   assert.equal(w.rows("select count(*) n from user where id = 'gone'")[0].n, 0);
   assert.equal(w.rows(`select follower_count n from profiles where id = '${cr}'`)[0].n, 1);
+});
+
+test("review: a person kept on hold by a decision stays there when the branch flag is cleared", async () => {
+  const w = world(); chain(w);
+  await w.call("POST", "/v1/admin/chains/flags/2", { admin: TOKEN, body: { decision: "keep" } });
+  const r = await w.call("POST", "/v1/admin/chains/flags/1", { admin: TOKEN, body: { decision: "clear" } });
+  assert.equal(r.body.freed, 2); assert.equal(status(w)["p-c"], "review");
+});
+
+test("review: the held people can be freed after their inviter deleted the account", async () => {
+  const w = world(); chain(w); w.q(`update chain_flags set created_at = '${ago(5)}'; pragma foreign_keys = on; delete from user where id = 'boss'`);
+  assert.equal(w.rows("select profile_id from chain_flags where id = 1")[0].profile_id, null);
+  const r = await w.call("POST", "/v1/admin/chains/flags/1", { admin: TOKEN, body: { decision: "clear" } });
+  assert.equal(r.body.freed, 2); assert.equal(status(w)["p-a"], "pending"); assert.equal(status(w)["p-c"], "review");
+});
+
+test("gift: a failed write in the middle loses no unit", async () => {
+  const w = world(); w.scout("a"); perk(w, 1);
+  const prep = w.DB.prepare.bind(w.DB);
+  w.DB.prepare = (sql) => { if (/update perks set stock_left/.test(sql)) return prep("update no_such_table set x = 1 where ? is null"); return prep(sql); };
+  assert.equal((await w.call("POST", "/v1/perks/k/claim", { user: "a" })).status, 500);
+  w.DB.prepare = prep;
+  assert.equal(w.rows("select stock_left from perks where id = 'k'")[0].stock_left, 1); assert.equal(w.rows("select count(*) n from perk_claims")[0].n, 0);
+  assert.equal((await w.call("POST", "/v1/perks/k/claim", { user: "a" })).status, 200);
+  assert.equal(w.rows("select stock_left from perks where id = 'k'")[0].stock_left, 0);
 });

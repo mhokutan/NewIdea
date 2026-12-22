@@ -901,21 +901,15 @@ app.post("/v1/perks/:id/claim", async (c) => {
   const db = c.env.DB, id = c.req.param("id");
   const k = await db.prepare("select * from perks where id = ? and status = 'active' and ends_at > ?").bind(id, now()).first();
   if (!k) return fail(c, 404, "perk_ended", "This gift has ended.");
-  // Take one from the stock first (only when this person has no claim yet), then write the claim; a second tap at the
-  // same moment gives its unit back. A claim row therefore always had stock behind it, and an empty stock never answers
-  // with the code (2026-12-22).
-  const has = () => db.prepare("select 1 from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).first();
-  if (!(await has())) {
-    const limited = k.stock_left !== null;
-    if (limited) {
-      const r = await db.prepare("update perks set stock_left = stock_left - 1 where id = ? and stock_left > 0").bind(id).run();
-      if (!r.meta.changes && !(await has())) return fail(c, 410, "perk_gone", "All gifts have been claimed.");
-      if (r.meta.changes) {
-        const ins = await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
-        if (!ins.meta.changes) await db.prepare("update perks set stock_left = stock_left + 1 where id = ?").bind(id).run();
-      }
-    } else await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
-  }
+  // Claim and stock in one transaction: the claim is written only while something is left, and the stock goes down only
+  // for the claim this very request wrote (its time carries random digits, so two taps in one millisecond differ). Two
+  // taps at once use one unit, an empty stock never answers with the code, a failure in between changes nothing.
+  const at = now().replace("Z", String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0") + "Z");
+  await db.batch([
+    db.prepare("insert or ignore into perk_claims (perk_id, user_id, claimed_at) select ?1, ?2, ?3 where exists (select 1 from perks where id = ?1 and (stock_left is null or stock_left > 0))").bind(id, v.user.id, at),
+    db.prepare("update perks set stock_left = stock_left - 1 where id = ?1 and stock_left > 0 and exists (select 1 from perk_claims where perk_id = ?1 and user_id = ?2 and claimed_at = ?3)").bind(id, v.user.id, at),
+  ]);
+  if (!(await db.prepare("select 1 from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).first())) return fail(c, 410, "perk_gone", "All gifts have been claimed.");
   const code = await db.prepare("select code_encrypted from perk_codes where perk_id = ? limit 1").bind(id).first();
   return c.json({ ok: true, perk: perkOut(k), code: code ? await openCode(c.env, code.code_encrypted) : null });
 });
@@ -931,7 +925,7 @@ app.get("/v1/me/perks", async (c) => {
      left join perk_codes pc on pc.perk_id = k.id where cl.user_id = ? order by cl.claimed_at desc limit 100`,
   ).bind(v.user.id).all();
   const wallet = [];
-  for (const r of claimed) wallet.push({ ...perkOut(r), creator: { handle: r.handle, name: r.display_name, avatar: r.avatar_url }, claimedAt: r.claimed_at, code: r.code_encrypted ? await openCode(c.env, r.code_encrypted) : null });
+  for (const r of claimed) wallet.push({ ...perkOut(r), creator: { handle: r.handle, name: r.display_name, avatar: r.avatar_url }, claimedAt: r.claimed_at?.replace(/(\.\d{3})\d+Z$/, "$1Z"), code: r.code_encrypted ? await openCode(c.env, r.code_encrypted) : null });
   let own = [];
   if (v.profile?.type === "creator") {
     const { results } = await db.prepare("select k.*, (select count(*) from perk_claims cl where cl.perk_id = k.id) as claims from perks k where k.creator_profile_id = ? order by k.created_at desc limit 20").bind(v.profile.id).all();
@@ -2076,7 +2070,7 @@ async function daily(env) {
   const base = `${env.API_URL || "https://api.promovote.com"}/media/`;
   for (const r of oldDrafts.results) {
     // The row first, its files only when the row really went: a draft sent to review meanwhile keeps its video.
-    const gone = await db.prepare("delete from promos where id = ? and status = 'draft' and submitted_at is null").bind(r.id).run();
+    const gone = await db.prepare("delete from promos where id = ? and status = 'draft' and submitted_at is null and updated_at < ?").bind(r.id, new Date(Date.now() - 7 * 864e5).toISOString()).run();
     if (!gone.meta.changes) continue;
     for (const u of [r.mp4_url, r.poster_url]) if (u && u.startsWith(base)) await env.MEDIA?.delete(u.slice(base.length)).catch(() => {});
   }
@@ -2091,6 +2085,8 @@ async function daily(env) {
   for (const r of results) {
     const u = r.user_id, done = now();
     const logAndDelete = [
+      // The creators this person followed lose one follower, in the same transaction as the delete.
+      db.prepare(`update profiles set follower_count = max(follower_count - 1, 0) where id in (select f.creator_profile_id from follows f join profiles p on p.id = f.follower_profile_id where p.owner_user_id = ?1) and ${PENDING}`).bind(u, cutoff),
       db.prepare(`insert into deletion_log (user_id, requested_at, completed_at) select ?1, (select min(created_at) from data_requests where user_id = ?1 and kind = 'delete_account' and status = 'pending'), ?3 where ${PENDING}`).bind(u, cutoff, done),
       db.prepare(`delete from "user" where id = ?1 and ${PENDING}`).bind(u, cutoff),
     ];
@@ -2104,7 +2100,6 @@ async function daily(env) {
     // The account's stored files (pictures, promo videos and posters): read before the rows go, removed once the
     // account is really gone (a person who signed in again meanwhile keeps everything).
     const files = await accountFiles(db, u, base);
-    const { results: followed } = await db.prepare("select f.creator_profile_id as id from follows f join profiles p on p.id = f.follower_profile_id where p.owner_user_id = ?").bind(u).all();
     try { await db.batch([...extras, ...logAndDelete]); }
     catch (e) {
       // A database without the push or feedback tables (older migrations) still deletes the account.
@@ -2112,10 +2107,6 @@ async function daily(env) {
       await db.batch(logAndDelete);
     }
     const gone = !(await db.prepare('select 1 from "user" where id = ?').bind(u).first());
-    // The creators this person followed: count again (the follows went with the account).
-    if (gone) for (let i = 0; i < followed.length; i += 50) {
-      await db.batch(followed.slice(i, i + 50).map((f) => db.prepare("update profiles set follower_count = (select count(*) from follows where creator_profile_id = profiles.id) where id = ?").bind(f.id)));
-    }
     if (gone && files.length && env.MEDIA) await env.MEDIA.delete(files).catch((e) => console.error("account files", e));
   }
   await db.batch([

@@ -435,15 +435,18 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const db = c.env.DB, id = Number(c.req.param("id"));
     const { decision } = await c.req.json().catch(() => ({}));
     if (!["clear", "keep"].includes(decision)) return fail(c, 400, "bad_decision", "Use clear or keep.");
-    const f = Number.isInteger(id) ? await db.prepare("select id, chain_id, profile_id, reason from chain_flags where id = ? and decision is null").bind(id).first() : null;
+    const f = Number.isInteger(id) ? await db.prepare("select id, chain_id, profile_id, reason, created_at from chain_flags where id = ? and decision is null").bind(id).first() : null;
     if (!f) return fail(c, 404, "not_found", "Flag not found.");
     // fast_branch names the inviter: the held people are the ones they invited. same_device names the person.
-    const who = f.reason === "fast_branch" ? "inviter_profile_id = ?2" : "profile_id = ?2";
+    // An inviter who left (account deleted) has no id any more: their held people joined in the minutes before the flag.
+    const left = f.reason === "fast_branch" && !f.profile_id;
+    const who = left ? "inviter_profile_id is null and joined_at between ?3 and ?4" : f.reason === "fast_branch" ? "inviter_profile_id = ?3" : "profile_id = ?3";
     const stmts = [db.prepare("update chain_flags set decision = ? where id = ? and decision is null").bind(decision, id)];
-    if (decision === "clear" && f.profile_id) {
+    if (decision === "clear" && (f.profile_id || left)) {
+      const at = Date.parse(f.created_at) || Date.now();
       stmts.push(db.prepare(`update chain_members set status = 'pending' where chain_id = ?1 and ${who} and status = 'review'
-        and not exists (select 1 from chain_flags x where x.chain_id = ?1 and x.decision is null and (
-          (x.reason = 'same_device' and x.profile_id = chain_members.profile_id) or (x.reason = 'fast_branch' and x.profile_id = chain_members.inviter_profile_id)))`).bind(f.chain_id, f.profile_id));
+        and not exists (select 1 from chain_flags x where x.chain_id = ?1 and (x.decision is null or x.decision = 'keep') and x.id <> ?2 and (
+          (x.reason = 'same_device' and x.profile_id = chain_members.profile_id) or (x.reason = 'fast_branch' and x.profile_id = chain_members.inviter_profile_id)))`).bind(...(left ? [f.chain_id, id, iso(at - 11 * 60e3), iso(at + 60e3)] : [f.chain_id, id, f.profile_id])));
     }
     const r = await db.batch(stmts);
     return c.json({ ok: true, freed: r[1]?.meta?.changes || 0 });
