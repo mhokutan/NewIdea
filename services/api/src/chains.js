@@ -292,13 +292,15 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     if (err) return err;
     const db = c.env.DB, answer = c.req.param("answer");
     if (!["accept", "decline"].includes(answer)) return fail(c, 400, "bad_answer", "Accept or decline.");
-    const req = await db.prepare("select r.*, c.owner_profile_id from chain_requests r join chains c on c.id = r.chain_id where r.id = ? and r.status = 'pending'").bind(c.req.param("id")).first();
+    const req = await db.prepare("select r.*, c.owner_profile_id, p.status as person from chain_requests r join chains c on c.id = r.chain_id join profiles p on p.id = r.profile_id where r.id = ? and r.status = 'pending'").bind(c.req.param("id")).first();
     if (!req || req.owner_profile_id !== v.profile.id) return fail(c, 404, "not_found", "Request not found.");
     const t = iso(Date.now());
     if (answer === "decline") {
       await db.prepare("update chain_requests set status = 'declined', decided_at = ? where id = ?").bind(t, req.id).run();
       return c.json({ ok: true });
     }
+    // Someone who is leaving (or suspended) takes no seat; the request waits in case they come back.
+    if (req.person !== "active") return fail(c, 404, "not_found", "Request not found.");
     if (!(await seatsOf(db, v.profile.id)).free) return fail(c, 409, "no_free_seat", "All your seats are taken.");
     if (await memberOf(db, req.profile_id)) {
       await db.prepare("update chain_requests set status = 'declined', decided_at = ? where id = ?").bind(t, req.id).run();
