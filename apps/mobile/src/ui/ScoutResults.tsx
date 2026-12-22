@@ -32,8 +32,11 @@ export function useNewResult(handle: string, newest: Result | null, loaded: bool
     let alive = true;
     getLocal(`${SEEN}.${handle}`).then((was) => {
       if (!alive) return;
-      setFresh(!!key && was !== key);
-      if (key && was !== key) setLocal(`${SEEN}.${handle}`, key);
+      // Only a change that this phone saw is new: the first look just remembers where we are ("none" before the first
+      // result), so an old result is not greeted after an update or a new sign in.
+      const now = key || 'none';
+      setFresh(!!key && !!was && was !== now);
+      if (was !== now) setLocal(`${SEEN}.${handle}`, now);
     });
     return () => { alive = false; };
   }, [handle, key, loaded]);

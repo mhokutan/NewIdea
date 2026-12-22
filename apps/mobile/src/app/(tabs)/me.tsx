@@ -334,7 +334,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const fresh = useNewResult(p.handle, newest?.result ?? null, !!data);
   const progress = data ? levelProgress(data.score, data.level, data.nextLevelAt) : 0;
   const rest = data ? data.results.slice(1) : [];
-  const tileW = (pageWidth(width) - 32 - 16) / 3;
+  const tileW = Math.floor((pageWidth(width) - 32 - 16) / 3); // whole points: rounded up, the third one wraps
   return (
     <View style={{ gap: 16 }}>
       {/* Mac test 1.2.0, Y1: the scout's own photo (from /v1/me) was never passed, so the tab kept the letter. */}
@@ -469,7 +469,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
   ] : [];
   const doneCount = steps.filter(([d]) => d).length;
   const s = data?.stats[range];
-  const tileW = (pageWidth(width) - 32 - 16) / 3;
+  const tileW = Math.floor((pageWidth(width) - 32 - 16) / 3); // whole points: rounded up, the third one wraps
   const cat = CATEGORIES.find((c) => c.id === data?.profile.category);
 
   return (

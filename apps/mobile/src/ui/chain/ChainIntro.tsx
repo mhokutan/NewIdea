@@ -13,7 +13,7 @@ import { Text } from '@/ui/Text';
 
 import { CHAIN_FONTS } from './fonts';
 import { api } from '@/lib/api';
-import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, inviteOfferDue, offerKey, onPendingInvite, openSession, pendingInvite, startInviteKeeper, readSessions, SESSION_KEY, shouldShowIntro } from '@/lib/chain-intro';
+import { INTRO_KEY, introA11y, introAction, introDue, introMove, introFocusDelays, introSignals, keepPending, leaveSession, inviteOfferDue, offerKey, onPendingInvite, openSession, pendingInvite, startInviteKeeper, readSessions, SESSION_KEY, sheetUp, shouldShowIntro } from '@/lib/chain-intro';
 import { fillText } from '@/lib/chain-text';
 import { loadFlags, useFlags } from '@/lib/flags';
 import { syncRaceNews } from '@/lib/push';
@@ -151,7 +151,7 @@ export function ChainIntroHost() {
       const code = pendingInvite.code;
       if (code && inviteOfferDue({
         flags, invite: code, who, offered: offeredInvite.current, feedVisible: introSignals.feedVisible,
-        sheetOpen: introSignals.sheetOpen, onInviteScreen: onInviteScreen.current, open: introSignals.introOpen,
+        sheetOpen: sheetUp(), onInviteScreen: onInviteScreen.current, open: introSignals.introOpen,
       })) {
         offeredInvite.current = offerKey(code, who);
         setLocal(INTRO_KEY, new Date().toISOString());
@@ -163,7 +163,7 @@ export function ChainIntroHost() {
       const now = Date.now();
       const due = introDue({
         flags, seen, invite: pendingInvite.code, calls: calls.current, sessions: sessions.current,
-        feedVisible: introSignals.feedVisible, sheetOpen: introSignals.sheetOpen, sinceSheetMs: now - introSignals.sheetClosedAt, keepPending: keepPending(now),
+        feedVisible: introSignals.feedVisible, sheetOpen: sheetUp(), sinceSheetMs: now - introSignals.sheetClosedAt, keepPending: keepPending(now),
       });
       if (!due) return;
       decided.current = true;

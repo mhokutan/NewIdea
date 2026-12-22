@@ -107,4 +107,6 @@ test("a tap made while the state read is on its way survives the answer", async 
   p = v.loadViewerState("u3"); answer.no(new Error("x")); await p; assert.equal(v.real("u3"), true, "a later failed read keeps the real ones");
   p = v.loadViewerState("u4"); answer.no(new Error("x")); await p; assert.equal(v.real("u4"), false); assert.equal(v.real("u3"), false);
   v.clearViewerState(); assert.equal(v.real("u4"), false); assert.equal(v.real(null), false);
+  p = v.loadViewerState("u3"); answer.ok(empty()); await p; v.clearViewerState();
+  p = v.loadViewerState("u3"); answer.no(new Error("x")); await p; assert.equal(v.real("u3"), false, "signed out and in again: the old answer is gone");
 });

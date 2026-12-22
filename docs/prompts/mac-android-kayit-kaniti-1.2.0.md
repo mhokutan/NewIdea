@@ -1,3 +1,5 @@
+> **KULLANMA. Tek sürüm 1.3.0** (sahip kararı, 2026-12-22: iki sürüm aynı anda yürümez). 1.2.0 ayrı çıkmıyor; bu kutu yalnız kayıt olarak duruyor, çalıştırma. 1.3.0'ın kutusu ekranlar donunca yazılacak.
+
 # Masaüstü kutusu (tek dar iş): Android'de girişten sonra profil adımlarının sonuna kadar gitmek (1.2.0 kapısı)
 
 Hazırlayan promovote-dev, 2026-12-21. CEO kararı: bu kanıt olmadan 1.2.0 derlenmez. Mac mini, Android emülatörü. **Gerçek hesap şifresi YOK, canlı veri YOK**: yerel API (wrangler dev) ve sabit kodlu test e-postası. Mağaza, build marker, deploy YOK. Süre: yaklaşık 60 dakika (derleme dahil).

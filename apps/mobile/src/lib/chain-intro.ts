@@ -120,6 +120,12 @@ export function setSheetOpen(on: boolean, nowMs: number) {
   if (introSignals.sheetOpen && !on) { introSignals.sheetClosedAt = nowMs; introSignals.keepAt = 0; }
   introSignals.sheetOpen = on;
 }
+// Menus over the feed (list menu, "...", gift): the popup would be swallowed by iOS and still count as seen. Each one holds
+// the popup while it is up; a count, because one may open while another one is still closing.
+let holds = 0;
+export function holdIntro(): () => void { holds++; let on = true; return () => { if (on) { on = false; holds--; } }; }
+export const sheetUp = () => introSignals.sheetOpen || holds > 0;
+
 /** Called right at the guest's last free call, before the keep sheet's delay. */
 export function markKeepPending(nowMs: number) { introSignals.keepAt = nowMs; }
 export function keepPending(nowMs: number): boolean { return introSignals.keepAt > 0 && nowMs - introSignals.keepAt < KEEP_PENDING_MS; }

@@ -127,6 +127,8 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
   );
 }
 
+/** Under this width the button has no chevrons: "explodiert" would break inside the word (closed iPhone Duo, German). */
+const PICK_MARK_MIN = 260;
 /** One half of the tear line, on each side of the question. */
 function Dashes() {
   return (
@@ -199,7 +201,7 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
           <View style={[styles.pick, !open && { opacity: 0 }, pressed && styles.pickDown]} onLayout={(e) => setButtonH(Math.round(e.nativeEvent.layout.height))}>
             <Paper down torn="right" radius={12} color={pressed ? '#E0B800' : D.lime} dash="#6B5900"
               head={<View style={styles.pickMain}><Text style={[styles.pickT, width < SMALL_WIDTH && styles.pickSmall]} maxFontSizeMultiplier={PICK_TEXT}>{t('d_pick')}</Text></View>}>
-              <View style={styles.pickMark}><Chevrons size={24} /></View>
+              {width >= PICK_MARK_MIN ? <View style={styles.pickMark}><Chevrons size={24} /></View> : null}
             </Paper>
           </View>
           </View>
@@ -229,7 +231,7 @@ function Stamp({ tilt, bottom }: { tilt: number; bottom: number }) {
   return (
     <View style={[StyleSheet.absoluteFill, styles.stampBox, { paddingBottom: bottom }]} pointerEvents="none">
       <Animated.View style={[{ maxWidth: '86%' }, land]}>
-        <Paper down torn="right" radius={10} color={D.lime} dash="#6B5900" head={<View style={styles.stampMark}><Chevrons size={34} /></View>}>
+        <Paper down hug torn="right" radius={10} color={D.lime} dash="#6B5900" head={<View style={styles.stampMark}><Chevrons size={34} /></View>}>
           <Text style={styles.stampT} maxFontSizeMultiplier={1.5}>{t('d_called')}</Text>
         </Paper>
       </Animated.View>

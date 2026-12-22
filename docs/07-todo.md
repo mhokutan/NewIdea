@@ -34,12 +34,14 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 - [ ] Sanal karakterler Maya ve Kai (`characters/`): kurucu 2026-10-08 iptal etti, ChatGPT video üretemedi. Dosyalar repoda duruyor; video aracı bulunursa (Sora, Veo, Kling, HeyGen) aynı komutla devam edilir. Uygulamadaki "Made with AI" etiketi kalıyor.
 
 ## 1.2.1 listesi (CEO 2026-12-21; ayrıntı depoda değil)
+* Günlük hatırlatma: uygulama zorla durdurulunca Android alarmı siliyor, ayar açık görünüyor. Açılışta izin ve ayar varsa yeniden kur, testli (`lib/reminder.ts`). İLK madde (CEO 2026-12-22).
 * Uygulama: başka giriş yöntemi bağlama (CEO onayladı, 2026-12-21), yaş kontrolünde yerel gün, girişten önce bekleyen işlem.
 * Sunucu denetiminin kalan küçük maddeleri (CEO listesinde).
 * Komşu taramasından kalan küçükler (2026-12-22): tahmin sıra numarası hesap silinince yinelenebiliyor (puan formülüyle birlikte bakılacak), zincir ağacında ayrılan kişilerin adı, bayrak kararının zamanı (`decided_at` sütunu), bekleyen işlemin penceresi açık bir formun üstüne gelmesin, "Tekrar dene" sırasında bekleme işareti, taslak oluşturma cevabı kaybolunca ikinci taslak, davet alma cevabı kaybolunca zincire götürme.
 * Tanıtım penceresi yeniden açılmadan ÖNCE: pencere, sonuç kartı, menü ve hediye penceresi aynı anda açılmasın (iPhone ikinciyi göstermez).
 * Sunucu, yarış bildirimi (CEO 2026-12-22, düşük, gözlem): bir çalışmadaki sorgu ve istek sayısı testle sınırlansın; yarıda kalma ve tekrar gönderim testi genişletilsin.
 * Hediye metninde koşul süzgeci 6 dilde çalışsın (CEO 2026-12-22; şimdi yalnız İngilizce).
+* Yükleme ekranı: video hatası (kısa, uzun, büyük) sayfanın en altında çıkıyor, küçük ekranda görünmüyor; "Video seç" düğmesinin altında göster ve ekran oraya kaysın (CEO). Stüdyo başlığında uzun ad 360 genişlikte erken kısalıyor.
 * Masaüstü 4. okumasının düşükleri: yarış bildiriminde hesap başına en yeni 10 telefon kaydı; ilk turun da istek hakkına bakması; düzeltmede aynı düğme geri gelirse adrese dokunulmaması; başarısız takip ya da kaydetmenin geri alınması; üretici sayfasında geç cevapta başka ekranın kapanmaması.
 * Testler Windows'ta çalışsın (`fileURLToPath`).
 * Dropolis kutuları: `docs/ops/dropolis-google-iade-bildirimi.md` (sahip adımı), `docs/ops/dropolis-sandbox-testers-kutusu.md` (1.2 incelemesi bitince).
@@ -49,6 +51,12 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 
 * Robotları ayırma (CEO onayladı, 2026-12-22; ayrıntı `docs/release/1.2.0/DAVRANIS.md`): Android uygulaması Google Test Lab işaretini (`firebase.test.lab`) okuyup kendini test cihazı diye bildirir. Yedek, sunucuda: yalnız son Play yüklemesinden sonraki 24 saat VE Google ağı birlikte tutarsa test sayılır; tek koşul yetmez. Test: VPN kullanan gerçek kişi sayılmaya devam eder.
 * 1.2.0'dan sonraki iki öncelik (CEO): iOS'ta kayıt ve ilk tahmin; Android'de görünürlük (ASO oturumunda, 26 Aralık).
+* Zincir penceresi, başka bir pencere kapandıktan hemen sonra (1 saniye içinde) açılmaya çalışmasın.
+* Hediyeler: "Tekrar dene"ye basınca kısa süre yükleniyor işareti çıksın.
+* Kaydetme başarısız olursa geri alma, daha önce kayıtlı olanı silmesin.
+* Sonuç penceresi: uygulama günlerce açık kalınca da yeni sonuç gelsin (şimdi yeniden açılışta geliyor).
+* Geliştirme derlemesinde telefona yazma ya da okuma hatası sessiz kalmasın (uyarı yazsın).
+* Uygulama kapalıyken Dal ya da Tırmanış bağlantısı (`/chain?v=branch`, `?v=climb`) Zincirim'i açıyor, ayrıntıyı açmıyor. Düzeltme hazır: `feat/ui-modern` 82c5c06, `app/(tabs)/chain.tsx` (hesap ilk okunduğunda ayrıntı kapanmasın). CEO 2026-12-22.
 
 ## Sonraki sürümler
 * **Bilet arayüzü** (sahip yönü beğendi, 2026-12-21; 1.2.0'dan sonraki sürüm): önce kayıt ekranı ve tahmin bileti. Plan `docs/release/bilet/PLAN.md`.

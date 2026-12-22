@@ -1,4 +1,12 @@
+> **KULLANMA. Tek sürüm 1.3.0** (sahip kararı, 2026-12-22: iki sürüm aynı anda yürümez). 1.2.0 ayrı çıkmıyor; bu kutu yalnız kayıt olarak duruyor, çalıştırma. 1.3.0'ın kutusu ekranlar donunca yazılacak.
+
 # Masaüstü kutusu: PromoVote 1.2.0 mağaza gönderimi (TASLAK, 2026-12-22)
+
+> **DUR: `docs/release/1.2.0/TAM-HAZIR.md` tam dolu olmadan VE sahip aynı gün "gönder" demeden bu kutudaki HİÇBİR adım yapılmaz.** Önceki günlerin sözü yetmez.
+
+**Tek mağaza kaynağı (CEO 2026-12-22):** `mhokutan/nakliye-patronu`, dal `claude/pazarlama-birimi-1207`, metinler commit `07000bf6` ile son hâlinde, klasör `docs/pazarlama/PROMOVOTE-1.2.0-SON-PAKET/<dil>/`. Başka görsel ya da metin seti kullanılmaz.
+
+> **02 ve 03 BEKLİYOR, YÜKLEME YAPILMASIN (2026-12-22):** iki resim 6 dilde yeniden çekiliyor (tarih ve puan örneği yanlıştı). Son commit buraya yazılmadan paketten hiçbir görsel yüklenmez: **SON GÖRSEL COMMIT: (bekleniyor)**.
 
 **Bu bir taslaktır. Build ve gönderim YOK.** Kutu, sahip "build al" ve "gönder" dediğinde CEO tarafından masaüstüne verilir.
 Tarayıcıda sahibin oturumu açık App Store Connect ve Play Console ile çalışılır. **Şifre, kod ya da anahtar sohbete ve
@@ -9,17 +17,16 @@ dokunulmaz.** Hukuki tavsiye değildir.
 | Adım | Durum |
 |---|---|
 | Cihaz testi | Sahip simülatör turlarını iptal etti (CEO 2026-12-21); R14 yerine davet akışı için ana modelde çürütme denetimi yapıldı (sonuç ve düzeltmeler aşağıda F öncesi notta) |
-| API | YAYINDA: 5e95fc7b (2026-12-22), 1.2.0'ın istediği her şey içinde |
+| API | YAYINDA: 76fdfcb, sürüm e7aa90e8 (2026-12-22), 1.2.0'ın istediği her şey içinde |
 | Build ve gerçek Google girişi | Ayrı kutu: `docs/prompts/derleme-1.2.0.md`. Oradaki gönderme kapısı dolmadan bu kutu başlamaz |
-| Mağaza görselleri | Codex `codex/art` 6c0ccd7: 71 çerçeveli. Android es 05-zincirim eksik; CEO kararı: beklenmez, es 5 görüntüyle gider. 02/03 tarihli kalır (tarihsiz kare yok) |
+| Mağaza görselleri ve metinleri | Yukarıdaki tek paket. Google Play: 4 resim ve özellik grafiği, 6 dil. iOS görselleri DEĞİŞMİYOR |
 | Davet sayfası (landing) | feat/davet-web yayın paketi `docs/urun/DAVET-WEB-YAYIN-PAKETI.md` (dal feat/davet-web), sahip evet'iyle, uygulamadan bağımsız |
 
 ## A. App Store Connect (iOS, uygulama kimliği 6819894584)
 1. **Build:** TestFlight'ta 1.2.0 build'i "Ready to Submit" olsun. En yüksek build numaralı 1.2.0 build'ini seç.
-2. **Yeni sürüm:** "+ Version" 1.2.0. What's New: aşağıdaki 6 dil.
-3. **Ekran görüntüleri (6,9 inç):** `codex/art` dalı `design-refs/2026-12-16-magaza-1.2/cerceveli/ios/<dil>/01` ile `06`
-   (1320 x 2868). Sıra: 01 akış, 02 tahmin, 03 drop sonu, 04 keşfet, 05 zincirim, 06 yarış. Eski görüntüleri yalnız bu
-   sürümde değiştir.
+2. **Yeni sürüm:** "+ Version" 1.2.0. What's New: paketteki `metin.md` "Sürüm notu", 6 dil.
+3. **Ekran görüntüleri: DOKUNMA.** App Store'da canlıdaki set kalır (CEO 2026-12-22). iPhone çekimi yapılırsa CEO ayrıca yazar.
+   **Açıklama (6 dil):** paketteki `metin.md` "Tam açıklama". **Ad:** ayrı soru; sahip "evet" demediyse `PromoVote` kalır. Alt başlık ve anahtar kelimeler değişmez.
 4. **App Privacy** (aşağıdaki C bölümü). Değişiklik varsa "Publish".
 5. **Yaş:** 18+ kalır (değişiklik yok; Age Suitability URL https://promovote.com/terms#age).
 6. **App Review Information:** inceleme hesabı aynı (review@promovote.com; kod Apple'da, rapora yazma). Notes: aşağıdaki
@@ -30,11 +37,12 @@ dokunulmaz.** Hukuki tavsiye değildir.
 ## B. Google Play Console (paket com.miapera.promovote)
 1. Build iş akışı AAB'yi kapalı teste (alpha) yükler. Başarısızsa DUR, rapora yaz.
 2. **Data safety:** C bölümü.
-3. **Ana mağaza sayfası, 6 dil:** `cerceveli/android/<dil>/01` ile `06` (1152 x 2048). es için 5 görüntü (05 yok; Codex verirse sonra eklenir).
-4. **Sürüm notları:** aşağıdaki 6 dil (Play sınırı dil başına 500 karakter; metinler bu sınırın altında).
+3. **Ana mağaza sayfası, 6 dil** (en-US, tr-TR, es-419, de-DE, fr-FR, pt-BR): paketteki `metin.md` içinden kısa ve tam açıklama; `01.jpg` ile `04.jpg` (1080x1920) bu sırayla, eski resimler kaldırılır; `ozellik-grafigi.png` (1024x500). `onizleme.jpg` yüklenmez. **Ad:** yalnız sahip yeni ada "evet" dediyse paketteki ad, demediyse bugünkü ad.
+4. **Sürüm notları:** paketteki `metin.md` "Sürüm notu", 6 dil (Play sınırı 500 karakter; hepsi altında).
 5. **Üretime al:** alpha'daki 1.2.0 "Promote release" ile Production. Yüzde sahibin kararı (1.1.1'de %100).
 6. **Managed publishing:** açık mı kapalı mı, rapora yaz; kendin değiştirme.
-7. "Send for review".
+7. **App content (değişmez, yalnız bak):** reklam beyanı "Evet", hedef yaş "18 ve üstü".
+8. "Send for review".
 
 ## C. Gizlilik formları (1.1.0 listesine göre değişiklik)
 Kaynak liste: `docs/YAYIN-GUNU.md` "App Store Connect ve Play Console: gizlilik beyanı". Hukuki tavsiye değildir.
@@ -59,39 +67,9 @@ promovote.com/z/<code> link; a code from that page can also be typed in the Chai
 Settings > Delete account) signs out at once; signing in again within 30 days cancels the deletion, after that all data
 is deleted. The review account is the same as before.
 
-## E. Sürüm notları (What's New), iki mağaza
-**en**
-A new look: Feed, Explore, Chain and Profile in the bottom menu, and Duel one tap away at the top of the feed. Grow a chain with friends and race other chains this season. Got an invite on the web? Type its code in the Chain tab and take your seat after you sign in. Clearer sign up and smaller fixes.
-
-**es**
-Un nuevo diseño: Feed, Explorar, Cadena y Perfil en el menú inferior, y Duelo a un toque arriba del feed. Haz crecer una cadena con amigos y compite con otras cadenas esta temporada. ¿Te llegó una invitación en la web? Escribe su código en la pestaña Cadena y toma tu asiento al iniciar sesión. Registro más claro y pequeñas correcciones.
-
-**tr**
-Yeni görünüm: alt menüde Akış, Keşfet, Zincir ve Profil; Düello akışın üstünde tek dokunuşta. Bu sezon arkadaşlarınla zincir büyüt, diğer zincirlerle yarış. Web'de davet mi aldın? Kodunu Zincir sekmesine yaz, giriş yapınca koltuğun alınsın. Daha anlaşılır kayıt ve küçük düzeltmeler.
-
-**pt (Brasil)**
-Um novo visual: Feed, Explorar, Corrente e Perfil no menu inferior, e Duelo a um toque no topo do feed. Faça uma corrente crescer com amigos e dispute com outras correntes nesta temporada. Recebeu um convite na web? Digite o código na aba Corrente e garanta sua vaga ao entrar. Cadastro mais claro e pequenas correções.
-
-**de**
-Ein neuer Look: Feed, Entdecken, Kette und Profil im unteren Menü, Duell mit einem Tipp oben im Feed. Lass mit Freunden eine Kette wachsen und tritt diese Saison gegen andere Ketten an. Einladung im Web bekommen? Gib den Code im Tab Kette ein und dein Platz gehört dir nach der Anmeldung. Klarere Registrierung und kleinere Korrekturen.
-
-**fr**
-Un nouveau look : Feed, Explorer, Chaîne et Profil dans le menu du bas, et Duel à portée de main en haut du feed. Fais grandir une chaîne avec tes amis et affronte d'autres chaînes cette saison. Tu as reçu une invitation sur le web ? Tape son code dans l'onglet Chaîne et prends ta place après la connexion. Inscription plus claire et petites corrections.
-
-Not: sekme adları uygulamanın i18n metinleriyle aynı (2026-12-21 karşılaştırıldı: Feed, Explore/Explorar/Keşfet/Entdecken/Explorer, Chain/Cadena/Zincir/Corrente/Kette/Chaîne, Profile/Perfil/Profil). Ana dil kontrolü doğrulanmadı.
-
-## E2. Mağaza açıklaması: "7 gün" sözü (CEO 2026-12-21, 1.2.0 gönderimiyle birlikte)
-Bir çağrı 7. günden itibaren sonuçlanır, yeterli sonraki çağrı yoksa 21. güne kadar bekler; "7 gün sonra" kesin söz değildir. Uygulama metinleri 1.2.0'da "en erken" diline çevrildi.
-* **App Store ve Google Play, 6 dilin açıklamasında** (canlıdaki metin; İngilizce kaynak `store/route-a-metadata.md`): "Seven days later the crowd decides." cümlesini şununla değiştir:
-  * en: "From day seven, the crowd decides."
-  * es: "Desde el séptimo día, decide la comunidad."
-  * tr: "Yedinci günden itibaren kalabalık karar verir."
-  * pt (Brasil): "A partir do sétimo dia, a galera decide."
-  * de: "Ab dem siebten Tag entscheidet die Community."
-  * fr: "À partir du septième jour, la communauté décide."
-  Dillerde aynı cümlenin karşılığı farklı yazılmışsa, anlamı "7 gün sonra kesin sonuç" olan yeri bul ve yukarıdakiyle değiştir. Başka "7 gün"/"seven days"/"a week" sözü varsa rapora yaz, değiştirme.
-* Açıklamanın geri kalanına dokunma. Ana dil kontrolü yapılmadı.
-* App Review notu (bu kutunun D bölümü) zaten 7 gün sözü içermiyor; eski nottaki "seven days later the call is scored" cümlesi kullanılmaz.
+## E. Sürüm notları ve açıklama
+Metinler bu belgede tutulmaz: ikisi de paketteki `<dil>/metin.md` dosyasından kopyalanır (iki mağaza aynı metin). "7 gün" cümlesi, hediye ve ücret cümleleri pakette düzeltilmiş durumda; elle ek düzeltme yapma. Kopyaladıktan sonra her dilde karakter sayısını ve satır başlarını kontrol et.
+Sekme adları, tahmin düğmeleri, "Günün seçkisi" ve "Ekip seçimi" uygulamanın 1.2.0 metinleriyle karşılaştırıldı, aynı (promovote-dev, 2026-12-22).
 
 ## Not: davet akışı çürütme denetimi (2026-12-21, ana model, ayrı ajan; cihaz turu yerine)
 Düzeltilen 7 bulgu: (1) koltuk yalnız bu uygulama açılışında "Koltuğunu al"a basılmışsa ve 30 dakika içindeyse kendiliğinden alınır; telefonda bekleyen davet ya da kod yazmak tek başına koltuk almaz; çıkışta bekleyen davet ve istek silinir (başka hesaba geçmez). (2) Profil sonrası dönüşte hesap okunmadan davet ekranı açılmaz; kısa süre "eksik" görünse de beklenir. (3) Kapanmış davet "koltuk gitti" ekranını, zaten zincirde ve kendi davetin kendi cümlesini gösterir; ölü davet pencerede tekrar önerilmez. (4) Arkada kalan davet ekranı koltuk almaz (yalnız öndeyken). (5) Pencereden kod açarken kapanma bitince geçilir. (6) Üretici hesabı düğme yerine "Yalnızca Kaşif" notunu görür. (8) Çevrimdışı kopya hesapla istek gönderilmez.

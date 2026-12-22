@@ -13,12 +13,14 @@ import { asMember } from '@/lib/gate';
 import { lang, t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
+import { useHoldIntro } from '@/lib/use-hold-intro';
 import { PAGE } from '@/lib/window-shape';
 import { Button } from './Pill';
 
 const fmt = (s: string, v: Record<string, string | number>) => Object.entries(v).reduce((a, [k, x]) => a.replace(`{${k}}`, String(x)), s);
 
 export function PerkSheet({ handle, name, visible, onClose, onReopen }: { handle: string; name: string; visible: boolean; onClose: () => void; onReopen?: () => void }) {
+  useHoldIntro(visible);
   const insets = useSafeAreaInsets();
   const { me } = useMe();
   const [perk, setPerk] = useState<Perk | null | undefined>(undefined);

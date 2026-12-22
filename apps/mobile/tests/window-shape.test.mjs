@@ -2,8 +2,9 @@
 // The window can change while the app runs (iPhone Duo, Split View): sizes come from the window at render.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
-import { buttonHeight, duelBeside, gridColumns, keepOffset, pageWidth, reelBeside, titleSize } from "../src/lib/window-shape.ts";
+import { buttonHeight, duelBeside, foldWindow, gridColumns, keepOffset, pageWidth, reelBeside, titleSize } from "../src/lib/window-shape.ts";
 import { videoBox } from "../src/lib/reel-layout.ts";
 
 const root = new URL("../src/", import.meta.url);
@@ -27,6 +28,43 @@ test("a fold keeps the promo in view", () => {
   assert.equal(keepOffset(678, 951, 3), 2853);
   assert.equal(keepOffset(951, 669, 0), 0);
   for (const f of ["app/(tabs)/index.tsx", "app/play/[handle].tsx"]) assert.match(src(f), /useKeepPage\(listRef, height, active\)[\s\S]*!moving\(\)\) setActive/, f);
+});
+
+// The list's own window function, compiled from the installed library, so an update that changes it shows up here.
+function realLimits() {
+  const req = createRequire(new URL("../package.json", import.meta.url));
+  const file = req.resolve("@react-native/virtualized-lists/Lists/VirtualizeUtils");
+  const text = readFileSync(file, "utf8");
+  const { code } = req("@babel/core").transformFromAstSync(req("hermes-parser").parse(text, { babel: true, sourceType: "module" }), text, { filename: file, babelrc: false, configFile: false, presets: [req.resolve("babel-preset-expo")], caller: { name: "test", platform: "ios" } });
+  const module = { exports: {} };
+  new Function("module", "exports", "require", code)(module, module.exports, (id) => {
+    if (!id.startsWith("react-native/")) return req(id);
+    const flags = { fixVirtualizeListCollapseWindowSize: () => false };
+    return { ...flags, ReactNativeFeatureFlags: flags };
+  });
+  return module.exports.computeWindowedRenderLimits;
+}
+test("a fold never unmounts the promo on screen: its video and its ticket stay", () => {
+  const limits = realLimits();
+  const mounted = (n, i, before, now, seen, set) => {
+    const props = { data: Array(n).fill(0), getItemCount: () => n, getItem: (d, k) => d[k], getItemLayout: (_, k) => ({ length: now, offset: now * k, index: k }) };
+    const cell = (k) => ({ length: now, offset: now * k, index: k, isMounted: true });
+    const metrics = { getCellMetrics: cell, getCellMetricsApprox: cell };
+    const r = limits(props, set.maxToRenderPerBatch, set.windowSize, { first: Math.max(0, i - 1), last: Math.min(n - 1, i + 1) }, metrics, { dt: 0, offset: before * i, velocity: 0, visibleLength: seen, zoomScale: 1 });
+    return r.first <= i && r.last >= i;
+  };
+  const heights = [678, 951, 669];
+  let lost = 0;
+  for (const n of [8, 21, 60]) for (const before of heights) for (const now of heights) for (const seen of [before, now]) for (let i = 0; i < n; i++) {
+    if (before === now) continue;
+    if (!mounted(n, i, before, now, seen, { windowSize: 3, maxToRenderPerBatch: 2 })) lost++;
+    if (i <= 9) assert.ok(mounted(n, i, before, now, seen, foldWindow(before, now, i)), `${n} promos, page ${i}, ${before} to ${now}`);
+  }
+  assert.ok(lost > 0, "with the usual settings some pages are lost (the reason for foldWindow)");
+  assert.ok(foldWindow(951, 678, 59).windowSize <= 13, "never dozens of video players at once");
+  assert.equal(foldWindow(0, 678, 3), null);
+  assert.equal(foldWindow(678, 678, 3), null);
+  for (const f of ["app/(tabs)/index.tsx", "app/play/[handle].tsx"]) assert.match(src(f), /windowSize=\{keep\?\.windowSize \?\? 3\}/, f);
 });
 
 test("a tall video shows whole on every Duo shape", () => {
