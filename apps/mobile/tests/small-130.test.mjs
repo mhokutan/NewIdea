@@ -53,3 +53,14 @@ test("opened details leave room for the row of icons over them", () => {
   assert.match(p, /infoMax = Math\.max\(80, art\.h - 16 - \(railRow \? 52 : 0\)\)/);
   assert.match(p, /maxHeight=\{infoMax\}/);
 });
+
+test("navy screens: a white clock through the mounted StatusBar, not a call that the root overrides", () => {
+  for (const f of ["app/(tabs)/index.tsx", "app/(tabs)/chain.tsx", "app/duel.tsx", "app/play/[handle].tsx"]) { assert.match(src(f), /<ScreenBar clock="light" \/>/, f); assert.doesNotMatch(src(f), /setStatusBarStyle/, f); }
+  assert.match(src("app/z/[code].tsx"), /<ScreenBar clock="dark" \/>/, "the invite page is white in both themes");
+});
+
+test("Explore and Profile leave the room for the status bar once", () => {
+  const l = src("app/(tabs)/_layout.tsx");
+  for (const n of ["explore", "me"]) assert.ok(l.includes(`name="${n}" disableAutomaticContentInsets={OWN_INSETS}`), n);
+  assert.match(l, /OWN_INSETS = Platform\.OS === 'ios'/);
+});

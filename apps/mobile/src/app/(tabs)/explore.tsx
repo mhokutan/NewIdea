@@ -85,7 +85,7 @@ export default function Explore() {
   }, [promos, colW, count]);
 
   return (
-    <KeyboardSafeScroll wide style={[{ flex: 1, backgroundColor: C.bg }, sides]} contentContainerStyle={{ paddingTop: insets.top + 12 + WEB_MENU, paddingBottom: 40 }}>
+    <KeyboardSafeScroll wide style={[{ flex: 1, backgroundColor: C.bg }, sides]} contentContainerStyle={{ paddingTop: insets.top + 12 + WEB_MENU, paddingBottom: 40 + (Platform.OS === 'ios' ? 49 + insets.bottom : 0) }}>
       <View style={styles.pad}>
         <Text style={[styles.h1, titleSize(width)]} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{t('tab_explore')}</Text>
         <View style={styles.search}>

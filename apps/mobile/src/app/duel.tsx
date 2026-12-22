@@ -2,30 +2,31 @@
 // small "Duel" link at the top right of the feed, and by /duel links. Opens straight into two promos at once, edge
 // to edge, no card or start button. Logic and rules live in ui/DuelView.
 import { router, useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/lib/i18n';
-import { D, F, theme } from '@/lib/theme';
+import { D, F } from '@/lib/theme';
 import { useViewerState } from '@/lib/viewer-state';
 import { DuelView } from '@/ui/DuelView';
 import { Icon } from '@/ui/Icon';
+import { ScreenBar } from '@/ui/ScreenBar';
 
 export default function DuelScreen() {
   const insets = useSafeAreaInsets();
   const vs = useViewerState();
   const [focused, setFocused] = useState(true);
   useFocusEffect(useCallback(() => {
-    setFocused(true); setStatusBarStyle('light');
-    return () => { setFocused(false); setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); };
+    setFocused(true);
+    return () => { setFocused(false); };
   }, []));
   // A cold /duel link has nothing to go back to: the feed instead.
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={[s.root, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <ScreenBar clock="light" />
       <DuelView active={focused} topInset={insets.top + 2} bottomInset={insets.bottom} blocked={vs.blocked} />
       {/* Under the segments, above the videos. */}
       <View style={[s.top, { top: insets.top + 12, left: insets.left, right: insets.right }]} pointerEvents="box-none">

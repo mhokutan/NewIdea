@@ -6,7 +6,6 @@ import { useFonts } from 'expo-font';
 import * as WebBrowser from 'expo-web-browser';
 import * as Network from 'expo-network';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
@@ -27,8 +26,9 @@ import { InviteCodeEntry } from '@/ui/chain/InviteCodeEntry';
 // Race rules in the app language (the page picks ?lang= first; in app browsers may not send the phone language).
 const RULES_URL = `https://promovote.com/zincir-kurallar?lang=${lang}`;
 import { CHAIN_CACHE, CHAIN_SEEN, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
-import { theme, TYPE } from '@/lib/theme';
+import { TYPE } from '@/lib/theme';
 import { Icon } from '@/ui/Icon';
+import { ScreenBar } from '@/ui/ScreenBar';
 import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Z } from '@/ui/chain/ChainArt';
 import { CHAIN_FONTS } from '@/ui/chain/fonts';
@@ -164,10 +164,9 @@ export default function ChainScreen() {
     } finally { busy--; }
   }, []);
   useFocusEffect(useCallback(() => {
-    setStatusBarStyle('light');
     load();
     const timer = setInterval(() => { if (modeRef.current === 'ok' || modeRef.current === 'offline') load(true); }, POLL_MS);
-    return () => { clearInterval(timer); setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); };
+    return () => { clearInterval(timer); };
   }, [load]));
   // Audit 2026-12-16, P3 (privacy): the tab stays mounted, so after a sign out and a sign in with another account it
   // showed the previous account's chain (names, rank, invite links) until the new answer came. A new account (or a
@@ -297,6 +296,7 @@ export default function ChainScreen() {
   if (!fontGate(fontsOk, fontErr)) return <View style={s.root} />;
   return (
     <View style={[s.root, sides, { paddingTop: insets.top + WEB_MENU, paddingBottom: TAB_BAR ? TAB_BAR + insets.bottom : 0 }]}>
+      <ScreenBar clock="light" />
       <View style={[PAGE, s.top]}>
         {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke letter by letter next to Race rules. */}
         <Text style={[s.brand, titleSize(width)]} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.6}>{t('tab_chain')}</Text>

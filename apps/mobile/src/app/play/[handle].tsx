@@ -1,16 +1,16 @@
 // One creator's promos as a vertical player (opened from the creator page grid). iOS edge back works as usual.
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { setStatusBarStyle } from 'expo-status-bar';
 
 import { api, type Promo } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { D, theme } from '@/lib/theme';
+import { D } from '@/lib/theme';
 import { useKeepPage } from '@/lib/use-keep-page';
 import { Icon } from '@/ui/Icon';
+import { ScreenBar } from '@/ui/ScreenBar';
 import { PromoReel } from '@/ui/PromoReel';
 
 export default function CreatorPlayer() {
@@ -22,7 +22,6 @@ export default function CreatorPlayer() {
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const listRef = useRef<FlatList<Promo>>(null);
-  useFocusEffect(useCallback(() => { setStatusBarStyle('light'); return () => setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); }, []));
 
   useEffect(() => {
     let alive = true;
@@ -45,6 +44,7 @@ export default function CreatorPlayer() {
 
   return (
     <View style={[styles.root, { paddingLeft: insets.left, paddingRight: insets.right }]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <ScreenBar clock="light" />
       {!promos || !height ? <View style={styles.center}><ActivityIndicator color={D.lime} /></View> : !promos.length ? (
         <View style={styles.center}><Text style={styles.msg}>{t('no_promos')}</Text></View>
       ) : (

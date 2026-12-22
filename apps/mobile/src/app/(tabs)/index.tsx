@@ -11,7 +11,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { FlatList, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ListViewToken } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { setStatusBarStyle } from 'expo-status-bar';
 
 import { api, type Promo, type ScoutSummary } from '@/lib/api';
 import { nextRound } from '@/lib/fair-queue';
@@ -24,7 +23,7 @@ import { fillText, groupNum } from '@/lib/chain-text';
 import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
 import { lang, t, tn } from '@/lib/i18n';
-import { D, theme, F } from '@/lib/theme';
+import { D, F } from '@/lib/theme';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
 import { goSignIn } from '@/lib/gate';
 import { guestCallCount } from '@/lib/guest-calls';
@@ -34,6 +33,7 @@ import { useMe } from '@/lib/use-me';
 import { useViewerState, useViewerStateLoaded } from '@/lib/viewer-state';
 import { Button } from '@/ui/Pill';
 import { Icon } from '@/ui/Icon';
+import { ScreenBar } from '@/ui/ScreenBar';
 import { PromoReel } from '@/ui/PromoReel';
 import { ResultReveal } from '@/ui/ResultReveal';
 import { FeedHeader } from '@/ui/FeedHeader';
@@ -66,10 +66,9 @@ export default function Feed() {
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const [focused, setFocused] = useState(true);
-  // The feed is always dark (video), so the status bar stays light here even in the light theme.
   useFocusEffect(useCallback(() => {
-    setFocused(true); setStatusBarStyle('light');
-    return () => { setFocused(false); setStatusBarStyle(theme.scheme === 'light' ? 'dark' : 'light'); };
+    setFocused(true);
+    return () => { setFocused(false); };
   }, []));
   const vs = useViewerState();
   const { me, loading: meLoading, waiting, refresh: readAccount } = useMe();
@@ -241,6 +240,7 @@ export default function Feed() {
   return (
     <GestureDetector gesture={swipe}>
     <View style={[styles.root, sides]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <ScreenBar clock="light" />
       {!all || !height ? (
         <FeedSkeleton top={headH} bottom={bottomInset} />
       ) : !items.length ? (

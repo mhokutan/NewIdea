@@ -13,7 +13,7 @@ const has = (p) => existsSync(new URL(`../src/${p}`, import.meta.url));
 // ---- navigation
 test("four tabs in order: Feed, Explore, Chain, Profile; labels always shown on Android", () => {
   const l = src("app/(tabs)/_layout.tsx");
-  const names = [...l.matchAll(/<NativeTabs\.Trigger name="(\w+)">/g)].map((m) => m[1]);
+  const names = [...l.matchAll(/<NativeTabs\.Trigger name="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(names, ["index", "explore", "chain", "me"]);
   assert.match(l, /labelVisibilityMode="labeled"/, "PV-20");
   assert.match(l, /t\('tab_chain'\)/);

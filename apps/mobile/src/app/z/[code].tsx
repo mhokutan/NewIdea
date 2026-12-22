@@ -16,6 +16,7 @@ import { useMe } from '@/lib/use-me';
 import { cleanInviteCode } from '@/lib/invite-code';
 import { askSeat, clearSeatAsk, isProfileMissing, seatAsked, seatStep, takeRefusal } from '@/lib/seat-after-sign-in';
 import { Icon } from '@/ui/Icon';
+import { ScreenBar } from '@/ui/ScreenBar';
 import { Paper } from '@/ui/Ticket';
 import { Z } from '@/ui/chain/ChainArt';
 import { ArrowButton, FONT, fmt, shareInvite } from '@/ui/chain/ChainViews';
@@ -106,6 +107,7 @@ export default function InviteScreen() {
     // Scrolls when the page is taller than the screen (long chain names in de or fr on a 320 to 375 wide phone), so the
     // take or share button is never cut off at the bottom (Mac mini test 4, bottom buttons check).
     <ScrollView style={s.page} contentContainerStyle={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
+      <ScreenBar clock="dark" />
       <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={12} style={s.back}><Icon name="back" size={22} color={Z.page} /></Pressable>
       {inv === undefined ? <ActivityIndicator color={Z.page} style={{ marginTop: 40 }} /> : !inv && !gone ? (
         // Mac retest R9: no network is not "invite not found". The invite is kept; the viewer can try again.
