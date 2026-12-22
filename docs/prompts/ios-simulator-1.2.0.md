@@ -24,6 +24,15 @@
 | 11 | Üretici kaydı ve bir tanıtım yükleme (yerel); düzelt, dili ve düğmeyi değiştir | Kayıt biter, yeni dil ve düğme listede görünür |
 | 12 | En büyük yazı boyutu, Türkçe ve Almanca, iPhone SE | Kesilen ya da basılamayan şey yok |
 
+## Mağaza çekimi (store-aso isteği, CEO onaylı; aynı turda, denemelerden sonra)
+iPhone 16 Pro Max, 1320x2868, 6 dil (en, tr, es, de, fr, pt), 4 ekran, toplam 24 resim. Klasör: `store/assets/1.2.0/ios-gercek/<dil>/<ad>.png`. Öncelik sırası:
+1. `07-profil-sonuclar.png`: Profil, sonuçlar açık, puan ve en az iki doğru tahmin; yarış kutusu kapalı.
+2. `08-duello.png`: iki farklı uygulama, iki kartta da sahne tam görünsün (yarım pencere ya da animasyon ortası olmasın).
+3. `01-akis.png`: Poleris tanıtımı, iki tahmin düğmesi görünür.
+4. `03-bilet.png`: Dropolis tanıtımı, tahmin kaydedildi, sonuç tarihi görünür (tarih gönderim gününden sonraya düşsün: cihaz saatini ocak ortasına al).
+Kurallar: örnek hesap, yerel veri, saat 9:41, klavye ve hata yok, video aydınlık bir anda, birleştirme ve sonradan parlaklık yok, ekranda Google Play düğmesi yok. Yerel API'yi bu çekimde canlıdaki gibi aç (`CHAIN_INTRO_ON` verme). Bugünkü `store/assets/1.2.0/<dil>` dosyalarının üstüne yazma. Mağazaya yükleme yok. Resimler ayrı dala (`store/1.2.0-ios-gercek`).
+Simülatör çalışmazsa: 1.2.0 iOS bugünkü canlı resimlerle gider, yalnız metinler değişir.
+
 ## Simülatörde DENENEMEYENLER (açıkça "denenmedi" kalır)
 * Apple ile giriş ve Google ile giriş, gerçek hesapla.
 * `https://promovote.com` bağlantısının uygulamayı açması: yalnız imzalı derlemede kesin.
