@@ -6,7 +6,7 @@ Hazırlayan promovote-dev, 2026-12-21. CEO kararı: bu kanıt olmadan 1.2.0 derl
 Canlıda Google ile giren 10 gerçek hesabın (hepsi gmail, Play robotu değil) 0'ı profili bitirdi; Android'deki 3 yeni hesabın her biri tek oturum açıp hiç dönmedi. 1.1.1'de adım olayı yok, sunucu günlüğü 3 günden eski değil; kök neden canlıdan okunamıyor. Tarayıcıda kanıtlanan tek kilit (kullanıcı adı kontrolü bir kez bağlantı hatası alınca "İleri" yazısız kapalı kalıyordu) 1.2.0'da düzeldi. Web'de tarih alanları ayrı kutular; Android'e özgü şüpheliler yalnız cihazda görülür: **doğum tarihi penceresi**, **klavyenin "İleri"yi örtmesi**, **girişten sonra profile yönlendirme**.
 
 ## Kurulum (bir kez)
-1. Depo `mhokutan/NewIdea`, dal `feat/ui-1.2-codex`, en az commit `5654469` (`git pull`; `git log --oneline -1` bunu ya da daha yenisini göstermeli). İçinde: kullanıcı adı kontrolü hata verirse İleri açık, gönderimde ad alınmışsa kullanıcı adı adımına dönüş, "Tahminlerini sakla" sonrası profil, misafir satırı.
+1. Depo `mhokutan/NewIdea`, dal `feat/ui-1.2-codex`, en az commit `727b2af` (`git pull`; `git log --oneline -1` bunu ya da daha yenisini göstermeli). İçinde: kullanıcı adı kontrolü hata verirse İleri açık, gönderimde ad alınmışsa kullanıcı adı adımına dönüş, "Tahminlerini sakla" sonrası profil, misafir satırı.
 2. Yerel API: `cd services/api && npm ci && npx wrangler d1 migrations apply promovote-db --local` sonra
    `npx wrangler dev --local --port 8788 --var REVIEW_EMAIL:onbtest@example.test --var REVIEW_CODE:246810 --var BETTER_AUTH_SECRET:yerel-test-anahtari-32-karakterlik-xx`
    (bu değerler yalnız yerel; canlı Worker'a dokunulmaz. Kod ve e-posta gerçek değil.)

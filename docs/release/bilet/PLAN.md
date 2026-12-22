@@ -11,7 +11,7 @@ Karar: sahip yönü beğendi (2026-12-21). 1.2.0'a girmez, ondan sonraki sürüm
 ## Kodlamadan önce
 | İş | Durum |
 |---|---|
-| Eksik menü, büyük yazı halleri, kayıt hata halleri çizimi | yapılıyor |
+| Eksik menü, büyük yazı halleri, kayıt hata halleri çizimi | bitti (EKLER.png) |
 | Tek ekran kayıt API'de deneme | bitti, aşağıda |
 | Çizimlerin sahibe gösterilmesi | bekliyor |
 
@@ -23,7 +23,7 @@ Dal `feat/tek-ekran-kayit`, `services/api/test/onboarding-single-screen.test.mjs
 * Onay yok, tarih yok, ad alınmış, 18 yaş altı: bugünkü cevapların aynısı.
 * Denenmedi: gerçek telefon, gerçek Apple ve Google girişi.
 
-## Önerilen kararlar
+## Kararlar (CEO onayladı, 2026-12-22)
 * **İlgi alanları nerede sorulsun:** ilk kez "İzlemeye devam et"e basınca, bir kez, geçilebilir. Bugün ilgi alanı yalnız o sıralamayı etkiliyor, Günün seçkisini etkilemiyor.
 * **Üretici:** kısa ekranda "Üretici misin?" bağlantısı; üreticinin adım adım kaydı bugünkü gibi kalır (açıklama ve link zorunlu).
 
