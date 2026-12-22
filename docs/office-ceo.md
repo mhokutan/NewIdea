@@ -125,3 +125,37 @@ Veri değişmedi; ofis `office_agents.status` ile yaşar:
 * Kişilikler `web/landing/public/office/personas.json` içinde (id başına isim, beden f/m, tür, konuşma tarzı, biyografi, uzmanlık, sever, sevmez). Yeni oturum eklenince bir satır eklemek yeter; yoksa sayfa rolden üretir.
 * Konuşmalar senin yazdığın verilerden çıkar: `office_tasks` başlığı ve aşaması, `office_agents.last_action`, `office_mail` etiketi. Bu alanlara sır, anahtar, e-posta, link ya da oyuncu bilgisi YAZMA. Sayfa bunlara benzeyen metni zaten göstermez ama kaynak temiz kalsın.
 * LLM çağrısı yok, maliyet yok.
+
+## Gerçekçi görünüm (2026-12-22)
+
+Veri ve kurallar değişmedi, sadece görünüm: kendi mobilya modellerimiz, meşe parke, ince siyah çerçeveli cam odalar, her birimde kendi renginde pano ve halı, pencereden gelen sıcak güneş ve yumuşak gölge. Gece görünümünde lambalar ve havuz yanar (`?saat=22` ile bakılır).
+* Kişiler: kendi modellerimiz, gerçek insan boyunda (1,73 m). Aynı `id` her zaman aynı kişidir; beden, saç ve kıyafet rengi `personas.json` ile `id` değerinden gelir.
+* Toplantı masası: son 60 dakikada `office_messages` içine yazanlar (kimse yazmadıysa son 10 mesajın yazanları) masada oturur, en çok 8, telefonda 6 kişi. Listede "toplantıda" etiketi olur; durum ve sayılar kişinin kendi durumuna göre kalır.
+* Bir birimde en çok 16 masa var. Fazlası ve tanınmayan `id`ler DİĞER odasında oturur, o oda kişi sayısıyla büyür.
+* Ekranlar yine durumu gösterir: çalışırken kod, grafik ya da tasarım; boşta logo; onay beklerken sarı; takılınca kırmızı; kapalıyken siyah.
+* Telefonda ve zayıf cihazda aynı ofis gölgesiz ve hafif modellerle çizilir (`?basit=1` ya da `?basit=0` ile denenir).
+
+## Takip sayfası: otomatik güncelleme (2026-12-22)
+
+Sayfa her kişi için iki kaynağa bakar ve YENİ olanı gösterir: CEO'nun tablosu (`office_agents`) ve oturumun kendi son
+satırı (`office_messages`). Yeni uç nokta ya da anahtar yok, oturumlar satırı D1 aracıyla kendileri yazar.
+* `info` = çalışıyor ("Şu an"), `done` = boşta ("Son biten"), `blocked` = takıldı, `owner` = senden evet bekliyor.
+  `question` ve `answer` tablodaki durumu değiştirmez.
+* Son bilgi 6 saatten eskiyse kişi gri olur, "bilgi eski" yazar, çalışan sayılmaz, 3D'de sakin oturur (sınır: `INFO_STALE_MS`,
+  `web/landing/public/office-track.js`). Yalnız gerçekten değişen satırı güncelle.
+* Toplu yenileme (10 saniye içinde 5 ya da daha çok satır) kimse için yeni bilgi sayılmaz: kişinin kendi mesajı varsa
+  metni, durumu ve zamanı o belirler. Mesajı yoksa satır görünür ama "Tabloda çalışıyor" yazar ve çalışan sayılmaz.
+* "Senden beklenen" = cevapsız kartlar + kartı olmayan kişisel istekler. Önemli istek için yine kart aç. Mesajla gelen
+  istek şu dört durumda kapanır: aynı oturum yeni bir mesaj yazar, satırı tek başına güncellenir, o kişinin bir kartı
+  istekten sonra cevaplanır, ya da istekten sonra açılan kartı biter. Tablodaki istek (`needs_owner`) sen silene kadar durur.
+* Son 30 günün (en çok 1000) mesajı okunur; daha eski bir istek sayfadan düşer, onun için kart aç.
+* "Bugün biten" iki ayrı sayıdır: bugün güncellenen biten kartlar ve bugünkü `done` mesajları (New York günü). Aynı iş
+  ikisinde de olabilir. Kartın ayrı bir bitiş zamanı yok: bitmiş bir kartı sonradan düzeltirken `updated_at` değerini
+  DEĞİŞTİRME, yoksa bugün bitmiş sayılır.
+* `office_agents` içinde satırı olmayan gönderenler özetin altında yazar; onlar için satır ekle.
+
+Her oturum için paragraf:
+
+```
+When you start something bigger, write one line to office_messages in the D1 database office-db with kind 'info' (what you do now). At the end write one line: 'done' (what is finished), 'blocked' (what stops you) or 'owner' (the exact yes you need from the owner). Use your own id from office_agents as from_id, always the same one. Short Turkish text, the first 280 characters are shown. Never write secrets, keys, emails, phone numbers or player data. Let the database set created_at. Example: INSERT INTO office_messages (id, from_id, kind, text) VALUES (lower(hex(randomblob(16))), 'hauling-dev', 'done', 'Ayarlar ekranı bitti, testler geçti');
+```

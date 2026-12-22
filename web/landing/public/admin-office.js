@@ -1,15 +1,17 @@
-// Office page (promovote.com/admin/office). Version 3 (founder 2026-11-13): an isometric open plan office seen from
-// above at an angle, no roof. White outer walls with windows, light wood floor, glass rooms per department (half
-// height glass with thin dark frames) and corridors with floor stripes, a lounge corner, shelves, plants and a
-// "Mevlüt HQ" sign. Every Claude session is a small CC0 character at a desk with a name bubble. Mail rows from
-// office_mail (last 10 minutes) play as a walk with an envelope from one desk to another.
+// Office page (promovote.com/admin/office). An office house seen from above at an angle, no roof: white outer walls with
+// black framed windows, a warm oak floor, glass rooms per department with thin black frames, a color panel and a rug in
+// the department color, a kitchen, a living room, a meeting room, a terrace with a pool. Realistic look since
+// 2026-12-22 (our own furniture models, sun and soft shadows; SIMPLE devices draw the same house without shadows).
+// Every Claude session is a person at a desk with a name bubble. Mail rows from office_mail (last 10 minutes)
+// play as a walk with an envelope from one desk to another.
 // Data: /admin/office.json (same admin login). Models: public/office/models (credits in web/landing/CREDITS.md).
 // If WebGL or the models fail, the page keeps the plain list the server rendered.
 // Every text from the data goes in through textContent or a canvas, never HTML.
-import * as THREE from "/vendor/three-0.160.0.module.min.js";
-import { GLTFLoader } from "/vendor/three-0.160.0-GLTFLoader.js";
-import { clone as cloneSkinned } from "/vendor/three-0.160.0-SkeletonUtils.js";
-import { OrbitControls } from "/vendor/three-0.160.0-OrbitControls.js";
+// three.js loads later, with await import() under "3D office", so a phone shows the list and the board first. Never add
+// a static import of a three file here: it would load everything at once again.
+import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, timeOf, closeAsks, stateLabel, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
+  renderTracking, placeList, near3d, spot3d, placePanel, sheetCard } from "/office-track.js?v=6";
+import { byAge, isKarakter, meetingPlan, threads } from "/office-meeting.js?v=6";
 
 const STATUS = {
   working: { label: "Çalışıyor", css: "chip-g", dot: "#22c55e" },
@@ -17,6 +19,7 @@ const STATUS = {
   waiting_owner: { label: "Senden evet bekliyor", css: "chip-y", dot: "#facc15" },
   blocked: { label: "Takıldı", css: "chip-r", dot: "#ef4444" },
   offline: { label: "Kapalı", css: "chip-n", dot: "#d4d4d8" },
+  stale: { label: "Bilgi eski", css: "chip-n", dot: "#9ca3af" }, // older than INFO_STALE_MS (office-track.js): neutral, sits still
 };
 const st = (s) => STATUS[s] || STATUS.idle;
 
@@ -26,28 +29,9 @@ const st = (s) => STATUS[s] || STATUS.idle;
 // along a hall; the rows end at the foyer (antre) on the east side, where the entrance door opens onto the terrace and
 // the pool. The CEO room is next to the entrance, the living room (SALON), the kitchen (MUTFAK) and the meeting room
 // (TOPLANTI ODASI) are rooms of the house too. World meters: x to the right, z toward the viewer.
-const WALL_H = 2.7, CUT_H = 0.95, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
-const DEPTS = [
-  { key: "hauling", name: "HAULING EMPIRE", color: "#f97316", match: (id) => /^hauling-/.test(id) || id === "empire-desktop" },
-  { key: "dropolis", name: "DROPOLIS", color: "#3b82f6", match: (id) => /^dropolis-/.test(id) || id === "robo-works" },
-  { key: "dovelet", name: "DOVELET", color: "#ec4899", match: (id) => /^dovelet-/.test(id) },
-  { key: "poleris", name: "POLERIS", color: "#06b6d4", match: (id) => /^poleris-/.test(id) },
-  { key: "promovote", name: "PROMOVOTE", color: "#8b5cf6", match: (id) => /^promovote-/.test(id) },
-  { key: "salesforce", name: "SALESFORCE", color: "#14b8c4", match: (id) => /^salesforce-/.test(id) },
-  { key: "store", name: "MAĞAZA VE BÜYÜME", color: "#f59e0b", match: (id) => /^store-/.test(id) },
-  { key: "social", name: "SOSYAL MEDYA", color: "#e11d74", match: (id) => /^social-/.test(id) },
-  { key: "panel", name: "TEST PANELİ", color: "#6366f1", match: (id) => /^panel-/.test(id) },
-  { key: "ortak", name: "ORTAK BİRİMLER", color: "#22c55e", match: (id) => /^ortak-/.test(id) || id === "analyst" || id === "mac-mini-test" },
-  { key: "dopazon", name: "DOPAZON", color: "#f05a4f", match: (id) => /^dopazon-/.test(id) },
-  { key: "diger", name: "DİĞER", color: "#64748b", match: () => true },
-];
-const CEO_DEPT = { key: "ceo", name: "GENEL MÜDÜR", color: "#facc15" };
-const deptOf = (id) => (id === "ceo" ? "ceo" : DEPTS.find((d) => d.match(id)).key);
-// Role text holds the model in brackets, for example "QA (Haiku)" (founder 2026-11-13).
-const MODEL_RE = /\s*\((Opus|Sonnet|Haiku|Fable)\)\s*$/i;
-const modelOf = (role) => (String(role || "").match(MODEL_RE)?.[1] || "").replace(/^./, (c) => c.toUpperCase());
-const shortName = (role) => String(role || "").replace(MODEL_RE, "");
-const MAX_DESKS = 16;
+const WALL_H = 2.7, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
+// DEPTS, CEO_DEPT, deptOf, modelOf and shortName live in office-track.js (the Worker renders the list with them too).
+const MAX_DESKS = 16; // in one room; whoever finds no desk there sits in DİĞER, which grows with its people
 let W = 40, D = 30, RX = 36, ROOMS = [], DOORS = [], layoutKey = "";
 // Rooms of the house that are not departments.
 const PLACE = {
@@ -64,9 +48,9 @@ function layout() {
   for (const d of DEPTS) if (d.key !== "diger" && count[d.key] > MAX_DESKS) { count.diger = (count.diger || 0) + count[d.key] - MAX_DESKS; count[d.key] = MAX_DESKS; }
   const depts = [];
   for (const d of DEPTS) {
-    const n = Math.min(MAX_DESKS, count[d.key] || 0);
+    const n = count[d.key] || 0;
     if (!n) continue; // a department with nobody gets no room
-    const cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4;
+    const cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= MAX_DESKS ? 4 : Math.ceil(Math.sqrt(n * 1.2));
     const rowsN = Math.ceil(n / cols);
     depts.push({ ...d, desks: n, cols, w: Math.max(5.4, cols * 2.4 + 1.6), d: rowsN * 2.6 + 1.6 });
   }
@@ -115,8 +99,8 @@ function layout() {
 let plan = { rows: [], halls: [] };
 
 const ny = (iso) => {
-  const d = new Date(iso || "");
-  if (isNaN(d)) return "-";
+  const d = timeOf(iso);
+  if (d === null) return "-";
   return new Intl.DateTimeFormat("tr-TR", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d) + " (New York)";
 };
 const el = (tag, attrs = {}, ...kids) => {
@@ -125,14 +109,18 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids) if (k !== null && k !== undefined) n.append(k);
   return n;
 };
-const waitingCount = (list) => list.filter((a) => a.status === "waiting_owner" || a.needs_owner).length;
 const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 let agents = [], mail = [], tasks = null, notes = [], skillUse = []; // tasks: null until the office_tasks table exists
+let messages = []; // office_messages, newest first ("Toplantı Odası" and the meeting table)
+let track = {}; // { ok, agents (as the API sent them), done_today, unknown_senders, offline } for office-track.js
+let ready3d = false; // true once the 3D part of this file ran (on a phone only when the office is near the screen)
 try {
   const j = JSON.parse(document.getElementById("of-data").textContent || "{}");
-  agents = Array.isArray(j) ? j : j.agents || [];
+  track = Array.isArray(j) ? { agents: j } : j;
+  agents = normalizeAgents(track.agents, Date.now(), j.tasks);
   mail = Array.isArray(j.mail) ? j.mail : [];
+  messages = Array.isArray(j.messages) ? j.messages : [];
   tasks = Array.isArray(j.tasks) ? j.tasks : null;
   notes = Array.isArray(j.notes) ? j.notes : [];
   skillUse = Array.isArray(j.skill_use) ? j.skill_use : [];
@@ -149,14 +137,12 @@ const chips = (list, model) => (list.length || model ? el("span", { class: "of-c
 const ASKED_KEY = "office-asks-answered";
 let answeredAsks = {};
 try { answeredAsks = JSON.parse(localStorage.getItem(ASKED_KEY) || "{}") || {}; } catch { answeredAsks = {}; }
-const askKey = (a) => a.id + "|" + (a.needs_owner || "");
 function agentAsks() {
-  const covered = new Set((tasks || []).filter((t) => t.status === "waiting_owner" && !t.owner_answer).map((t) => t.assignee_id));
-  return agents.filter((a) => (a.status === "waiting_owner" || a.needs_owner) && !covered.has(a.id)).map((a) => {
+  return peopleAsking(agents, tasks).map((a) => {
     const done = answeredAsks[askKey(a)];
     return {
-      id: "ask:" + a.id, fromAgent: true, agent: a, title: a.needs_owner || "Senden evet bekliyor", detail: a.last_action || "",
-      project: deptOf(a.id), assignee_id: a.id, status: "waiting_owner", kind: "yes", priority: 2, created_at: a.updated_at,
+      id: "ask:" + a.id, fromAgent: true, agent: a, title: askTitle(a), detail: askDetail(a),
+      project: deptOf(a.id), assignee_id: a.id, status: "waiting_owner", kind: "yes", priority: 2, created_at: a.now_at,
       owner_answer: done?.answer || null, owner_note: done?.note || null, answered_at: done?.at || null,
     };
   });
@@ -171,7 +157,8 @@ function deskSlots(r) {
   const cols = r.cols || 1;
   const rows = Math.ceil(r.desks / cols);
   const out = [];
-  const x0 = r.x + (r.w - cols * 2.4) / 2 + 1.2; // desks centered in the room
+  // Desks centered in the room; a wide room keeps them to the west and gets a seating corner in the east.
+  const free = r.w - cols * 2.4 - 1.6, x0 = r.x + 2.0 + (free > 4 ? 0.3 : free / 2);
   for (let i = 0; i < r.desks; i++) {
     const c = i % cols, row = Math.floor(i / cols);
     const x = r.ceo ? r.x + r.w - 1.9 : x0 + c * 2.4;
@@ -195,37 +182,36 @@ const slotOf = (id) => slots.find((s) => s.agent?.id === id) || null;
 const roomLabel = (r) => r.name;
 
 // ---------- plain list and side panel (work with or without 3D) ----------
+// The meeting table: who sits there (newest writer first), on which chair, and the newest message ("the meeting room").
+const MTG = { ids: [], shown: null, seat: new Map(), top: null, rect: null };
 const listEl = document.getElementById("of-list");
-const askEl = document.getElementById("of-ask");
 const panel = document.getElementById("of-panel");
 const pTitle = document.getElementById("of-p-title");
 const pBody = document.getElementById("of-p-body");
 
 function renderList() {
-  askEl.replaceChildren("Senden beklenen: ", el("b", {}, String(ownerCount())), " evet");
-  if (!agents.length) return;
-  listEl.replaceChildren(...agents.map((a) => {
-    const s = st(a.status);
-    return el("li", { class: "of-item" + (a.id === selected ? " sel" : ""), "data-id": a.id, tabindex: "0", role: "button", "aria-label": `${a.role}: ${s.label}` },
-      el("div", { class: "st-head", style: "margin:0 0 6px" }, el("b", {}, shortName(a.role), modelOf(a.role) ? el("span", { class: "of-model" }, modelOf(a.role)) : null), el("span", { class: "chip " + s.css }, s.label)),
-      a.last_action ? el("p", { style: "margin:0 0 6px" }, a.last_action) : null,
-      a.needs_owner ? el("p", { class: "of-need" }, el("b", {}, "Senden beklenen:"), " " + a.needs_owner) : null,
-      el("p", { class: "dim", style: "margin:0;font-size:13px" }, ny(a.updated_at)));
-  }));
+  // Until the 3D office runs (a phone far above it, or no WebGL) the list works out who sits at the table on its own.
+  if (!ready3d) MTG.ids = meetingPlan({ messages, known: new Set(agents.map((a) => a.id)), max: matchMedia("(max-width:599px)").matches ? 6 : 8, seated: MTG.ids }).ids;
+  renderTracking({ ...track, agents, tasks, answered: answeredAsks, selected, meeting: MTG.ids });
 }
-function openPanel(id) {
-  const a = agents.find((x) => x.id === id);
+// again: only new data for an open panel; the board filter is set by a tap, never by a refresh.
+function openPanel(id, again = false) {
+  const a = closeAsks(agents, tasks).find((x) => x.id === id);
   if (!a || !panel) return;
   selected = id;
-  if (tasks) { boardFilter = id; renderBoard(); } // a click on a person filters the board to that person's cards
+  if (tasks && !again) { boardFilter = id; renderBoard(); } // a click on a person filters the board to that person's cards
   const s = slotOf(id);
   pTitle.replaceChildren(shortName(a.role), agentModel(a) ? el("span", { class: "of-model" }, agentModel(a)) : "");
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
-  pBody.replaceChildren(...row("Birim", s ? roomLabel(s.room) : "-"), ...row("Durum", st(a.status).label),
+  const p3 = ready3d ? people.find((p) => p.agent.id === id) : null;
+  pBody.replaceChildren(...row(nowLabel(a), nowText(a)), ...row("Bilgi zamanı", ageLine(a, Date.now())),
+    ...row("Birim", s ? roomLabel(s.room) : projectOf(deptOf(id)).name), ...row("Durum", stateLabel(a)[0]),
     ...row("Model", agentModel(a) ? chips([], agentModel(a)) : null), ...row("Beceriler", chips(splitSkills(a.skills))),
-    ...row("Kim", personaLine(a)), ...row("Şu an", doingText(people.find((p) => p.agent.id === id))),
-    ...row("Son tartışma", lastTalk(people.find((p) => p.agent.id === id))), ...row("Son iş", a.last_action),
-    ...row("Senden beklenen", a.needs_owner), ...row("Güncelleme", ny(a.updated_at)));
+    ...(ready3d ? [...row("Kim", personaLine(a)), ...row("Ofiste", doingText(p3)), ...row("Son tartışma", lastTalk(p3))] : []),
+    ...row("Senden beklenen", a.asks ? askTitle(a) : null),
+    ...row("CEO tablosu", (a.last_action ? a.last_action + ", " : "") + ny(a.updated_at)),
+    ...(a.message ? row("Kendi son mesajı", a.message.text + ", " + ny(a.message.created_at)) : []));
+  if (!panel.classList.contains("on")) placePanel(panel, document.getElementById("of-stage"));
   panel.classList.add("on");
   renderList();
   syncBubbles();
@@ -287,7 +273,7 @@ const projectOf = (key) => (key === "ceo" ? CEO_DEPT : DEPTS.find((d) => d.key =
 const agentName = (id) => { const a = agents.find((x) => x.id === id); return a ? shortName(a.role) : id || "-"; };
 // Stage and timeline (founder 2026-11-14). A card in "Yapılıyor" untouched for 2 hours gets an "eski" tag.
 const STALE_MS = 2 * 60 * 60 * 1000;
-const lastTouch = (t) => Math.max(Date.parse(t.updated_at || "") || 0, ...(t.log || []).map((l) => Date.parse(l.at || "") || 0));
+const lastTouch = (t) => Math.max(timeOf(t.updated_at) || 0, ...(t.log || []).map((l) => timeOf(l.at) || 0));
 const isStale = (t) => t.status === "doing" && lastTouch(t) > 0 && Date.now() - lastTouch(t) > STALE_MS;
 const pct = (t) => (Number.isFinite(Number(t.progress)) && t.progress !== null && t.progress !== "" ? Math.max(0, Math.min(100, Math.round(Number(t.progress)))) : null);
 const byPriority = (x, y) => (x.priority ?? 3) - (y.priority ?? 3) || String(x.created_at).localeCompare(String(y.created_at));
@@ -324,10 +310,13 @@ function renderBoard() {
       cards.length ? ul : el("p", { class: "dim", style: "margin:0;font-size:13px" }, "Kart yok."));
   }));
 }
-function openTask(id, keepNote) {
+const sending = new Set(); // cards whose answer is on its way
+// again: new data for the card that is already open. Its answer box stays as it is, so typing goes on.
+function openTask(id, again) {
   const t = boardItems().find((x) => x.id === id);
   if (!t || !drawer) { closeTask(); return; }
   openTaskId = id;
+  sheetCard(true, mainEl);
   const p = projectOf(t.project);
   document.getElementById("of-d-title").textContent = t.title;
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
@@ -335,7 +324,7 @@ function openTask(id, keepNote) {
     ...row("Durum", TASK_STATUS[t.status] || t.status), ...row("Tür", KIND[t.kind] || t.kind), ...row("Öncelik", String(t.priority ?? 3)),
     ...(t.model_used ? row("Model", chips([], t.model_used)) : []), ...(splitSkills(t.skills_used).length ? row("Beceriler", chips(splitSkills(t.skills_used))) : []),
     ...(t.stage ? row("Aşama", t.stage) : []), ...(pct(t) !== null ? row("İlerleme", "%" + pct(t)) : []),
-    ...row("Son hareket", ((ms) => (ms ? ny(new Date(ms).toISOString()) : "-"))(lastTouch(t) || Date.parse(t.created_at || "") || 0) + (isStale(t) ? " (2 saattir güncelleme yok)" : "")),
+    ...row("Son hareket", ((ms) => (ms ? ny(new Date(ms).toISOString()) : "-"))(lastTouch(t) || timeOf(t.created_at) || 0) + (isStale(t) ? " (2 saattir güncelleme yok)" : "")),
     ...row("Açıldı", ny(t.created_at)), ...(t.owner_answer ? row("Cevabın", (t.owner_answer === "yes" ? "Evet" : "Hayır") + (t.owner_note ? ": " + t.owner_note : "") + " (" + ny(t.answered_at) + ")") : []));
   document.getElementById("of-d-detail").textContent = t.detail || "";
   // Timeline, newest first, New York time.
@@ -346,17 +335,28 @@ function openTask(id, keepNote) {
       .map((l) => el("li", {}, el("time", { datetime: l.at }, ny(l.at)), l.text, l.skill ? chips([l.skill]) : null)));
   }
   const box = document.getElementById("of-d-answer");
-  const oldNote = keepNote ? document.getElementById("of-d-note")?.value : null;
-  if (t.status === "waiting_owner") {
+  const kind = t.status === "waiting_owner" ? id + "|" + (t.owner_answer || "") : "", old = document.getElementById("of-d-note");
+  if (again && kind && old && box.dataset.card?.startsWith(id + "|") && (box.dataset.card === kind || sending.has(id))) return;
+  const typed = again && old && box.dataset.card?.startsWith(id + "|") ? { text: old.value, at: [old.selectionStart, old.selectionEnd], focus: old === document.activeElement } : null;
+  box.dataset.card = kind;
+  if (kind) {
     const note = el("textarea", { id: "of-d-note", maxlength: "1000", rows: "3", placeholder: "Not (isteğe bağlı)", "aria-label": "Not" });
-    note.value = oldNote ?? "";
+    note.value = typed?.text ?? "";
     const yes = el("button", { type: "button", class: "of-yes" }, "Evet"), no = el("button", { type: "button", class: "of-no" }, "Hayır");
     const msg = el("p", { class: "of-d-small", "aria-live": "polite", id: "of-d-msg" });
+    // The card can be closed, opened again or filled with new data while the answer is on its way.
+    const show = (text2) => {
+      const line = document.getElementById("of-d-msg");
+      if (openTaskId !== id || !line) return; // closed, or the CEO moved the card on
+      line.textContent = text2;
+      for (const b of box.querySelectorAll(".of-d-btns button")) b.disabled = sending.has(id);
+    };
     const send = async (answer) => {
       const text = note.value.trim();
       if (text.length > 1000) { msg.textContent = "Not en fazla 1000 karakter olabilir."; return; }
-      yes.disabled = no.disabled = true;
-      msg.textContent = "Gönderiliyor...";
+      sending.add(id);
+      show("Gönderiliyor...");
+      let error = "Cevap kaydedilemedi. Biraz sonra tekrar dene.";
       try {
         // A session's own ask has no task row: the answer goes to the CEO as a note instead.
         const r = t.fromAgent
@@ -368,14 +368,19 @@ function openTask(id, keepNote) {
           if (t.fromAgent) {
             answeredAsks[askKey(t.agent)] = { answer, note: text || null, at };
             try { localStorage.setItem(ASKED_KEY, JSON.stringify(answeredAsks)); } catch { /* private mode */ }
-          } else Object.assign(t, { owner_answer: answer, owner_note: text || null, answered_at: at });
-          renderBoard(); openTask(t.id);
-          document.getElementById("of-d-msg").textContent = answer === "yes" ? "Evet kaydedildi. CEO görecek." : "Hayır kaydedildi. CEO görecek.";
+          } else for (const c of [t, (tasks || []).find((x) => x.id === id)]) if (c) Object.assign(c, { owner_answer: answer, owner_note: text || null, answered_at: at });
+          sending.delete(id);
+          renderBoard();
+          if (openTaskId === id) openTask(id);
+          show(answer === "yes" ? "Evet kaydedildi. CEO görecek." : "Hayır kaydedildi. CEO görecek.");
           return;
         }
-        msg.textContent = r.status === 409 ? "Bu kart artık cevap beklemiyor." : "Cevap kaydedilemedi. Biraz sonra tekrar dene.";
-      } catch { msg.textContent = "Cevap kaydedilemedi. Bağlantını kontrol et."; }
-      yes.disabled = no.disabled = false;
+        if (r.status === 409) error = "Bu kart artık cevap beklemiyor.";
+      } catch { error = "Cevap kaydedilemedi. Bağlantını kontrol et."; }
+      sending.delete(id);
+      // Not saved, and the card was closed meanwhile: open it again with the note, or the owner would never know.
+      if (!openTaskId) { openTask(id); const n = document.getElementById("of-d-note"); if (n) n.value = text; }
+      show(error);
     };
     yes.addEventListener("click", () => send("yes"));
     no.addEventListener("click", () => send("no"));
@@ -383,12 +388,14 @@ function openTask(id, keepNote) {
       t.fromAgent ? el("p", { class: "of-d-small" }, "Bu istek oturumun kendi durumundan geliyor. Cevabın CEO'ya not olarak gider; CEO oturuma iletir ve isteği kapatır.") : null,
       t.owner_answer ? el("p", { class: "of-d-small" }, t.fromAgent ? "Cevabını gönderdin. İstersen yeniden gönderebilirsin." : "Cevabını değiştirebilirsin, CEO kartı taşıyana kadar.") : null,
       note, el("div", { class: "of-d-btns" }, yes, no), msg,
-      el("p", { class: "of-d-small" }, "Mağaza, yayın, bütçe ve canlı veri işlerinde CEO sohbette bir kez daha teyit ister."),
+      el("p", { class: "of-d-small" }, "Yayın, bütçe ve canlı veri işlerinde CEO sohbette bir kez daha teyit ister."),
     ].filter(Boolean));
+    if (sending.has(id)) show("Gönderiliyor...");
+    if (typed?.focus) { note.focus({ preventScroll: true }); note.setSelectionRange(...typed.at); }
   } else box.replaceChildren();
   drawer.hidden = false;
 }
-function closeTask() { openTaskId = null; if (drawer) drawer.hidden = true; }
+function closeTask() { openTaskId = null; if (drawer) drawer.hidden = true; sheetCard(false, mainEl); }
 document.getElementById("of-d-back")?.addEventListener("click", closeTask);
 // Phone and narrow screens: the board is a tab next to the office.
 const mainEl = document.getElementById("of-main");
@@ -399,6 +406,8 @@ for (const [id, board] of [["of-tab-office", false], ["of-tab-board", true]]) {
     document.getElementById("of-tab-board").setAttribute("aria-selected", String(board));
   });
 }
+document.getElementById("of-wait-list")?.addEventListener("click", (e) => { const b = e.target.closest?.("[data-wait]"); if (b) openTask(b.getAttribute("data-wait")); });
+placeList();
 renderBoard();
 
 // ---------- "Beceriler" (founder 2026-11-14): skills x departments, and when each skill last ran on which task ----------
@@ -426,14 +435,14 @@ function renderSkills() {
     return;
   }
   const list = [...rows.values()].sort((x, y) => String(y.use?.last_at || "").localeCompare(String(x.use?.last_at || "")) || y.total - x.total || x.name.localeCompare(y.name));
-  const used = list.filter((r) => r.use && Date.now() - Date.parse(r.use.last_at) < WEEK_MS).length;
+  const used = list.filter((r) => r.use && Date.now() - (timeOf(r.use.last_at) || 0) < WEEK_MS).length;
   // Only departments where someone holds a skill get a column; the last use sits under the skill name, so the table
   // fits the side panel.
   const shown = cols.filter((d) => list.some((r) => r.per[d.key]));
   const head = el("tr", {}, el("th", {}, "Beceri ve son kullanım"), ...shown.map((d) => el("th", { title: d.name }, el("i", { style: `--c:${d.color}` }), d.name.split(" ")[0])));
   const body = list.map((r) => el("tr", { "data-skill": r.name },
     el("td", { class: "last" }, el("b", {}, r.name), el("br"), ...(r.use
-      ? [ny(r.use.last_at), " · ", r.use.task_title || "-", ` (${r.use.uses} kez)`, Date.now() - Date.parse(r.use.last_at) >= WEEK_MS ? el("span", { class: "of-idle", style: "margin-left:6px" }, "7 gündür boşta") : null]
+      ? [ny(r.use.last_at), " · ", r.use.task_title || "-", ` (${r.use.uses} kez)`, Date.now() - (timeOf(r.use.last_at) || 0) >= WEEK_MS ? el("span", { class: "of-idle", style: "margin-left:6px" }, "7 gündür boşta") : null]
       : [el("span", { class: "of-idle" }, "Kullanılmadı")])),
     ...shown.map((d) => (r.per[d.key] ? el("td", { class: "n", title: `${d.name}: ${r.per[d.key]} kişi` }, String(r.per[d.key])) : el("td", { class: "z" }, "·")))));
   skillsEl.replaceChildren(
@@ -484,10 +493,119 @@ noteForm?.addEventListener("submit", async (e) => {
   btn.disabled = false;
 });
 
+// ---------- refresh every 30 s ----------
+async function refresh() {
+  if (document.hidden) return;
+  // When the answer does not come, the last one stays, ages on and the summary says so.
+  let j = null;
+  try {
+    const r = await fetch("/admin/office.json", { credentials: "same-origin", cache: "no-store" });
+    if (r.ok) j = await r.json();
+  } catch { /* offline */ }
+  const fresh = !!j && j.ok !== false && Array.isArray(j.agents);
+  track = fresh ? j : { ...track, offline: true };
+  if (!fresh) j = { agents: track.agents || [] };
+  try {
+    const next = normalizeAgents(j.agents, Date.now(), j.tasks === undefined ? tasks : j.tasks);
+    const same = JSON.stringify(next) === JSON.stringify(agents);
+    agents = next;
+    if (Array.isArray(j.notes)) { notes = j.notes; renderNotes(); }
+    if (Array.isArray(j.skill_use)) skillUse = j.skill_use;
+    if (skillsEl && !skillsEl.hidden) renderSkills();
+    if (Array.isArray(j.tasks) || j.tasks === null) { tasks = j.tasks; renderBoard(); if (openTaskId) openTask(openTaskId, true); }
+    if (!same) {
+      makePlan();
+      if (ready3d) mtgSync(); // whoever left the office leaves the table at once
+      if (ready3d && renderer && peopleGroup) {
+        const rebuild = () => { if (layoutKey !== builtKey) buildOffice(); buildPeople(); };
+        if (current) pendingRebuild = rebuild; else rebuild();
+      }
+    }
+    renderList();
+    if (selected) { if (agents.some((x) => x.id === selected)) openPanel(selected, true); else closePanel(); }
+    if (ready3d && renderer && peopleGroup && Array.isArray(j.mail)) { enqueueMail(j.mail); startNextMail(); }
+  } catch { /* keep the last data */ }
+}
+setInterval(refresh, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---------- "Toplantı Odası" (founder 2026-12-08): the sessions and the founder write to each other; live every 10 s ----------
+// Messages come from office_messages (newest first from the API). Text always goes in through textContent (el()).
+const roomList = document.getElementById("of-room-list");
+const roomMine = document.getElementById("of-room-mine");
+let replyTo = null;
+const KIND_TR = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
+const who = (id) => (id === "owner" ? "Sen" : id === "all" ? "herkes" : (agents.find((a) => a.id === id)?.role || id).split(/[([]/)[0].trim());
+function renderRoom() {
+  if (!roomList) return;
+  const mine = roomMine?.checked;
+  const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
+  if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
+  // Oldest at the top of each thread: every reply sits under the message its thread began with (see threads()).
+  const row = (m, isReply) => {
+    const btn = el("button", { type: "button" }, "Cevapla");
+    btn.addEventListener("click", () => { setReply(m); document.getElementById("of-room-text").focus(); });
+    return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
+      el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
+      el("p", {}, m.text), btn);
+  };
+  const out = [];
+  for (const t of threads(list)) { out.push(row(t.root, false)); for (const k of t.replies) out.push(row(k, true)); }
+  roomList.replaceChildren(...out);
+}
+// Whom the next message answers: said above the field, × or Esc goes back to a message for everybody.
+function setReply(m) {
+  replyTo = m?.id || null;
+  const line = document.getElementById("of-room-reply");
+  line.hidden = !m;
+  line.firstElementChild.textContent = m ? `${who(m.from_id)} kişisine cevap` : "";
+}
+document.querySelector("#of-room-reply button")?.addEventListener("click", () => { setReply(null); document.getElementById("of-room-text").focus(); });
+document.getElementById("of-room-text")?.addEventListener("keydown", (e) => { if (e.key === "Escape" && replyTo) { e.stopPropagation(); setReply(null); } });
+roomMine?.addEventListener("change", renderRoom);
+document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg"), btn = e.currentTarget.querySelector("button");
+  const text = t.value.trim(), answers = replyTo;
+  if (!text || btn.disabled) return;
+  btn.disabled = true;
+  msg.textContent = "Gönderiliyor...";
+  try {
+    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo: answers }) });
+    if (!r.ok) throw new Error(String(r.status));
+    if (t.value.trim() === text) t.value = ""; // text typed while it was on its way stays
+    if (replyTo === answers) setReply(null);
+    msg.textContent = "Gönderildi."; pollRoom();
+  } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
+  btn.disabled = false;
+});
+async function pollRoom() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.ok !== false && Array.isArray(j.messages)) { messages = j.messages; renderRoom(); if (ready3d) mtgTake(); else renderList(); }
+  } catch { /* keep the last list */ }
+}
+renderRoom();
+renderList();
+setInterval(pollRoom, 10000);
+
 // ---------- 3D office ----------
+// No 3D here: the page says so. The full page is nothing without it, so it goes to the normal page, which has the list.
+const no3d = (text) => { if (mainEl?.classList.contains("full")) location.replace("/admin/office"); else spot3d(text); };
+await near3d();
+const [THREE, { GLTFLoader }, { clone: cloneSkinned }, { mergeGeometries }, { OrbitControls }] = await Promise.all([import("/vendor/three-0.160.0.module.min.js"),
+  import("/vendor/three-0.160.0-GLTFLoader.js"), import("/vendor/three-0.160.0-SkeletonUtils.js"),
+  import("/vendor/three-0.160.0-BufferGeometryUtils.js"), import("/vendor/three-0.160.0-OrbitControls.js")])
+  .catch((e) => { no3d("3D ofis açılamadı. Liste ve görevler çalışmaya devam ediyor."); throw e; });
 const stage = document.getElementById("of-stage");
 const tagsEl = document.getElementById("of-tags");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ?basit=1 or ?basit=0 forces the simple look on or off (for checking).
+const BASIT = new URLSearchParams(location.search).get("basit");
+const SIMPLE = BASIT === "1" || (BASIT !== "0" && ((navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width || 9999, screen.height || 9999) < 500 || (stage?.clientWidth || 9999) < 600));
 let renderer = null;
 try {
   const probe = document.createElement("canvas");
@@ -495,70 +613,201 @@ try {
 } catch { renderer = null; }
 
 const scene = new THREE.Scene();
+scene.matrixWorldAutoUpdate = false; // syncBones() does it, once per picture
 const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
 let controls = null;
 const clock = new THREE.Clock();
 const M = {};
-const MODEL_FILES = ["table", "chaircushioned", "computer", "houseplant_1", "houseplant_3", "houseplant_6", "bookshelf", "bookcasebooks", "shelf_large", "drawer_1",
-  "table_roundlarge", "chair_1", "light_desk", "trashcan_small1", "light_floor1", "couch_medium1",
-  "mini_male_a", "mini_male_b", "mini_male_c", "mini_female_a", "mini_female_b", "mini_female_c"];
-const PEOPLE = ["mini_male_a", "mini_female_a", "mini_male_b", "mini_female_b", "mini_male_c", "mini_female_c"];
+// Furniture: our own models (Blender, sizes in meters, web/landing/CREDITS.md), people too.
+const FURNITURE = ["ofis_masa_bos", "ofis_masa_ceo_bos", "ofis_koltuk_siyah", "kanepe", "berjer_krem", "sehpa", "bitki_a", "bitki_b", "kitaplik", "kitaplik_alcak",
+  "mutfak_ada", "bar_tabure", "sarkit", "toplanti_masasi"];
+const PEOPLE = ["kisi_erkek_a", "kisi_kadin_a", "kisi_erkek_b", "kisi_kadin_b", "kisi_erkek_c", "kisi_kadin_c"];
+const MODEL_FILES = [...FURNITURE, ...PEOPLE];
+// Phones load a light version of the models that repeat a lot (a third to a half of the triangles, same colors).
+const LIGHT_FILES = new Set(["ofis_koltuk_siyah", "bitki_a", "bitki_b", "kitaplik", "kitaplik_alcak", "berjer_krem", "kanepe"]);
+const fileOf = (n) => (SIMPLE && LIGHT_FILES.has(n) ? n + "_hafif" : n);
 
-function fit(obj, { h, w }) {
-  const box = new THREE.Box3().setFromObject(obj);
-  const size = box.getSize(new THREE.Vector3());
-  const k = h ? h / (size.y || 1) : w / (Math.max(size.x, size.z) || 1);
-  obj.scale.multiplyScalar(k);
-  const b2 = new THREE.Box3().setFromObject(obj);
-  const c = b2.getCenter(new THREE.Vector3());
-  obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y -= b2.min.y;
-  const wrap = new THREE.Group();
-  wrap.add(obj);
-  return wrap;
-}
-function prop(parent, name, size, x, z, rotY = 0, y = 0) {
-  const src = M[name];
-  if (!src) return null;
-  const o = fit(src.scene.clone(true), size);
-  o.position.set(x, y, z);
-  o.rotation.y = rotY;
-  o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-  parent.add(o);
-  return o;
-}
-const box = (parent, w, h, d, color, x, y, z, opts = {}) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), opts.mat || new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.85 }));
-  m.position.set(x, y, z);
-  m.castShadow = opts.shadow ?? true; m.receiveShadow = true;
-  parent.add(m);
-  return m;
+// ---------- drawing with few draw calls ----------
+// Every static thing goes into a list per material: our furniture models (their plain colors become vertex colors, only
+// the two wood textures stay), and small shapes drawn in code. flushStatic() then draws each model that is used more
+// than once as one InstancedMesh per material, and merges all the rest into one mesh per material.
+// A weak device or a phone gets the cheaper Lambert material.
+const std = (color, extra = {}) => {
+  if (!SIMPLE) return new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
+  const { roughness, metalness, ...rest } = extra;
+  return new THREE.MeshLambertMaterial({ color, ...rest });
 };
-const flat = (parent, w, d, color, x, z, y = 0.01, opts = {}) => {
-  const m = new THREE.Mesh(opts.circle ? new THREE.CircleGeometry(w / 2, 40) : new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 1, transparent: opts.opacity !== undefined, opacity: opts.opacity ?? 1 }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true;
-  parent.add(m);
-  return m;
+const FURN = {
+  flat: std(0xffffff, { vertexColors: true, roughness: 0.85 }), // plain colors
+  ground: std(0xffffff, { vertexColors: true, roughness: 1 }), // rugs and mats: no shadow of their own
+  leaf: std(0xffffff, { vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }),
+  oak: std(0xffffff, { roughness: 0.55 }), wal: std(0xffffff, { roughness: 0.5 }), // wood: the maps come from the models
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // bulbs and small lights
 };
-
-function woodTexture() {
-  const c = document.createElement("canvas");
-  c.width = 512; c.height = 512;
-  const ctx = c.getContext("2d");
-  const tones = ["#d9a45f", "#d39b55", "#dfad6b", "#cf9650", "#dca866"]; // honey oak
-  for (let i = 0; i < 8; i++) {
-    ctx.fillStyle = tones[i % tones.length];
-    ctx.fillRect(0, i * 64, 512, 64);
-    ctx.fillStyle = "rgba(255,236,200,.35)"; // light plank lines
-    ctx.fillRect(0, i * 64, 512, 2);
-    const off = (i * 137) % 512;
-    ctx.fillRect(off, i * 64, 2, 64);
-    ctx.fillRect((off + 256) % 512, i * 64, 2, 64);
+const SHORT_LAMP = 0.5; // meters from the rail to the end of the lamp in the meeting room: over the faces, not in front of them
+const NO_SHADOW = new Set(["ground", "glow"]);
+const KIT = {}; // model name -> [{ kind, geo }], measured and centered: x and z in the middle, y from the floor
+// Colors that change per variant: the seat of the chairs and the cloth of the armchairs come from one file each.
+const TINT = { siyah: 0x33373e, krem: 0xe8e4da, sari: 0xe2a72e, kahve: 0x5a3a28, turuncu: 0xd08a3e };
+const VARIANT = { sarkit_kisa: ["sarkit", null], koltuk_siyah: ["ofis_koltuk_siyah", null], koltuk_krem: ["ofis_koltuk_siyah", "krem"], koltuk_sari: ["ofis_koltuk_siyah", "sari"], koltuk_ceo: ["ofis_koltuk_siyah", "kahve"], berjer_turuncu: ["berjer_krem", "turuncu"] };
+// The files store small whole numbers (KHR_mesh_quantization); merging needs plain floats.
+function floatGeo(src) {
+  const geo = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(src.attributes)) {
+    const f = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) { const o = i * a.itemSize; f[o] = a.getX(i); f[o + 1] = a.getY(i); if (a.itemSize > 2) f[o + 2] = a.getZ(i); }
+    geo.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
+  geo.setIndex(src.index);
+  return geo;
+}
+// Many small shapes as one geometry in one pass: [{ geo, m: matrix, c: color }]. A shape with no color of its own keeps
+// the colors (or the texture coordinates) of its geometry.
+const NM = new THREE.Matrix3();
+function bake(list) {
+  let nv = 0, ni = 0;
+  for (const { geo } of list) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
+  const hasUv = !list[0].c && !list[0].geo.attributes.color;
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), E = new Float32Array(nv * (hasUv ? 2 : 3)), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let v = 0, i = 0;
+  for (const { geo, m, c } of list) {
+    const p = geo.attributes.position.array, q = geo.attributes.normal.array, n = geo.attributes.position.count, e = m.elements, k = NM.getNormalMatrix(m).elements;
+    for (let a = 0, o = v * 3; a < n * 3; a += 3, o += 3) {
+      const x = p[a], y = p[a + 1], z = p[a + 2], u = q[a], w = q[a + 1], t = q[a + 2];
+      P[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const nx = k[0] * u + k[3] * w + k[6] * t, ny2 = k[1] * u + k[4] * w + k[7] * t, nz = k[2] * u + k[5] * w + k[8] * t, l = 1 / (Math.sqrt(nx * nx + ny2 * ny2 + nz * nz) || 1);
+      N[o] = nx * l; N[o + 1] = ny2 * l; N[o + 2] = nz * l;
+    }
+    if (hasUv) E.set(geo.attributes.uv.array, v * 2);
+    else if (c) for (let o = v * 3, end = (v + n) * 3; o < end; o += 3) { E[o] = c.r; E[o + 1] = c.g; E[o + 2] = c.b; }
+    else E.set(geo.attributes.color.array, v * 3);
+    if (geo.index) { const x = geo.index.array; for (let a = 0; a < x.length; a++) I[i++] = x[a] + v; } else for (let a = 0; a < n; a++) I[i++] = a + v;
+    v += n;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(P, 3)); out.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+  out.setAttribute(hasUv ? "uv" : "color", new THREE.BufferAttribute(E, hasUv ? 2 : 3)); out.setIndex(new THREE.BufferAttribute(I, 1));
+  return out;
+}
+function kit(name) {
+  if (KIT[name]) return KIT[name];
+  const [file, tint] = VARIANT[name] || [name, null];
+  const src = M[file];
+  if (!src) return null; // a missing model only drops that item
+  src.scene.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(src.scene), c = bb.getCenter(new THREE.Vector3());
+  const move = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+  const cable = name === "sarkit_kisa" ? SHORT_LAMP : Infinity; // the same lamp on a shorter cable
+  const by = new Map();
+  src.scene.traverse((m) => {
+    if (!m.isMesh) return;
+    const mat = m.material, part = { geo: floatGeo(m.geometry), m: new THREE.Matrix4().multiplyMatrices(move, m.matrixWorld), c: null };
+    let kind = "flat";
+    if (mat.map) {
+      kind = /wal/.test(mat.name) ? "wal" : "oak";
+      if (!FURN[kind].map) { FURN[kind].map = mat.map; mat.map.anisotropy = 4; FURN[kind].needsUpdate = true; }
+    } else {
+      const col = mat.color.clone();
+      if (/^leaf/.test(mat.name)) { kind = SIMPLE ? "flat" : "leaf"; col.multiplyScalar(1.5); }
+      if (/^bulb/.test(mat.name)) kind = "glow";
+      if (tint && /^fab/.test(mat.name)) col.setHex(TINT[tint]);
+      part.c = col;
+    }
+    if (!by.has(kind)) by.set(kind, []);
+    by.get(kind).push(part);
+  });
+  return (KIT[name] = [...by.entries()].map(([kind, list]) => {
+    const geo = bake(list), y = geo.attributes.position;
+    if (cable < Infinity) for (let i = 0; i < y.count; i++) if (y.getY(i) > cable) y.setY(i, cable);
+    return { kind, geo };
+  }));
+}
+let PLACED = new Map(), STATIC = new Map(), AO = [];
+const TF = new THREE.Object3D();
+const matrixAt = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { TF.position.set(x, y, z); TF.rotation.set(rx, ry, rz, "YXZ"); TF.scale.set(sx, sy, sz); TF.updateMatrix(); return TF.matrix.clone(); };
+const toStatic = (kind, layer, geo, m, c = null) => { const k = kind + "|" + layer; if (!STATIC.has(k)) STATIC.set(k, []); STATIC.get(k).push({ geo, m, c }); };
+// Put a furniture model in the house. footprint: [half width, half depth] that people walk around (in the model's own
+// directions), or nothing for things people do not bump into (chairs, lamps).
+function put(name, x, z, rotY = 0, { y = 0, s = 1, footprint = null, ao = null, move = false } = {}) {
+  if (!kit(name)) return null;
+  if (!PLACED.has(name)) PLACED.set(name, []);
+  const rec = { x, y, z, rotY, s, move, set: null };
+  PLACED.get(name).push(rec);
+  const c = Math.abs(Math.cos(rotY)), n = Math.abs(Math.sin(rotY));
+  if (footprint) { const [a, b] = footprint; solid(x - (a * c + b * n), z - (a * n + b * c), x + (a * c + b * n), z + (a * n + b * c)); }
+  if (ao) AO.push([x, z, ao[0], ao[1], rotY]);
+  return rec;
+}
+const PLANT = { footprint: [0.26, 0.26], ao: [0.9, 0.9] };
+// Small shapes drawn in code.
+const OWN = { own: true }; // a material with its own picture: freed when the house is built again
+const UNIT = {
+  box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14), ball: new THREE.SphereGeometry(0.5, 12, 8),
+};
+function shape(geo, w, h, d, color, x, y, z, { rx = 0, ry = 0, rz = 0, kind = "flat", layer = "all" } = {}) {
+  toStatic(kind, layer, geo, matrixAt(x, y, z, rx, ry, rz, w, h, d), kind === "oak" || kind === "wal" ? null : new THREE.Color(color));
+}
+const vb = (w, h, d, color, x, y, z, o) => shape(UNIT.box, w, h, d, color, x, y, z, o);
+const vc = (dia, h, color, x, y, z, o) => shape(UNIT.cyl, dia, h, dia, color, x, y, z, o);
+const ball = (dia, color, x, y, z, o) => shape(UNIT.ball, dia, dia, dia, color, x, y, z, o);
+const rug = (w, d, color, x, z, y = 0.012, o = {}) => shape(UNIT.plane, w, 1, d, color, x, y, z, { kind: "ground", ...o });
+// A soft dark patch on the floor under furniture (cheap ambient occlusion, also on phones without shadows).
+let aoMat = null;
+function aoMaterial() {
+  if (aoMat) return aoMat;
+  const t = canvasTex(64, 64, (ctx) => {
+    const g = ctx.createRadialGradient(32, 32, 6, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.55, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  });
+  return (aoMat = new THREE.MeshBasicMaterial({ color: 0x3a2413, map: t, transparent: true, opacity: SIMPLE ? 0.5 : 0.34, depthWrite: false }));
+}
+function flushStatic(g) {
+  for (const [name, list] of PLACED) for (const part of kit(name)) {
+    if (list.length === 1 && !list[0].move) { const r = list[0]; toStatic(part.kind, "all", part.geo, matrixAt(r.x, r.y, r.z, 0, r.rotY, 0, r.s, r.s, r.s)); continue; }
+    const m = new THREE.InstancedMesh(part.geo, FURN[part.kind], list.length);
+    list.forEach((r, i) => {
+      m.setMatrixAt(i, matrixAt(r.x, r.y, r.z, 0, r.rotY, 0, r.s, r.s, r.s));
+      if (r.move) { const prev = r.set; r.set = (z) => { prev?.(z); m.setMatrixAt(i, matrixAt(r.x, r.y, z, 0, r.rotY, 0, r.s, r.s, r.s)); m.instanceMatrix.needsUpdate = true; }; }
+    });
+    m.castShadow = m.receiveShadow = !NO_SHADOW.has(part.kind);
+    m.userData.shared = true; m.frustumCulled = false;
+    g.add(m);
+  }
+  for (const [k, list] of STATIC) {
+    const [kind, layer] = k.split("|");
+    const m = new THREE.Mesh(bake(list), FURN[kind]);
+    m.castShadow = !NO_SHADOW.has(kind); m.receiveShadow = kind !== "glow";
+    (LAYERS[layer] || g).add(m);
+  }
+  if (AO.length) {
+    const m = new THREE.InstancedMesh(UNIT.plane, aoMaterial(), AO.length);
+    AO.forEach(([x, z, w, d, ry], i) => m.setMatrixAt(i, matrixAt(x, 0.022, z, 0, ry, 0, w, 1, d)));
+    m.renderOrder = 1; m.userData.shared = true; m.frustumCulled = false;
+    g.add(m);
+  }
+  PLACED = new Map(); STATIC = new Map(); AO = [];
+}
+
+// Oak planks: 4 m x 4 m, planks of 20 cm with their own tone, fine grain and thin dark joints.
+function woodTexture() {
+  const N = SIMPLE ? 512 : 1024, rows = 20, h = N / rows, r = rng(77);
+  const t = canvasTex(N, N, (ctx) => {
+    for (let i = 0; i < rows; i++) {
+      const cut = r() * N;
+      for (const [x0, w] of [[cut - N, N / 2], [cut - N / 2, N / 2], [cut, N / 2], [cut + N / 2, N / 2]]) {
+        const s = Math.floor(((x0 / (N / 2)) % 2 + 2) % 2 * 10) + i * 31, q = rng(s)();
+        ctx.fillStyle = `hsl(${27 + q * 5}, ${37 + q * 10}%, ${64 + (rng(s + 9)() - 0.5) * 11}%)`;
+        ctx.fillRect(x0, i * h, w, h);
+        ctx.fillStyle = "rgba(70,40,15,.42)"; ctx.fillRect(x0, i * h, Math.max(1, N / 700), h);
+      }
+      for (let k = 0; k < 16; k++) { ctx.fillStyle = `rgba(${r() < 0.6 ? "110,70,30" : "255,230,190"},${0.04 + r() * 0.08})`; ctx.fillRect(r() * N, i * h + r() * h, N * (0.1 + r() * 0.3), Math.max(1, (N / 1024) * (1 + r() * 2))); }
+      ctx.fillStyle = "rgba(70,40,15,.42)"; ctx.fillRect(0, i * h, N, Math.max(1, N / 700));
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
 }
 function canvasTex(w, h, draw) {
   const c = document.createElement("canvas");
@@ -570,29 +819,30 @@ function canvasTex(w, h, draw) {
   return tex;
 }
 
-const windowMat = new THREE.MeshStandardMaterial({ color: 0xbfe1f2, roughness: 0.15, metalness: 0.1, emissive: 0x9fd0ea, emissiveIntensity: 0.25, transparent: true, opacity: 0.55 });
-// ---------- villa 2: real walls with doors and windows, a cut roof, floors per room ----------
-// Walls are drawn as merged boxes (a few draw calls for the whole house). In the bird's eye view every wall is cut at
-// CUT_H with a dark cap, like an architect's cut model, except the north and west outer walls, which stay full height
-// with windows and a roof edge. In the walk view every wall is full height. Doors are gaps in the walls with a frame in
-// the room's color; people and the walking camera can only pass through those gaps (see the walk grid below).
-const WALL_MAT = new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.92 });
-const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.7 });
-const ROOF_MAT = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
-const SILL_MAT = new THREE.MeshStandardMaterial({ color: 0xe7e2da, roughness: 0.6 });
+const windowMat = std(0xe9eff3, { roughness: 0.2, emissive: 0xe4edf3, emissiveIntensity: 0.35, ...(SIMPLE ? {} : { transparent: true, opacity: 0.8, depthWrite: false }) });
+// ---------- the house: outer walls with windows, glass rooms with thin black frames ----------
+// The north and west outer walls are solid with big black framed windows. All inner walls are glass with thin black
+// frames, so every room reads from above. The south and east outer walls are only a low edge in the bird's eye view
+// (like an open model) and full walls in the walk view. Doors are gaps with a header in the room's color; people and the
+// walking camera can only pass through those gaps (see the walk grid below).
+const WALL_MAT = std(0xf6f5f3, { roughness: 0.92, emissive: 0xc9d6ea, emissiveIntensity: 0.3 });
+const CAP_MAT = std(0x8f8b86, { roughness: 0.8 });
+const FRAME_MAT = std(0x17181b, { roughness: 0.45 });
+const SILL_MAT = std(0xc79b68, { roughness: 0.6 });
+const GLASS_MAT = new THREE.MeshBasicMaterial({ color: 0xdcebf2, transparent: true, opacity: 0.1, depthWrite: false });
+const GLASS_H = 2.25;
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 function mergeBoxes(list) {
-  const P = UNIT_BOX.attributes.position.array, N = UNIT_BOX.attributes.normal.array, U = UNIT_BOX.attributes.uv.array, n = P.length / 3;
-  const pos = new Float32Array(list.length * P.length), nor = new Float32Array(list.length * N.length), uv = new Float32Array(list.length * U.length);
+  const P = UNIT_BOX.attributes.position.array, N = UNIT_BOX.attributes.normal.array, n = P.length / 3;
+  const pos = new Float32Array(list.length * P.length), nor = new Float32Array(list.length * N.length);
   list.forEach(([cx, cy, cz, sx, sy, sz], k) => {
     const o = k * P.length;
     for (let i = 0; i < n; i++) { pos[o + i * 3] = P[i * 3] * sx + cx; pos[o + i * 3 + 1] = P[i * 3 + 1] * sy + cy; pos[o + i * 3 + 2] = P[i * 3 + 2] * sz + cz; }
-    nor.set(N, k * N.length); uv.set(U, k * U.length);
+    nor.set(N, k * N.length);
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.computeBoundingSphere();
   return geo;
 }
@@ -610,18 +860,11 @@ function lineBox(mat, layer, line, at, a, b, y0, y1, thick = WALL_T) {
   const c = (a + b) / 2, L = b - a, cy = (y0 + y1) / 2, h = y1 - y0;
   if (line === "h") addBox(mat, layer, c, cy, at, L, h, thick); else addBox(mat, layer, at, cy, c, thick, h, L);
 }
-// A wall part from y0 to y1: fixed walls in one piece, cut walls split at CUT_H (the top part only in the walk view).
-function wallPart(mat, line, at, a, b, y0, y1, fixed, thick) {
-  if (fixed) { lineBox(mat, "all", line, at, a, b, y0, y1, thick); return; }
-  lineBox(mat, "all", line, at, a, b, y0, Math.min(y1, CUT_H), thick);
-  lineBox(mat, "walk", line, at, a, b, Math.max(y0, CUT_H), y1, thick);
-}
 let WALLS = []; // wall rectangles [x0, z0, x1, z1] for the walk grid
 let OBST = []; // furniture rectangles for the walk grid
 const solid = (x0, z0, x1, z1) => OBST.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
 const back = (r, t) => (r.door === "s" ? r.z + t : r.z + r.d - t); // t meters from the wall opposite the door
 const faceDoor = (r) => (r.door === "s" ? 0 : Math.PI); // an object that faces the door side
-const faceBack = (r) => (r.door === "s" ? Math.PI : 0);
 function wallLines() {
   const H = new Map(), V = [];
   const addH = (z, a, b) => { const k = z.toFixed(3); const e = H.get(k); if (e) { e.a = Math.min(e.a, a); e.b = Math.max(e.b, b); } else H.set(k, { line: "h", at: z, a, b }); };
@@ -632,7 +875,44 @@ function wallLines() {
   return [...H.values(), ...V];
 }
 const doorMats = new Map();
-const doorMat = (c) => { if (!doorMats.has(c)) doorMats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); return doorMats.get(c); };
+const doorMat = (c) => { if (!doorMats.has(c)) doorMats.set(c, std(c, { roughness: 0.6 })); return doorMats.get(c); };
+// A solid wall from a to b with windows (their middles in wins), from y0 up.
+const WIN = { half: 1.0, y0: 0.82, y1: 2.28 };
+function solidWall(layer, line, at, a, b, wins, y0 = 0) {
+  let x = a;
+  for (const c of wins) {
+    const w0 = c - WIN.half, w1 = c + WIN.half;
+    lineBox(WALL_MAT, layer, line, at, x, w0, y0, WALL_H);
+    lineBox(WALL_MAT, layer, line, at, w0, w1, y0, WIN.y0);
+    lineBox(WALL_MAT, layer, line, at, w0, w1, WIN.y1, WALL_H);
+    // The frame is a little thicker than the wall, so all four sides show from above; glass and middle bar sit near the
+    // inner face.
+    const inner = at + (at < 1e-3 ? 1 : -1) * (WALL_T / 2 - 0.03);
+    lineBox(windowMat, layer, line, inner, w0, w1, WIN.y0, WIN.y1, 0.03);
+    lineBox(FRAME_MAT, layer, line, inner, c - 0.025, c + 0.025, WIN.y0, WIN.y1, 0.07);
+    for (const e of [w0 + 0.025, w1 - 0.025]) lineBox(FRAME_MAT, layer, line, at, e - 0.025, e + 0.025, WIN.y0, WIN.y1, WALL_T + 0.02);
+    for (const y of [WIN.y0, WIN.y1 - 0.05]) lineBox(FRAME_MAT, layer, line, at, w0, w1, y, y + 0.05, WALL_T + 0.02);
+    lineBox(SILL_MAT, layer, line, at, w0 - 0.08, w1 + 0.08, WIN.y0 - 0.06, WIN.y0, WALL_T + 0.16);
+    x = w1;
+  }
+  lineBox(WALL_MAT, layer, line, at, x, b, y0, WALL_H);
+}
+// Windows of the north wall leave room for each room's color panel; the west wall and the walk view walls are even.
+const evenWins = (a, b) => { const len = b - a, n = len > 2.9 ? Math.max(1, Math.floor((len - 0.8) / 3.4)) : 0; return Array.from({ length: n }, (_, i) => a + (len * (i + 0.5)) / n); };
+function northWins() {
+  const out = [];
+  for (const r of plan.rows[0]?.list || []) {
+    if (r.place === "toplanti") {
+      // One window near each end, or an even row on both sides of the screen when the room is wide (a small team).
+      const cx = r.x + r.w / 2, left = evenWins(r.x + 0.3, cx - 1.2);
+      out.push(...(left.length ? [...left, ...evenWins(cx + 1.2, r.x + r.w - 0.3)] : [r.x + 1.35, r.x + r.w - 1.35]));
+      continue;
+    }
+    out.push(...evenWins(r.x + 1.55, r.x + r.w - 0.1));
+  }
+  out.push(RX + FOYER / 2);
+  return out;
+}
 function buildWalls(g) {
   boxBins = new Map();
   WALLS = [];
@@ -645,44 +925,64 @@ function buildWalls(g) {
     let a = L.a;
     for (const d of doors) { if (d.a > a) pieces.push([a, d.a]); a = Math.max(a, d.b); }
     if (L.b > a) pieces.push([a, L.b]);
+    const north = fixed && L.line === "h" ? northWins() : null;
     for (let [p0, p1] of pieces) {
-      if (Math.abs(p0 - L.a) < 1e-3) p0 -= WALL_T / 2;
-      if (Math.abs(p1 - L.b) < 1e-3) p1 += WALL_T / 2;
+      if (outer && Math.abs(p0 - L.a) < 1e-3) p0 -= WALL_T / 2;
+      if (outer && Math.abs(p1 - L.b) < 1e-3) p1 += WALL_T / 2;
       WALLS.push(L.line === "h" ? [p0, L.at - WALL_T / 2, p1, L.at + WALL_T / 2] : [L.at - WALL_T / 2, p0, L.at + WALL_T / 2, p1]);
-      lineBox(WALL_MAT, "all", L.line, L.at, p0, p1, 0, CUT_H);
-      lineBox(fixed ? CAP_MAT : CAP_MAT, fixed ? "all" : "home", L.line, L.at, p0, p1, fixed ? WALL_H : CUT_H, (fixed ? WALL_H : CUT_H) + 0.035, WALL_T + 0.04);
-      // Windows on the outer walls, about every 4 meters.
-      const len = p1 - p0, wins = [];
-      if (outer && len > 3) { const n = Math.max(1, Math.floor((len - 1.2) / 4.2)); for (let i = 0; i < n; i++) wins.push(p0 + (len * (i + 0.5)) / n); }
-      let x = p0;
-      for (const c of wins) {
-        wallPart(WALL_MAT, L.line, L.at, x, c - 0.8, CUT_H, WALL_H, fixed);
-        lineBox(windowMat, fixed ? "all" : "walk", L.line, L.at, c - 0.8, c + 0.8, CUT_H, 2.15, 0.05);
-        wallPart(WALL_MAT, L.line, L.at, c - 0.8, c + 0.8, 2.15, WALL_H, fixed);
-        lineBox(SILL_MAT, "all", L.line, L.at, c - 0.85, c + 0.85, CUT_H - 0.04, CUT_H + 0.02, WALL_T + 0.12);
-        wallPart(SILL_MAT, L.line, L.at, c - 0.02, c + 0.02, CUT_H, 2.15, fixed, 0.07); // the mullion
-        x = c + 0.8;
+      if (fixed) {
+        solidWall("all", L.line, L.at, p0, p1, north || evenWins(p0 + 0.3, p1 - 0.3));
+        lineBox(CAP_MAT, "all", L.line, L.at, p0, p1, WALL_H, WALL_H + 0.05, WALL_T + 0.03);
+        lineBox(SILL_MAT, "all", L.line, L.at + WALL_T / 2 + 0.01, p0 + 0.1, p1 - 0.1, 0, 0.09, 0.02); // skirting
+        continue;
       }
-      wallPart(WALL_MAT, L.line, L.at, x, p1, CUT_H, WALL_H, fixed);
+      if (outer) {
+        lineBox(WALL_MAT, "all", L.line, L.at, p0, p1, 0, 0.1);
+        lineBox(CAP_MAT, "home", L.line, L.at, p0, p1, 0.1, 0.13);
+        solidWall("walk", L.line, L.at, p0, p1, evenWins(p0 + 0.3, p1 - 0.3), 0.1);
+        continue;
+      }
+      // Glass with a thin black frame: a rail at the bottom and the top, a post about every 1.9 m.
+      if (!SIMPLE) lineBox(GLASS_MAT, "all", L.line, L.at, p0, p1, 0.06, GLASS_H - 0.05, 0.02);
+      lineBox(FRAME_MAT, "all", L.line, L.at, p0, p1, 0, 0.05, 0.05);
+      lineBox(FRAME_MAT, "all", L.line, L.at, p0, p1, GLASS_H - 0.04, GLASS_H, 0.05);
+      const n = Math.max(1, Math.round((p1 - p0) / 1.9));
+      for (let i = 0; i <= n; i++) { const e = Math.min(p1 - 0.018, Math.max(p0 + 0.018, p0 + ((p1 - p0) * i) / n)); lineBox(FRAME_MAT, "all", L.line, L.at, e - 0.018, e + 0.018, 0.06, GLASS_H - 0.04, 0.045); }
     }
     for (const d of doors) {
-      // Lintel over the opening, and a frame in the room color (the founder's department colors as accents).
-      wallPart(WALL_MAT, L.line, L.at, d.a, d.b, 2.2, WALL_H, fixed);
+      const m = d.color && !d.glass ? doorMat(d.color) : FRAME_MAT;
+      if (outer) {
+        // The entrance and the terrace door: a frame and a lintel in the walk view, only the sill from above.
+        lineBox(WALL_MAT, "walk", L.line, L.at, d.a, d.b, 2.25, WALL_H);
+        for (const e of [d.a, d.b]) lineBox(m, "walk", L.line, L.at, e - 0.04, e + 0.04, 0, 2.25, WALL_T + 0.04);
+        lineBox(m, "walk", L.line, L.at, d.a, d.b, 2.17, 2.25, WALL_T + 0.04);
+        lineBox(m, "all", L.line, L.at, d.a, d.b, 0, 0.016, WALL_T + 0.16);
+        continue;
+      }
+      lineBox(FRAME_MAT, "all", L.line, L.at, d.a, d.b, GLASS_H - 0.04, GLASS_H, 0.05);
       if (d.open) continue;
-      const m = d.glass ? CAP_MAT : doorMat(d.color || "#a8a29e");
-      for (const e of [d.a, d.b]) wallPart(m, L.line, L.at, e - 0.05, e + 0.05, 0, 2.2, fixed, WALL_T + 0.08);
-      wallPart(m, L.line, L.at, d.a - 0.05, d.b + 0.05, 2.12, 2.22, fixed, WALL_T + 0.08);
-      lineBox(m, "all", L.line, L.at, d.a, d.b, 0, 0.018, WALL_T + 0.2); // threshold
+      lineBox(m, "all", L.line, L.at, d.a, d.b, 2.02, 2.14, 0.07); // the header in the room color
+      if (!SIMPLE) lineBox(GLASS_MAT, "all", L.line, L.at, d.a, d.b, 2.14, GLASS_H - 0.05, 0.02);
+      lineBox(m, "all", L.line, L.at, d.a, d.b, 0, 0.014, 0.16); // threshold
     }
   }
-  // Roof edge over the full outer walls: the house reads as a house from above.
-  addBox(ROOF_MAT, "all", W / 2, WALL_H + 0.09, -0.3, W + 1.2, 0.14, 0.8);
-  addBox(ROOF_MAT, "all", -0.3, WALL_H + 0.09, D / 2, 0.8, 0.14, D + 1.2);
+  // A thin stripe in the room color on the glass of the hall side, and a color panel in every department room.
+  for (const r of ROOMS) {
+    const dx = doorX(r), z = doorZ(r);
+    if (!r.place) for (const [a, b] of [[r.x + 0.05, dx - 0.67], [dx + 0.67, r.x + r.w - 0.05]]) lineBox(doorMat(r.color), "all", "h", z, a, b, 1.02, 1.1, 0.032);
+    if (r.place || r.ceo) continue;
+    const px = r.z === 0 ? r.x + 0.85 : r.x + r.w - 0.95;
+    // With desks of another room right behind the glass the panel stays low, so it never covers the people there.
+    const low = r.z > 0 && r.door === "s";
+    lineBox(doorMat(r.color), "all", "h", r.z + (r.z === 0 ? WALL_T / 2 + 0.03 : 0.06), px - (low ? 0.7 : 0.5), px + (low ? 0.7 : 0.5), low ? 0.1 : 0.72, low ? 1.05 : 2.22, 0.04);
+  }
   for (const k of Object.keys(LAYERS)) { LAYERS[k] = new THREE.Group(); g.add(LAYERS[k]); }
   for (const { mat, layer, list } of boxBins.values()) {
-    const mesh = new THREE.Mesh(mergeBoxes(list), mat);
-    mesh.castShadow = mat !== windowMat; mesh.receiveShadow = true;
-    if (mat === windowMat) mesh.renderOrder = 2;
+    // Phones: everything with a fixed color shares one material.
+    if (SIMPLE && mat !== windowMat && mat !== WALL_MAT) { for (const [cx, cy, cz, sx, sy, sz] of list) toStatic("flat", layer, UNIT.box, matrixAt(cx, cy, cz, 0, 0, 0, sx, sy, sz), mat.color); continue; }
+    const mesh = new THREE.Mesh(mergeBoxes(list), mat), clear = mat === windowMat || mat === GLASS_MAT;
+    mesh.castShadow = !clear; mesh.receiveShadow = !clear;
+    if (clear) mesh.renderOrder = 2;
     LAYERS[layer].add(mesh);
   }
   applyCut();
@@ -691,105 +991,74 @@ function buildWalls(g) {
 function applyCut() {
   if (LAYERS.walk) LAYERS.walk.visible = !!walk.on;
   if (LAYERS.home) LAYERS.home.visible = !walk.on;
-  if (meetSignObj) meetSignObj.position.y = walk.on ? 2.45 : 1.55;
-  if (meetSignObj?.userData.posts) for (const p of meetSignObj.userData.posts) p.visible = !walk.on;
 }
 
-function planeUV(w, d, rep) {
-  const geo = new THREE.PlaneGeometry(w, d);
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / rep, (uv.getY(i) * d) / rep);
-  return geo;
-}
-function floorPlane(g, w, d, x, z, mat, rep = 3, y = 0.002) {
-  const m = new THREE.Mesh(planeUV(w, d, rep), mat);
-  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true;
-  g.add(m);
-  return m;
-}
-let FLOOR = null;
-function floorMats() {
-  if (FLOOR) return FLOOR;
-  const tile = canvasTex(256, 256, (ctx) => {
-    ctx.fillStyle = "#efe9df"; ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = "#e2dace"; ctx.fillRect(0, 0, 128, 128); ctx.fillRect(128, 128, 128, 128);
-    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, 256, 256); ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.moveTo(0, 128); ctx.lineTo(256, 128); ctx.stroke();
-  });
-  tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
-  const stone = canvasTex(256, 256, (ctx) => {
-    ctx.fillStyle = "#e9e4da"; ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = "rgba(160,150,135,.35)"; ctx.lineWidth = 2;
-    for (let i = 0; i <= 256; i += 128) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke(); }
-  });
-  stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
-  FLOOR = {
-    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.8 }),
-    tile: new THREE.MeshStandardMaterial({ map: tile, roughness: 0.5 }),
-    stone: new THREE.MeshStandardMaterial({ map: stone, roughness: 0.85 }),
-  };
-  return FLOOR;
-}
+let FLOOR_MAT = null;
 function floors(g) {
-  const F = floorMats();
-  box(g, W + 0.6, 0.34, D + 0.6, 0xcfc8bc, W / 2, -0.17, D / 2, { shadow: false }); // the house base
-  for (const r of ROOMS) floorPlane(g, r.w, r.d, r.x + r.w / 2, r.z + r.d / 2, r.place === "mutfak" ? F.tile : F.wood, r.place === "mutfak" ? 1.2 : 3);
-  for (const h of plan.halls) {
-    floorPlane(g, RX, h.z1 - h.z0, RX / 2, (h.z0 + h.z1) / 2, F.stone, 1.6);
-    flat(g, RX - 1.2, 1.0, 0x9a7b62, RX / 2, (h.z0 + h.z1) / 2, 0.006); // hall runner
-    flat(g, RX - 1.4, 0.8, 0xb8977a, RX / 2, (h.z0 + h.z1) / 2, 0.008);
-  }
-  floorPlane(g, FOYER, D, RX + FOYER / 2, D / 2, F.stone, 1.6);
-  flat(g, 1.8, 1.0, 0x1e293b, RX + FOYER / 2, D - 0.8, 0.008); // door mat inside
+  // One warm wood floor for the whole house on a low base.
+  FLOOR_MAT ||= std(0xffffff, { map: woodTexture(), roughness: 0.62 });
+  const geo = new THREE.PlaneGeometry(W, D), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * W) / 4, (uv.getY(i) * D) / 4);
+  const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), FLOOR_MAT);
+  m.position.set(W / 2, 0.002, D / 2); m.receiveShadow = true;
+  g.add(m);
+  vb(W + 0.24, 0.34, D + 0.24, 0xa99a86, W / 2, -0.17, D / 2, { kind: "ground" });
+  rug(1.8, 1.0, 0x2b2f36, RX + FOYER / 2, D - 0.8); // door mat inside
 }
-
-// Furniture with a footprint: people and the walking camera go round it.
-function sprop(parent, name, size, x, z, rotY = 0, y = 0, pad = 0) {
-  const o = prop(parent, name, size, x, z, rotY, y);
-  if (o && y < 0.3) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); solid(b.min.x - pad, b.min.z - pad, b.max.x + pad, b.max.z + pad); }
-  return o;
-}
+const mixW = (color, k) => new THREE.Color(color).lerp(new THREE.Color(0xffffff), k);
+// How much floor a department room has beside its desks (wide rooms get a small seating corner there).
+const spareOf = (r) => r.w - (r.cols || 1) * 2.4 - 1.6;
 function buildRoom(g, r) {
-  if (r.place === "salon") return furnishSalon(g, r);
-  if (r.place === "mutfak") return furnishKitchen(g, r);
+  if (r.place === "salon") return furnishSalon(r);
+  if (r.place === "mutfak") return furnishKitchen(r);
   if (r.place === "toplanti") return furnishMeeting(g, r);
   const filled = slots.filter((s) => s.room === r);
-  // Rug under the desks in the department color.
-  if (filled.length) {
-    const xs = filled.map((s) => s.x), zs = filled.map((s) => s.z);
-    const minX = Math.min(...xs) - 1.15, maxX = Math.max(...xs) + 1.15, minZ = Math.min(...zs) - 1.0, maxZ = Math.max(...zs) + 1.25;
-    flat(g, maxX - minX, maxZ - minZ, new THREE.Color(r.color).lerp(new THREE.Color(0xffffff), 0.5), (minX + maxX) / 2, (minZ + maxZ) / 2, 0.015);
-    flat(g, maxX - minX - 0.3, maxZ - minZ - 0.3, new THREE.Color(r.color).lerp(new THREE.Color(0xffffff), 0.68), (minX + maxX) / 2, (minZ + maxZ) / 2, 0.017);
-  }
   // Desks. The person sits on the south side of the desk, facing the screen.
   for (const s of filled) {
-    sprop(g, "table", { w: 1.5 }, s.x, s.z, 0);
-    s.chair = prop(g, "chaircushioned", { h: 0.95 }, s.x, s.z + 0.75, 0);
-    s.lamp = hash(r.key + s.x + ":" + s.z) % 2 ? prop(g, "light_desk", { h: 0.38 }, s.x + 0.6, s.z - 0.26, 0, DESK_Y) : null;
+    put(r.ceo ? "ofis_masa_ceo_bos" : "ofis_masa_bos", s.x, s.z, 0, { footprint: [r.ceo ? 0.95 : 0.75, 0.38], ao: [r.ceo ? 2.4 : 2.0, 1.25] });
+    s.chair = put(r.ceo ? "koltuk_ceo" : hash(r.key) % 2 ? "koltuk_krem" : "koltuk_siyah", s.x, s.z + DESK_Z.rest - CHAIR_IN, 0, { move: true, footprint: CHAIR_FOOT, ao: [0.95, 0.95] }); // people walk around it
+    s.lamp = hash(r.key + s.x + ":" + s.z) % 2 === 1;
   }
+  if (r.ceo) return furnishCeo(r);
+  // Rug under the desks in the department color.
+  const xs = filled.map((s) => s.x), zs = filled.map((s) => s.z);
+  const minX = Math.min(...xs) - 1.05, maxX = Math.max(...xs) + 1.05, minZ = Math.min(...zs) - 0.75, maxZ = Math.max(...zs) + 1.3;
+  rug(maxX - minX, maxZ - minZ, mixW(r.color, 0.3), (minX + maxX) / 2, (minZ + maxZ) / 2);
+  rug(maxX - minX - 0.16, maxZ - minZ - 0.16, mixW(r.color, 0.52), (minX + maxX) / 2, (minZ + maxZ) / 2, 0.016);
   roomKit(g, r);
-  sprop(g, ["houseplant_1", "houseplant_3", "houseplant_6"][hash(r.key) % 3], { h: 1.0 }, r.x + r.w - 0.55, back(r, 0.55));
-  if (r.ceo) {
-    const tx = r.x + 2.1, tz = back(r, 3.7);
-    sprop(g, "table_roundlarge", { w: 1.4 }, tx, tz);
-    for (let k = 0; k < 3; k++) { const an = k * (Math.PI * 2 / 3) + 0.4; prop(g, "chair_1", { h: 0.9 }, tx + Math.sin(an) * 1.0, tz + Math.cos(an) * 1.0, an + Math.PI); }
-    sprop(g, "bookcasebooks", { h: 1.7 }, r.x + 1.0, back(r, 0.35), faceDoor(r));
-    flat(g, 3.2, 3.2, 0xfde68a, tx, tz, 0.012, { circle: true });
-  } else if (r.d > 5.5) {
-    sprop(g, hash(r.key) % 2 ? "drawer_1" : "shelf_large", { h: 0.9 }, r.x + 0.45, back(r, 3.4), Math.PI / 2);
+  const h = hash(r.key), east = r.x + r.w;
+  put(h % 2 ? "bitki_a" : "bitki_b", east - 0.6, back(r, 0.62), h % 6, { s: 0.8, ...PLANT });
+  // A low bookcase along the west side, in front of the glass.
+  if (r.d > 5.5 && h % 3 !== 1) put("kitaplik_alcak", r.x + 0.3, back(r, 3.75), Math.PI / 2, { footprint: [1.32, 0.17], ao: [2.9, 0.75] });
+  if (spareOf(r) > 4) {
+    // Seating corner in a wide room.
+    const cx = east - 2.1, cz = r.z + r.d / 2;
+    rug(3.2, 2.7, 0xe9e2d4, cx, cz); rug(3.0, 0.07, new THREE.Color(r.color), cx, cz + 1.05, 0.016);
+    put("sehpa", cx, cz + 0.1, 0, { footprint: [0.66, 0.5], ao: [1.7, 1.3] });
+    put("berjer_krem", cx - 1.35, cz - 0.55, Math.PI / 2 - 0.45, { footprint: [0.5, 0.45], ao: [1.4, 1.3] });
+    put("berjer_turuncu", cx + 1.25, cz - 0.55, -Math.PI / 2 + 0.45, { footprint: [0.5, 0.45], ao: [1.4, 1.3] });
+    if (r.z > 0) put("kitaplik", r.x + r.w / 2 + 0.6, back(r, 0.3), faceDoor(r), { footprint: [1.17, 0.17], ao: [2.6, 0.75] });
   }
+}
+function furnishCeo(r) {
+  const X = (u) => r.x + u, Z = (v) => r.z + v, s = slots.find((q) => q.room === r);
+  rug(4.1, 3.7, 0x22304d, s.x - 0.05, s.z - 0.05); rug(3.9, 3.5, 0x2b3b5e, s.x - 0.05, s.z - 0.05, 0.016);
+  // Two chairs for visitors, facing the desk.
+  for (const dx of [-0.48, 0.48]) put("koltuk_krem", s.x + dx, s.z - 0.88, Math.PI + dx * 0.3, { footprint: CHAIR_FOOT, ao: [0.95, 0.95] });
+  put("kitaplik_alcak", X(3.62), Z(0.3), 0, { footprint: [1.32, 0.17], ao: [2.9, 0.75] });
+  for (const [dx, h] of [[-0.45, 0.2], [0, 0.27], [0.45, 0.2]]) { vb(0.12, 0.05, 0.12, 0x1c1c1f, X(3.62) + dx, 1.275, Z(0.3)); vc(0.05, h, 0xe0a62a, X(3.62) + dx, 1.3 + h / 2, Z(0.3)); ball(0.13, 0xe0a62a, X(3.62) + dx, 1.32 + h, Z(0.3)); }
+  put("bitki_a", X(0.75), Z(r.d - 0.75), 1, { s: 0.9, ...PLANT });
+  put("berjer_krem", X(0.9), Z(3.4), Math.PI / 2, { footprint: [0.5, 0.45], ao: [1.4, 1.3] });
+  put("bitki_b", X(r.w - 0.55), Z(0.6), 2, { s: 0.75, ...PLANT });
 }
 
 // ---------- a living office (founder 2026-11-17): things on the desks, room kits, the break area, day and night ----------
-// Everything here is drawn in code (boxes, cylinders and canvas textures), so nothing new is downloaded.
-let DESK_Y = 0.74; // desk top height, measured from the table model in start()
+// Everything here is drawn in code (boxes, cylinders and canvas textures), so nothing extra is downloaded.
+let DESK_Y = 0.75; // desk top height, measured from the desk model in start()
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
 const MAT = {
-  dark: std(0x1f2937, { roughness: 0.5 }), black: std(0x111318, { roughness: 0.45 }), white: std(0xf8fafc), paper: std(0xffffff, { roughness: 1 }),
-  steel: std(0x9ca3af, { roughness: 0.35, metalness: 0.5 }), wood: std(0xb7793f), pot: std(0xc2410c), leaf: std(0x3f9b4a, { roughness: 0.9 }),
-  green: std(0x15803d, { roughness: 0.9 }), led: new THREE.MeshBasicMaterial({ color: 0x4ade80 }), led2: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
-  red: new THREE.MeshBasicMaterial({ color: 0xff4d4d }), glow: new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.55, depthWrite: false }),
-  bulb: new THREE.MeshBasicMaterial({ color: 0xfff1b8 }), ring: new THREE.MeshBasicMaterial({ color: 0xfffbeb }),
+  black: std(0x111318, { roughness: 0.45 }), white: std(0xf8fafc), led: new THREE.MeshBasicMaterial({ color: 0x4ade80 }), led2: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+  bulb: new THREE.MeshBasicMaterial({ color: 0xfff1b8 }),
 };
 const MUGS = [0xffffff, 0xffd60a, 0xef4444, 0x3b82f6, 0x22c55e, 0xf97316, 0x8b5cf6, 0x111827];
 
@@ -860,245 +1129,269 @@ function workKind(a) {
   if (/analist|aso|rakip|reklam|mağaza|store|rapor|ads|büyüme/.test(r)) return "chart";
   return "code";
 }
-const SCREEN_GEO = new THREE.PlaneGeometry(0.58, 0.34);
-
-// Instanced parts: one draw call per part for all desks.
+const SCREEN_GEO = new THREE.PlaneGeometry(1, 1);
 const dummy = new THREE.Object3D();
+// Instanced small parts: one draw call per part for all desks.
 function inst(g, geo, mat, list) {
   if (!list.length) return null;
+  if (SIMPLE && list[0][4] !== undefined) { for (const [x, y, z, ry, color] of list) toStatic("flat", "all", geo, matrixAt(x, y, z, 0, ry), geo.attributes.color ? null : new THREE.Color(color)); return null; }
   const m = new THREE.InstancedMesh(geo, mat, list.length);
   list.forEach(([x, y, z, ry = 0, color], i) => {
     dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.updateMatrix();
     m.setMatrixAt(i, dummy.matrix);
     if (color !== undefined) m.setColorAt(i, new THREE.Color(color));
   });
-  m.castShadow = true; m.receiveShadow = true;
+  m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
   g.add(m);
   return m;
 }
+// Several shapes in their own colors as one geometry: [w, h, d, color, x, y, z, ry, rz].
+const kitGeo = (parts) => bake(parts.map(([w, h, d, color, x, y, z, ry = 0, rz = 0, geo = UNIT.box]) => ({ geo, m: matrixAt(x, y, z, 0, ry, rz, w, h, d), c: new THREE.Color(color) })));
 let nightGlow = null; // desk lamp bulbs and glow discs, shown in the evening and at night
+let screenGroup = null;
+const MON_Y = 0.36; // middle of a monitor above the desk top
+const DUAL = [[-0.315, 0.2], [0.315, -0.2]]; // two monitors: x and a small turn toward the person
 function deskKits(g) {
   makeScreens();
-  const P = { frame: [], stand: [], base: [], kb: [], mouse: [], mug: [], paper: [], pot: [], leaf: [], bulb: [], disc: [] };
-  const y = DESK_Y;
+  const y = DESK_Y, B = 0x15161a, dual = [], single = [], base = [], lamp = [], bulb = [], disc = [], mug = [], note = [], pot = [];
   for (const s of slots) {
-    const h = hash(s.room.key + ":" + s.x.toFixed(2) + ":" + s.z.toFixed(2));
-    P.base.push([s.x, y + 0.01, s.z - 0.2]); P.stand.push([s.x, y + 0.12, s.z - 0.21]); P.frame.push([s.x, y + 0.42, s.z - 0.19]);
-    P.kb.push([s.x, y + 0.012, s.z + 0.12]); P.mouse.push([s.x + 0.33, y + 0.015, s.z + 0.14]);
-    P.mug.push([s.x - 0.46 + (h % 3) * 0.05, y + 0.055, s.z + 0.08, 0, MUGS[h % MUGS.length]]);
-    if (h % 2) { P.paper.push([s.x + 0.5, y + 0.006, s.z + 0.06, ((h >> 2) % 7 - 3) * 0.1]); P.paper.push([s.x + 0.52, y + 0.013, s.z + 0.05, ((h >> 4) % 5 - 2) * 0.18]); }
-    if (h % 3 === 0) { P.pot.push([s.x - 0.6, y + 0.06, s.z - 0.24]); P.leaf.push([s.x - 0.6, y + 0.2, s.z - 0.24]); }
-    const scr = new THREE.Mesh(SCREEN_GEO, SCREEN.off);
-    scr.position.set(s.x, y + 0.42, s.z - 0.171);
-    g.add(scr);
-    s.screen = scr;
-    if (s.lamp) { P.bulb.push([s.x + 0.6, y + 0.3, s.z - 0.2]); P.disc.push([s.x + 0.45, y + 0.005, s.z - 0.05]); }
+    const h = hash(s.room.key + ":" + s.x.toFixed(2) + ":" + s.z.toFixed(2)), two = s.room.ceo || h % 4 !== 0;
+    base.push([s.x, y, s.z]); (two ? dual : single).push([s.x, y, s.z]);
+    // Screens: [x, y, z, turn, width, height]; drawScreens() gives them the picture of the person's status.
+    s.screens = two ? DUAL.map(([dx, ry]) => [s.x + dx + Math.sin(ry) * 0.016, y + MON_Y, s.z - 0.2 + Math.cos(ry) * 0.016 + Math.abs(dx) * 0.06, ry, 0.575, 0.325]) : [[s.x, y + MON_Y, s.z - 0.184, 0, 0.775, 0.345]];
+    mug.push([s.x - 0.5 + (h % 3) * 0.04, y + 0.05, s.z + 0.14, h % 6, h % 3 ? s.room.color : MUGS[h % MUGS.length]]);
+    if (h % 2) note.push([s.x + 0.53, y, s.z + 0.16, ((h >> 2) % 7 - 3) * 0.08, h % 3 ? 0xf4f0e6 : s.room.color]);
+    if (h % 5 === 0 && !s.lamp) pot.push([s.x + 0.64, y, s.z - 0.2]);
+    if (s.lamp) { lamp.push([s.x + 0.66, y, s.z - 0.26]); bulb.push([s.x + 0.52, y + 0.335, s.z - 0.12]); disc.push([s.x + 0.45, y + 0.006, s.z - 0.02]); }
   }
-  inst(g, new THREE.BoxGeometry(0.64, 0.4, 0.035), MAT.dark, P.frame);
-  inst(g, new THREE.BoxGeometry(0.05, 0.22, 0.05), MAT.dark, P.stand);
-  inst(g, new THREE.BoxGeometry(0.26, 0.02, 0.16), MAT.dark, P.base);
-  inst(g, new THREE.BoxGeometry(0.42, 0.022, 0.13), MAT.black, P.kb);
-  inst(g, new THREE.BoxGeometry(0.05, 0.025, 0.08), MAT.black, P.mouse);
-  inst(g, new THREE.CylinderGeometry(0.045, 0.04, 0.1, 10), std(0xffffff), P.mug);
-  inst(g, new THREE.BoxGeometry(0.21, 0.008, 0.29), MAT.paper, P.paper);
-  inst(g, new THREE.CylinderGeometry(0.06, 0.045, 0.12, 8), MAT.pot, P.pot);
-  inst(g, new THREE.IcosahedronGeometry(0.12, 0), MAT.leaf, P.leaf);
+  // Monitor(s) with a thin black edge and a slim silver foot; a dark desk mat with a light keyboard and a mouse.
+  const mon = (dx, ry, w, h, dz) => [[w, h, 0.022, B, dx, MON_Y, dz, ry], [0.035, 0.2, 0.02, 0xb4b8be, dx - Math.sin(ry) * 0.03, 0.12, dz - 0.03, ry], [0.2, 0.012, 0.13, 0xb4b8be, dx, 0.006, dz, ry]];
+  inst(g, kitGeo(DUAL.flatMap(([dx, ry]) => mon(dx, ry, 0.605, 0.355, -0.2 + Math.abs(dx) * 0.06))), FURN.flat, dual);
+  inst(g, kitGeo(mon(0, 0, 0.805, 0.375, -0.2)), FURN.flat, single);
+  const keys = [0, 1, 2].map((i) => [0.35, 0.006, 0.022, 0xffffff, -0.04, 0.026, 0.115 + i * 0.03]);
+  inst(g, kitGeo([[0.78, 0.005, 0.27, 0x3c4149, 0.02, 0.003, 0.16], [0.38, 0.016, 0.115, 0xd5d8dd, -0.04, 0.014, 0.145], ...keys, [0.055, 0.022, 0.09, 0xf1f2f4, 0.28, 0.016, 0.15]]), FURN.flat, base);
+  inst(g, mergeGeometries([new THREE.CylinderGeometry(0.042, 0.037, 0.095, 12), new THREE.TorusGeometry(0.025, 0.007, 5, 10).translate(0.05, 0, 0)]), std(0xffffff, { roughness: 0.35 }), mug);
+  inst(g, kitGeo([[0.17, 0.012, 0.23, 0xffffff, 0, 0.007, 0], [0.012, 0.014, 0.23, 0x9a9a9a, -0.08, 0.008, 0]]), FURN.flat, note);
+  inst(g, kitGeo([[0.09, 0.1, 0.09, 0xe9e5dd, 0, 0.05, 0, 0, 0, UNIT.cyl], ...[0, 1, 2, 3, 4].map((i) => [0.05, 0.2, 0.05, 0x3f8a45, Math.cos(i * 1.26) * 0.04, 0.17, Math.sin(i * 1.26) * 0.04, i * 1.26, 0.3, UNIT.ball])]), FURN.flat, pot);
+  inst(g, kitGeo([[0.13, 0.016, 0.13, B, 0, 0.008, 0, 0, 0, UNIT.cyl], [0.014, 0.36, 0.014, B, 0, 0.19, 0], [0.24, 0.014, 0.014, B, -0.08, 0.37, 0.07, Math.PI / 4], [0.1, 0.06, 0.1, B, -0.14, 0.36, 0.14, 0, 0, UNIT.cyl]]), FURN.flat, lamp);
   nightGlow = new THREE.Group();
-  const bulbs = inst(nightGlow, new THREE.SphereGeometry(0.05, 8, 6), MAT.bulb, P.bulb);
-  const discs = inst(nightGlow, new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2), MAT.glow, P.disc);
+  const bulbs = inst(nightGlow, new THREE.SphereGeometry(0.035, 8, 6), MAT.bulb, bulb);
+  const discs = inst(nightGlow, new THREE.PlaneGeometry(0.95, 0.75).rotateX(-Math.PI / 2), glowMat(), disc);
   for (const m of [bulbs, discs]) if (m) { m.castShadow = false; m.receiveShadow = false; }
   g.add(nightGlow);
+  // The moving shadow map only needs people: small desk things keep their contact patch instead.
+}
+// All screens of one picture are one draw call. Runs again when the people or their status change.
+const screenOf = (a) => (!a || !SCREEN.code ? "off" : a.status === "working" ? workKind(a) : { idle: "idle", waiting_owner: "wait", blocked: "err" }[a.status] || "off");
+function drawScreens() {
+  if (screenGroup) { screenGroup.parent?.remove(screenGroup); for (const m of screenGroup.children) m.dispose(); }
+  screenGroup = new THREE.Group();
+  const by = new Map();
+  for (const s of slots) (s.screens || []).forEach((q, i) => {
+    let k = screenOf(s.agent);
+    if (i === 1 && k === "code" && hash(s.agent.id) % 2) k = "chart"; // the second monitor of some people shows numbers
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(q);
+  });
+  for (const [k, list] of by) {
+    const m = new THREE.InstancedMesh(SCREEN_GEO, SCREEN[k], list.length);
+    list.forEach(([x, y, z, ry, w, h], i) => m.setMatrixAt(i, matrixAt(x, y, z, 0, ry, 0, w, h, 1)));
+    m.frustumCulled = false;
+    screenGroup.add(m);
+  }
+  scene.add(screenGroup);
 }
 
 // Room kits: a whiteboard in every department room, and things that fit the team.
 function whiteboardTex(seed, title) {
   return canvasTex(256, 160, (ctx) => {
     const r = rng(seed);
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 256, 160);
-    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 154);
+    ctx.fillStyle = "#fbfaf7"; ctx.fillRect(0, 0, 256, 160);
     ctx.fillStyle = "#1e3a8a"; ctx.font = "700 18px system-ui, sans-serif"; ctx.fillText(title.slice(0, 18), 14, 28);
-    const notes = ["#fde047", "#f9a8d4", "#86efac", "#93c5fd", "#fdba74"];
+    const notes = ["#f3d169", "#eaa3bd", "#9fd3a9", "#9dbfe8", "#efb487"];
     for (let i = 0; i < 6; i++) { ctx.fillStyle = notes[Math.floor(r() * notes.length)]; ctx.fillRect(14 + (i % 3) * 52, 44 + Math.floor(i / 3) * 50, 40, 38); }
-    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(180, 120);
+    ctx.strokeStyle = "#d9534a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(180, 120);
     for (let x = 180; x < 244; x += 8) ctx.lineTo(x, 120 - r() * 60);
     ctx.stroke();
   });
 }
-let blinkers = []; // LED materials that blink
+// A picture on a thin black panel (whiteboard, TV): the only pieces with their own material.
+function panelPic(g, w, h, x, y, z, ry, mat) {
+  vb(w + 0.06, h + 0.06, 0.04, 0x17181b, x, y, z, { ry });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(x + Math.sin(ry) * 0.025, y, z + Math.cos(ry) * 0.025); m.rotation.y = ry;
+  g.add(m);
+}
 function roomKit(g, r) {
-  if (r.ceo || r.place) return;
   const fz = (t) => back(r, r.d - t); // t meters from the door wall
-  // Whiteboard on a stand against the west wall, facing the room.
-  const wb = new THREE.Group();
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.78, 1.25), [MAT.white, MAT.white, MAT.white, MAT.white, MAT.white, MAT.white]);
-  board.position.set(0, 1.12, 0);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.72), new THREE.MeshBasicMaterial({ map: whiteboardTex(hash(r.key), r.name), toneMapped: false }));
-  face.rotation.y = Math.PI / 2; face.position.set(0.025, 1.12, 0);
-  wb.add(board, face);
-  for (const dz of [-0.55, 0.55]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.75, 0.04), MAT.steel); leg.position.set(0, 0.37, dz); wb.add(leg); }
-  wb.position.set(r.x + 0.3, 0, back(r, 1.55));
-  solid(r.x + 0.2, back(r, 0.9), r.x + 0.4, back(r, 2.2));
-  g.add(wb);
+  const east = r.x + r.w, B = 0x17181b;
+  // Whiteboard on a stand near the west wall, facing the room.
+  const wz = back(r, 1.45);
+  panelPic(g, 1.2, 0.75, r.x + 0.34, 1.2, wz, Math.PI / 2, new THREE.MeshLambertMaterial({ map: whiteboardTex(hash(r.key), r.name), emissive: 0xffffff, emissiveIntensity: 0.08, userData: OWN }));
+  for (const dz of [-0.5, 0.5]) { vb(0.03, 0.85, 0.03, B, r.x + 0.33, 0.42, wz + dz); vb(0.36, 0.03, 0.03, B, r.x + 0.33, 0.015, wz + dz); }
+  solid(r.x + 0.16, wz - 0.64, r.x + 0.5, wz + 0.64);
   // Team corners.
   if (r.key === "ortak" || r.key === "dropolis") {
     // A server rack with blinking lights in the back corner.
-    const rack = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.7, 0.6), MAT.black);
-    body.position.y = 0.85; body.castShadow = true; rack.add(body);
-    const leds = [MAT.led, MAT.led2];
-    for (let i = 0; i < 7; i++) for (let k = 0; k < 3; k++) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), leds[(i + k) % 2]);
-      l.position.set(-0.18 + k * 0.08, 0.3 + i * 0.2, 0.305); rack.add(l);
-    }
-    rack.position.set(r.x + r.w - 0.55, 0, fz(0.55));
-    solid(r.x + r.w - 0.85, fz(0.25), r.x + r.w - 0.25, fz(0.85));
-    rack.rotation.y = 0;
-    g.add(rack);
+    const x = east - 0.55, z = fz(0.55);
+    vb(0.6, 1.7, 0.6, B, x, 0.85, z); vb(0.5, 1.56, 0.02, 0x2a2d33, x, 0.85, z + 0.3);
+    const leds = [[], []];
+    for (let i = 0; i < 7; i++) for (let k = 0; k < 3; k++) if (i % 2 === 0 || !SIMPLE) leds[(i + k) % 2].push([x - 0.18 + k * 0.08, 0.3 + i * 0.2, z + 0.315]);
+    leds.forEach((list, i) => { const m = inst(g, LED_GEO, [MAT.led, MAT.led2][i], list); m.castShadow = m.receiveShadow = false; m.userData.shared = true; });
+    solid(x - 0.3, z - 0.3, x + 0.3, z + 0.3); AO.push([x, z, 1.1, 1.1, 0]);
   }
   if (r.key === "panel" || /qa|test/.test(r.key)) {
     // A small table with test phones on stands.
-    sprop(g, "drawer_1", { h: 0.75 }, r.x + r.w - 0.6, fz(0.6), -Math.PI / 2);
-    for (let i = 0; i < 4; i++) {
-      const ph = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.012), [MAT.black, MAT.black, MAT.black, MAT.black, SCREEN.idle, MAT.black]);
-      ph.position.set(r.x + r.w - 0.85 + (i % 2) * 0.22, 0.85, fz(0.75 - Math.floor(i / 2) * 0.25)); ph.rotation.x = -0.35;
-      g.add(ph);
-    }
+    const x = east - 0.6, z = fz(0.65);
+    vb(0.55, 0.05, 1.0, 0, x, 0.76, z, { kind: "oak" }); for (const dx of [-0.23, 0.23]) for (const dz of [-0.45, 0.45]) vb(0.035, 0.74, 0.035, B, x + dx, 0.37, z + dz);
+    for (let i = 0; i < 4; i++) panelPic(g, 0.075, 0.15, x + (i % 2 ? 0.1 : -0.12), 0.87, z - 0.33 + i * 0.22, 0.3, SCREEN.idle);
+    solid(x - 0.3, z - 0.5, x + 0.3, z + 0.5); AO.push([x, z, 1.0, 1.5, 0]);
   }
   if (r.key === "social") {
     // A ring light and a camera on a tripod.
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 28), MAT.ring);
-    ring.position.set(r.x + r.w - 0.7, 1.45, fz(0.7)); ring.rotation.y = -Math.PI / 4;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), MAT.dark); pole.position.set(r.x + r.w - 0.7, 0.6, fz(0.7));
-    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.1), MAT.black); cam.position.set(r.x + r.w - 1.4, 1.1, fz(0.55));
-    const tri = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.05, 3, 1, true), MAT.dark); tri.position.set(r.x + r.w - 1.4, 0.52, fz(0.55));
-    g.add(ring, pole, cam, tri);
-    solid(r.x + r.w - 1.6, fz(0.35), r.x + r.w - 0.5, fz(0.9));
+    const x = east - 0.7, z = fz(0.7);
+    shape(RING_GEO, 1, 1, 1, 0xfffbeb, x, 1.45, z, { ry: -Math.PI / 4, kind: "glow" });
+    vb(0.03, 1.2, 0.03, B, x, 0.6, z); vb(0.4, 0.03, 0.03, B, x, 0.02, z); vb(0.03, 0.03, 0.4, B, x, 0.02, z);
+    vb(0.18, 0.12, 0.1, B, x - 0.7, 1.1, z - 0.15);
+    for (let k = 0; k < 3; k++) { const an = k * 2.1; vb(0.025, 1.1, 0.025, B, x - 0.7 + Math.cos(an) * 0.13, 0.53, z - 0.15 + Math.sin(an) * 0.13, { rz: Math.cos(an) * 0.24, rx: -Math.sin(an) * 0.24 }); }
+    solid(x - 0.95, z - 0.4, x + 0.2, z + 0.2);
   }
   if (r.key === "store" || r.key === "promovote") {
     // A big screen with live numbers in the corner by the door.
-    const tv = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.05), [MAT.black, MAT.black, MAT.black, MAT.black, SCREEN.chart, MAT.black]);
-    tv.position.set(r.x + r.w - 0.9, 1.25, fz(0.45)); tv.rotation.y = Math.PI / 5;
-    const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), MAT.dark); st2.position.set(r.x + r.w - 0.9, 0.47, fz(0.45));
-    g.add(tv, st2);
-    solid(r.x + r.w - 1.2, fz(0.25), r.x + r.w - 0.6, fz(0.65));
+    const x = east - 0.95, z = fz(0.5);
+    panelPic(g, 1.2, 0.66, x, 1.3, z, 0.35, SCREEN.chart);
+    vb(0.06, 0.98, 0.06, B, x, 0.49, z - 0.02); vb(0.6, 0.03, 0.36, B, x, 0.015, z);
+    solid(x - 0.5, z - 0.22, x + 0.5, z + 0.22); AO.push([x, z, 1.1, 0.8, 0]);
   }
 }
+// A desk by the person's status: working people sit close with the hands on the keyboard, the others roll back a little
+// (meters south of the desk's middle). A chair stands CHAIR_IN meters further toward the desk or table than its person.
+const DESK_Z = { work: 0.665, rest: 0.86 }, CHAIR_IN = 0.05;
+const CHAIR_FOOT = [0.31, 0.32]; // half the width and depth of the office chair, for the way around it
+const LED_GEO = new THREE.BoxGeometry(0.03, 0.03, 0.01);
+const RING_GEO = new THREE.TorusGeometry(0.28, 0.03, 8, 28);
 
-// The rooms of the home: kitchen (coffee, water, a dining table), living room (sofas, TV with a console, foosball)
-// and the meeting room. Spots are places people go to on a break.
+// The rooms of the home: kitchen (island with stools, water, a dining table), living room (sofa, armchairs, TV with a
+// console, foosball) and the meeting room. Spots are places people go to on a break.
 let SPOTS = [];
 let meetSignObj = null;
 function meetSign(g, x, z, rot) {
-  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#0b1b3a"; ctx.fillRect(0, 0, 512, 128);
-  ctx.fillStyle = "#ffd60a"; ctx.fillRect(0, 112, 512, 16);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 58px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText("Toplantı Odası", 256, 58);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const sign = new THREE.Group();
-  const board = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.06), [MAT.black, MAT.black, MAT.black, MAT.black, new THREE.MeshBasicMaterial({ map: tex }), MAT.black]);
-  board.castShadow = true; sign.add(board);
-  sign.position.set(x, 1.55, z); sign.rotation.y = rot;
-  const posts = [];
-  for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), MAT.black); p.position.set(sx * 0.95, -0.9, 0); sign.add(p); posts.push(p); }
-  sign.userData.posts = posts;
+  const tex = canvasTex(512, 128, (ctx) => {
+    ctx.fillStyle = "#fbfaf7"; ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = "#17181b"; ctx.font = "bold 58px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("Toplantı Odası", 256, 68);
+  });
+  const sign = new THREE.Group(), edge = MAT.white;
+  sign.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.4, 0.05), [edge, edge, edge, edge, new THREE.MeshBasicMaterial({ map: tex, userData: OWN }), edge]));
+  sign.position.set(x, GLASS_H - 0.2, z); sign.rotation.y = rot; // on the glass over the door
   g.add(sign);
   return sign;
 }
 const spot = (kind, x, z, rot, extra = {}) => SPOTS.push({ kind, x, z, rot, used: null, ...extra });
-function furnishKitchen(g, r) {
-  const X = (u) => r.x + u, Z = (t) => back(r, t), fb = faceBack(r);
-  // Counter along the back wall: coffee machine, kettle, cups and fruit.
-  box(g, 3.6, 0.92, 0.62, 0, X(2.4), 0.46, Z(0.4), { mat: MAT.wood }); box(g, 3.7, 0.05, 0.68, 0, X(2.4), 0.945, Z(0.4), { mat: MAT.white });
-  solid(X(0.6), Z(0.08), X(4.2), Z(0.72));
-  box(g, 0.42, 0.5, 0.36, 0, X(1.2), 1.22, Z(0.35), { mat: MAT.black });
-  box(g, 0.05, 0.05, 0.02, 0, X(1.08), 1.36, Z(0.55), { mat: MAT.red, shadow: false });
-  box(g, 0.36, 0.42, 0.32, 0, X(1.8), 1.18, Z(0.35), { mat: MAT.steel });
-  for (let i = 0; i < 5; i++) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 10), std(i === 1 ? 0xffd60a : i % 2 ? 0x0b1b3a : 0xffffff)); cup.position.set(X(2.5 + i * 0.13), 1.02, Z(0.45)); cup.castShadow = true; g.add(cup); }
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.white);
-  bowl.position.set(X(3.6), 1.12, Z(0.4)); bowl.rotation.x = Math.PI; g.add(bowl);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), std([0xef4444, 0xfacc15, 0x22c55e, 0xf97316][i])); f.position.set(X(3.55 + (i % 2) * 0.1), 1.08, Z(0.36 + Math.floor(i / 2) * 0.08)); g.add(f); }
-  // Upper cabinets (walk view only, they would hide the counter from above).
-  const cab = box(g, 3.6, 0.6, 0.36, 0, X(2.4), 1.9, Z(0.2), { mat: std(0xf1ede6) }); LAYERS.walk?.add(cab);
-  // Fridge and water cooler.
-  box(g, 0.8, 1.9, 0.7, 0, X(r.w - 0.6), 0.95, Z(0.45), { mat: MAT.steel }); solid(X(r.w - 1.0), Z(0.08), X(r.w - 0.2), Z(0.8));
-  box(g, 0.38, 0.9, 0.38, 0, X(4.8), 0.45, Z(0.35), { mat: MAT.white }); solid(X(4.6), Z(0.15), X(5.0), Z(0.55));
-  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.75, roughness: 0.1 }));
-  bottle.position.set(X(4.8), 1.13, Z(0.35)); g.add(bottle);
-  // Dining table with four chairs.
-  const tx = X(2.6), tz = Z(3.7);
-  box(g, 1.7, 0.06, 0.95, 0, tx, 0.75, tz, { mat: MAT.wood });
-  for (const dx of [-0.75, 0.75]) for (const dz of [-0.38, 0.38]) box(g, 0.06, 0.72, 0.06, 0, tx + dx, 0.36, tz + dz, { mat: MAT.wood });
-  solid(tx - 0.9, tz - 0.52, tx + 0.9, tz + 0.52);
-  for (const [dx, dz, ro] of [[-0.45, -0.75, 0], [0.45, -0.75, 0], [-0.45, 0.75, Math.PI], [0.45, 0.75, Math.PI]]) prop(g, "chair_1", { h: 0.85 }, tx + dx, tz + dz, ro);
-  sprop(g, "houseplant_3", { h: 1.1 }, X(r.w - 0.5), Z(r.d - 0.6));
-  spot("coffee", X(1.2), Z(1.25), fb);
-  spot("coffee", X(2.4), Z(1.25), fb);
-  spot("water", X(4.8), Z(1.1), fb);
+// Lamps on a thin rail between the two glass walls of a room.
+function pendants(r, z, xs, short = false) {
+  vb(r.w, 0.035, 0.035, 0x17181b, r.x + r.w / 2, GLASS_H - 0.025, z);
+  for (const x of xs) { put(short ? "sarkit_kisa" : "sarkit", x, z, 0, { y: GLASS_H - (short ? SHORT_LAMP : 0.95) }); NIGHT.pools.push([x, z, 3.4]); }
 }
-function furnishSalon(g, r) {
-  const X = (u) => r.x + u, Z = (t) => back(r, t), w = r.w;
-  // TV corner on the east wall: TV, sofa facing it, two bean bags with a console.
-  const tc = 3.4;
-  flat(g, 4.8, 4.8, 0xd8d2c6, X(w - 2.9), Z(tc), 0.012, { circle: true });
-  flat(g, 3.9, 3.9, 0x0b1b3a, X(w - 2.9), Z(tc), 0.014, { circle: true, opacity: 0.18 });
-  box(g, 0.45, 0.45, 1.8, 0, X(w - 0.35), 0.225, Z(tc), { mat: MAT.wood }); solid(X(w - 0.6), Z(tc - 0.95), X(w - 0.1), Z(tc + 0.95));
-  box(g, 0.05, 0.75, 1.35, 0, X(w - 0.3), 0.95, Z(tc), { mat: MAT.black });
-  const game = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.68), SCREEN.game); game.rotation.y = -Math.PI / 2; game.position.set(X(w - 0.33), 0.95, Z(tc)); g.add(game);
-  box(g, 0.3, 0.06, 0.2, 0, X(w - 0.35), 0.48, Z(tc - 0.55), { mat: MAT.black });
-  sprop(g, "couch_medium1", { w: 2.4 }, X(w - 4.7), Z(tc), Math.PI / 2);
-  spot("sofa", X(w - 4.55), Z(tc - 0.55), Math.PI / 2, { y: 0.12 });
-  spot("sofa", X(w - 4.55), Z(tc + 0.55), Math.PI / 2, { y: 0.12 });
-  for (const [dt, col] of [[-0.6, 0x0b1b3a], [0.6, 0xffd60a]]) {
-    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), std(col, { roughness: 0.95 }));
-    bag.scale.set(1, 0.55, 1); bag.position.set(X(w - 2.4), 0.2, Z(tc + dt)); bag.castShadow = true; g.add(bag);
-    spot("console", X(w - 2.4), Z(tc + dt), Math.PI / 2, { y: 0.12, pair: 2 });
+function furnishKitchen(r) {
+  const X = (u) => r.x + u, Z = (v) => r.z + v, w = r.w, B = 0x17181b;
+  // A short counter and the fridge along the glass, west of the door.
+  const c1 = w / 2 - 0.95, c0 = 1.05, cw = c1 - c0, cm = X((c0 + c1) / 2);
+  if (cw > 0.8) {
+    vb(cw, 0.86, 0.6, 0, cm, 0.45, Z(0.42), { kind: "oak" }); vb(cw + 0.04, 0.045, 0.64, 0xf1efea, cm, 0.905, Z(0.42)); vb(cw, 0.08, 0.5, B, cm, 0.04, Z(0.42));
+    for (let u = c0 + 0.6; u < c1 - 0.1; u += 0.6) vb(0.012, 0.76, 0.01, 0x6d4a2a, X(u), 0.48, Z(0.725));
+    vb(0.5, 0.02, 0.36, 0x9aa0a8, X(c0 + 0.45), 0.93, Z(0.42)); vb(0.03, 0.26, 0.03, 0x9aa0a8, X(c0 + 0.45), 1.05, Z(0.22)); vb(0.03, 0.03, 0.16, 0x9aa0a8, X(c0 + 0.45), 1.18, Z(0.29));
+    for (let i = 0; i < Math.min(5, Math.floor((cw - 1.0) / 0.14)); i++) vc(0.085, 0.1, [0xffffff, 0xe2a72e, 0x2f6f6b, 0xffffff, 0xc96f4a][i], X(c0 + 0.95 + i * 0.13), 0.98, Z(0.4));
+    solid(X(c0), Z(0.1), X(c1), Z(0.74)); AO.push([cm, Z(0.5), cw + 0.5, 1.1, 0]);
   }
-  // A second sofa by the hall wall, facing the room.
-  sprop(g, "couch_medium1", { w: 2.4 }, X(w - 2.9), Z(r.d - 0.6), faceBack(r));
-  spot("sofa", X(w - 3.45), Z(r.d - 0.75), faceBack(r), { y: 0.12 });
-  spot("sofa", X(w - 2.35), Z(r.d - 0.75), faceBack(r), { y: 0.12 });
+  vb(0.78, 1.85, 0.66, 0xc9cdd2, X(0.55), 0.94, Z(0.45)); vb(0.74, 0.012, 0.01, 0x6b7077, X(0.55), 1.2, Z(0.785)); vb(0.03, 0.5, 0.03, 0x4a4e55, X(0.85), 1.5, Z(0.8)); vb(0.03, 0.4, 0.03, 0x4a4e55, X(0.85), 0.9, Z(0.8));
+  solid(X(0.14), Z(0.1), X(0.96), Z(0.8)); AO.push([X(0.55), Z(0.5), 1.3, 1.2, 0]);
+  // Water cooler on the other side of the door.
+  const wx = X(w / 2 + 1.35);
+  vb(0.34, 0.95, 0.34, 0xf3f2ee, wx, 0.475, Z(0.4)); vb(0.2, 0.16, 0.02, 0x3a3d44, wx, 0.72, Z(0.575)); vc(0.27, 0.36, 0x8ec5dd, wx, 1.13, Z(0.4)); vc(0.12, 0.08, 0x8ec5dd, wx, 0.96, Z(0.4));
+  solid(wx - 0.18, Z(0.2), wx + 0.18, Z(0.6)); AO.push([wx, Z(0.42), 0.8, 0.8, 0]);
+  spot("water", wx, Z(1.15), Math.PI);
+  // The island with stools on the terrace side and lamps above; people get their coffee on the other side.
+  const wide = w > 10, ix = X(wide ? w * 0.68 : w / 2), iz = Z(3.55);
+  put("mutfak_ada", ix, iz, 0, { footprint: [1.4, 0.5], ao: [3.4, 1.7] });
+  for (const dx of [-0.9, 0, 0.9]) {
+    // Sit down with a coffee, looking at the island: walk behind the stool first ("via"), then the last step onto it.
+    if (put("bar_tabure", ix + dx, iz + 0.72, 0, { footprint: [0.12, 0.12], ao: [0.55, 0.55] })) spot("stool", ix + dx, iz + 0.72, Math.PI, { via: [ix + dx, iz + 1.32] });
+  }
+  pendants(r, iz, [ix - 0.85, ix, ix + 0.85]);
+  spot("coffee", ix + 0.75, iz - 0.86, 0);
+  spot("coffee", ix - 0.35, iz - 0.86, 0);
+  if (wide) {
+    // Room for a dining table too.
+    const tx = X(w * 0.25), tz = Z(3.7);
+    vb(1.9, 0.045, 0.95, 0, tx, 0.75, tz, { kind: "wal" }); for (const dx of [-0.86, 0.86]) for (const dz of [-0.4, 0.4]) vb(0.045, 0.73, 0.045, B, tx + dx, 0.365, tz + dz);
+    solid(tx - 0.95, tz - 0.48, tx + 0.95, tz + 0.48); AO.push([tx, tz, 2.4, 1.5, 0]);
+    for (const [dx, dz, ro] of [[-0.45, -0.72, Math.PI], [0.45, -0.72, Math.PI], [-0.45, 0.72, 0], [0.45, 0.72, 0]]) put("koltuk_krem", tx + dx, tz + dz, ro, { footprint: [0.26, 0.26], ao: [0.95, 0.95] });
+  }
+  put("bitki_b", X(0.7), Z(r.d - 0.75), 1, { s: 0.9, ...PLANT });
+  put("bitki_a", X(w - 0.7), Z(r.d - 0.7), 3, { s: 0.8, ...PLANT });
+}
+function furnishSalon(r) {
+  const X = (u) => r.x + u, Z = (v) => r.z + v, w = r.w, B = 0x17181b;
+  // Sofa facing the TV on the east side, two armchairs at the ends of the coffee tables, all on one light rug.
+  const cx = w - 2.75, cz = 3.2;
+  rug(4.6, 3.9, 0xe9e2d4, X(cx + 0.15), Z(cz)); for (const dz of [-1.7, 1.7]) rug(4.3, 0.05, 0xd9a05e, X(cx + 0.15), Z(cz + dz), 0.016);
+  put("kanepe", X(cx - 1.5), Z(cz), Math.PI / 2, { footprint: [1.2, 0.45], ao: [2.9, 1.4] });
+  put("sehpa", X(cx + 0.38), Z(cz), 0, { footprint: [0.68, 0.52], ao: [1.7, 1.4] });
+  put("berjer_krem", X(cx + 0.25), Z(cz - 1.55), 0.5, { footprint: [0.52, 0.48], ao: [1.4, 1.3] });
+  put("berjer_turuncu", X(cx + 0.25), Z(cz + 1.55), Math.PI - 0.5, { footprint: [0.52, 0.48], ao: [1.4, 1.3] });
+  spot("sofa", X(cx - 1.4), Z(cz - 0.5), Math.PI / 2);
+  spot("sofa", X(cx - 1.4), Z(cz + 0.5), Math.PI / 2);
+  spot("console", X(cx + 0.3), Z(cz - 1.47), 0.5, { pair: 2 });
+  spot("console", X(cx + 0.3), Z(cz + 1.47), Math.PI - 0.5, { pair: 2 });
+  // TV on a low oak board with the console.
+  vb(0.42, 0.36, 1.9, 0, X(w - 0.36), 0.26, Z(cz), { kind: "oak" }); vb(0.36, 0.08, 1.8, B, X(w - 0.36), 0.04, Z(cz)); solid(X(w - 0.6), Z(cz - 0.95), X(w - 0.12), Z(cz + 0.95)); AO.push([X(w - 0.42), Z(cz), 0.95, 2.3, 0]);
+  vb(0.045, 0.78, 1.36, B, X(w - 0.3), 0.93, Z(cz)); vb(0.18, 0.1, 0.5, B, X(w - 0.3), 0.49, Z(cz)); vb(0.2, 0.05, 0.28, 0x2a2d33, X(w - 0.34), 0.465, Z(cz - 0.62));
+  SALON_TV.push([X(w - 0.325), 0.93, Z(cz)]);
   // Foosball in the west part.
-  const fx = X(2.6), fz = Z(3.7);
-  box(g, 1.3, 0.55, 0.75, 0, fx, 0.55, fz, { mat: std(0x7c3f12) });
-  box(g, 1.22, 0.02, 0.67, 0, fx, 0.835, fz, { mat: MAT.green, shadow: false });
-  for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0, fx + dx, 0.15, fz + dz, { mat: std(0x5b2c0a) });
+  const fx = X(2.35), fz = Z(4.65);
+  vb(1.3, 0.3, 0.75, 0, fx, 0.7, fz, { kind: "wal" }); vb(1.2, 0.02, 0.65, 0x3f7f4c, fx, 0.845, fz);
+  for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) vb(0.06, 0.56, 0.06, B, fx + dx, 0.28, fz + dz);
   for (let i = 0; i < 6; i++) {
     const zz = fz - 0.25 + i * 0.1;
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 6), MAT.steel);
-    rod.rotation.z = Math.PI / 2; rod.position.set(fx, 0.95, zz); g.add(rod);
-    for (const px of [-0.3, 0, 0.3]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.03), std(i % 2 ? 0xffffff : 0x0b1b3a)); pl.position.set(fx + px + (i % 2 ? 0.08 : -0.08), 0.92, zz); g.add(pl); }
+    vb(1.7, 0.02, 0.02, 0xb4b8be, fx, 0.95, zz);
+    for (const px of [-0.3, 0, 0.3]) vb(0.04, 0.12, 0.03, i % 2 ? 0xf3f2ee : 0x2f6f6b, fx + px + (i % 2 ? 0.08 : -0.08), 0.92, zz);
   }
-  flat(g, 0.1, 0.1, 0xffffff, fx, fz, 0.84);
-  solid(fx - 0.7, fz - 0.42, fx + 0.7, fz + 0.42);
-  spot("foosball", fx - 0.95, fz, Math.PI / 2, { pair: 1 });
-  spot("foosball", fx + 0.95, fz, -Math.PI / 2, { pair: 1 });
-  // Shelves, plants and a floor lamp.
-  sprop(g, "bookcasebooks", { h: 1.9 }, X(1.3), Z(0.32), faceDoor(r));
-  sprop(g, "houseplant_6", { h: 1.3 }, X(0.5), Z(0.5));
-  sprop(g, "houseplant_1", { h: 1.2 }, X(w - 0.5), Z(0.5));
-  sprop(g, "light_floor1", { h: 1.7 }, X(w - 5.4), Z(tc + 1.6));
+  solid(fx - 0.7, fz - 0.42, fx + 0.7, fz + 0.42); AO.push([fx, fz, 1.8, 1.2, 0]);
+  spot("foosball", fx - 0.98, fz, Math.PI / 2, { pair: 1 });
+  spot("foosball", fx + 0.98, fz, -Math.PI / 2, { pair: 1 });
+  // A tall bookcase and plants.
+  put("kitaplik", X(2.35), Z(0.32), 0, { footprint: [1.17, 0.17], ao: [2.6, 0.75] });
+  put("bitki_a", X(0.62), Z(0.65), 0, { s: 0.85, ...PLANT });
+  put("bitki_b", X(w - 0.65), Z(0.65), 4, { s: 0.9, ...PLANT });
+  put("bitki_a", X(3.55), Z(r.d - 0.6), 2, { s: 0.85, ...PLANT });
+  NIGHT.pools.push([X(cx), Z(cz), 5.5]);
 }
-const MEET = { x: null, z: null }; // meeting table, set by furnishMeeting()
+let SALON_TV = [];
+const MEET = { x: null, z: null, seats: [] }; // meeting table and its chairs, set by furnishMeeting()
+const meetRoom = () => ROOMS.find((r) => r.place === "toplanti") || null;
 function furnishMeeting(g, r) {
-  const cx = r.x + r.w / 2, cz = r.z + r.d / 2 + (r.door === "s" ? -0.2 : 0.2);
+  const cx = r.x + r.w / 2, cz = r.z + r.d / 2 + 0.1;
   MEET.x = cx; MEET.z = cz;
-  flat(g, 4.6, 3.0, 0x2c3a5e, cx, cz, 0.012);
-  flat(g, 4.3, 2.7, 0x3b4b72, cx, cz, 0.014);
-  box(g, 2.5, 0.07, 1.1, 0, cx, 0.75, cz, { mat: std(0xf1ede6, { roughness: 0.5 }) });
-  for (const dx of [-1.1, 1.1]) box(g, 0.12, 0.72, 0.7, 0, cx + dx, 0.36, cz, { mat: MAT.dark });
-  solid(cx - 1.3, cz - 0.6, cx + 1.3, cz + 0.6);
-  for (const dx of [-0.65, 0.65]) { prop(g, "chair_1", { h: 0.9 }, cx + dx, cz - 0.85, 0); prop(g, "chair_1", { h: 0.9 }, cx + dx, cz + 0.85, Math.PI); }
+  rug(4.8, 3.5, 0xe4ddd0, cx, cz); for (const dz of [-1.55, 1.55]) rug(4.5, 0.05, 0xd9a05e, cx, cz + dz, 0.016);
+  put("toplanti_masasi", cx, cz, 0, { footprint: [1.35, 0.6], ao: [3.4, 2.0] });
+  // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). The numbers
+  // are the person's place, looking at the table; the chair stands under them as at the desks. "back" is the chair's
+  // own turn.
+  // The chairs at the short ends stand a bit further out: hands reach the table and stay clear of the corner people.
+  MEET.seats = [];
+  for (const [dx, dz, back] of [[0, -0.85, Math.PI], [-1, 0.85, 0], [1, -0.85, Math.PI], [-1.68, 0, -Math.PI / 2], [1, 0.85, 0], [-1, -0.85, Math.PI], [1.68, 0, Math.PI / 2], [0, 0.85, 0]]) {
+    const x = cx + dx, z = cz + dz;
+    if (put("koltuk_sari", x - Math.sin(back) * CHAIR_IN, z - Math.cos(back) * CHAIR_IN, back, { footprint: CHAIR_FOOT, ao: [0.95, 0.95] })) MEET.seats.push({ x, z, rot: back + Math.PI });
+  }
+  for (const [dx, dz, ry] of [[-0.85, 0.32, 0.1], [0.8, -0.3, Math.PI - 0.15]]) { vb(0.34, 0.015, 0.23, 0xc3c7cd, cx + dx, 0.77, cz + dz, { ry }); vb(0.34, 0.22, 0.012, 0x3a4d6b, cx + dx - Math.sin(ry) * 0.13, 0.87, cz + dz - Math.cos(ry) * 0.13, { ry, rx: -0.25 }); }
+  pendants(r, cz, [cx - 0.8, cx, cx + 0.8], true);
   // A screen with numbers on the back wall, plants in the corners.
-  const tv = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.95, 0.05), [MAT.black, MAT.black, MAT.black, MAT.black, SCREEN.chart, MAT.black]);
-  tv.position.set(cx, 1.45, back(r, 0.16)); tv.rotation.y = faceDoor(r); g.add(tv);
-  LAYERS.walk?.add(tv);
-  sprop(g, "houseplant_6", { h: 1.3 }, r.x + 0.55, back(r, 0.55));
-  sprop(g, "houseplant_1", { h: 1.1 }, r.x + r.w - 0.55, back(r, 0.55));
+  panelPic(g, 1.7, 0.92, cx, 1.55, back(r, 0.14), faceDoor(r), SCREEN.chart);
+  put("bitki_a", r.x + 0.75, back(r, 0.75), 1, { s: 0.85, ...PLANT });
+  put("bitki_b", r.x + r.w - 0.75, back(r, 0.75), 2, { s: 0.85, ...PLANT });
   // The sign over the door, on the hall side ("Toplantı Odası").
-  const out = r.door === "s" ? 0.16 : -0.16;
-  meetSignObj = meetSign(g, doorX(r), doorZ(r) + out, r.door === "s" ? 0 : Math.PI);
+  meetSignObj = meetSign(g, doorX(r), doorZ(r) + (r.door === "s" ? 0.07 : -0.07), r.door === "s" ? 0 : Math.PI);
 }
 
 // Day and night by New York time.
@@ -1108,7 +1401,9 @@ const nyHour = () => {
   const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
   return (get("hour") % 24) + get("minute") / 60;
 };
-const NIGHT_SKY = new THREE.Color(0x8ea2e6), DAY_BG = new THREE.Color(0xe9e4dc), NIGHT_BG = new THREE.Color(0x1b2236), DUSK = new THREE.Color(0xffc48a), WHITE = new THREE.Color(0xffffff);
+const DAY_BG = new THREE.Color(0xdde2e7), NIGHT_BG = new THREE.Color(0x111727);
+const SUN_DAY = new THREE.Color(0xffe0b8), SUN_DUSK = new THREE.Color(0xff9d5c), MOON = new THREE.Color(0x9fb4e8);
+const SKY_DAY = new THREE.Color(0xeaf0ff), SKY_NIGHT = new THREE.Color(0x8f9bd0), GROUND_DAY = new THREE.Color(0xd9c8b4), GROUND_NIGHT = new THREE.Color(0xa8805c);
 let clockEl = null;
 function applyDaylight() {
   // ?saat=13 previews another hour (for checking day and night); otherwise New York time now.
@@ -1118,202 +1413,444 @@ function applyDaylight() {
   // 1 in the day, 0 at night, with a soft morning and evening.
   const k = hour < 5.5 ? 0 : hour < 7.5 ? (hour - 5.5) / 2 : hour < 17.5 ? 1 : hour < 20 ? 1 - (hour - 17.5) / 2.5 : 0;
   const dusk = hour >= 16.5 && hour < 20 ? Math.min(1, Math.min(hour - 16.5, 20 - hour)) : 0;
-  if (hemiLight) { hemiLight.intensity = 0.3 + 1.2 * k; hemiLight.color.copy(NIGHT_SKY).lerp(WHITE, k); }
-  if (sunLight) { sunLight.intensity = 0.08 + 1.42 * k; sunLight.color.copy(WHITE).lerp(DUSK, dusk * 0.8); }
+  if (hemiLight) { hemiLight.intensity = LIGHT.hemiNight + (LIGHT.hemiDay - LIGHT.hemiNight) * k; hemiLight.color.copy(SKY_NIGHT).lerp(SKY_DAY, k); hemiLight.groundColor.copy(GROUND_NIGHT).lerp(GROUND_DAY, k); }
+  if (sunLight) { sunLight.intensity = LIGHT.moon + (LIGHT.sun - LIGHT.moon) * k; sunLight.color.copy(MOON).lerp(SUN_DAY, k).lerp(SUN_DUSK, dusk * 0.8); }
   scene.background = NIGHT_BG.clone().lerp(DAY_BG, k);
-  windowMat.emissive.set(k > 0.5 ? 0x9fd0ea : 0x1e3a5f); windowMat.emissiveIntensity = 0.25 + (1 - k) * 0.35;
-  if (nightGlow) nightGlow.visible = k < 0.6;
-  // Pool light and terrace lamps at night (founder 2026-12-09; ?saat=22 previews).
+  windowMat.emissive.set(k > 0.5 ? 0xe4edf3 : 0x1c2b4a); windowMat.emissiveIntensity = k > 0.5 ? 0.35 : 0.6;
+  WALL_MAT.emissiveIntensity = 0.04 + 0.26 * k;
+  windowMat.color.setHex(k > 0.5 ? 0xe9eff3 : 0x24324f);
   const night = k < 0.6;
-  for (const l of NIGHT.lights) l.intensity = night ? l.userData.on * (1 - k) : 0;
+  if (nightGlow) nightGlow.visible = night;
+  // Lamp light at night (founder 2026-12-09; ?saat=22 previews): soft warm pools on the floor, the pool and the terrace.
+  for (const l of NIGHT.lights) { l.intensity = l.userData.on * (1 - k); l.visible = night; }
   if (NIGHT.group) NIGHT.group.visible = night;
-  NIGHT.bulbs.color.setHex(night ? 0xffe6a8 : 0x9ca3af);
-  if (NIGHT.water) { NIGHT.water.material.emissive.setHex(night ? 0x22d3ee : 0x0e7490); NIGHT.water.material.emissiveIntensity = night ? 0.95 : 0.25; }
+  if (aoMat) aoMat.opacity = (SIMPLE ? 0.5 : 0.34) * (night ? 0.8 : 1);
+  glowMat().opacity = 0.75 * (1 - k);
+  FURN.glow.color.setHex(night ? 0xffffff : 0xf0dfc4);
+  NIGHT.bulbs.color.setHex(night ? 0xffe6a8 : 0xcfd3d8);
+  if (NIGHT.water) { NIGHT.water.material.emissive.setHex(night ? 0x22b8d3 : 0x0e7490); NIGHT.water.material.emissiveIntensity = night ? 0.8 : 0.22; }
   if (stage) stage.dataset.night = night ? "1" : "0";
   if (stage) stage.dataset.daylight = k > 0.6 ? "day" : k > 0 ? "evening" : "night";
   if (clockEl) {
     const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
     clockEl.textContent = `New York ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} · ${k > 0.6 ? "Gündüz" : k > 0 ? "Akşam" : "Gece"}`;
   }
+  shadowDirty = true;
+}
+// Light levels, tuned by eye against the target picture. Phones have no shadows, so more of the light is soft.
+const LIGHT = SIMPLE ? { hemiDay: 2.3, sun: 1.9, hemiNight: 1.7, moon: 0.5 } : { hemiDay: 1.6, sun: 4.5, hemiNight: 1.6, moon: 0.6 };
+let glowM = null;
+function glowMat() {
+  if (glowM) return glowM;
+  const t = canvasTex(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,178,100,${(0.5 * (0.5 + 0.5 * Math.cos((Math.PI * i) / 10)) ** 1.3).toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  });
+  return (glowM = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+}
+// The shadow map is drawn again when something moved: every other frame while people walk, else a few times a second.
+let shadowDirty = true, shadowTick = 0;
+function stepShadows() {
+  if (SIMPLE || !renderer) return;
+  const busy = !!current || people.some((p) => p.walking);
+  if (shadowDirty || ++shadowTick >= (busy ? 2 : 12)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowTick = 0; }
 }
 
-// ---------- each person looks different (founder 2026-11-17) ----------
-// The CC0 characters share one color atlas: 8 columns of swatches, a colored band (v 0.5 to 0.75) and a band of
-// neutrals and skin tones (v 0.75 to 1). Moving a vertex's UV to another column changes that part's color, so every
-// person gets their own skin, clothes and hair from a hash of their id, with no new texture.
-// Villa 2 characters (Design Studio style note, 2026-12-09): the same proportions for everyone, navy and white as the
-// base colors, the brand yellow only as one small pin per person, calm skin and hair tones, and ONE mark that tells
-// people apart (the hair of the base model, or one accessory). Atlas column 10 is repainted navy at load (navyAtlas).
-const NAVY = 10, WHITE_COL = 12, CALM = new Set([0, 1, 5, 6, 9, 11]);
+// ---------- people (own models, 2026-12-22) ----------
+// Six people of real size (1.73 m), all with the same skeleton and the same clips. Every person is ONE skinned mesh:
+// the parts of the file (skin, hair, top, shirt, trousers, shoes, eyes, lips) are merged and their colors go into the
+// vertices, so a person costs one draw call. The same id always gets the same person: body from the persona, colors
+// from a hash of the id. The brand yellow is only the small badge on the chest.
+const PART = ["skin", "hair", "top", "top2", "bottom", "shoes", "eyes", "lip", "badge", "strap", "frame", "pads"];
+const SKIN = [0xf0c8a6, 0xe3b088, 0xcf9468, 0xad7449, 0x835434];
+const HAIR = { keep: 0x2a1d17, black: 0x17120f, brown: 0x5b3a24, chestnut: 0x7a4a2c, blonde: 0xc49a5c, ginger: 0xa4532d, gray: 0x9a9aa0 };
+const TOPS = [0x27406b, 0x4b6a8c, 0x9db7d1, 0xefebe2, 0xb9bfc6, 0x43474f, 0x8a9f7e, 0x3f6152, 0x74323d, 0xb26a4a, 0xcbb491, 0xb58a8c, 0x3c7073, 0x837b9f];
+const BOTTOMS = [0x24272e, 0x2c3b55, 0x4a6080, 0x5f584c, 0xa39478, 0x3a3b41];
+const SHOES = [0x2f1f16, 0x1c1d20, 0xe6e3dc, 0x5b3a25];
+// The colors the sessions chose for themselves (personas.json "look", numbers of the old color table), in calm tones.
+const OWN_TOP = { 0: [0xcbb491], 1: [0x3f6152, 0x5b8068], 3: [0xb26a4a], 4: [0x8e4338], 5: [0x27406b, 0x35557d, 0x4b6a8c, 0x2f4a5c], 6: [0x9db7d1], 7: [0x6d6390], 8: [0x43474f], 9: [0x6b7386], 11: [0xb9bfc6], 12: [0xefebe2] };
+const pickBy = (list, h) => list[h % list.length];
+const lum = (hex) => ((hex >> 16) * 0.3 + ((hex >> 8) & 255) * 0.6 + (hex & 255) * 0.1) / 255;
 function look(a) {
-  const h = hash("look:" + a.id);
-  // KARAKTER (2026-12-09): a session that chose its own look (personas.json "look") keeps its hair and accessory; the
-  // clothes follow the style note (navy or white, a calm second color).
-  const own = PERSONAS[a.id]?.look;
-  const ownMain = Number.isInteger(own?.shirt) ? own.shirt : null;
-  const light = ownMain !== null ? [11, 12].includes(ownMain) : (h >>> 3) % 3 === 0;
-  // The persona's own main garment color when it is not navy (blue counts as navy) and not yellow (yellow stays the
-  // one small accent); otherwise navy or white.
-  const shirt = ownMain !== null && ![2, 5, 10, 11, 12].includes(ownMain) ? ownMain : light ? WHITE_COL : NAVY;
-  const sec = Number.isInteger(own?.second) ? own.second : null;
-  const second = sec !== null && CALM.has(sec) ? sec : light ? NAVY : WHITE_COL;
-  const role = a.id + " " + a.role;
-  let acc = null;
-  if (own) acc = own.headphones ? "headphones" : own.hat ? "hat" : own.glasses ? "glasses" : own.phones || null;
-  else if (/qa|test|tester|panel/i.test(role)) acc = "phone";
-  else if (/ui|tasar|design/i.test(role)) acc = "tablet";
-  else acc = [null, "glasses", "headphones", null, "hat", "glasses"][(h >>> 12) % 6];
-  if (a.id === "ceo" && !acc) acc = "glasses";
-  const hairShape = own?.hairShape || ["short", "topbun", "sidebun", "lowbun", "bob", "short"][(h >>> 21) % 6];
-  return { h, skin: [5, 6, 7][h % 3], shirt, second, hair: own?.hair || ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6], acc, hairShape };
+  const h = hash("look:" + a.id), own = PERSONAS[a.id]?.look, role = a.id + " " + (a.role || "");
+  const top = pickBy((own && OWN_TOP[own.shirt]) || (own ? OWN_TOP[5] : TOPS), h >>> 3);
+  // Trousers are never close to the top, so the two read as two pieces of clothing.
+  const far = BOTTOMS.filter((c) => Math.abs(lum(c) - lum(top)) > 0.12);
+  const top2 = pickBy(lum(top) > 0.75 ? [0x9db7d1, 0x43474f, top] : [0xf1eee7, 0xd9e2ea, 0xf1eee7, top], h >>> 8);
+  let hand = own?.phones || null, face = null;
+  if (own) face = own.headphones ? "headphones" : own.glasses ? "glasses" : null;
+  else face = [null, "glasses", null, "headphones", null, "glasses"][(h >>> 12) % 6];
+  if (!hand && /qa|test|tester|panel/i.test(role)) hand = "phone";
+  else if (!hand && /ui|tasar|design/i.test(role)) hand = "tablet";
+  if (a.id === "ceo" && !face) face = "glasses";
+  const colors = {
+    skin: pickBy(SKIN, h), hair: HAIR[own?.hair] ?? pickBy([HAIR.keep, HAIR.black, HAIR.brown, HAIR.keep, HAIR.chestnut, HAIR.blonde, HAIR.brown, HAIR.gray], h >>> 16),
+    top, top2, bottom: pickBy(far.length ? far : BOTTOMS, h >>> 5), shoes: pickBy(SHOES, h >>> 11),
+    badge: 0xffd60a, strap: lum(top) > 0.5 ? 0x2b2f36 : 0xe4e2dc, frame: 0x17181b, pads: pickBy([0x1c1d20, 0xe6e3dc, 0x3a4d6b], h >>> 19),
+  };
+  return { colors, face, hand };
 }
-function recolor(body, L) {
-  body.traverse((m) => {
-    if (!m.isMesh || !m.geometry?.attributes?.uv) return;
-    m.geometry = m.geometry.clone();
-    const uv = m.geometry.attributes.uv, pos = m.geometry.attributes.position, isHead = /head/.test(m.name);
-    // Which colored columns this mesh uses, most used first: the first is the main color, the next the second one.
-    const count = new Map();
-    for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v >= 0.5 && v < 0.75) { const c = Math.min(7, Math.floor(uv.getX(i) * 8)); count.set(c, (count.get(c) || 0) + 1); } }
-    const order = [...count.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
-    // Columns 0..7 are the colored band; 8..12 are the neutrals one band lower (black, slate, navy gray, light gray, white).
-    const map = new Map(order.map((c, i) => [c, i === 0 ? L.shirt : i === 1 ? L.second : [9, 11, 12][i % 3]]));
-    let midY = 0;
-    if (isHead) { for (let i = 0; i < pos.count; i++) midY += pos.getY(i); midY /= pos.count || 1; }
-    for (let i = 0; i < uv.count; i++) {
-      const u = uv.getX(i), v = uv.getY(i), col = Math.min(7, Math.floor(u * 8));
-      let nc = col, nv = v;
-      if (v >= 0.75 && col >= 5) nc = L.skin; // skin tones
-      else if (v >= 0.5 && v < 0.75) { nc = map.get(col) ?? col; if (nc >= 8) { nc -= 8; nv = v + 0.25; } } // clothes
-      else if (isHead && v >= 0.75 && col === 0 && pos.getY(i) > midY && L.hair !== "keep") {
-        // Dark hair on the top half of the head gets the person's hair color.
-        if (L.hair === "brown") { nc = L.skin === 6 ? 7 : 6; }
-        else if (L.hair === "gray") { nc = 3; }
-        else { nc = L.hair === "blonde" ? 2 : 3; nv = v - 0.25; }
-      }
-      if (nc !== col || nv !== v) { uv.setX(i, u + (nc - col) / 8); uv.setY(i, nv); }
+// The model follows the persona (a woman or a man, and a bun or long hair when the persona has it), else the id.
+const personName = (a) => {
+  const P = personaOf(a), b = P?.body, shape = PERSONAS[a.id]?.look?.hairShape;
+  const want = b === "f" ? (/bun/.test(shape) ? "kisi_kadin_b" : shape === "bob" ? "kisi_kadin_a" : null) : null;
+  if (want && M[want]) return want;
+  const list = (b ? PEOPLE.filter((n) => n.includes(b === "f" ? "_kadin" : "_erkek")) : PEOPLE).filter((n) => M[n]);
+  const from = list.length ? list : PEOPLE.filter((n) => M[n]);
+  return from[(hash("kisi:" + a.id) >>> 4) % from.length];
+};
+const boneMesh = (file) => { const out = []; M[file].scene.traverse((m) => { if (m.isSkinnedMesh) out.push(m); }); return out; };
+// Small things that stay on the body: a badge on a thin strap, glasses or headphones, at real size, in the rest pose.
+function wearables(meshes, face) {
+  const tris = []; // the clothes on the chest, to lay the strap on them
+  const eyes = [];
+  for (const m of meshes) {
+    const p = m.geometry.attributes.position, ix = m.geometry.index;
+    if (m.material.name === "eyes") for (let i = 0; i < p.count; i++) eyes.push([Math.abs(p.getX(i)), p.getY(i), p.getZ(i)]);
+    if (!/^top/.test(m.material.name)) continue;
+    for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map((k) => { const v = ix.getX(i + k); return [p.getX(v), p.getY(v), p.getZ(v)]; }); if (t.some((q) => q[2] > 0) && t.some((q) => q[1] > 1.05)) tris.push(t); }
+  }
+  const front = (x, y) => {
+    let z = -1;
+    for (const [a, b, c] of tris) {
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) z = Math.max(z, u * a[2] + v * b[2] + (1 - u - v) * c[2]);
     }
-    uv.needsUpdate = true;
+    return z;
+  };
+  const out = [];
+  const add = (part, bone, geo) => { geo.deleteAttribute("uv"); out.push({ part, bone, geo }); };
+  const bar = (part, bone, a, b, w, t) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), y = B.clone().sub(A), len = y.length(); y.normalize();
+    const x = y.clone().cross(new THREE.Vector3(0, 0, 1)).normalize(), z = x.clone().cross(y);
+    add(part, bone, new THREE.BoxGeometry(w, len + w * 0.4, t).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition(A.add(B).multiplyScalar(0.5))));
+  };
+  const by = 1.165, bw = 0.058, bh = 0.08;
+  for (const s of [-1, 1]) {
+    const pts = [];
+    for (let i = 0; i <= 9; i++) { const k = i / 9, x = s * (0.066 - 0.056 * k), y = 1.45 - (1.45 - by - bh / 2) * k, z = front(x, y); if (z > 0) pts.push([x, y, z + 0.007]); }
+    for (let i = 1; i < pts.length; i++) bar("strap", "torso", pts[i - 1], pts[i], 0.011, 0.003);
+  }
+  const bz = Math.max(...[-1, 1].flatMap((x) => [-1, 1].map((y) => front((x * bw) / 2, by + (y * bh) / 2))));
+  if (bz > 0) add("badge", "torso", new THREE.BoxGeometry(bw, bh, 0.005).translate(0, by, bz + 0.006));
+  if (face === "glasses" && eyes.length) {
+    const ex = eyes.reduce((s, e) => s + e[0], 0) / eyes.length, ey = eyes.reduce((s, e) => s + e[1], 0) / eyes.length, ez = Math.max(...eyes.map((e) => e[2])) + 0.009, r = 0.0185;
+    for (const s of [-1, 1]) { add("frame", "head", new THREE.TorusGeometry(r, 0.0026, 4, 12).scale(1.12, 0.92, 1).translate(s * ex, ey, ez)); bar("frame", "head", [s * (ex + r * 1.1), ey + 0.004, ez - 0.001], [s * 0.086, ey + 0.004, 0.0], 0.005, 0.004); }
+    bar("frame", "head", [-(ex - r), ey + 0.004, ez], [ex - r, ey + 0.004, ez], 0.004, 0.003);
+  } else if (face === "headphones") {
+    add("pads", "head", new THREE.TorusGeometry(0.098, 0.0085, 5, 16, Math.PI).scale(1, 1.32, 1.6).translate(0, 1.612, -0.008));
+    for (const s of [-1, 1]) add("pads", "head", new THREE.CylinderGeometry(0.036, 0.036, 0.026, 12).rotateZ(Math.PI / 2).translate(s * 0.098, 1.6, -0.008));
+  }
+  return out;
+}
+// The hair of the files is open in the middle of the crown (a ring of about 2 cm): a flat fan over the ring closes it.
+function closeCrown(geo) {
+  const p = geo.attributes.position; let top = -1;
+  for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  const ring = [], seen = new Set();
+  for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(4) + p.getZ(i).toFixed(4); if (top - p.getY(i) < 0.0005 && !seen.has(k)) { seen.add(k); ring.push(i); } }
+  if (ring.length < 3) return geo;
+  const cx = ring.reduce((s, i) => s + p.getX(i), 0) / ring.length, cz = ring.reduce((s, i) => s + p.getZ(i), 0) / ring.length, ang = (i) => Math.atan2(p.getX(i) - cx, p.getZ(i) - cz);
+  ring.sort((a, b) => ang(a) - ang(b));
+  const fan = []; for (let i = 1; i < ring.length - 1; i++) fan.push(ring[0], ring[i], ring[i + 1]);
+  return { attributes: geo.attributes, index: new THREE.BufferAttribute(new Uint16Array([...geo.index.array, ...fan]), 1) };
+}
+// One geometry per model and wearable: position, normal, bones and, per vertex, which part it is.
+const BASE = {};
+function personBase(file, face) {
+  const key = file + "|" + face;
+  if (BASE[key]) return BASE[key];
+  const meshes = boneMesh(file), bones = meshes[0].skeleton.bones.map((b) => b.name);
+  const list = [...meshes.map((m) => ({ part: m.material.name, geo: m.material.name === "hair" ? closeCrown(m.geometry) : m.geometry })), ...wearables(meshes, face)];
+  const n = list.reduce((s, q) => s + q.geo.attributes.position.count, 0), ni = list.reduce((s, q) => s + q.geo.index.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(ni), part = new Uint8Array(n);
+  let o = 0, io = 0;
+  for (const { part: name, geo, bone } of list) {
+    const g = geo.attributes, c = g.position.count, pi = Math.max(0, PART.indexOf(name)), bi = bone ? bones.indexOf(bone) : 0;
+    for (let i = 0; i < c; i++) {
+      const q = o + i;
+      part[q] = pi;
+      pos[q * 3] = g.position.getX(i); pos[q * 3 + 1] = g.position.getY(i); pos[q * 3 + 2] = g.position.getZ(i);
+      nor[q * 4] = Math.round(g.normal.getX(i) * 127); nor[q * 4 + 1] = Math.round(g.normal.getY(i) * 127); nor[q * 4 + 2] = Math.round(g.normal.getZ(i) * 127);
+      if (bone) { si[q * 4] = bi; sw[q * 4] = 255; } else for (let k = 0; k < 4; k++) { si[q * 4 + k] = g.skinIndex.getComponent(i, k); sw[q * 4 + k] = Math.round(g.skinWeight.getComponent(i, k) * 255); }
+    }
+    for (let i = 0; i < geo.index.count; i++) idx[io + i] = geo.index.getX(i) + o;
+    o += c; io += geo.index.count;
+    if (bone) geo.dispose();
+  }
+  const fixed = {}; // eyes and lips keep the color of the file
+  for (const m of meshes) if (m.material.name === "eyes" || m.material.name === "lip") fixed[m.material.name] = m.material.color;
+  return (BASE[key] = {
+    part, fixed, index: new THREE.BufferAttribute(idx, 1), small: smallIndex(pos, part, si, idx),
+    attrs: { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 4, true), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) },
   });
 }
-// Where the head and the right hand are, in bone space, per base model (found once from the mesh).
-const RIG = {};
-function rigOf(name, body) {
-  if (RIG[name]) return RIG[name];
-  body.updateMatrixWorld(true);
-  const headBone = body.getObjectByName("head"), armR = body.getObjectByName("arm-right"), armL = body.getObjectByName("arm-left");
-  const headMesh = body.getObjectByName("head-mesh"), bodyMesh = body.getObjectByName("body-mesh");
-  if (!headBone || !armR || !headMesh || !bodyMesh) return (RIG[name] = null);
-  const v = new THREE.Vector3();
-  const local = (mesh, bone, filter) => {
-    const out = [];
-    const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
-    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-      if (filter && !filter(i)) continue;
-      mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld).applyMatrix4(inv); out.push(v.clone());
+// A person who is small on the screen is drawn with fewer triangles: points of the same part and bone in one 4.5 cm cell
+// (2.2 cm on the face) become one point, and triangles that shrink to a line are left out. Same vertices, other index.
+function smallIndex(pos, part, bone, idx) {
+  const cells = new Map(), to = new Uint16Array(part.length), out = [];
+  for (let i = 0; i < part.length; i++) {
+    const c = pos[i * 3 + 1] > 1.5 ? 0.03 : 0.045, k = [part[i], bone[i * 4], ...[0, 1, 2].map((d) => Math.round(pos[i * 3 + d] / c))].join();
+    if (!cells.has(k)) cells.set(k, i);
+    to[i] = cells.get(k);
+  }
+  for (let i = 0; i < idx.length; i += 3) {
+    const name = PART[part[idx[i]]], a = to[idx[i]], b = to[idx[i + 1]], c = to[idx[i + 2]];
+    if (name === "lip" || name === "frame" || name === "eyes" || name === "strap") continue; // under a pixel from far away
+    if (a !== b && b !== c && a !== c) out.push(a, b, c);
+  }
+  return new THREE.BufferAttribute(new Uint16Array(out), 1);
+}
+// Real screen pixels per meter count, so a sharp screen shows faces earlier. Only people in the picture get the full model.
+const FULL_PX = 48;
+function stepDetail() {
+  const far = !walk.on && ((stage.clientHeight * camera.zoom) / (camera.top - camera.bottom)) * renderer.getPixelRatio() < FULL_PX;
+  for (const p of people) {
+    if (!p.actor) continue;
+    let small = walk.on ? Math.hypot(p.actor.position.x - walk.x, p.actor.position.z - walk.z) > 9 : far;
+    if (!small) { VS.center.copy(p.actor.position); small = !VIEW.intersectsSphere(VS); }
+    if (p.small !== small) { p.small = small; const B = p.mesh.geometry.userData.base; p.mesh.geometry.setIndex(small ? B.small : B.index); }
+  }
+}
+// The colored geometry of a person is kept while the person is in the office (people are built again when data changes).
+const LOOKS = new Map(); // agent id -> { key, geo }
+function personGeo(id, file, L) {
+  const key = file + "|" + L.face + "|" + Object.values(L.colors).join(","), old = LOOKS.get(id);
+  if (old?.key === key) return old.geo;
+  if (old) freeGeo(old.geo);
+  const B = personBase(file, L.face), geo = new THREE.BufferGeometry(), n = B.part.length, col = new Uint16Array(n * 4).fill(65535);
+  const table = PART.map((p) => { const c = B.fixed[p] || new THREE.Color(L.colors[p] ?? 0xffffff); const g = c.r * 0.3 + c.g * 0.6 + c.b * 0.1, k = p === "top" || p === "bottom" ? 0.2 : 0; return [c.r, c.g, c.b].map((v) => Math.round((v + (g - v) * k) * 65535)); }); // clothes a little softer than on paper: the sun makes colors stronger
+  for (let i = 0; i < n; i++) { const c = table[B.part[i]]; col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; }
+  for (const [k, a] of Object.entries(B.attrs)) geo.setAttribute(k, a);
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 4, true));
+  geo.setIndex(B.index);
+  geo.userData.base = B;
+  LOOKS.set(id, { key, geo });
+  return geo;
+}
+// Position, normal, bones and index are shared with other people: only this person's colors leave the graphics card.
+function freeGeo(geo) {
+  for (const k of Object.keys(geo.attributes)) if (k !== "color") geo.deleteAttribute(k);
+  geo.index = null;
+  geo.dispose();
+}
+let personMat = null;
+const personMaterial = () => (personMat ||= std(0xffffff, { vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }));
+
+// ---------- poses: the clips of the files, fitted to our seats ----------
+// The sitting clips put the thighs 0.444 m over the floor. LIFT raises the hips to the real seat (a cushion gives way
+// 2 cm); the thighs then slope down and the lower legs stay upright, so the feet stay on the floor. "up" takes the
+// upper body of another clip, "arm" turns the arms up (minus) or down, "turn" brings the hands closer together. "armL" and
+// "armR" hold one arm still as in another clip: whoever talks close to a table keeps the left hand on it, not in it.
+const lift = (seat) => Math.max(0, seat - 0.02 - 0.444);
+const LIFT = { chair: lift(0.51), sofa: lift(0.48), stool: lift(0.71) };
+const POSE = {
+  type: { low: "type", lift: LIFT.chair, arm: -0.05 },
+  rest: { low: "sit", lift: LIFT.chair, arm: 0.32, turn: 0.32 },
+  chat: { low: "sit-talk", lift: LIFT.chair, arm: -0.05 },
+  "table-chat": { low: "sit-talk", armL: "sit", lift: LIFT.chair, arm: -0.09 },
+  listen: { low: "sit", lift: LIFT.chair, arm: -0.06 },
+  phone: { low: "sit", up: "holding-right", lift: LIFT.chair, item: "phone" },
+  tablet: { low: "sit", up: "holding-both", lift: LIFT.chair, turn: 0.1, item: "tablet" },
+  sofa: { low: "sit", lift: LIFT.sofa, arm: 0.32, turn: 0.32 },
+  "sofa-chat": { low: "sit-talk", lift: LIFT.sofa },
+  game: { low: "sit", up: "holding-both", lift: LIFT.sofa, arm: 0.12, turn: 0.2, item: "pad" },
+  foosball: { low: "holding-both", arm: 0.42, turn: -0.05, swing: 0.13 },
+  stool: { low: "sit", up: "holding-right", lift: LIFT.stool, item: "cup" },
+  "stand-phone": { low: "holding-right", item: "phone" },
+  "stand-tablet": { low: "holding-both", turn: 0.1, item: "tablet" },
+  cup: { low: "holding-right", item: "cup" },
+  "walk-cup": { low: "walk", armR: "holding-right", item: "cup" },
+};
+const TALKING = { idle: "talk", type: "table-chat", rest: "chat", listen: "table-chat", phone: "chat", tablet: "chat", sofa: "sofa-chat", cup: "cup", "stand-phone": "talk", "stand-tablet": "talk" };
+const isSeated = (name) => !!POSE[name] && POSE[name].lift !== undefined;
+const CLIP = new Map();
+function clipOf(name) {
+  if (CLIP.has(name)) return CLIP.get(name);
+  const file = PEOPLE.find((n) => M[n]), raw = (n) => THREE.AnimationClip.findByName(M[file].animations, n), P = POSE[name] || { low: name };
+  const low = raw(P.low), up = P.up ? raw(P.up) : null;
+  if (!low) { CLIP.set(name, null); return null; }
+  const isLeg = (t) => /^(root|leg|shin)/.test(t.name);
+  let tracks = up ? [...low.tracks.filter(isLeg), ...up.tracks.filter((t) => !isLeg(t))] : low.tracks.slice();
+  for (const [from, arm] of [[P.armR, /^(arm|forearm)-right/], [P.armL, /^(arm|forearm)-left/]]) {
+    if (from) tracks = [...tracks.filter((t) => !arm.test(t.name)), ...raw(from).tracks.filter((t) => arm.test(t.name)).map((t) => new t.constructor(t.name, [0], t.values.slice(0, t.getValueSize())))];
+  }
+  tracks = tracks.map((t) => t.clone());
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), k = new THREE.Quaternion();
+  const turnTrack = (t, fn) => { for (let i = 0; i < t.values.length; i += 4) { q.fromArray(t.values, i); fn(q, i); q.toArray(t.values, i); } };
+  if (P.lift) {
+    const a = Math.asin((0.078 + P.lift) / 0.41) - Math.asin(0.078 / 0.41); // hip to knee is 0.41 m
+    for (const t of tracks) if (t.name === "root.position") for (let i = 1; i < t.values.length; i += 3) t.values[i] += P.lift;
+    for (const side of ["left", "right"]) {
+      const leg = tracks.find((t) => t.name === `leg-${side}.quaternion`), shin = tracks.find((t) => t.name === `shin-${side}.quaternion`);
+      if (!leg || !shin) continue;
+      const before = new THREE.Quaternion().fromArray(leg.values, 0);
+      k.setFromAxisAngle(X, a);
+      turnTrack(leg, (v) => v.premultiply(k));
+      const after = new THREE.Quaternion().fromArray(leg.values, 0).invert().multiply(before);
+      turnTrack(shin, (v) => v.premultiply(after));
     }
-    return out;
-  };
-  const hb = new THREE.Box3().setFromPoints(local(headMesh, headBone));
-  const skinIdx = bodyMesh.geometry.attributes.skinIndex, skinW = bodyMesh.geometry.attributes.skinWeight;
-  const bones = bodyMesh.skeleton.bones;
-  const handOf = (arm) => {
-    const bi = bones.indexOf(arm);
-    const pts = local(bodyMesh, arm, (i) => skinIdx.getX(i) === bi && skinW.getX(i) > 0.5);
-    if (!pts.length) return new THREE.Vector3(0, -0.1, 0.02);
-    const minY = Math.min(...pts.map((p) => p.y)), maxY = Math.max(...pts.map((p) => p.y));
-    const low = pts.filter((p) => p.y < minY + (maxY - minY) * 0.25);
-    return low.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / low.length);
-  };
-  return (RIG[name] = { head: hb, handR: handOf(armR), handL: armL ? handOf(armL) : null });
-}
-const HAIR_HEX = { keep: 0x2a1d17, brown: 0x5b3a24, blonde: 0xd9b26a, ginger: 0xa4532d, gray: 0xa1a1aa };
-const ACC = { glass: std(0x111111, { roughness: 0.3 }), phone: std(0x111111), cup: std(0xffffff), pin: new THREE.MeshBasicMaterial({ color: 0xffd60a }) };
-function accessories(body, name, L) {
-  const rig = rigOf(name, body);
-  if (!rig) return;
-  const headBone = body.getObjectByName("head");
-  const sz = rig.head.getSize(new THREE.Vector3()), c = rig.head.getCenter(new THREE.Vector3());
-  const add = (bone, mesh) => { bone.add(mesh); mesh.castShadow = true; return mesh; };
-  // One accessory per person.
-  if (L.acc === "glasses") {
-    const gw = sz.x * 0.2, gh = sz.y * 0.11, z = rig.head.max.z + sz.z * 0.005, y = c.y + sz.y * 0.02;
-    for (const sx of [-1, 1]) { const lens = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, sz.z * 0.03), ACC.glass); lens.position.set(sx * sz.x * 0.19, y, z); add(headBone, lens); }
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.2, gh * 0.25, sz.z * 0.02), ACC.glass); bridge.position.set(0, y + gh * 0.2, z); add(headBone, bridge);
-  } else if (L.acc === "headphones") {
-    const col = std([0x0b1b3a, 0xf8fafc, 0x111827][L.h % 3], { roughness: 0.4 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(sz.x * 0.6, sz.x * 0.09, 6, 18, Math.PI), col);
-    band.position.set(0, c.y + sz.y * 0.05, c.z); add(headBone, band);
-    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.y * 0.24, sz.y * 0.24, sz.x * 0.16, 12), col); cup.rotation.z = Math.PI / 2; cup.position.set(sx * sz.x * 0.6, c.y + sz.y * 0.02, c.z); add(headBone, cup); }
-  } else if (L.acc === "hat") {
-    const col = std([0x0b1b3a, 0xf8fafc, 0x475569][(L.h >>> 4) % 3], { roughness: 0.8 });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(sz.x * 0.54, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), col);
-    cap.scale.y = 0.55; cap.position.set(0, rig.head.max.y - sz.y * 0.22, c.z); add(headBone, cap);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.7, sz.y * 0.04, sz.z * 0.4), col);
-    brim.position.set(0, rig.head.max.y - sz.y * 0.2, rig.head.max.z + sz.z * 0.1); add(headBone, brim);
   }
-  // Hair shape: the silhouette mark (Design Studio sketches): top bun, side bun, low bun at the neck, bob, moustache.
-  const hm = std(HAIR_HEX[L.hair] ?? HAIR_HEX.keep, { roughness: 0.9 }), hr = sz.x * 0.27; // big enough to read from above
-  const ball = (x, y, z, r = hr) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), hm); m.position.set(x, y, z); add(headBone, m); };
-  const slab = (w, h2, d, x, y, z, mat = hm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h2, d), mat); m.position.set(x, y, z); add(headBone, m); };
-  if (L.hairShape === "topbun") ball(0, rig.head.max.y + hr * 0.45, c.z);
-  else if (L.hairShape === "sidebun") ball(sz.x * 0.46, rig.head.max.y - sz.y * 0.12, c.z - sz.z * 0.08);
-  else if (L.hairShape === "lowbun") ball(0, c.y - sz.y * 0.12, rig.head.min.z - hr * 0.35);
-  else if (L.hairShape === "bob") {
-    for (const sx of [-1, 1]) slab(sz.x * 0.16, sz.y * 0.72, sz.z * 0.95, sx * sz.x * 0.55, c.y - sz.y * 0.05, c.z - sz.z * 0.05);
-    slab(sz.x * 1.26, sz.y * 0.75, sz.z * 0.16, 0, c.y - sz.y * 0.02, rig.head.min.z - sz.z * 0.04);
-    slab(sz.x * 1.2, sz.y * 0.1, sz.z * 1.0, 0, rig.head.max.y + sz.y * 0.02, c.z - sz.z * 0.05);
-  } else if (L.hairShape === "moustache") slab(sz.x * 0.34, sz.y * 0.07, sz.z * 0.05, 0, c.y - sz.y * 0.16, rig.head.max.z + sz.z * 0.01, std(L.hair === "gray" ? 0x9ca3af : 0x2a1d17));
-  // Shoulder color: seen from above and behind, a calm per-person tone on both shoulders (Design Studio review).
-  const torsoB = body.getObjectByName("torso");
-  if (torsoB) {
-    const sc = std([0xf8fafc, 0x94a3b8, 0x7dd3fc, 0xd6c3a3, 0x9fbf9a, 0xe7b8c4][(L.h >>> 5) % 6], { roughness: 0.8 });
-    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.34, sz.y * 0.1, sz.z * 0.62), sc); sh.position.set(sx * sz.x * 0.3, -sz.y * 0.02, 0); add(torsoB, sh); }
+  if (P.arm || P.turn) for (const t of tracks) {
+    if (!/^arm-/.test(t.name)) continue;
+    k.setFromAxisAngle(X, P.arm || 0).premultiply(new THREE.Quaternion().setFromAxisAngle(Y, (P.turn || 0) * (/left/.test(t.name) ? -1 : 1)));
+    turnTrack(t, (v) => v.premultiply(k));
   }
-  // The one small yellow accent: a pin on the chest.
-  const torso = body.getObjectByName("torso");
-  if (torso) {
-    const pin = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.13, sz.x * 0.13, sz.x * 0.05), ACC.pin);
-    pin.position.set(sz.x * 0.16, -sz.y * 0.05, rig.head.max.z * 0.62); add(torso, pin);
-  }
-  // A tester holds a phone, a designer a tablet (that is their accessory).
-  const armR = body.getObjectByName("arm-right"), armL = body.getObjectByName("arm-left");
-  if (L.acc === "phone" && armR) {
-    const ph = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.16, sz.y * 0.3, sz.z * 0.03), [ACC.phone, ACC.phone, ACC.phone, ACC.phone, SCREEN.idle, ACC.phone]);
-    ph.position.copy(rig.handR).add(new THREE.Vector3(0, 0, sz.z * 0.12)); add(armR, ph);
-  }
-  if (L.acc === "tablet" && armL && rig.handL) {
-    const tb = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.45, sz.y * 0.34, sz.z * 0.03), [ACC.phone, ACC.phone, ACC.phone, ACC.phone, SCREEN.design, ACC.phone]);
-    tb.position.copy(rig.handL).add(new THREE.Vector3(0, sz.y * 0.05, sz.z * 0.14)); tb.rotation.x = -0.4; add(armL, tb);
-  }
-  // A cup in the right hand, shown only at the coffee bar.
-  if (armR) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.x * 0.09, sz.x * 0.08, sz.y * 0.2, 10), std(L.h % 2 ? 0xffffff : 0x0b1b3a));
-    cup.position.copy(rig.handR).add(new THREE.Vector3(0, sz.y * 0.04, sz.z * 0.1)); cup.visible = false; cup.name = "cup"; add(armR, cup);
-  }
-}
-// Navy instead of the slate column of the shared atlas (style note: navy #0B1B3A as the base color).
-function navyAtlas(gltf) {
-  gltf.scene.traverse((m) => {
-    const map = m.material?.map;
-    if (!m.isMesh || !map?.image || map.userData.navy) return;
-    try {
-      const img = map.image, w = img.width, h = img.height;
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      const ctx = c.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
-      const x0 = Math.round((2 / 8) * w), x1 = Math.round((3 / 8) * w), y0 = Math.round(0.75 * h);
-      const d = ctx.getImageData(x0, y0, x1 - x0, h - y0), px = d.data;
-      let avg = 0; for (let i = 0; i < px.length; i += 4) avg += px[i] + px[i + 1] + px[i + 2]; avg /= px.length / 4 || 1;
-      for (let i = 0; i < px.length; i += 4) { const k = (px[i] + px[i + 1] + px[i + 2]) / (avg || 1); px[i] = Math.min(255, 22 * k); px[i + 1] = Math.min(255, 40 * k); px[i + 2] = Math.min(255, 84 * k); }
-      ctx.putImageData(d, x0, y0);
-      const tex = new THREE.CanvasTexture(c);
-      for (const k of ["flipY", "colorSpace", "wrapS", "wrapT", "magFilter", "minFilter", "generateMipmaps"]) tex[k] = map[k];
-      tex.userData.navy = true;
-      m.material.map = tex; m.material.needsUpdate = true;
-    } catch { /* keep the original colors */ }
+  // Hands on the foosball rods: both arms push and pull, not together.
+  if (P.swing) tracks = tracks.map((t) => {
+    if (!/^arm-/.test(t.name)) return t;
+    const times = Array.from({ length: 25 }, (_, i) => (i * low.duration) / 24), ph = /left/.test(t.name) ? 2 : 0;
+    return new t.constructor(t.name, times, times.flatMap((_, i) => { const w = (i / 24) * Math.PI * 2; return k.setFromAxisAngle(X, P.swing * (0.6 * Math.sin(w * 3 + ph) + 0.4 * Math.sin(w * 5 + ph * 2))).multiply(q.fromArray(t.values, 0)).toArray(); }));
   });
+  const clip = new THREE.AnimationClip(name, low.duration, tracks);
+  CLIP.set(name, clip);
+  return clip;
 }
+// Things in the hand: where they sit on the right forearm is worked out once from the holding clips.
+const HAND = {};
+function handThing(kind) {
+  if (HAND[kind]) return HAND[kind];
+  const poseName = { tablet: "tablet", pad: "game" }[kind] || "stand-phone";
+  const file = PEOPLE.find((n) => M[n]), body = cloneSkinned(M[file].scene), mx = new THREE.AnimationMixer(body);
+  mx.clipAction(clipOf(poseName)).play(); mx.update(0); body.updateMatrixWorld(true);
+  const palm = (side) => {
+    const c = new THREE.Vector3(), v = new THREE.Vector3(); let n = 0;
+    body.traverse((m) => {
+      if (!m.isSkinnedMesh || m.material.name !== "skin" || !/body/.test(m.parent.name + m.name)) return;
+      const b = m.skeleton.bones.findIndex((x) => x.name === "forearm-" + side), g = m.geometry.attributes;
+      for (let i = 0; i < g.position.count; i++) if (g.skinIndex.getX(i) === b && g.skinWeight.getX(i) > 0.5) { m.getVertexPosition(i, v); c.add(v.applyMatrix4(m.matrixWorld)); n++; }
+    });
+    return n ? c.multiplyScalar(1 / n) : null;
+  };
+  const R = palm("right") || new THREE.Vector3(-0.2, 1.19, 0.4), L = palm("left") || new THREE.Vector3(0.2, 1.19, 0.4), at = new THREE.Vector3();
+  let parts, n = new THREE.Vector3(0, 0, 1); // n: where the front of the thing looks, in the person's space
+  if (kind === "cup") { at.copy(R).add(new THREE.Vector3(0.042, 0.02, 0.03)); parts = [[0.076, 0.095, 0.076, 0xf4f1ea, 0, 0, 0, 0, 0, UNIT.cyl], [0.066, 0.004, 0.066, 0x3a2414, 0, 0.047, 0, 0, 0, UNIT.cyl]]; }
+  else if (kind === "phone") { at.copy(R).add(new THREE.Vector3(0.022, 0.05, 0.035)); n.set(0, 0.55, -0.83); parts = [[0.074, 0.152, 0.009, 0x15161a, 0, 0, 0], [0.066, 0.14, 0.002, 0x9fc4e6, 0, 0, 0.0055]]; }
+  else if (kind === "tablet") { at.copy(R).add(L).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.035, 0.03)); n.set(0, 0.7, -0.71); parts = [[0.285, 0.2, 0.009, 0x2a2c31, 0, 0, 0], [0.265, 0.18, 0.002, 0xe9eef4, 0, 0, 0.0055], [0.1, 0.12, 0.002, 0xf0c9a8, -0.06, 0, 0.0065], [0.1, 0.05, 0.002, 0x9fc4e6, 0.06, 0.035, 0.0065]]; }
+  else { at.copy(R).add(L).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.01, 0.03)); n.set(0, 0.8, -0.6); parts = [[Math.max(0.15, L.x - R.x - 0.05), 0.075, 0.03, 0x24262c, 0, 0, 0], [0.05, 0.03, 0.004, 0x9fc4e6, 0, 0.005, 0.016]]; }
+  n.normalize();
+  const x = new THREE.Vector3(kind === "cup" ? 1 : -1, 0, 0), y = n.clone().cross(x).normalize();
+  const m = new THREE.Matrix4().makeBasis(x, y, n).setPosition(at).premultiply(body.getObjectByName("forearm-right").matrixWorld.clone().invert());
+  mx.uncacheRoot(body);
+  return (HAND[kind] = { geo: kitGeo(parts), m });
+}
+function holdThing(p, kind) {
+  if ((p.thing?.kind || null) === (kind || null)) return;
+  if (p.thing) { p.thing.mesh.removeFromParent(); p.thing = null; }
+  if (!kind) return;
+  const T = handThing(kind), mesh = new THREE.Mesh(T.geo, FURN.flat);
+  mesh.matrixAutoUpdate = false; mesh.matrix.copy(T.m); mesh.castShadow = !SIMPLE;
+  p.body.getObjectByName("forearm-right")?.add(mesh);
+  p.thing = { kind, mesh };
+}
+
+// ---------- a person that moves ----------
+// setPose() only says what the person should do; stepPerson() blends to it in 0.25 s, turns the person smoothly and
+// glides over the last centimeters (from the aisle onto the chair), so nothing jumps.
+// The bones go to the screen before every picture, not only when three.js redraws the shadows: with a skipped shadow
+// pass it leaves the skeletons one picture behind, and the body trails what the hand holds.
+function syncBones() {
+  scene.updateMatrixWorld();
+  for (const p of people) if (p.actor) p.mesh.skeleton.update();
+  if (current) current.made.mesh.skeleton.update();
+}
+const FADE = 0.25, STRIDE = 2.15; // STRIDE: meters per second at which the walk clip's feet do not slide
+const BODY_SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.88, 0), 1.2);
+function makeActor(agent) {
+  const file = personName(agent);
+  if (!file) return null;
+  const L = look(agent), body = cloneSkinned(M[file].scene), all = [];
+  body.traverse((m) => { if (m.isSkinnedMesh) all.push(m); });
+  const mesh = all[0];
+  for (const m of all.slice(1)) m.removeFromParent();
+  mesh.geometry = personGeo(agent.id, file, L); mesh.material = personMaterial();
+  mesh.castShadow = mesh.receiveShadow = !SIMPLE;
+  mesh.boundingSphere = BODY_SPHERE.clone();
+  const p = { actor: new THREE.Group(), body, mesh, mx: new THREE.AnimationMixer(body), acts: new Map(), cur: null, pose: "idle", pace: 1, talk: 0, thing: null, hand: L.hand, acc: 0, yaw: 0, at: new THREE.Vector3(), glide: null, file, seed: (hash("adim:" + agent.id) % 1000) / 1000, moved: true };
+  // The bone matrices are worked out only when this person moved (three.js would do it for everybody, every frame).
+  const sk = mesh.skeleton, update = sk.update.bind(sk);
+  sk.update = () => { if (p.moved) { p.moved = false; update(); } };
+  p.actor.add(body);
+  return p;
+}
+function dropActor(p) {
+  p.mx.stopAllAction(); p.mx.uncacheRoot(p.body);
+  p.actor.removeFromParent(); p.mesh.skeleton.dispose();
+}
+function setPose(p, name, pace = 1) {
+  if (!clipOf(name)) name = "idle";
+  p.pose = name; p.pace = pace; p.acc = 0;
+  holdThing(p, POSE[name]?.item || null);
+}
+function setAt(p, x, z, glide = false) {
+  if (glide && !reduce) { const dx = p.actor.position.x - x, dz = p.actor.position.z - z; const d = Math.hypot(dx, dz); p.glide = d < 1.6 ? { x: dx, z: dz, k: 1, s: Math.max(0.3, d * 0.6) } : null; } else if (glide) p.glide = null;
+  p.at.set(x, 0, z);
+}
+function setYaw(p, a, now = false) { p.yaw = a; if (now || reduce) { p.actor.rotation.y = a; p.moved = true; } }
+function blend(p, dt) {
+  const want = p.talk > 0 ? TALKING[p.pose] || p.pose : p.pose;
+  if (want !== p.cur) {
+    let rec = p.acts.get(want);
+    if (!rec) { const ac = p.mx.clipAction(clipOf(want)); rec = { ac, w: 0 }; p.acts.set(want, rec); }
+    if (rec.w === 0) { rec.ac.reset(); if (want === "pick-up") { rec.ac.setLoop(THREE.LoopOnce); rec.ac.clampWhenFinished = true; } else rec.ac.time = p.seed * rec.ac.getClip().duration; rec.ac.play(); }
+    if (!p.cur || reduce) for (const r of p.acts.values()) r.w = r === rec ? 1 : 0;
+    p.cur = want;
+  }
+  let sum = 0;
+  for (const [k, r] of p.acts) { if (k === p.cur) r.w = Math.min(1, r.w + dt / FADE); else if (r.w > 0) r.w = Math.max(0, r.w - dt / FADE); sum += r.w; }
+  for (const [k, r] of p.acts) {
+    if (r.w > 0) { r.ac.setEffectiveWeight(r.w / sum); r.ac.setEffectiveTimeScale(k === "walk" || k === "walk-cup" || k === "pick-up" ? p.pace : p.pace * (0.88 + p.seed * 0.24)); } else if (r.ac.isRunning() || r.ac.enabled) r.ac.stop();
+  }
+  p.mx.update(dt);
+  p.moved = true;
+}
+const fading = (p) => p.cur !== (p.talk > 0 ? TALKING[p.pose] || p.pose : p.pose) || (p.acts.get(p.cur)?.w ?? 0) < 1;
+// How often a person's clip moves on: everybody who walks or changes pose every frame, the rest by size on the screen.
+function pace(p) {
+  if (p.walking || fading(p)) return 0;
+  const busy = p.talk > 0 || p.pose === "type" || !isSeated(p.pose);
+  let px;
+  if (walk.on) px = stage.clientHeight / (1.2 * Math.max(0.5, Math.hypot(p.actor.position.x - walk.x, p.actor.position.z - walk.z)));
+  else px = (stage.clientHeight * camera.zoom) / (camera.top - camera.bottom);
+  if ((SIMPLE || p.agent?.status === "stale") && !busy) return Infinity; // on a phone, or with old information, a person who only sits stays still
+  const hz = (busy ? 0.32 : 0.16) * px * (SIMPLE ? 0.5 : 1);
+  return 1 / Math.min(SIMPLE ? 15 : 60, Math.max(busy ? 9 : 5, hz));
+}
+const VIEW = new THREE.Frustum(), VM = new THREE.Matrix4(), VS = new THREE.Sphere(new THREE.Vector3(), 1.5);
+const lookAtView = () => VIEW.setFromProjectionMatrix(VM.multiplyMatrices(activeCam.projectionMatrix, activeCam.matrixWorldInverse));
+function stepPerson(p, dt) {
+  if (p.talk > 0) p.talk -= dt;
+  const a = p.actor, r = a.rotation.y;
+  let turn = ((p.yaw - r + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  if (Math.abs(turn) > 0.002) { a.rotation.y = r + turn * Math.min(1, dt * 10); p.moved = true; } else if (turn) { a.rotation.y = p.yaw; p.moved = true; }
+  let gx = 0, gz = 0;
+  if (p.glide) { p.glide.k = Math.max(0, p.glide.k - dt / p.glide.s); const k = p.glide.k * p.glide.k * (3 - 2 * p.glide.k); gx = p.glide.x * k; gz = p.glide.z * k; if (!p.glide.k) p.glide = null; }
+  if (Math.abs(a.position.x - p.at.x - gx) > 1e-5 || Math.abs(a.position.z - p.at.z - gz) > 1e-5) { a.position.set(p.at.x + gx, 0, p.at.z + gz); p.moved = true; }
+  if (p.chair && p.moved) rollChair(p.chair, a.position.x, a.position.z, a.rotation.y);
+  p.acc += dt;
+  if (p.acc < pace(p)) return;
+  // Outside the picture nothing has to move; the clip catches up when the person comes into view.
+  if (!fading(p)) { VS.center.copy(a.position); if (!VIEW.intersectsSphere(VS)) return; }
+  blend(p, Math.min(p.acc, 0.25)); p.acc = 0;
+}
+// In place and in the pose at once, without a walk or a blend (page open, a new house, reduced motion).
+function atOnce(p) {
+  p.glide = null; p.cur = null;
+  p.actor.position.copy(p.at); p.actor.rotation.y = p.yaw;
+  if (p.chair) rollChair(p.chair, p.at.x, p.at.z, p.yaw);
+  blend(p, 0);
+}
+// The office chair goes with the person: under them while they sit, pushed in when they are away.
+function rollChair(chair, x, z, yaw) {
+  if (!chair?.set) return;
+  chair.x = x + Math.sin(yaw) * CHAIR_IN; chair.rotY = yaw - Math.PI;
+  chair.set(z + Math.cos(yaw) * CHAIR_IN);
+}
+function leaveChair(p) { p.chair = null; tuckChair(p.slot); }
+function tuckChair(s) { if (s?.chair?.set) { s.chair.x = s.x; s.chair.rotY = 0; s.chair.set(s.z + 0.5); } }
 
 // ---------- life: idle people take breaks, chat and play (founder 2026-11-17) ----------
 // A person whose status is idle sits back at the desk and now and then walks out: to the coffee bar, a sofa, the
@@ -1323,43 +1860,46 @@ function navyAtlas(gltf) {
 const CHAT = [
   ["Kahve içtin mi?", "Az önce, sağ ol!"], ["Build geçti mi?", "Yeşil, sorun yok."], ["Yeni ikona baktın mı?", "Çok iyi olmuş!"],
   ["Testler nasıl?", "Hepsi geçti."], ["Öğlen ne yiyoruz?", "Pizza?"], ["CEO evet dedi mi?", "Bekliyoruz."],
-  ["Bir bakar mısın?", "Hemen geliyorum."], ["Mağaza notları hazır mı?", "Yarına hazır."], ["Hata çıktı mı?", "Bir tane, çözdüm."],
+  ["Bir bakar mısın?", "Hemen geliyorum."], ["Notlar hazır mı?", "Yarına hazır."], ["Hata çıktı mı?", "Bir tane, çözdüm."],
   ["Bu hafta video var mı?", "İki tane, pazar."], ["Harika iş!", "Teşekkürler!"], ["Toplantı kaçta?", "Saat üçte."],
 ];
-const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
-const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor", mtg: "Toplantı odasında" };
-const SPEED = 1.9; // meters per second
+const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], stool: ["Kahve iyi geldi", "Kısa bir mola"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
+const DOING = { coffee: "Kahve makinesinde", stool: "Mutfakta kahvesini içiyor", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor" };
+const SPEED = 1.5; // meters per second, a calm walk (the clip runs at the matching speed)
+const HURRY = 1.6; // people hurry to the meeting room
+const STAND_X = 1.15; // someone standing beside a desk: clear of the desk and of the next one
 const outMax = () => (reduce ? 0 : stage.clientWidth < 600 ? 3 : 8);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
-const outCount = () => people.filter((p) => p.life && p.life.state !== "desk" && p.life.state !== "host").length;
+const outCount = () => people.filter((p) => p.life && p.life.state !== "desk" && p.life.state !== "host" && !atTable(p)).length; // the meeting is no break
 function pathTo(s, target) {
   // Villa 2: the way through the doors comes from the walk grid (A*), from the chair to the target.
-  const [ex, ez] = target.slot ? target.end || [target.slot.x + 0.95, target.slot.z + 0.45] : [target.x, target.z];
-  return navPath(s.x, s.z + 0.72, ex, ez).map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const [ex, ez] = target.slot ? target.end || [target.slot.x + STAND_X, target.slot.z + 0.6] : [target.x, target.z];
+  const way = target.via ? [...navPath(s.x, s.z + DESK_Z.rest, ...target.via), [ex, ez]] : navPath(s.x, s.z + DESK_Z.rest, ex, ez);
+  return way.map(([x, z]) => new THREE.Vector3(x, 0, z));
 }
 function lens(path) { const segs = []; let len = 0; for (let i = 1; i < path.length; i++) { const l = path[i].distanceTo(path[i - 1]); segs.push(l); len += l; } return { segs, len }; }
-function act(p, name, ts = 1, w = 1) { p.mx.stopAllAction(); return p.play(name, w, ts); }
-function cupVisible(p, on) { const c = p.body?.getObjectByName("cup"); if (c) c.visible = on; }
-function sitAtDesk(p) {
-  const s = p.slot;
-  p.actor.position.set(s.x, 0.02, s.z + 0.72);
-  p.actor.rotation.y = Math.PI;
-  act(p, "sit");
-  p.mx.update(0.5);
-  p.body.rotation.x = -0.22;
-  p.mixer = null;
-  cupVisible(p, false);
-  p.walking = false;
-  p.life.state = "desk";
-  p.life.t = 8 + Math.random() * 35;
-  p.life.doing = null;
+// The place of a person at the desk, by status; someone who waits for the owner stands beside it.
+function home(p, now = false) {
+  const s = p.slot, a = p.agent;
+  p.walking = false; p.meeting = null;
+  if (a.status === "waiting_owner") {
+    leaveChair(p);
+    setAt(p, s.x + STAND_X, s.z + 0.2, !now); setYaw(p, -0.6, now);
+    setPose(p, p.hand ? "stand-" + p.hand : "idle");
+  } else {
+    p.chair = s.chair;
+    setAt(p, s.x - 0.02, s.z + (a.status === "working" ? DESK_Z.work : DESK_Z.rest), !now); setYaw(p, Math.PI, now);
+    setPose(p, a.status === "working" ? "type" : a.status === "idle" && p.hand ? p.hand : "rest");
+  }
+  if (now) atOnce(p);
+  p.life = a.status === "idle" ? { state: "desk", t: 8 + Math.random() * 35 } : null;
 }
 function startOuting(p, budget = 1) {
   // Real office_messages replace the made up desk meetings (founder 2026-12-08); with no messages the old talks stay.
   if (!messages.length && Math.random() < 0.55 && startMeeting(p, budget)) return;
   const options = [];
   const free = (k) => SPOTS.filter((x) => x.kind === k && !x.used);
-  for (const k of ["coffee", "coffee", "water", "sofa", "sofa", "foosball", "console"]) if (free(k).length) options.push(k);
+  for (const k of ["coffee", "coffee", "stool", "water", "sofa", "sofa", "foosball", "console"]) if (free(k).length) options.push(k);
   const hosts = people.filter((q) => q !== p && q.life && q.life.state === "desk" && q.actor && !q.walking);
   if (hosts.length) options.push("chat", "chat", "chat");
   if (!options.length) return;
@@ -1382,11 +1922,12 @@ function goTo(p, target, kind) {
   const path = pathTo(p.slot, target);
   p.life = { ...p.life, state: "go", kind, target, path, ...lens(path), d: 0, t: 0 };
   if (kind === "meeting") p.meeting = target.meeting;
-  p.body.rotation.x = 0;
-  act(p, "walk", 1.3);
-  p.mixer = p.mx;
+  leaveChair(p);
+  setAt(p, path[0].x, path[0].z, true);
+  setPose(p, "walk", walkSpeed(p) / STRIDE);
   p.walking = true;
 }
+const walkSpeed = (p) => SPEED * (p.life?.kind === "mtg" ? HURRY : 1);
 function pointOn(L, d) {
   let rest = d;
   for (let i = 0; i < L.segs.length; i++) {
@@ -1398,50 +1939,52 @@ function pointOn(L, d) {
   }
   return { p: L.path.at(-1).clone(), dir: new THREE.Vector3(0, 0, 1) };
 }
+const FORWARD = { sofa: 0.04, console: 0.04, stool: -0.03, foosball: -0.24 }; // where on the seat the hips go, along the look direction
 function arrive(p) {
-  const L = p.life;
+  const L = p.life, t = L.target;
   L.state = "do"; L.t = 0;
   p.walking = false;
   if (L.kind === "mtg") {
-    p.actor.position.set(L.target.x, 0, L.target.z);
-    p.actor.rotation.y = L.target.rot; // face the table
-    act(p, "idle");
+    setAt(p, t.x, t.z, true);
+    setYaw(p, t.rot); // face the table
+    setPose(p, "listen"); // on a chair of the meeting table
     L.dur = Infinity; // the meeting room ends it
     L.lines = [];
   } else if (L.kind === "meeting") {
-    p.actor.rotation.y = L.target.rot; // face the colleague at the desk
-    act(p, "idle");
+    setYaw(p, t.rot); // face the colleague at the desk
+    setPose(p, "idle");
     L.dur = Infinity; // the meeting ends it
     L.lines = [];
   } else if (L.kind === "chat") {
-    p.actor.rotation.y = -Math.PI / 2; // face the colleague
-    act(p, "idle");
+    setYaw(p, -Math.PI / 2); // face the colleague
+    setPose(p, "idle");
     L.dur = 7 + Math.random() * 3;
     const lines = pickOne(CHAT);
-    L.lines = [[p, lines[0], 0.3], [L.target.host, lines[1], 2.6], [p, pickOne(["Tamam!", "Süper.", "Görüşürüz."]), 5]];
-    const host = L.target.host;
-    if (host.actor) host.actor.rotation.y = Math.PI - 0.7; // the colleague turns a little
+    L.lines = [[p, lines[0], 0.3], [t.host, lines[1], 2.6], [p, pickOne(["Tamam!", "Süper.", "Görüşürüz."]), 5]];
+    if (t.host.actor) setYaw(t.host, Math.PI - 0.5); // the colleague turns a little, with the chair
   } else {
-    const t = L.target;
-    p.actor.position.set(t.x, t.y || 0, t.z);
-    p.actor.rotation.y = t.rot;
-    if (t.kind === "sofa") { act(p, "sit"); L.dur = 12 + Math.random() * 10; }
-    else if (t.kind === "console") { act(p, "sit"); p.play("holding-both", 0.7); L.dur = 12 + Math.random() * 8; }
-    else if (t.kind === "foosball") { act(p, "interact-right", 1.6); p.play("interact-left", 0.6, 1.3); L.dur = 10 + Math.random() * 8; }
-    else { act(p, "interact-right", 0.9); L.dur = 6 + Math.random() * 3; L.cupAt = 1.8; }
+    const f = FORWARD[t.kind] || 0;
+    setAt(p, t.x + Math.sin(t.rot) * f, t.z + Math.cos(t.rot) * f, true);
+    setYaw(p, t.rot);
+    if (t.kind === "sofa") { setPose(p, "sofa"); L.dur = 12 + Math.random() * 10; }
+    else if (t.kind === "console") { setPose(p, "game"); L.dur = 12 + Math.random() * 8; }
+    else if (t.kind === "stool") { setPose(p, "stool"); L.dur = 12 + Math.random() * 10; }
+    else if (t.kind === "foosball") { setPose(p, "foosball", 1.2); L.dur = 10 + Math.random() * 8; }
+    else { setPose(p, "interact-right", 0.9); L.dur = 6 + Math.random() * 3; L.cupAt = 1.8; }
     L.lines = Math.random() < 0.6 ? [[p, pickOne(SAY[t.kind] || ["Mola"]), 1 + Math.random() * 2]] : [];
   }
 }
 function leave(p) {
   const L = p.life;
+  // Someone who turns around on the way goes back only the part already walked.
+  if (L.state === "go") { const { p: at } = pointOn(L, Math.min(L.d, L.len)); let rest = L.d, k = 0; while (k < L.segs.length && rest > L.segs[k]) rest -= L.segs[k++]; L.path = [...L.path.slice(0, k + 1), at]; }
   if (L.kind === "meeting") p.meeting = null;
-  else if (L.kind === "chat") { const host = L.target.host; if (host.life?.state === "host") { host.life.state = "desk"; host.life.t = 10 + Math.random() * 30; if (host.actor) host.actor.rotation.y = Math.PI; } }
+  else if (L.kind === "chat") { const host = L.target.host; if (host.life?.state === "host") home(host); }
   else L.target.used = null;
   L.path = [...L.path].reverse();
   Object.assign(L, lens(L.path), { state: "back", d: 0, lines: [] });
-  p.body.rotation.x = 0;
-  act(p, "walk", 1.3);
-  if (L.kind === "coffee") { cupVisible(p, true); p.play("holding-right", 0.8); }
+  setAt(p, L.path[0].x, L.path[0].z, true);
+  setPose(p, L.kind === "coffee" ? "walk-cup" : "walk", walkSpeed(p) / STRIDE);
   p.walking = true;
 }
 const sayEls = new Set();
@@ -1450,6 +1993,7 @@ function say(p, text) {
   const e = el("div", { class: "of-say" }, text);
   tagsEl.append(e);
   const rec = { e, p, until: performance.now() + 2300 };
+  p.talk = 2.2; // the hands talk too
   sayEls.add(rec);
 }
 const sayHead = new THREE.Vector3();
@@ -1457,7 +2001,7 @@ function placeSay() {
   const now = performance.now();
   for (const r of sayEls) {
     if (now > r.until || !r.p.actor) { r.e.remove(); sayEls.delete(r); continue; }
-    sayHead.set(r.p.actor.position.x, r.p.actor.position.y + 1.75, r.p.actor.position.z);
+    sayHead.set(r.p.actor.position.x, headY(r.p) + 0.06, r.p.actor.position.z);
     place(r.e, sayHead);
     if (!seen(sayHead)) r.e.style.display = "none";
   }
@@ -1475,16 +2019,16 @@ function stepLife(dt) {
     }
     if (L.state === "host") continue;
     if (L.state === "go" || L.state === "back") {
-      L.d += SPEED * dt * (L.kind === "mtg" ? 2.2 : 1); // people hurry to the meeting room
+      L.d += walkSpeed(p) * dt;
       const { p: at, dir } = pointOn(L, Math.min(L.d, L.len));
-      p.actor.position.copy(at);
-      if (dir.lengthSq() > 1e-6) p.actor.rotation.y = Math.atan2(dir.x, dir.z);
-      if (L.d >= L.len) { if (L.state === "go") arrive(p); else if (L.kind === "mtg") backFromMtg(p); else sitAtDesk(p); }
+      setAt(p, at.x, at.z, false);
+      if (dir.lengthSq() > 1e-6) setYaw(p, Math.atan2(dir.x, dir.z));
+      if (L.d >= L.len) { if (L.state === "go") arrive(p); else if (L.kind === "mtg") backFromMtg(p); else home(p); }
       continue;
     }
     // Doing the activity.
     L.t += dt;
-    if (L.cupAt && L.t > L.cupAt) { L.cupAt = 0; cupVisible(p, true); act(p, "holding-right"); }
+    if (L.cupAt && L.t > L.cupAt) { L.cupAt = 0; setPose(p, "cup"); }
     for (const line of L.lines) if (!line.done && L.t >= line[2]) { line.done = true; say(line[0], line[1]); }
     if (L.t >= L.dur) leave(p);
   }
@@ -1494,8 +2038,9 @@ function stepLife(dt) {
 function doingText(p) {
   const a = p?.agent;
   if (!a) return "-";
-  if (p.mtg) return "Toplantı odasında";
+  if (MTG.ids.includes(a.id)) return "Toplantıda, masası boş" + ({ waiting_owner: "; senden evet bekliyor", blocked: "; takıldı, yardım bekliyor", offline: "; oturum şimdi kapalı" }[a.status] || "");
   if (a.status === "offline") return "Masası boş, oturum kapalı";
+  if (a.status === "stale") return a.unproven ? "Kendi mesajı yok, ne yaptığı bilinmiyor" : "Bilgi eski, ne yaptığı bilinmiyor";
   if (a.status === "working") return "Masasında çalışıyor";
   if (a.status === "waiting_owner") return "Masasının yanında, senden evet bekliyor";
   if (a.status === "blocked") return "Takıldı, yardım bekliyor";
@@ -1545,7 +2090,7 @@ function topicsNow() {
   }
   for (const a of agents) {
     const text = cleanTopic(a.last_action);
-    if (text && a.status !== "offline") out.push({ text, status: a.status === "working" ? "doing" : a.status, owner: a.id, src: "action" });
+    if (text && a.status !== "offline" && a.status !== "stale") out.push({ text, status: a.status === "working" ? "doing" : a.status, owner: a.id, src: "action" });
   }
   for (const m of mail) { const text = cleanTopic(m.label); if (text) out.push({ text, owner: m.to_id, from: m.from_id, src: "mail" }); }
   return out;
@@ -1553,7 +2098,7 @@ function topicsNow() {
 // Lines per kind: the host opens, people answer in their own way (they may disagree), a lead closes with a decision.
 const OPEN = {
   lead: (T) => `“${T}”: kısaca durum alalım.`, dev: (T) => `“${T}” üzerindeyim, bugün bitirmek istiyorum.`, qa: (T) => `“${T}” için test listesini çıkardım.`,
-  tester: (T) => `“${T}”: oyuncu olarak denedim, konuşalım.`, design: (T) => `“${T}” için ekranlara bakmamız lazım.`, store: (T) => `“${T}” mağaza tarafını da etkiliyor.`,
+  tester: (T) => `“${T}”: oyuncu olarak denedim, konuşalım.`, design: (T) => `“${T}” için ekranlara bakmamız lazım.`, store: (T) => `“${T}” metinleri de etkiliyor.`,
   data: (T) => `“${T}”: rakamları getirdim.`, security: (T) => `“${T}” öncesi bir güvenlik turu atalım.`, pm: (T) => `“${T}”: sahibi ve tarihi netleştirelim.`,
   social: (T) => `“${T}”: bunu paylaşımlara da taşıyalım mı?`,
 };
@@ -1561,7 +2106,7 @@ const SAYK = {
   qa: [(t) => (t.stage ? `${t.stage} tamam ama telefonda bir tur daha deneyelim.` : "Kapatmadan önce bir tur daha test edelim."), () => "Açık hata kaydı var mı? Onu kapatmadan çıkmayalım."],
   dev: [() => "Bence yeterli, yarın çıkarabiliriz.", () => "Kod hazır, sadece derleme kaldı.", (t) => (t.stage ? `Şu an ${t.stage}, akşama biter.` : "Bugün bitiririm.")],
   security: [() => "Bu iş kullanıcı verisine dokunuyor mu?", () => "Anahtarlar kodda değil, değil mi? Bir bakayım."],
-  store: [() => "Mağaza metnine de yansıtmalıyız.", () => "Karakter sınırını aşmasın, sayarak yazalım.", () => "İnceleme kurallarına uyuyor mu, kontrol edeyim."],
+  store: [() => "Metinlere de yansıtmalıyız.", () => "Karakter sınırını aşmasın, sayarak yazalım.", () => "Kurallara uyuyor mu, kontrol edeyim."],
   design: [() => "Ekranlar değişiyorsa bir taslak çizeyim.", () => "Bunu daha sade gösterebiliriz."],
   data: [() => "Rakamlar bunu destekliyor.", () => "Önce son haftanın verisine bakalım."],
   tester: [() => "Oyuncu gözüyle bu kısım biraz karışık.", () => "Ben denedim, akış güzel."],
@@ -1587,9 +2132,9 @@ function talkLines(topic, host, members) {
   return [...head, ...answers.slice(0, Math.max(1, 6 - head.length - argue.length - close.length)), ...argue, ...close];
 }
 let meetings = [];
-const SEATS = [[0.95, 0.45, -Math.PI / 2], [-0.95, 0.45, Math.PI / 2], [0.5, 1.4, Math.PI], [-0.5, 1.4, Math.PI]];
+const SEATS = [[STAND_X, 0.6, -Math.PI / 2], [-STAND_X, 0.6, Math.PI / 2], [0.55, 1.6, Math.PI], [-0.55, 1.6, Math.PI]];
 function startMeeting(p, budget) {
-  const present = (q) => q.actor && !q.walking && !q.meeting && (!q.life || q.life.state === "desk") && q.agent.status !== "waiting_owner";
+  const present = (q) => q.actor && !q.walking && !q.meeting && (!q.life || q.life.state === "desk") && q.agent.status !== "waiting_owner" && q.agent.status !== "stale";
   const byId = new Map(people.map((q) => [q.agent.id, q]));
   const all = topicsNow().filter((t) => byId.get(t.owner) && byId.get(t.owner) !== p && present(byId.get(t.owner)));
   if (!all.length) return false;
@@ -1612,13 +2157,19 @@ function startMeeting(p, budget) {
   meetings.push(mt);
   return true;
 }
+function endTalk(mt, gone = null) {
+  for (const m of mt.members) if (m !== gone && (m.life?.state === "do" || m.life?.state === "go")) leave(m);
+  mt.host.meeting = null;
+  if (mt.host !== gone) { if (mt.host.life?.state === "host") home(mt.host); else if (mt.host.actor && !mt.host.life && mt.host.agent.status !== "waiting_owner") setYaw(mt.host, Math.PI); }
+  meetings = meetings.filter((x) => x !== mt);
+}
 function stepMeetings(dt) {
   for (const mt of [...meetings]) {
     mt.t += dt;
     const here = mt.members.every((m) => m.life?.state === "do");
     if (!mt.started && (here || mt.t > 40)) {
       mt.started = true; mt.t0 = mt.t;
-      if (mt.host.actor && mt.host.agent.status !== "working") mt.host.actor.rotation.y = Math.PI - 0.5;
+      if (mt.host.actor && mt.host.agent.status !== "working") setYaw(mt.host, Math.PI - 0.5);
       const names = [mt.host, ...mt.members].map((m) => personaOf(m.agent).name);
       for (const m of [mt.host, ...mt.members]) m.lastTopic = { text: mt.topic.text, with: names.filter((n) => n !== personaOf(m.agent).name), at: new Date().toISOString() };
     }
@@ -1626,11 +2177,7 @@ function stepMeetings(dt) {
     const k = Math.floor((mt.t - mt.t0) / 2.6);
     while ((mt.said || 0) <= k && (mt.said || 0) < mt.lines.length) { const [who, text] = mt.lines[mt.said || 0]; say(who, text); mt.said = (mt.said || 0) + 1; }
     if (mt.t - mt.t0 > mt.lines.length * 2.6 + 1.5) {
-      for (const m of mt.members) if (m.life?.state === "do" || m.life?.state === "go") leave(m);
-      mt.host.meeting = null;
-      if (mt.host.life?.state === "host") { mt.host.life.state = "desk"; mt.host.life.t = 15 + Math.random() * 30; }
-      if (mt.host.actor && mt.host.agent.status !== "waiting_owner") mt.host.actor.rotation.y = Math.PI;
-      meetings = meetings.filter((x) => x !== mt);
+      endTalk(mt);
       if (stage) stage.dataset.talks = String((Number(stage.dataset.talks) || 0) + 1);
     }
   }
@@ -1639,95 +2186,118 @@ function stepMeetings(dt) {
 // ---------- people, bubbles and labels ----------
 let people = []; // { agent, slot, actor, mixer, body, bubble }
 let peopleGroup = null;
+// On the way to the meeting table, sitting there, or on the way back.
+const atTable = (p) => p?.life?.kind === "mtg" && p.life.state !== "desk";
+const roomNow = (p) => (atTable(p) ? meetRoom() : p.slot?.room || null);
+const HALO_GEO = new THREE.PlaneGeometry(2.9, 2.9).rotateX(-Math.PI / 2);
+let haloM = null;
+const haloMat = () => (haloM ||= new THREE.MeshBasicMaterial({ color: 0xff3030, map: aoMaterial().map, transparent: true, opacity: 0.4, depthWrite: false }));
 let deptTags = [];
-const CHAR_H = 1.9;
-const SHADOW_GEO = new THREE.CircleGeometry(0.42, 24).scale(1, 0.78, 1);
-const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.2, depthWrite: false });
-function makeActor(name, agent) {
-  const src = M[name];
-  if (!src) return null;
-  const body = cloneSkinned(src.scene);
-  body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
-  const L = agent ? look(agent) : null;
-  if (L) recolor(body, L);
-  const actor = fit(body, { h: CHAR_H }); // founder 2026-12-09: characters first, text second (1.4x bigger)
-  if (L) { try { accessories(body, name, L); } catch { /* a missing bone only drops the extras */ } }
-  // A soft one tone shadow under every character (style note 9).
-  const sh = new THREE.Mesh(SHADOW_GEO, SHADOW_MAT); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.renderOrder = 1; actor.add(sh);
-  const mixer = new THREE.AnimationMixer(body);
-  const play = (n, wgt = 1, ts = 1) => { const c = THREE.AnimationClip.findByName(src.animations, n); if (!c) return null; const ac = mixer.clipAction(c); ac.setEffectiveWeight(wgt); ac.timeScale = ts; ac.reset().play(); return ac; };
-  return { actor, body, mixer, play };
+const CHAR_H = 1.73, SIT_H = 1.45; // top of the head, standing and on an office chair
+const headY = (p) => (!isSeated(p.pose) ? CHAR_H : SIT_H + POSE[p.pose].lift - LIFT.chair) + 0.1;
+// The soft patch on the floor under everybody: one draw call for all.
+const SHADOW_GEO = new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2);
+let shadowM = null, blobs = null;
+const shadowMat = () => (shadowM ||= new THREE.MeshBasicMaterial({ color: 0x1d1a24, map: aoMaterial().map, transparent: true, opacity: SIMPLE ? 0.42 : 0.26, depthWrite: false }));
+function stepBlobs() {
+  if (!blobs) return;
+  let n = 0;
+  for (const p of current ? [...people, current.made] : people) if (p.actor?.visible && n < blobs.instanceMatrix.count) { const k = isSeated(p.pose) ? 0.2 : 0; blobs.setMatrixAt(n++, matrixAt(p.actor.position.x + Math.sin(p.yaw) * k, 0.026, p.actor.position.z + Math.cos(p.yaw) * k)); }
+  blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
 }
-// The model follows the persona (a woman or a man), the rest of the look comes from the id.
-const personName = (a) => { const b = personaOf(a)?.body; const list = b ? PEOPLE.filter((n) => n.includes(b === "f" ? "female" : "_male")) : PEOPLE; return list[hash(a.id) % list.length]; };
-
+const HIT_GEO = new THREE.BoxGeometry(1.7, 1.4, 1.9), HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
+const BULB_GEO = new THREE.SphereGeometry(0.09, 12, 8), BULB_MAT = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+// Ends every talk of a person and frees their place in the house; the others in the talk go back to their desks.
+function detach(p, all) {
+  for (const mt of [...meetings]) if (mt.host === p || mt.members.includes(p)) endTalk(mt, p);
+  for (const q of all) if (q !== p && q.life?.kind === "chat" && q.life.target.host === p && q.life.state !== "back") leave(q);
+  if (p.life?.kind === "chat" && p.life.state !== "back" && p.life.target.host.life?.state === "host") home(p.life.target.host);
+  for (const x of SPOTS) if (x.used === p.agent.id) x.used = null;
+}
+let peopleHouse = null; // the house the people were built for
+const deskParts = new Map(); // screens and chair of a desk, kept when only the people change
 function buildPeople() {
-  if (peopleGroup) { scene.remove(peopleGroup); }
+  const newHouse = peopleHouse !== officeGroup, before = new Map(people.map((p) => [p.agent.id, p]));
+  peopleHouse = officeGroup;
+  if (newHouse) {
+    deskParts.clear();
+    meetings = [];
+  }
+  // The plan makes new desk objects; the screens and the chair belong to the same desk in the house.
+  for (const s of slots) { const k = s.x.toFixed(2) + ":" + s.z.toFixed(2); if (s.screens) deskParts.set(k, s); else { const o = deskParts.get(k); if (o) { s.screens = o.screens; s.chair = o.chair; s.lamp = o.lamp; } } }
+  const oldGroup = peopleGroup;
   peopleGroup = new THREE.Group();
   scene.add(peopleGroup);
   for (const p of people) p.bubble.remove();
-  for (const r of sayEls) r.e.remove();
-  sayEls.clear();
-  for (const x of SPOTS) x.used = null;
-  meetings = [];
-  const lastTopics = new Map(people.filter((p) => p.lastTopic).map((p) => [p.agent.id, p.lastTopic]));
   people = [];
+  drawScreens();
+  shadowDirty = true;
+  // Somebody got another desk (a session of the room went away, another came): end what they do, they start again there.
+  const moved = new Set();
   for (const s of slots) {
-    // Empty desks and offline desks: chair pushed in, screen off.
-    if (s.chair) s.chair.position.z = s.z + (s.agent && s.agent.status !== "offline" ? 0.75 : 0.55);
-    if (s.screen) s.screen.material = SCREEN.off || s.screen.material;
-    if (!s.agent) continue;
+    const p = s.agent && before.get(s.agent.id);
+    if (!p?.actor || Math.hypot(p.slot.x - s.x, p.slot.z - s.z) < 0.01) continue;
+    if (mtgSits(p)) p.life.path = null; else moved.add(p); // whoever sits in the meeting stays there and goes back to the new desk
+  }
+  for (const p of moved) detach(p, before.values());
+  for (const s of slots) {
     const a = s.agent;
-    if (s.screen && SCREEN.code) s.screen.material = a.status === "working" ? SCREEN[workKind(a)] : a.status === "idle" ? SCREEN.idle : a.status === "waiting_owner" ? SCREEN.wait : a.status === "blocked" ? SCREEN.err : SCREEN.off;
-    // Offline: the desk stays empty (founder 2026-11-17), only the name and the click area remain.
-    const made = a.status === "offline" ? null : makeActor(personName(a), a);
-    let rec = { agent: a, slot: s, actor: null, mixer: null };
-    if (made) {
-      const { actor, body, mixer, play } = made;
-      if (a.status === "waiting_owner") {
-        actor.position.set(s.x + 0.95, 0, s.z + 0.2);
-        actor.rotation.y = -0.6;
-        play("idle");
-      } else {
-        actor.position.set(s.x, 0.02, s.z + 0.72);
-        actor.rotation.y = Math.PI;
-        play("sit");
-        if (a.status === "working") play("interact-right", 0.65, 1.7);
-        if (a.status === "idle") body.rotation.x = -0.22;
-        if (a.status === "blocked") play("interact-left", 0.25, 0.4);
-      }
-      actor.userData.agentId = a.id;
-      body.userData.agentId = a.id;
-      peopleGroup.add(actor);
-      // Performance with 52 people (founder 2026-11-13): only working, waiting and blocked people keep a running
-      // animation; idle people are posed once and cost nothing per frame until they get up.
-      const moving = !reduce && (a.status === "working" || a.status === "waiting_owner" || a.status === "blocked");
-      mixer.update(0.5);
-      rec = { ...rec, actor, body, mx: mixer, play, mixer: moving ? mixer : null };
-      if (a.status === "idle") rec.life = { state: "desk", t: 2 + Math.random() * 25 };
+    if (!a || a.status === "offline") tuckChair(s); // chair pushed in, screen off
+    if (!a) continue;
+    // Offline: the desk stays empty (founder 2026-11-17), only the name and the click area remain. Everybody who was
+    // here before keeps the same body, pose and way, so new data never makes people jump. Someone who went offline
+    // at the meeting table stays there until the meeting sends them away (see backFromMtg).
+    const prev = before.get(a.id);
+    const stays = a.status !== "offline" || (atTable(prev) && !newHouse && !moved.has(prev));
+    const rec = !stays ? { actor: null } : prev?.actor ? prev : makeActor(a) || { actor: null };
+    const same = rec === prev && !newHouse && !moved.has(rec), was = prev?.agent?.status;
+    rec.agent = a; rec.slot = s;
+    if (!same) rec.lastTopic = prev?.lastTopic || null;
+    if (mtgSits(rec)) tuckChair(s);
+    if (rec.actor) {
+      rec.mesh.geometry = personGeo(a.id, rec.file, look(a)); rec.small = null; // the same geometry, unless the look changed
+      rec.actor.userData.agentId = a.id;
+      peopleGroup.add(rec.actor);
+      if (!same) { home(rec, true); if (rec.life) rec.life.t = 2 + Math.random() * 25; } else if (was !== a.status) {
+        const L = rec.life;
+        if (!L || L.state === "desk") home(rec, reduce); // a new pose at the same desk
+        else if (L.kind !== "mtg" && (L.state === "go" || L.state === "do")) leave(rec); // back to the desk, then the new pose
+      } else if (rec.chair) rec.chair = s.chair;
       if (a.status === "blocked") {
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
+        const bulb = new THREE.Mesh(BULB_GEO, BULB_MAT);
         bulb.position.set(s.x - 0.55, 0.85, s.z); peopleGroup.add(bulb);
-        if (!SIMPLE) { const lamp = new THREE.PointLight(0xff3030, 3, 3, 1.6); lamp.position.set(s.x, 1.4, s.z); peopleGroup.add(lamp); }
+        const halo = new THREE.Mesh(HALO_GEO, haloMat()); halo.position.set(s.x, 0.035, s.z + 0.35); peopleGroup.add(halo); // red light on the floor
       }
     }
     // Hit box over the desk and chair, so a tap anywhere there opens the panel.
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.4, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
+    const hit = new THREE.Mesh(HIT_GEO, HIT_MAT);
     hit.position.set(s.x, 0.7, s.z + 0.3); hit.userData.agentId = a.id;
     peopleGroup.add(hit);
     const ss = st(a.status);
-    const quiet = a.status === "idle" || a.status === "offline";
-    const bubble = el("div", { class: "of-name" + (a.status === "offline" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${ss.label}` },
+    const quiet = a.status === "idle" || a.status === "offline" || a.status === "stale";
+    const bubble = el("div", { class: "of-name" + (a.status === "offline" || a.status === "stale" ? " off" : "") + (quiet ? " quiet" : ""), style: `--c:${ss.dot}`, title: `${personaOf(a).name}, ${a.role}: ${stateLabel(a)[0]}` },
       el("i"), el("span", {}, personaOf(a).name), // Design Studio review: the persona name; the model is in the side panel
       a.status === "blocked" ? el("em", {}, "takıldı") : null,
       a.status === "waiting_owner" ? el("b", {}, "!") : null);
     bubble.addEventListener("click", () => { openPanel(a.id); flyToPerson(a.id); });
     tagsEl.append(bubble);
     rec.bubble = bubble;
-    rec.lastTopic = lastTopics.get(a.id) || null;
     rec.rank = quiet ? (a.status === "offline" ? 2 : 1) : 0;
     people.push(rec);
   }
+  // Whoever left the office (or went offline): end their talks, free their places, give the memory back.
+  for (const p of before.values()) if (p.actor && !people.includes(p)) {
+    detach(p, people);
+    dropActor(p);
+  }
+  for (const [id, l] of LOOKS) if (!people.some((p) => p.actor && p.agent.id === id)) { freeGeo(l.geo); LOOKS.delete(id); }
+  for (const r of sayEls) if (!people.includes(r.p)) { r.e.remove(); sayEls.delete(r); }
+  oldGroup?.removeFromParent();
+  blobs?.dispose();
+  blobs = new THREE.InstancedMesh(SHADOW_GEO, shadowMat(), people.length + 1);
+  blobs.renderOrder = 1; blobs.frustumCulled = false; blobs.raycast = () => {};
+  peopleGroup.add(blobs);
+  stepBlobs();
   // Department labels: rebuilt with the people, because DİĞER and the empty rooms change names.
   for (const t of deptTags) t.el.remove();
   deptTags = ROOMS.map((r) => {
@@ -1745,17 +2315,20 @@ function buildPeople() {
   });
   syncBubbles();
   tagsKey = "";
+  mtgMove(newHouse || reduce); // when the page opens the people of the meeting already sit there
   // Check for the tests: nobody stands or sits inside a wall.
   if (stage && NAV.wall) stage.dataset.badSpots = String(people.filter((p) => p.actor && !freeAt(p.actor.position.x, p.actor.position.z, NAV.wall)).length);
+  // And everybody who is not out sits or stands at their own desk (with reduced motion also in the right pose at once).
+  if (stage) stage.dataset.offDesk = String(people.filter((p) => p.actor && !p.walking && !["go", "do", "back"].includes(p.life?.state) && (Math.hypot(p.at.x - p.slot.x, p.at.z - p.slot.z) > 1.3 || (reduce && p.cur !== p.pose))).length);
 }
 // "HAULING EMPIRE · 11 · 2 takıldı": the head count and the one status that matters most in the room.
 function roomState(r) {
   const list = slots.filter((s) => s.room === r && s.agent).map((s) => s.agent);
   const n = (st2) => list.filter((a) => a.status === st2).length;
-  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : "boşta";
+  const top = n("blocked") ? `${n("blocked")} takıldı` : n("waiting_owner") ? `${n("waiting_owner")} evet bekliyor` : n("working") ? `${n("working")} çalışıyor` : n("idle") || !n("stale") ? "boşta" : list.some((a) => a.stale) ? "bilgi eski" : "teyit yok";
   return ` · ${list.length} · ${top}`;
 }
-function syncBubbles() { for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }
+function syncBubbles() { if (ready3d) for (const p of people) p.bubble.classList.toggle("sel", p.agent.id === selected); }
 
 const tmp = new THREE.Vector3();
 function project(v) {
@@ -1781,14 +2354,14 @@ function place(elm, v) {
 // list of screen offsets around its anchor. Department labels go first, then working, waiting and blocked people, then
 // idle, then offline. A bubble with no free spot shrinks to its status dot, and only if even that has no room is it
 // left out until the view changes (the person stays in the list). Runs only when the view changes, not every frame.
-const GAP = 3;
+const GAP = 3, DOT_NEAR = 24;
 const hits = (a, b) => a.l < b.r + GAP && b.l < a.r + GAP && a.t < b.b + GAP && b.t < a.b + GAP;
 function sizeOf(elm) {
   const k = elm.classList.contains("mini") ? "m" : "f";
   if (!elm._size || elm._size.k !== k || elm._size.vw !== stage.clientWidth) elm._size = { k, vw: stage.clientWidth, w: elm.offsetWidth, h: elm.offsetHeight };
   return elm._size;
 }
-function trySpot(it, taken) {
+function trySpot(it, taken, far = false) {
   const { elm, x, y, kind } = it;
   const { w, h } = sizeOf(elm);
   const bang = kind === "name" && elm.querySelector("b") ? (stage.clientWidth < 600 ? 24 : 28) : 0;
@@ -1797,7 +2370,7 @@ function trySpot(it, taken) {
     : { l: x + dx - w / 2, r: x + dx + w / 2, t: y + dy - h - 5 - bang, b: y + dy };
   const sy = h + GAP + 2, sx = w / 2 + GAP + 2;
   const tries = kind === "dept"
-    ? [[0, 0], [0, sy], [0, -sy], [sx, 0], [-sx, 0], [0, 2 * sy], [sx, sy], [-sx, sy], [0, -2 * sy]]
+    ? [[0, 0], [0, sy], [0, -sy], [sx, 0], [-sx, 0], [0, 2 * sy], [sx, sy], [-sx, sy], [0, -2 * sy], [sx, -sy], [-sx, -sy], [0, 3 * sy], [0, -3 * sy], [sx, 2 * sy], [-sx, 2 * sy], [sx, -2 * sy], [-sx, -2 * sy]]
     : [[0, 0], [0, -sy], [sx, 0], [-sx, 0], [sx, -sy], [-sx, -sy], [0, -2 * sy], [sx, -2 * sy], [-sx, -2 * sy], [0, -3 * sy]]; // never below the head
   // Idle and offline names only take a spot right next to the person; otherwise they become a dot, so no name
   // floats far from its owner.
@@ -1805,11 +2378,15 @@ function trySpot(it, taken) {
   // everyone when there is room.
   if (kind === "name" && elm.classList.contains("quiet") && !elm.classList.contains("mini") && stage.clientWidth < 1400) tries.splice(4);
   if (kind === "name" && elm.classList.contains("mini")) {
-    // A status dot may move a little further: a ring of spots around the person.
-    for (let k = 1, kMax = stage.clientWidth < 600 ? 3 : 10; k <= kMax; k++) for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2 - Math.PI / 2; tries.push([Math.cos(an) * k * (w + GAP + 1), Math.sin(an) * k * (h + GAP + 1)]); }
+    // A status dot stays by its person: rings of spots around the head. Only in a crowd on a big screen, where nobody
+    // may be without a dot, it goes further ("far").
+    for (let i = tries.length - 1; i >= 0; i--) if (Math.hypot(...tries[i]) > DOT_NEAR) tries.splice(i, 1);
+    for (const k of far ? [1.6, 2.4, 3.2, 4, 5, 6, 7, 8] : [0.6, 1]) for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2 - Math.PI / 2; tries.push([Math.cos(an) * k * DOT_NEAR, Math.sin(an) * k * DOT_NEAR]); }
   }
   for (const [dx, dy] of tries) {
     const c = rect(dx, dy);
+    // Whole inside the picture: no cut names at the edges.
+    if (c.l < 2 || c.r > stage.clientWidth - 2 || (kind === "dept" && (c.t < 2 || c.b > stage.clientHeight - 2))) continue;
     if (!taken.some((o) => hits(c, o))) return { dx, dy, r: c };
   }
   return null;
@@ -1823,8 +2400,8 @@ function settle(items, taken) {
     elm.classList.remove("mini", "nospot");
     if (it.kind === "name" && !it.full) elm.classList.add("mini"); // hover shows the name (CSS)
     let spot = trySpot(it, taken);
-    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)); }
-    if (!spot && it.kind === "dept") spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // a room label always shows
+    if (!spot && it.kind === "name") { elm.classList.add("mini"); spot = trySpot(it, taken) || trySpot(it, taken.filter((o) => !o.head)) || (stage.clientWidth >= 600 && trySpot(it, taken, true)) || null; }
+    if (!spot && it.kind === "dept" && stage.clientWidth >= 600 && !taken.some((o) => o.ui && it.x > o.l && it.x < o.r && it.y > o.t - 10 && it.y < o.b + 10)) spot = { dx: 0, dy: 0, r: { l: it.x, r: it.x, t: it.y, b: it.y } }; // on a big screen a room label always shows, except under the clock or the strip; a phone shows only part of the house
     if (!spot) { elm.classList.add("nospot"); elm.style.display = "none"; continue; }
     elm.style.display = "";
     taken.push(spot.r);
@@ -1836,7 +2413,7 @@ let tagsKey = "";
 const head = new THREE.Vector3();
 function placeTags() {
   const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + (p.life ? p.life.state + (p.life.kind || "") : "")), selected].join("|");
+  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + p.pose + (p.life ? p.life.state + (p.life.kind || "") : "")), selected, MTG.shown, ...Object.values(MTG.rect || {})].join("|");
   if (key === tagsKey) return;
   tagsKey = key;
   const visible = ([x, y]) => x > -60 && x < W0 + 60 && y > -40 && y < H0 + 40;
@@ -1845,14 +2422,17 @@ function placeTags() {
     t.pos.copy(walk.on ? t.walk : t.home);
     const xy = project(t.pos), ok = visible(xy) && seen(t.pos);
     t.el.style.display = ok ? "" : "none";
-    if (ok) depts.push({ elm: t.el, x: xy[0], y: xy[1], kind: "dept" });
+    if (!ok) continue;
+    // The label stays whole inside the picture; the label of a room beyond the edge is left out.
+    const { w, h } = sizeOf(t.el);
+    if (xy[0] < 0 || xy[0] > W0 || xy[1] < 0 || xy[1] > H0) { t.el.style.display = "none"; continue; }
+    depts.push({ elm: t.el, x: Math.max(w / 2 + 4, Math.min(W0 - w / 2 - 4, xy[0])), y: Math.max(h / 2 + 4, Math.min(H0 - h / 2 - 4, xy[1])), kind: "dept" });
   }
   for (const p of people) {
     p.bubble.classList.toggle("walk", !!p.walking);
     if (p.walking) { p.bubble.style.display = "none"; continue; }
-    const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
-    const standing = p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console");
-    head.set(base.x, (standing ? 2.02 : 1.55) + (base.y || 0), base.z);
+    const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + DESK_Z.rest);
+    head.set(base.x, p.actor ? headY(p) : SIT_H + 0.1, base.z);
     const xy = project(head), far = !(walk.on || camera.zoom >= 1.7);
     // From far away idle and offline people have no dot at all (Design Studio review), unless selected.
     const ok = visible(xy) && seen(head) && !(far && p.rank > 0 && p.agent.id !== selected);
@@ -1861,9 +2441,9 @@ function placeTags() {
     const badge = p.agent.status === "blocked" || p.agent.status === "waiting_owner";
     names.push({ elm: p.bubble, x: xy[0], y: xy[1], kind: "name", p, badge, rank: p.agent.id === selected ? -1 : badge ? 0 : p.rank + 1 });
     if (p.actor) {
-      // The head on screen: from just under the anchor down about half a meter.
-      head.y -= 0.55;
-      const lo = project(head), hh = Math.max(6, lo[1] - xy[1]), hw = hh * 0.55;
+      // The head on screen: from just under the anchor down to the chin.
+      head.y -= 0.38;
+      const lo = project(head), hh = Math.max(6, lo[1] - xy[1]), hw = hh * 0.42;
       heads.push({ l: xy[0] - hw, r: xy[0] + hw, t: xy[1] + 4, b: xy[1] + hh, head: true });
     }
   }
@@ -1873,15 +2453,38 @@ function placeTags() {
   const close = walk.on || camera.zoom >= 1.7;
   const cx0 = W0 / 2, cy0 = H0 / 2;
   const pool = names.filter((n) => !n.badge && n.rank !== -1)
-    .sort((a, b) => (b.p.slot?.room === focusRoom) - (a.p.slot?.room === focusRoom) || Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b.x - cx0, b.y - cy0));
+    .sort((a, b) => (roomNow(b.p) === focusRoom) - (roomNow(a.p) === focusRoom) || Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b.x - cx0, b.y - cy0));
   const named = new Set(close ? pool.slice(0, 8) : []);
   for (const n of names) n.full = n.rank === -1 || n.badge || named.has(n);
   names.sort((a, b) => a.rank - b.rank || b.full - a.full || b.y - a.y);
   // Room labels win over everything (Design Studio review): placed first, and never hidden.
-  const taken = [];
+  // The clock and the "Toplantıda" strip lie on the picture: labels keep clear of them.
+  const s0 = stage.getBoundingClientRect(), taken = [clockEl, mtgStrip].filter((e) => e && !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return { l: r.left - s0.left, r: r.right - s0.left, t: r.top - s0.top, b: r.bottom - s0.top, ui: true }; });
   settle(depts, taken);
+  if (MTG.rect) taken.push(MTG.rect); // names, and the marks of blocked and waiting people, step aside for the message
   taken.push(...heads);
   settle(names, taken);
+  settle(awayTags(close, visible), taken);
+}
+// "toplantıda" over the empty desk of everyone who sits in the meeting (close up, like the names).
+const awayEls = new Map();
+function awayTags(close, visible) {
+  const out = [], gone = new Set(awayEls.keys());
+  for (const p of people) {
+    if (!close || !atTable(p)) continue;
+    head.set(p.slot.x, 1.25, p.slot.z + 0.4);
+    const xy = project(head), id = p.agent.id;
+    if (!visible(xy) || !seen(head)) continue;
+    if (!awayEls.has(id)) {
+      const e = el("div", { class: "of-away", title: `${personaOf(p.agent).name}: toplantı odasında` }, "toplantıda");
+      e.addEventListener("click", () => { openPanel(id); flyToPerson(id); });
+      tagsEl.append(e); awayEls.set(id, e);
+    }
+    gone.delete(id);
+    out.push({ elm: awayEls.get(id), x: xy[0], y: xy[1], kind: "desk" });
+  }
+  for (const id of gone) { awayEls.get(id).remove(); awayEls.delete(id); }
+  return out;
 }
 
 // ---------- mail: walk with an envelope from one desk to another ----------
@@ -1897,7 +2500,7 @@ function enqueueMail(rows) {
 }
 function route(from, to) {
   // From the sender's chair, through the doors, to the far side of the receiver's desk.
-  return navPath(from.x, from.z + 0.72, to.x, to.z - 0.95).map(([x, z]) => new THREE.Vector3(x, 0, z));
+  return navPath(from.x, from.z + DESK_Z.rest, to.x, to.z - 0.95).map(([x, z]) => new THREE.Vector3(x, 0, z));
 }
 function envelopeSprite(label) {
   const tex = canvasTex(320, 220, (ctx) => {
@@ -1929,16 +2532,20 @@ function startNextMail() {
   const from = slotOf(m.from_id), to = slotOf(m.to_id);
   if (!from || !to || from === to) return startNextMail();
   const fromRec = people.find((p) => p.agent.id === m.from_id);
-  const made = makeActor(personName(fromRec?.agent || { id: m.from_id }), fromRec?.agent || null);
+  // Someone in the meeting does not get up for a letter (and nobody with reduced motion): it is simply on the other desk.
+  if (reduce || atTable(fromRec)) { popAt(to.x, to.z, "Yeni posta: " + String(m.label || "")); return startNextMail(); }
+  const made = makeActor(fromRec?.agent || agents.find((a) => a.id === m.from_id) || { id: m.from_id, role: "" });
   if (!made) return startNextMail();
   const path = route(from, to);
   const segs = [];
   let len = 0;
   for (let i = 1; i < path.length; i++) { const l = path[i].distanceTo(path[i - 1]); segs.push(l); len += l; }
-  // One way takes about 2.2 to 2.8 s, so the whole trip with the drop is about 5 to 6 s.
-  const oneWay = Math.min(2.8, Math.max(2.2, len / 9));
-  made.play("walk", 1, 1.6);
-  made.actor.position.copy(path[0]);
+  // A quick walk of about 3 m/s; one way takes 2.2 to 6.5 s, the drop a second.
+  const oneWay = Math.min(6.5, Math.max(2.2, len / 3));
+  made.walking = true;
+  setAt(made, path[0].x, path[0].z); made.actor.position.copy(made.at);
+  if (path[1]) setYaw(made, Math.atan2(path[1].x - path[0].x, path[1].z - path[0].z), true);
+  setPose(made, "walk", Math.min(2.2, len / oneWay / STRIDE));
   peopleGroup.add(made.actor);
   const env = envelopeSprite(String(m.label || ""));
   peopleGroup.add(env);
@@ -1961,7 +2568,7 @@ function pointAt(c, d) {
 }
 function stepMail(dt) {
   if (!current) return;
-  const c = current, pause = 0.7, total = c.oneWay * 2 + pause;
+  const c = current, pause = 1.1, total = c.oneWay * 2 + pause;
   c.t += dt;
   let d, back = false;
   if (c.t < c.oneWay) d = (c.t / c.oneWay) * c.len;
@@ -1969,28 +2576,28 @@ function stepMail(dt) {
     d = c.len;
     if (!c.dropped) {
       c.dropped = true;
-      c.made.mixer.stopAllAction(); c.made.play("pick-up", 1, 1.4);
+      setPose(c.made, "pick-up", 1.25);
       c.env.position.set(c.to.x + 0.35, 0.95, c.to.z + 0.15);
       c.env.scale.set(0.6, 0.41, 1);
       popAt(c.to.x, c.to.z, "Yeni posta: " + c.label);
       c.envDropAt = c.t;
     }
   } else {
-    if (!c.walkingBack) { c.walkingBack = true; c.made.mixer.stopAllAction(); c.made.play("walk", 1, 1.6); }
+    if (!c.walkingBack) { c.walkingBack = true; setPose(c.made, "walk", Math.min(2.2, c.len / c.oneWay / STRIDE)); }
     back = true;
     d = Math.max(0, c.len - ((c.t - c.oneWay - pause) / c.oneWay) * c.len);
   }
   const { p, dir } = pointAt(c, d);
-  c.made.actor.position.copy(p);
-  if (dir.lengthSq() > 1e-6 && !(c.dropped && !back)) c.made.actor.rotation.y = Math.atan2(back ? -dir.x : dir.x, back ? -dir.z : dir.z);
-  if (!c.dropped) c.env.position.set(p.x, 1.75, p.z);
+  setAt(c.made, p.x, p.z);
+  if (dir.lengthSq() > 1e-6 && !(c.dropped && !back)) setYaw(c.made, Math.atan2(back ? -dir.x : dir.x, back ? -dir.z : dir.z));
+  if (!c.dropped) c.env.position.set(p.x, CHAR_H + 0.38, p.z); // over the head
   if (c.dropped && c.t - c.envDropAt > 2.2) c.env.material.opacity = Math.max(0, 1 - (c.t - c.envDropAt - 2.2) / 0.6);
-  c.made.mixer.update(dt);
+  stepPerson(c.made, dt);
   if (c.t >= total) {
-    peopleGroup.remove(c.made.actor); peopleGroup.remove(c.env);
+    dropActor(c.made); peopleGroup.remove(c.env);
     c.env.material.map.dispose(); c.env.material.dispose();
     if (c.fromRec?.actor) c.fromRec.actor.visible = true;
-    if (c.fromRec) c.fromRec.walking = false;
+    if (c.fromRec) { c.fromRec.walking = false; c.fromRec.moved = true; }
     current = null;
     if (pendingRebuild) { const fn = pendingRebuild; pendingRebuild = false; fn(); }
     startNextMail();
@@ -2127,9 +2734,6 @@ function frame() {
   focusRoom = null;
   if (controls) { controls.target.copy(target); controls.update(); }
 }
-// ?basit=1 or ?basit=0 forces the simple look on or off (for checking).
-const BASIT = new URLSearchParams(location.search).get("basit");
-const SIMPLE = BASIT === "1" || (BASIT !== "0" && ((navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width || 9999, screen.height || 9999) < 500 || (stage?.clientWidth || 9999) < 600));
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
@@ -2155,15 +2759,26 @@ let fly = null;
 let focusRoom = null; // the room the camera went to (names show there first)
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 let padEl = null;
+// The camera stands in the foyer, looking down the first hall.
+function walkStart() {
+  const h = plan.halls[0];
+  walk.x = RX + FOYER / 2; walk.z = h ? (h.z0 + h.z1) / 2 : D - 1.5; walk.yaw = Math.PI / 2; walk.pitch = -0.08; walk.placed = true;
+}
+// After a new house the camera can stand in a wall or a cupboard: go to the nearest place with a way to the foyer.
+function walkOut() {
+  if (!walk.placed) return;
+  walk.path = null;
+  if (fly?.mode === "walk") fly = null;
+  const h = plan.halls[0], at = nearestFree(NAV.block, ...navIJ(walk.x, walk.z)), foyer = nearestFree(NAV.block, ...navIJ(RX + FOYER / 2, h ? (h.z0 + h.z1) / 2 : D - 1.5));
+  if (!at || !foyer || !astar(NAV.block, at, foyer)) { walkStart(); return; }
+  if (freeAt(walk.x, walk.z)) return;
+  walk.x = NAV.x0 + (at[0] + 0.5) * CELL; walk.z = NAV.z0 + (at[1] + 0.5) * CELL;
+}
 function setWalk(on) {
   walk.on = on; walk.keys.clear(); walk.path = null; walk.stick = [0, 0]; fly = null;
   activeCam = on ? pcam : camera;
   if (controls) controls.enabled = !on;
-  if (on && !walk.placed) {
-    // Start in the foyer, looking down the first hall.
-    const h = plan.halls[0];
-    walk.x = RX + FOYER / 2; walk.z = h ? (h.z0 + h.z1) / 2 : D - 1.5; walk.yaw = Math.PI / 2; walk.pitch = -0.08; walk.placed = true;
-  }
+  if (on && !walk.placed) walkStart();
   applyCut();
   const b = document.getElementById("of-walk"); if (b) { b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "Gezinti açık" : "360° gez"; }
   if (stage) { stage.dataset.walk = on ? "1" : "0"; stage.classList.toggle("walking", on); }
@@ -2270,8 +2885,8 @@ function flyToRoom(r) {
 function flyToPerson(id) {
   const p = people.find((q) => q.agent.id === id);
   if (!p) return;
-  focusRoom = p.slot?.room || null; tagsKey = "";
-  const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + 0.72);
+  focusRoom = roomNow(p); tagsKey = "";
+  const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + DESK_Z.rest);
   if (walk.on && p.actor) {
     // Stand in front of the person, so the face shows.
     const ry = p.actor.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry);
@@ -2365,10 +2980,16 @@ function animate() {
   requestAnimationFrame(animate);
   if (document.hidden) return;
   const raw = clock.getDelta(), dt = Math.min(0.05, raw);
-  if (!reduce) for (const p of people) {
-    p.mixer?.update(dt);
-    if (p.react > 0 && p.actor) { p.react = Math.max(0, p.react - dt); const s = 1 + 0.08 * Math.sin(Math.PI * (1 - p.react / 0.3)); p.actor.scale.set(1, s, 1); }
+  // People: poses, turns and the last steps to a chair (with reduced motion they stay as they were placed).
+  lookAtView();
+  if (!reduce) {
+    for (const p of people) {
+      if (!p.actor) continue;
+      stepPerson(p, Math.min(0.1, raw));
+      if (p.react > 0) { p.react = Math.max(0, p.react - dt); p.actor.scale.y = 1 + 0.04 * Math.sin(Math.PI * (1 - p.react / 0.3)); p.moved = true; }
+    }
   }
+  stepBlobs();
   stepMail(Math.min(0.25, raw)); // real time, so a mail takes 5 to 6 s even on a slow device
   stepLife(Math.min(0.25, raw)); // real time too, so breaks last as long on a slow device
   window.__stepMtg?.(Math.min(0.25, raw)); // the meeting room plays real office_messages
@@ -2378,9 +2999,12 @@ function animate() {
     const blink = Math.sin(performance.now() / 260) > 0;
     MAT.led.color.setHex(blink ? 0x4ade80 : 0x14532d); MAT.led2.color.setHex(blink ? 0x0c4a6e : 0x38bdf8);
   }
+  stepDetail();
   stepWalk(Math.min(0.1, raw), Math.min(0.25, raw));
   if (walk.on) updatePcam();
   else { controls?.update(); if (camera.position.y < 2) camera.position.y = 2; }
+  stepShadows();
+  syncBones();
   renderer.render(scene, activeCam);
   window.__placeMeet?.();
   placeTags();
@@ -2389,51 +3013,63 @@ function animate() {
 
 // Home touches for the walk view: a framed picture by every room door on the hall side, plants at the hall ends and
 // in the foyer. Pictures sit high on the wall, so they show only with the full walls.
-const artCache = new Map();
-function artMat(color) {
-  if (!artCache.has(color)) {
-    const tex = canvasTex(128, 96, (ctx) => {
-      ctx.fillStyle = "#f8f5ef"; ctx.fillRect(0, 0, 128, 96);
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(46, 52, 26, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#0b1b3a"; ctx.fillRect(70, 22, 36, 52);
-      ctx.fillStyle = "#ffd60a"; ctx.fillRect(70, 66, 36, 8);
-    });
-    artCache.set(color, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  }
-  return artCache.get(color);
-}
+// Plants at the hall ends and in the foyer, and warm light in every room at night.
 function homeTouches(g) {
-  for (const r of ROOMS) {
-    const x = doorX(r) + 1.7;
-    if (x > r.x + r.w - 0.9) continue;
-    const out = r.door === "s" ? WALL_T / 2 + 0.03 : -(WALL_T / 2 + 0.03);
-    const pic = new THREE.Group();
-    const frameM = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.04), MAT.dark); pic.add(frameM);
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), artMat(r.color)); art.position.z = 0.025; pic.add(art);
-    pic.position.set(x, 1.65, doorZ(r) + out); pic.rotation.y = r.door === "s" ? 0 : Math.PI;
-    LAYERS.walk.add(pic);
+  for (const h of plan.halls) put("bitki_b", 0.6, (h.z0 + h.z1) / 2, 1, { s: 0.85, ...PLANT });
+  put("bitki_a", RX + FOYER / 2, 0.7, 2, { s: 0.9, ...PLANT });
+  for (const [x, y, z] of SALON_TV) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.7), SCREEN.game); m.rotation.y = -Math.PI / 2; m.position.set(x, y, z); g.add(m); }
+  SALON_TV = [];
+  for (const r of ROOMS) if (!r.place) for (let x = r.x + 1.9; x < r.x + r.w - 0.8; x += 3.2) for (let z = r.z + 1.9; z < r.z + r.d - 0.8; z += 3.2) NIGHT.pools.push([x, z, 5.6]);
+  for (const h of plan.halls) for (let x = 3; x < W - 1; x += 5) NIGHT.pools.push([x, (h.z0 + h.z1) / 2, 4.6]);
+  const m = new THREE.InstancedMesh(UNIT.plane, glowMat(), NIGHT.pools.length);
+  NIGHT.pools.forEach(([x, z, d], i) => m.setMatrixAt(i, matrixAt(x, 0.03, z, 0, 0, 0, d, 1, d)));
+  m.renderOrder = 1; m.userData.shared = true; m.frustumCulled = false;
+  NIGHT.group.add(m);
+}
+
+// A phone spends a good part of the start on building shader programs. The house needs only a few there when every mesh
+// is an instanced one (a single thing counts as one instance) and every plain color comes from vertex colors.
+function fewPrograms(g) {
+  const single = [];
+  g.traverse((m) => {
+    if (!m.isMesh || Array.isArray(m.material) || m.material.visible === false) return;
+    const mat = m.material, geo = m.geometry;
+    if (mat.isMeshLambertMaterial && !mat.map) {
+      if (!geo.attributes.color) geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+      mat.vertexColors = true;
+    }
+    if (!m.isInstancedMesh) single.push(m);
+  });
+  for (const m of single) {
+    const one = new THREE.InstancedMesh(m.geometry, m.material, 1);
+    one.setMatrixAt(0, new THREE.Matrix4());
+    one.position.copy(m.position); one.quaternion.copy(m.quaternion); one.scale.copy(m.scale);
+    one.renderOrder = m.renderOrder; one.userData = m.userData; one.frustumCulled = false;
+    m.parent.add(one); m.parent.remove(m);
   }
-  for (const h of plan.halls) sprop(g, "houseplant_6", { h: 1.2 }, 0.55, (h.z0 + h.z1) / 2);
-  sprop(g, "houseplant_3", { h: 1.2 }, RX + FOYER / 2, 0.6);
 }
 
 // Static house (floors, walls, rooms, garden). Built again when the room plan changes.
 let officeGroup = null, sunLight = null, roomPick = null;
+let builtKey = ""; // the room plan this house was built for (the plan can change more than once while a letter walks)
 function buildOffice() {
+  builtKey = layoutKey;
   if (officeGroup) {
     scene.remove(officeGroup);
-    officeGroup.traverse((o) => { if (o.isMesh && !o.userData.shared) { o.geometry?.dispose?.(); } });
+    officeGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && !o.userData.shared) { o.geometry?.dispose?.(); } for (const t of [o.material].flat()) if (t?.userData.own) { t.map?.dispose(); t.dispose(); } });
   }
   const office = new THREE.Group();
   officeGroup = office;
   scene.add(office);
-  OBST = []; SPOTS = []; NIGHT.lights = []; meetSignObj = null; MEET.x = null;
+  OBST = []; SPOTS = []; NIGHT.lights = []; NIGHT.pools = []; meetSignObj = null; MEET.x = null; MEET.seats = [];
   floors(office);
   buildWalls(office);
   villaOutside(office);
   for (const r of ROOMS) buildRoom(office, r);
   deskKits(office);
   homeTouches(office);
+  flushStatic(office);
+  if (SIMPLE) fewPrograms(office);
   buildNav();
   // Invisible room floors: a tap on a room moves the camera into it.
   roomPick = new THREE.Group();
@@ -2443,86 +3079,103 @@ function buildOffice() {
     roomPick.add(m);
   }
   office.add(roomPick);
+  // Nothing here moves: no matrix work per frame.
+  office.updateMatrixWorld(true);
+  office.traverse((o) => { o.matrixAutoUpdate = false; });
   applyCut();
   applyDaylight();
   if (stage) stage.dataset.rooms = ROOMS.map((r) => r.key).join(",");
-  if (sunLight) {
-    sunLight.position.set(W / 2 + 14, 30, D / 2 + 12);
-    sunLight.target.position.set(W / 2, 0, (D + TD) / 2);
-    const r = Math.max(W, D + TD) * 0.7;
-    Object.assign(sunLight.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 140 });
-    sunLight.shadow.camera.updateProjectionMatrix();
-  }
+  if (sunLight) aimSun();
   if (stage.clientWidth) frame();
+  walkOut();
+}
+// The sun stands behind the house, so light falls through the windows and shadows come toward the viewer. The shadow
+// camera covers only the house and the terrace, seen from the sun.
+const SUN_DIR = new THREE.Vector3(-0.42, 1, -0.5).normalize();
+function aimSun() {
+  const c = new THREE.Vector3(W / 2, 0, (D + TD) / 2);
+  sunLight.target.position.copy(c); sunLight.position.copy(c).addScaledVector(SUN_DIR, 60);
+  sunLight.updateMatrixWorld(); sunLight.target.updateMatrixWorld();
+  const view = new THREE.Matrix4().lookAt(sunLight.position, c, new THREE.Vector3(0, 1, 0)).setPosition(sunLight.position).invert();
+  const b = new THREE.Box3();
+  for (const x of [-0.3, W + 0.3]) for (const z of [-0.3, D + TD]) for (const y of [0, WALL_H + 0.1]) b.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(view));
+  Object.assign(sunLight.shadow.camera, { left: b.min.x, right: b.max.x, bottom: b.min.y, top: b.max.y, near: -b.max.z - 3, far: -b.min.z + 3 });
+  sunLight.shadow.camera.updateProjectionMatrix();
 }
 
-// Outside the house (founder 2026-12-08 and 2026-12-09): a lawn, a wooden terrace along the south side that the living
-// room and the entrance open onto, a pool in front of the living room, loungers, lamps that light up at night, and low
-// poly trees. Plain shapes only (no downloaded models), few draw calls for phones.
-const NIGHT = { lights: [], group: null, bulbs: new THREE.MeshBasicMaterial({ color: 0x9ca3af }), water: null };
+// Outside the house (founder 2026-12-08 and 2026-12-09): a garden plot like an architect's model, a wooden terrace along
+// the south side that the living room and the entrance open onto, a pool in front of the living room, loungers, lamps
+// that light up at night, and trees behind the house.
+const NIGHT = { lights: [], pools: [], group: null, bulbs: new THREE.MeshBasicMaterial({ color: 0x9ca3af }), water: null };
+const TREE = [0x6d8f57, 0x7d9c62, 0x5f8450];
 function villaOutside(g) {
-  flat(g, W + 400, D + TD + 400, 0x8fbf6a, W / 2, (D + TD) / 2, -0.34);
-  // Terrace deck (level with the floor) and two steps down to the lawn.
+  const G = 3.2; // garden around the house and the terrace
+  vb(W + G * 2, 0.3, D + TD + G * 2, 0x9fb083, W / 2, -0.5, (D + TD) / 2, { kind: "ground" });
+  vb(W + G * 2 + 0.3, 0.12, D + TD + G * 2 + 0.3, 0x55606b, W / 2, -0.7, (D + TD) / 2, { kind: "ground" });
+  // Terrace deck (level with the floor) and a step down to the garden.
   const deck = canvasTex(256, 256, (ctx) => {
-    for (let i = 0; i < 8; i++) { ctx.fillStyle = ["#a77b4f", "#9c7148", "#ad8155", "#a17550"][i % 4]; ctx.fillRect(0, i * 32, 256, 32); ctx.fillStyle = "rgba(60,40,20,.35)"; ctx.fillRect(0, i * 32, 256, 2); }
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = ["#b7a18a", "#ad967f", "#bca78f", "#b29c84"][i % 4]; ctx.fillRect(0, i * 32, 256, 32); ctx.fillStyle = "rgba(60,40,20,.4)"; ctx.fillRect(0, i * 32, 256, 2); }
   });
   deck.wrapS = deck.wrapT = THREE.RepeatWrapping;
-  box(g, W + 0.6, 0.32, TD, 0x8a6a48, W / 2, -0.17, D + 0.3 + TD / 2, { shadow: false });
-  floorPlane(g, W + 0.6, TD, W / 2, D + 0.3 + TD / 2, new THREE.MeshStandardMaterial({ map: deck, roughness: 0.9 }), 2.2, 0.004);
-  box(g, W + 0.6, 0.16, 0.5, 0x8a6a48, W / 2, -0.25, D + 0.3 + TD + 0.25, { shadow: false });
+  const dw = W + 0.24, dz = D + 0.12 + TD / 2, geo = new THREE.PlaneGeometry(dw, TD), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * dw) / 1.4, (uv.getY(i) * TD) / 1.4);
+  const top = new THREE.Mesh(geo.rotateX(-Math.PI / 2), std(0xffffff, { map: deck, roughness: 0.85, userData: OWN }));
+  top.position.set(W / 2, 0.004, dz); top.receiveShadow = true; g.add(top);
+  vb(dw, 0.34, TD, 0x6f6153, W / 2, -0.172, dz, { kind: "ground" });
+  vb(dw, 0.16, 0.45, 0x85745f, W / 2, -0.27, D + 0.12 + TD + 0.22, { kind: "ground" });
   // Pool in front of the living room.
   const sal = ROOMS.find((r) => r.place === "salon");
-  const px = sal ? sal.x + sal.w / 2 : W / 2, pw = Math.min(11, (sal?.w || 10) + 0.5), pd = 3.4, pz = D + 0.3 + TD / 2 + 0.5;
-  const coping = std(0xf8fafc, { roughness: 0.6 });
-  box(g, pw + 0.6, 0.07, 0.3, 0, px, 0.03, pz - pd / 2 - 0.15, { mat: coping }); box(g, pw + 0.6, 0.07, 0.3, 0, px, 0.03, pz + pd / 2 + 0.15, { mat: coping });
-  box(g, 0.3, 0.07, pd, 0, px - pw / 2 - 0.15, 0.03, pz, { mat: coping }); box(g, 0.3, 0.07, pd, 0, px + pw / 2 + 0.15, 0.03, pz, { mat: coping });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.1, emissive: 0x0e7490, emissiveIntensity: 0.25 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(px, 0.012, pz); water.receiveShadow = true; g.add(water);
+  const px = sal ? sal.x + sal.w / 2 : W / 2, pw = Math.min(11, (sal?.w || 10) + 0.5), pd = 3.4, pz = D + 0.3 + TD / 2 + 0.5, coping = 0xece7dd;
+  for (const s of [-1, 1]) { vb(pw + 0.6, 0.07, 0.3, coping, px, 0.03, pz + s * (pd / 2 + 0.15)); vb(0.3, 0.07, pd, coping, px + s * (pw / 2 + 0.15), 0.03, pz); }
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), std(0x5fb6cc, { roughness: 0.12, metalness: 0.1, emissive: 0x0e7490, emissiveIntensity: 0.22 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(px, 0.014, pz); water.receiveShadow = true; g.add(water);
   NIGHT.water = water;
   solid(px - pw / 2 - 0.3, pz - pd / 2 - 0.3, px + pw / 2 + 0.3, pz + pd / 2 + 0.3);
-  // Loungers and an umbrella west of the pool.
+  // Loungers west of the pool.
   for (let i = 0; i < 3; i++) {
     const lx = px - pw / 2 - 1.6, lz = pz - 1.6 + i * 1.6;
     if (lx < 0.8) break;
-    box(g, 1.8, 0.28, 0.7, 0, lx, 0.16, lz, { mat: MAT.white });
-    box(g, 0.5, 0.35, 0.7, 0, lx - 0.75, 0.42, lz, { mat: MAT.white });
-    solid(lx - 0.95, lz - 0.4, lx + 0.95, lz + 0.4);
+    vb(1.85, 0.05, 0.68, 0x8d6f52, lx, 0.24, lz); vb(1.3, 0.09, 0.62, 0xf1ece1, lx + 0.25, 0.31, lz); vb(0.66, 0.09, 0.62, 0xf1ece1, lx - 0.66, 0.44, lz, { rz: -0.6 });
+    for (const a of [-0.8, 0.8]) for (const b of [-0.28, 0.28]) vb(0.05, 0.22, 0.05, 0x6f553c, lx + a, 0.11, lz + b);
+    solid(lx - 0.95, lz - 0.4, lx + 0.95, lz + 0.4); AO.push([lx, lz, 2.3, 1.1, 0]);
   }
   // Lamps on the terrace edge, and a light in the pool (on at night).
   NIGHT.group = new THREE.Group(); g.add(NIGHT.group);
-  const lampXs = [];
+  const lampXs = [], lz = D + 0.12 + TD - 0.35;
   for (let x = 1.5; x < W - 1; x += 6.5) lampXs.push(x);
-  for (const lx of lampXs) {
-    const lz = D + 0.3 + TD - 0.35;
-    box(g, 0.08, 2.1, 0.08, 0, lx, 1.05, lz, { mat: MAT.dark });
-    box(g, 0.26, 0.2, 0.26, 0, lx, 2.15, lz, { mat: MAT.dark });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), NIGHT.bulbs); bulb.position.set(lx, 1.98, lz); g.add(bulb);
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), MAT.glow); glow.rotation.x = -Math.PI / 2; glow.position.set(lx, 0.02, lz - 0.4); NIGHT.group.add(glow);
-  }
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), NIGHT.bulbs, lampXs.length);
+  lampXs.forEach((lx, i) => {
+    vb(0.06, 1.0, 0.06, 0x17181b, lx, 0.5, lz); vb(0.2, 0.03, 0.2, 0x17181b, lx, 0.015, lz);
+    heads.setMatrixAt(i, matrixAt(lx, 1.08, lz)); NIGHT.pools.push([lx, lz - 0.5, 4]);
+  });
+  heads.frustumCulled = false; g.add(heads);
   if (!SIMPLE) {
-    for (const lx of [lampXs[0], lampXs.at(-1)]) { const l = new THREE.PointLight(0xffc979, 0, 12, 1.6); l.position.set(lx, 2.0, D + TD - 0.4); l.userData.on = 6; g.add(l); NIGHT.lights.push(l); }
     const pl = new THREE.PointLight(0x38d5f8, 0, 9, 1.4); pl.position.set(px, 0.6, pz); pl.userData.on = 8; g.add(pl); NIGHT.lights.push(pl);
   }
   // Entrance: a mat, a canopy (walk view) and the house sign by the door.
-  flat(g, 2.0, 1.0, 0x1e293b, RX + FOYER / 2, D + 0.9, 0.01);
-  const can = box(g, FOYER + 0.8, 0.12, 1.6, 0, RX + FOYER / 2, 2.85, D + 0.6, { mat: ROOF_MAT }); LAYERS.walk?.add(can);
+  rug(2.0, 1.0, 0x2b2f36, RX + FOYER / 2, D + 0.9);
+  vb(FOYER + 0.8, 0.12, 1.6, 0x2b2f36, RX + FOYER / 2, 2.85, D + 0.6, { layer: "walk" });
   const sign = canvasTex(1024, 256, (ctx) => {
-    ctx.fillStyle = "#0b1b3a"; ctx.beginPath(); ctx.roundRect(8, 8, 1008, 240, 40); ctx.fill();
+    ctx.fillStyle = "#17181b"; ctx.beginPath(); ctx.roundRect(8, 8, 1008, 240, 40); ctx.fill();
     ctx.fillStyle = "#ffd60a"; ctx.beginPath(); ctx.arc(130, 128, 46, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ffffff"; ctx.font = "800 120px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillText("Mevlüt HQ", 210, 134);
   });
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: sign, transparent: true }));
-  board.position.set(W + 1.3, 1.25, D + 1.0); g.add(board);
-  box(g, 0.08, 1.0, 0.08, 0, W + 1.3, 0.3, D + 0.98, { mat: MAT.dark });
-  // Trees around the garden (fewer on a weak device).
-  const trunk = new THREE.CylinderGeometry(0.12, 0.16, 1.2, 6), crown = new THREE.IcosahedronGeometry(0.9, 0);
-  const tm = new THREE.MeshStandardMaterial({ color: 0x7c5a3a, roughness: 1 }), cm = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1, flatShading: true });
-  const step = SIMPLE ? 11 : 5.5, spots = [];
-  for (let x = -5; x <= W + 5; x += step) { spots.push([x, -4.5]); spots.push([x + 2.5, D + TD + 4.5]); }
-  for (let z = 0; z <= D + TD; z += step + 0.5) { spots.push([-4.5, z]); spots.push([W + 4.5, z + 2]); }
-  const tI = new THREE.InstancedMesh(trunk, tm, spots.length), cI = new THREE.InstancedMesh(crown, cm, spots.length), mtx = new THREE.Matrix4();
-  spots.forEach(([x, z], i) => { mtx.makeTranslation(x, 0.3, z); tI.setMatrixAt(i, mtx); mtx.makeTranslation(x, 1.3 + (i % 3) * 0.2, z); cI.setMatrixAt(i, mtx); });
-  tI.castShadow = cI.castShadow = !SIMPLE; g.add(tI, cI);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: sign, transparent: true, userData: OWN }));
+  board.position.set(W + 1.5, 0.75, D + 1.0); g.add(board);
+  for (const dx of [-0.9, 0.9]) vb(0.06, 0.95, 0.06, 0x17181b, W + 1.5 + dx, 0.1, D + 0.97);
+  // Trees behind the house and a few in front (fewer on a weak device): soft round crowns on thin trunks.
+  const trunk = new THREE.CylinderGeometry(0.06, 0.1, 1.3, 6), crown = mergeGeometries([[0, 0, 0, 0.8], [0.45, -0.25, 0.2, 0.55], [-0.4, -0.2, -0.25, 0.58], [0.05, 0.45, -0.1, 0.55]].map(([x, y, z, s]) => new THREE.SphereGeometry(s, SIMPLE ? 7 : 10, SIMPLE ? 5 : 8).translate(x, y, z)));
+  const step = SIMPLE ? 8 : 4.6, spots = [], r = rng(5);
+  for (let x = 0; x <= W + 1; x += step) spots.push([x + r() * 1.2, -1.9]);
+  for (let z = 2.5; z <= D + TD; z += step) spots.push([-1.9, z + r()]);
+  for (let z = 4; z <= D - 2; z += step * 2) spots.push([W + 1.9, z + r()]);
+  if (SIMPLE) {
+    for (const [i, [x, z]] of spots.entries()) { const k = 0.8 + r() * 0.35; toStatic("flat", "all", trunk, matrixAt(x, 0.25, z), new THREE.Color(0x7a5b40)); toStatic("flat", "all", crown, matrixAt(x, 1.25 + k * 0.3, z, 0, r() * 6, 0, k, k, k), new THREE.Color(TREE[i % 3])); }
+    return;
+  }
+  const tI = new THREE.InstancedMesh(trunk, std(0x7a5b40, { roughness: 1 }), spots.length), cI = new THREE.InstancedMesh(crown, std(0xffffff, { roughness: 0.95 }), spots.length);
+  spots.forEach(([x, z], i) => { const s = 0.8 + r() * 0.35; tI.setMatrixAt(i, matrixAt(x, 0.25, z)); cI.setMatrixAt(i, matrixAt(x, 1.25 + s * 0.3, z, 0, r() * 6, 0, s, s, s)); cI.setColorAt(i, new THREE.Color(TREE[i % 3])); });
+  tI.castShadow = cI.castShadow = !SIMPLE; cI.receiveShadow = true; tI.frustumCulled = cI.frustumCulled = false; g.add(tI, cI);
 }
 
 async function start() {
@@ -2532,30 +3185,29 @@ async function start() {
   renderer.domElement.setAttribute("aria-label", "Ofis villası: her oda bir birim, masadaki karakter bir Claude oturumu. Liste aşağıda.");
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = SIMPLE ? 0.95 : 0.98;
   // A phone or a weak device gets the simple look: no shadows, fewer trees, a lower pixel ratio (founder 2026-12-09).
   const small = SIMPLE;
   stage.dataset.simple = small ? "1" : "0";
   renderer.shadowMap.enabled = !small;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  scene.background = new THREE.Color(0xe9e4dc);
+  renderer.shadowMap.autoUpdate = false; // see stepShadows()
   hemiLight = new THREE.HemisphereLight(0xffffff, 0xd9c7a8, 1.5);
   scene.add(hemiLight);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   scene.add(sun.target);
   sun.castShadow = !small;
-  sun.shadow.mapSize.set(2048, 2048);
-  renderer.shadowMap.autoUpdate = true;
+  sun.shadow.mapSize.set(3072, 3072);
+  sun.shadow.radius = 2.5;
+  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.035; // no stripes on furniture and leaves
   sunLight = sun;
-  sun.shadow.bias = -0.0005;
   scene.add(sun);
 
   const loader = new GLTFLoader();
-  await Promise.all(MODEL_FILES.map((n) => loader.loadAsync(`/office/models/${n}.glb`).then((g) => { M[n] = g; }).catch(() => { /* a missing model only drops that item */ })));
-  if (!M.table || !PEOPLE.some((p) => M[p])) throw new Error("models");
-  for (const n of PEOPLE) if (M[n]) navyAtlas(M[n]);
+  await Promise.all(MODEL_FILES.map((n) => loader.loadAsync(`/office/models/${fileOf(n)}.glb`).then((g) => { M[n] = g; }).catch(() => { /* a missing model only drops that item */ })));
+  if (!M.ofis_masa_bos || !PEOPLE.some((p) => M[p])) throw new Error("models");
   try { const r = await fetch(PERSONA_URL, { cache: "no-store" }); if (r.ok) Object.assign(PERSONAS, (await r.json()).personas || {}); } catch { /* the page makes personas from the role */ }
-  DESK_Y = new THREE.Box3().setFromObject(fit(M.table.scene.clone(true), { w: 1.5 })).max.y;
+  DESK_Y = new THREE.Box3().setFromObject(M.ofis_masa_bos.scene).max.y;
   makeScreens();
   clockEl = el("div", { class: "of-clock", "aria-live": "off" });
   stage.append(clockEl);
@@ -2601,8 +3253,10 @@ if (renderer && stage) {
     stage.classList.remove("on");
     renderer.domElement.remove();
     renderer = null;
+    no3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
   });
-}
+} else no3d("3D ofis bu cihazda açılamadı. Liste ve görevler çalışmaya devam ediyor.");
+ready3d = true;
 
 // ---------- big view: full screen button and the full page (founder 2026-11-13) ----------
 // "Tam ekran" uses the Fullscreen API on the stage; where that is not allowed (iOS Safari) the stage covers the
@@ -2642,201 +3296,124 @@ if (boardToggle && mainEl) {
   });
 }
 
-// ---------- refresh every 30 s ----------
-async function refresh() {
-  if (document.hidden) return;
-  try {
-    const r = await fetch("/admin/office.json", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (!j || !Array.isArray(j.agents)) return;
-    const same = JSON.stringify(j.agents) === JSON.stringify(agents);
-    agents = j.agents;
-    if (Array.isArray(j.notes)) { notes = j.notes; renderNotes(); }
-    if (Array.isArray(j.skill_use)) skillUse = j.skill_use;
-    if (skillsEl && !skillsEl.hidden) renderSkills();
-    if (Array.isArray(j.tasks) || j.tasks === null) { tasks = j.tasks; renderBoard(); if (openTaskId) openTask(openTaskId, true); }
-    if (!same) {
-      const before = layoutKey;
-      makePlan();
-      if (renderer && peopleGroup) {
-        const rebuild = () => { if (layoutKey !== before) buildOffice(); buildPeople(); };
-        if (current) pendingRebuild = rebuild; else rebuild();
-      }
-    }
-    renderList();
-    if (selected) { if (agents.some((x) => x.id === selected)) openPanel(selected); else closePanel(); }
-    if (renderer && peopleGroup && Array.isArray(j.mail)) { enqueueMail(j.mail); startNextMail(); }
-  } catch { /* keep the last data */ }
-}
-setInterval(refresh, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-
-// ---------- "Toplantı Odası" (founder 2026-12-08): the sessions and the founder write to each other; live every 10 s ----------
-// Messages come from office_messages (newest first from the API). Text always goes in through textContent (el()).
-let messages = [];
-try { const j = JSON.parse(document.getElementById("of-data").textContent || "{}"); messages = Array.isArray(j.messages) ? j.messages : []; } catch { messages = []; }
-const roomList = document.getElementById("of-room-list");
-const roomMine = document.getElementById("of-room-mine");
-let replyTo = null;
-const KIND_TR = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
-const who = (id) => (id === "owner" ? "Sen" : id === "all" ? "herkes" : (agents.find((a) => a.id === id)?.role || id).split(/[([]/)[0].trim());
-function renderRoom() {
-  if (!roomList) return;
-  const mine = roomMine?.checked;
-  const list = messages.filter((m) => !mine || m.to_id === "owner" || m.kind === "owner");
-  if (!list.length) { roomList.replaceChildren(el("li", { class: "dim" }, mine ? "Sana sorulan mesaj yok." : "Henüz mesaj yok.")); return; }
-  // Oldest at the top of each thread: a reply sits under the message it answers (only when that message is shown).
-  const byId = new Map(list.map((m) => [m.id, m]));
-  const roots = list.filter((m) => !m.reply_to || !byId.has(m.reply_to));
-  const kids = (id) => list.filter((m) => m.reply_to === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  const row = (m, isReply) => {
-    const btn = el("button", { type: "button" }, "Cevapla");
-    btn.addEventListener("click", () => { replyTo = m.id; const t = document.getElementById("of-room-text"); t.placeholder = `${who(m.from_id)} kişisine cevap`; t.focus(); });
-    return el("li", { class: `of-msg k-${m.kind}${isReply ? " reply" : ""}` },
-      el("div", { class: "meta" }, el("span", {}, ny(m.created_at)), el("b", {}, who(m.from_id)), el("span", {}, "→ " + who(m.to_id)), el("span", { class: "kind" }, KIND_TR[m.kind] || m.kind)),
-      el("p", {}, m.text), btn);
-  };
-  const out = [];
-  for (const m of roots) { out.push(row(m, false)); for (const k of kids(m.id)) out.push(row(k, true)); }
-  roomList.replaceChildren(...out);
-}
-roomMine?.addEventListener("change", renderRoom);
-document.getElementById("of-room-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const t = document.getElementById("of-room-text"), msg = document.getElementById("of-room-msg");
-  const text = t.value.trim();
-  if (!text) return;
-  try {
-    const r = await fetch("/admin/office/message", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replyTo }) });
-    if (!r.ok) throw new Error(String(r.status));
-    t.value = ""; replyTo = null; t.placeholder = "Herkese yaz (bir mesaja cevap için satırdaki Cevapla)";
-    msg.textContent = "Gönderildi."; pollRoom();
-  } catch { msg.textContent = "Gönderilemedi, tekrar dene."; }
-});
-async function pollRoom() {
-  if (document.hidden) return;
-  try {
-    const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (Array.isArray(j.messages)) { messages = j.messages; renderRoom(); mtgTake(); }
-  } catch { /* keep the last list */ }
-}
-renderRoom();
-setInterval(pollRoom, 10000);
-
-// ---------- the meeting room comes alive (founder 2026-12-08: "odaya birisi yazdı mı ... oraya gitsin, sen de git") ----------
-// A new office_messages row: the writer gets up and walks to the meeting table, the reader comes too (to 'ceo' the CEO,
-// to 'all' the CEO and up to two people who are free, to an id that person). They stand face to face, the writer's
-// bubble shows the text (first 120 characters, a tap opens all of it in the side panel), replies (reply_to) follow as
-// the reader's bubbles, and after 20 to 30 s everyone goes back to the desk. One meeting at a time, the rest wait in a
-// queue. On the first open the messages of the last 10 minutes play once per browser; older ones stay in the list.
-// KARAKTER lines are data only and never start a meeting. Text always goes in through textContent (el()), and
-// anything that looks like a link, an email, a key or a long number is hidden in the bubble.
-// Villa 2: the meeting room is its own room with a long table. The writer stands at the west end, the reader at the
-// east end, face to face; more readers take the long sides. Paths come from the walk grid, so everyone uses the doors.
-const MTG_SEATS = [
-  { dx: -1.65, dz: 0, rot: Math.PI / 2 }, // the writer
-  { dx: 1.65, dz: 0, rot: -Math.PI / 2 }, // the reader
-  { dx: 0, dz: -1.05, rot: 0 },
-  { dx: 0, dz: 1.05, rot: Math.PI },
-];
+// ---------- the meeting room is full while people talk (founder 2026-12-08 and 2026-12-22) ----------
+// Everyone who wrote in office_messages in the last 60 minutes sits at the meeting table (nobody did: the writers of
+// the last 10 messages), at most 8, or 6 on a phone; public/office-meeting.js decides who. When the page opens they
+// already sit. A new message: its writer walks in and sits, the reader comes too for a while (to 'ceo' the CEO, to
+// 'all' the CEO and up to two free people, to an id that person). Whoever has been silent for an hour walks back to the
+// desk. The writer of the newest message talks and has the bubble (first 120 characters, a tap opens all of it in the
+// side panel); several new messages, for example a question and its answer, are shown one after the other.
+// Text always goes in through textContent (el()), and anything that looks like a link, an email, a key or a long
+// number is hidden in the bubble. MTG and atTable() are at "people, bubbles and labels", the chairs in furnishMeeting().
 const MTG_KIND = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
-const MTG_SEEN_KEY = "of-mtg-seen";
+const LINE_S = 5, STAY_S = 20; // seconds per bubble when more are waiting, and how long a reader stays after the last one
 const mtgEl = el("div", { class: "of-mtg" });
 const mtgStrip = el("button", { type: "button", class: "of-mstrip", hidden: "" });
-stage.append(mtgEl, mtgStrip);
-let mtgSeen = new Set();
-try { mtgSeen = new Set(JSON.parse(localStorage.getItem(MTG_SEEN_KEY) || "[]")); } catch { /* private window: play again next time */ }
-const mtgQueue = [];
-let mtgNow = null;
-let mtgFirst = true;
-let mtgWait = 0;
-// KARAKTER lines and the KARAKTER STİL NOTU (Design Studio style note) are data only.
-const isKarakter = (m) => /^\s*KARAKTER(\s*:|\s+ST)/i.test(m.text || "");
-function mtgSave() { try { localStorage.setItem(MTG_SEEN_KEY, JSON.stringify([...mtgSeen].slice(-400))); } catch { /* fine */ } }
+stage?.append(mtgEl, mtgStrip);
+let mtgSeen = null; // ids of the messages that were already here
+let mtgLines = []; // new messages that wait for their bubble
+const mtgGuests = new Set(), mtgListen = new Set(); // readers who came for a message, and listeners of one to everybody
+let mtgCur = null, mtgB = null; // the message in the bubble, and its element (its place on the screen: MTG.rect)
+let mtgT = 0, mtgWait = 0, mtgTick = 0;
 function maskText(t) { return String(t || "").replace(/\S+@\S+|https?:\/\/\S+|\b[A-Za-z0-9_-]{28,}\b|\d{7,}/g, "…"); }
 function shortText(t) { const s = maskText(t).replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 120).trimEnd() + "..." : s; }
-// Put new messages in the queue (oldest first). Called on load and after every poll.
-function mtgTake() {
-  const now = Date.now();
-  const fresh = messages.filter((m) => !mtgSeen.has(m.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || (a.reply_to ? 1 : 0) - (b.reply_to ? 1 : 0));
-  const freshIds = new Set(fresh.filter((m) => !isKarakter(m)).map((m) => m.id));
-  for (const m of fresh) {
-    mtgSeen.add(m.id);
-    if (isKarakter(m)) continue;
-    if (m.reply_to && freshIds.has(m.reply_to)) continue; // its message opens the meeting and plays the replies
-    if (mtgFirst && !(now - Date.parse(m.created_at) < 10 * 60 * 1000)) continue; // older: only in the list
-    // A reply to a message that is still waiting or playing joins that meeting instead of opening its own.
-    const parent = m.reply_to && (mtgQueue.find((q) => q.id === m.reply_to) || (mtgNow?.msg.id === m.reply_to ? mtgNow.msg : null));
-    if (parent) { if (mtgNow?.msg === parent) mtgAddLine(mtgNow, m); continue; } // a waiting parent picks it up when it starts
-    mtgQueue.push(m);
-  }
-  mtgFirst = false;
-  mtgSave();
-  if (stage) stage.dataset.mtgQueue = String(mtgQueue.length);
-}
 const personOf = (id) => people.find((q) => q.agent.id === id);
-const mtgFree = (q) => q && q.actor && !q.walking && !q.meeting && !q.mtg && (!q.life || q.life.state === "desk");
-function mtgReaders(m) {
-  const out = [];
-  const add = (q) => { if (q && !out.includes(q) && q.agent.id !== m.from_id) out.push(q); };
-  if (m.to_id === "all") {
-    add(personOf("ceo"));
-    for (const q of people.filter((x) => x.agent.status === "idle" && mtgFree(x) && x.agent.id !== m.from_id && x.agent.id !== "ceo").sort(() => Math.random() - 0.5).slice(0, 2)) add(q);
-  } else if (m.to_id !== "owner") add(personOf(m.to_id));
-  return out;
-}
-function mtgStart(m) {
-  const writer = personOf(m.from_id);
-  const readers = mtgReaders(m).slice(0, 3);
-  const members = [writer, ...readers];
-  const mt = { msg: m, members: [], lines: [], t: 0, started: false, shown: 0, ids: [m.from_id, m.to_id] };
-  members.forEach((p, i) => {
-    const seat = MTG_SEATS[i];
-    const at = [MEET.x + seat.dx, MEET.z + seat.dz];
-    const rec = { p, id: i === 0 ? m.from_id : p?.agent.id, at, rot: seat.rot };
-    rec.seat = seat;
-    mt.members.push(rec);
-    mtgSend(mt, rec);
-  });
-  mtgAddLine(mt, m);
-  for (const r of messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(0, 3)) { mtgSeen.add(r.id); mtgAddLine(mt, r); }
-  mtgSave();
-  mtgNow = mt;
-  mtgStrip.replaceChildren("Toplantıda: ", el("b", {}, who(m.from_id)), " ile ", el("b", {}, m.to_id === "all" ? "herkes" : who(m.to_id)));
-  mtgStrip.className = "of-mstrip k-" + m.kind;
-  mtgStrip.hidden = false;
-  if (stage) { stage.dataset.mtg = m.id; stage.dataset.mtgWho = mt.members.map((r) => (r.id || "?") + (r.walks ? "*" : "")).join(","); }
-}
-function mtgSend(mt, rec) {
-  const p = rec.p;
-  if (!p || rec.walks || reduce || !mtgFree(p)) return;
-  p.mtg = mt;
-  goTo(p, { x: rec.at[0], z: rec.at[1], rot: rec.seat.rot }, "mtg");
-  react(p);
-  rec.walks = true;
-}
-// One bubble per line: the writer's message first, then each reply from its own writer (or the reader's seat).
-function mtgAddLine(mt, m) {
-  let spot = mt.members.find((r) => r.id === m.from_id);
-  if (!spot) {
-    // A reply from someone who is not at the table yet: they speak from the next free seat.
-    const i = Math.min(mt.members.length, MTG_SEATS.length - 1), seat = MTG_SEATS[i];
-    spot = { p: null, id: m.from_id, at: [MEET.x + seat.dx, MEET.z + seat.dz], rot: seat.rot };
-    mt.members.push(spot);
+const mtgIdle = (q) => !q.walking && !q.meeting && (!q.life || q.life.state === "desk"); // no break, no letter on the way
+const mtgFree = (q) => !!q.actor && mtgIdle(q);
+const mtgSits = (q) => atTable(q) && q.life.state === "do";
+const mtgMax = () => (SIMPLE || (stage?.clientWidth || 9999) < 600 ? 6 : 8);
+// Called on load and after every poll.
+function mtgTake() {
+  const fresh = mtgSeen ? messages.filter((m) => !mtgSeen.has(m.id) && !isKarakter(m) && Date.now() - timeOf(m.created_at) < 10 * 60 * 1000).sort(byAge).slice(-6) : [];
+  mtgSeen = new Set(messages.map((m) => m.id));
+  if (!messages.length) { mtgLines = []; mtgGuests.clear(); mtgListen.clear(); } // no messages: an empty room
+  for (const m of fresh) {
+    if (m.from_id !== "owner" && !personOf(m.from_id)) continue; // unknown writer: only in the list
+    if (!mtgLines.length) mtgWait = 0;
+    mtgLines.push(m);
+    for (const id of mtgReaders(m)) { const set = m.to_id === "all" ? mtgListen : mtgGuests; set.delete(id); set.add(id); } // the newest last
   }
-  const b = el("button", { type: "button", class: "of-mb k-" + m.kind, hidden: "" }, el("b", {}, who(m.from_id) + ": "), shortText(m.text));
-  b.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m.reply_to ? messages.find((x) => x.id === m.reply_to) || m : m); });
-  mtgEl.append(b);
-  mt.lines.push({ m, spot, b });
+  mtgSync();
 }
-function openMsgPanel(m) {
-  if (!panel || !m) return;
+function mtgReaders(m) {
+  const here = (q) => q?.actor && q.agent.status !== "offline" && q.agent.id !== m.from_id;
+  if (m.to_id === "all") {
+    const idle = people.filter((q) => here(q) && q.agent.status === "idle" && q.agent.id !== "ceo" && mtgFree(q)).sort(() => Math.random() - 0.5).slice(0, 2);
+    return mtgListen.size ? [] : [personOf("ceo"), ...idle].filter(here).map((q) => q.agent.id);
+  }
+  return here(personOf(m.to_id)) ? [m.to_id] : [];
+}
+// Who should be at the table now, and on which chair (everybody keeps the chair they have).
+function mtgSync() {
+  const known = new Set(slots.filter((s) => s.agent).map((s) => s.agent.id));
+  const next = meetingPlan({ messages, known, now: Date.now(), max: mtgMax(), seated: MTG.ids, guests: [...mtgGuests], listeners: [...mtgListen] });
+  const changed = next.ids.join() !== MTG.shown;
+  Object.assign(MTG, { ids: next.ids, shown: next.ids.join(), top: next.message });
+  for (const id of [...MTG.seat.keys()]) if (!next.ids.includes(id)) MTG.seat.delete(id);
+  const taken = new Set(MTG.seat.values());
+  for (const id of next.ids) if (!MTG.seat.has(id)) { let i = 0; while (taken.has(i)) i++; taken.add(i); MTG.seat.set(id, i); }
+  if (!mtgCur || !MTG.top) mtgSay(MTG.top);
+  if (!changed) return;
+  const names = next.ids.map((id) => el("b", {}, who(id))), shown = (stage?.clientWidth || 0) < 600 ? 1 : 2;
+  mtgStrip.replaceChildren("Toplantıda: ", ...(names.length <= shown ? names.flatMap((b, i) => (i ? [" ile ", b] : [b])) : [...names.slice(0, shown).flatMap((b, i) => (i ? [", ", b] : [b])), ` ve ${names.length - shown} kişi daha`]));
+  mtgStrip.hidden = !names.length;
+  if (stage) stage.dataset.mtgWho = next.ids.join(",");
+  renderList();
+  if (selected && agents.some((a) => a.id === selected)) openPanel(selected, true);
+}
+// Send people to the table or back to the desk. now: at once, without walking (page open, new people, reduced motion).
+function mtgMove(now = reduce) {
+  if (MEET.x === null) return;
+  for (const p of people) {
+    const seat = MEET.seats[MTG.seat.get(p.agent.id)];
+    if (atTable(p)) {
+      if (!seat && p.life.state !== "back") mtgLeave(p);
+      continue;
+    }
+    if (!seat || !mtgIdle(p) || (!p.actor && !mtgBody(p))) continue; // busy: as soon as they are free
+    if (now) { leaveChair(p); p.life = { ...p.life, state: "go", kind: "mtg", target: seat, path: null }; arrive(p); atOnce(p); } else { goTo(p, seat, "mtg"); react(p); }
+  }
+}
+// Someone whose session is closed but who wrote in the last hour was in the meeting, so they get a body for it.
+function mtgBody(p) {
+  if (p.agent.status !== "offline") return false;
+  const made = makeActor(p.agent);
+  if (!made) return false;
+  Object.assign(p, made);
+  p.actor.userData.agentId = p.agent.id;
+  p.actor.position.set(p.slot.x, 0, p.slot.z + DESK_Z.rest);
+  peopleGroup.add(p.actor);
+  return true;
+}
+function mtgLeave(p) {
+  const L = p.life;
+  if (reduce) { backFromMtg(p); return; }
+  if (!L.path) { L.path = pathTo(p.slot, L.target); Object.assign(L, lens(L.path)); } // already sat here when the page opened
+  leave(p);
+}
+// Back at the desk after a meeting; someone whose session is closed goes away again.
+function backFromMtg(p) {
+  if (p.agent.status !== "offline") { home(p, reduce); return; }
+  dropActor(p);
+  Object.assign(p, { actor: null, life: null, walking: false });
+}
+// The bubble of one message.
+function mtgSay(m) {
+  mtgCur = m; mtgT = 0;
+  mtgB?.remove(); mtgB = null;
+  if (stage) stage.dataset.mtg = m ? m.id : "";
+  if (!m) return;
+  mtgB = el("button", { type: "button", class: "of-mb k-" + m.kind, style: "display:none" }, el("span", {}, el("b", {}, who(m.from_id) + ": "), shortText(m.text)));
+  mtgB.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m); });
+  mtgEl.append(mtgB);
+  mtgStrip.className = "of-mstrip k-" + m.kind;
+}
+// The whole thread of a message: what it began with, and every reply.
+function openMsgPanel(msg) {
+  if (!panel || !msg) return;
   selected = null;
+  const { root: m, replies } = threads(messages).find((t) => t.root.id === msg.id || t.replies.some((r) => r.id === msg.id)) || { root: msg, replies: [] };
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
-  const replies = messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   pTitle.replaceChildren("Toplantı Odası");
   pBody.replaceChildren(...row("Kimden", who(m.from_id)), ...row("Kime", m.to_id === "all" ? "herkes" : who(m.to_id)),
     ...row("Tür", MTG_KIND[m.kind] || m.kind), ...row("Saat", ny(m.created_at)), ...row("Mesaj", el("span", { class: "of-mfull" }, m.text)),
@@ -2844,92 +3421,47 @@ function openMsgPanel(m) {
   panel.classList.add("on");
   syncBubbles();
 }
-function mtgEnd(mt) {
-  for (const r of mt.members) {
-    const p = r.p;
-    if (!p || p.mtg !== mt) continue;
-    if (p.life?.kind === "mtg" && (p.life.state === "do" || p.life.state === "go")) leave(p);
-    p.mtg = null;
-  }
-  for (const l of mt.lines) l.b.remove();
-  mtgNow = null;
-  mtgStrip.hidden = true;
-  if (stage) { delete stage.dataset.mtg; stage.dataset.mtgDone = String((Number(stage.dataset.mtgDone) || 0) + 1); }
-}
-// Back at the desk after a meeting: the pose of the person's own status (an idle person sits back, as after a break).
-function backFromMtg(p) {
-  const a = p.agent;
-  if (a.status === "idle") { sitAtDesk(p); return; }
-  const s = p.slot;
-  p.walking = false; p.life = null; p.body.rotation.x = 0;
-  p.mx.stopAllAction();
-  if (a.status === "waiting_owner") { p.actor.position.set(s.x + 0.95, 0, s.z + 0.2); p.actor.rotation.y = -0.6; p.play("idle"); }
-  else {
-    p.actor.position.set(s.x, 0.02, s.z + 0.72); p.actor.rotation.y = Math.PI; p.play("sit");
-    if (a.status === "working") p.play("interact-right", 0.65, 1.7);
-    if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
-  }
-  p.mx.update(0.5);
-  p.mixer = a.status === "working" || a.status === "waiting_owner" || a.status === "blocked" ? p.mx : null;
-}
-const LINE_S = 5; // seconds per bubble
 function stepMtg(dt) {
   if (MEET.x === null) return;
-  // The next meeting waits until everyone from the last one is back at the desk (at most 25 s).
-  const returning = people.some((q) => q.life?.kind === "mtg" && (q.life.state === "back" || q.life.state === "go"));
-  mtgWait = returning ? mtgWait + dt : 0;
-  if (!mtgNow && mtgQueue.length && people.length && (!returning || mtgWait > 25)) mtgStart(mtgQueue.shift());
-  const mt = mtgNow;
-  if (!mt) return;
-  // A rebuild of the people (new data) drops the old actors: end the meeting cleanly.
-  if (mt.members.some((r) => r.p && !people.includes(r.p))) { mtgEnd(mt); return; }
-  mt.t += dt;
-  // Someone who was busy (carrying mail, on a break) at the start joins as soon as they are free.
-  if (!mt.started || mt.t - mt.t0 < 10) for (const r of mt.members) if (r.p && !r.walks && r.seat) mtgSend(mt, r);
-  const walkers = mt.members.filter((r) => r.walks);
-  if (!mt.started && (walkers.every((r) => r.p.life?.state === "do") || mt.t > 30)) { mt.started = true; mt.t0 = mt.t; if (stage) stage.dataset.mtgStarted = mt.msg.id; }
-  if (!mt.started) return;
-  const k = Math.floor((mt.t - mt.t0) / LINE_S);
-  for (let i = 0; i < mt.lines.length; i++) mt.lines[i].b.hidden = i > k;
-  const len = Math.min(30, Math.max(20, mt.lines.length * LINE_S + 6));
-  if (mt.t - mt.t0 > len) mtgEnd(mt);
+  if ((mtgTick += dt) > 5) { mtgTick = 0; mtgSync(); } // the hour of silence runs out without a new message too
+  mtgMove();
+  mtgT += dt;
+  if (mtgLines.length) {
+    // The next bubble opens when its writer sits (a busy writer: after 25 s anyway).
+    mtgWait += dt;
+    const p = personOf(mtgLines[0].from_id);
+    if ((!p || mtgSits(p) || mtgWait > 25) && (mtgT > LINE_S || !mtgCur)) { mtgSay(mtgLines.shift()); mtgWait = 0; }
+  } else if (mtgT > STAY_S) {
+    if (mtgGuests.size || mtgListen.size) { mtgGuests.clear(); mtgListen.clear(); mtgSync(); }
+    if (mtgCur !== MTG.top && mtgCur?.id !== MTG.top?.id) mtgSay(MTG.top); // for example after a message of the owner
+  }
+  // The writer of the message in the bubble talks with the hands, with short pauses.
+  const sp = !reduce && mtgCur ? personOf(mtgCur.from_id) : null;
+  if (sp && mtgSits(sp) && mtgT % 7 < 5.5) sp.talk = 0.3;
 }
 const mtgV = new THREE.Vector3();
 window.__placeMeet = () => {
-  const mt = mtgNow;
-  if (!mt) return;
-  const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const shown = mt.lines.filter((l) => !l.b.hidden);
-  // Only the newest bubble (Design Studio review), so the room stays readable; the side panel has all of it.
-  const keep = shown.slice(-1);
-  const taken = [];
-  for (const l of mt.lines) if (!keep.includes(l)) l.b.style.display = "none";
-  for (const l of [...keep].reverse()) {
-    // The bubble sits over the speaker once they are at the table; before that over their seat.
-    const a = l.spot.p?.mtg === mt && l.spot.p.life?.state === "do" ? l.spot.p.actor : null;
-    // Over the name bubble, so both stay readable.
-    if (a) mtgV.set(a.position.x, a.position.y + 2.15, a.position.z); else mtgV.set(l.spot.at[0], 2.15, l.spot.at[1]);
-    mtgV.project(activeCam);
-    if (mtgV.z > 1) { l.b.style.display = "none"; continue; }
-    l.b.style.display = "";
-    let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
-    // Keep the bubble inside the stage (it is about 240 px wide, 160 on a phone) and above the ones already placed.
-    const bw = W0 < 600 ? 160 : 220, bh = l.b.offsetHeight || 48;
-    x = Math.max(bw / 2 + 6, Math.min(W0 - bw / 2 - 6, x)); y = Math.max(bh + 50, y);
-    for (let n = 0; n < 6; n++) {
-      const hit = taken.find((t) => Math.abs(t.x - x) < bw && y > t.y - t.h - 6 && y - bh < t.y + 6);
-      if (!hit) break;
-      y = hit.y - hit.h - 8;
-    }
-    taken.push({ x, y, h: bh });
-    l.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-  }
+  MTG.rect = null;
+  if (!mtgB || MEET.x === null) return;
+  const W0 = stage.clientWidth, H0 = stage.clientHeight, p = personOf(mtgCur.from_id), seat = MEET.seats[MTG.seat.get(mtgCur.from_id)];
+  // Over the speaker's name, or over their chair until they sit; a message of the owner stands over the table.
+  if (p && mtgSits(p)) mtgV.set(p.actor.position.x, headY(p), p.actor.position.z); else mtgV.set(seat?.x ?? MEET.x, 1.8, seat?.z ?? MEET.z);
+  const ok = seen(mtgV);
+  mtgV.project(activeCam);
+  let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
+  if (!ok || mtgV.z > 1 || x < -40 || x > W0 + 40 || y < -20 || y > H0 + 40) { mtgB.style.display = "none"; return; }
+  mtgB.style.display = "";
+  // Keep the bubble inside the stage (220 px wide, 160 on a phone).
+  const bw = W0 < 600 ? 160 : 220, bh = mtgB.offsetHeight || 48;
+  x = Math.max(bw / 2 + 6, Math.min(W0 - bw / 2 - 6, x)); y = Math.max(bh + 50, y - (p?.agent.status === "waiting_owner" ? 48 : 26));
+  MTG.rect = { l: Math.round(x - bw / 2), r: Math.round(x + bw / 2), t: Math.round(y - bh), b: Math.round(y) };
+  mtgB.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
 };
 window.__stepMtg = stepMtg;
 // The strip: a tap moves the camera to the meeting room (smoothly, in both views).
 mtgStrip.addEventListener("click", () => {
   if (MEET.x === null) return;
-  focusRoom = ROOMS.find((r) => r.place === "toplanti") || null;
+  focusRoom = meetRoom();
   if (walk.on) { const at = standNear(MEET.x, MEET.z, 2.4); if (at) flyWalk(at[0], at[1], MEET.x, MEET.z, -0.2); }
   else flyHome(MEET.x, MEET.z, stage.clientWidth < 600 ? 2.0 : 2.4);
 });

@@ -1,6 +1,7 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
+import { NOBODY, askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
 // Creator perks are only revealed after a verified waitlist signup (never in page source).
@@ -1162,13 +1163,12 @@ const quietLine = (ids) => ids.length ? `Google Play: ${ids.map((k) => STORE_NAM
 // (GET /v1/admin/office with ADMIN_API_TOKEN): agents plus the mail of the last 10 minutes. The one write is a note
 // to the CEO (POST /admin/office/note, admin login, same origin, 1 to 1000 characters). The 3D view is
 // public/admin-office.js (three.js vendored in public/vendor, CSP allows only 'self'); the list is the fallback.
-const OFFICE_STATUS = {
-  working: ["Çalışıyor", "g"], idle: ["Boşta", "n"], waiting_owner: ["Senden evet bekliyor", "y"], blocked: ["Takıldı", "r"], offline: ["Kapalı", "n"],
-};
 async function officeAgents(env) {
   // Read through promovote-api (founder 2026-11-12): the API answers only with ADMIN_API_TOKEN, held by this admin site.
+  // done_today and unknown_senders come with the tracking version of the API (2026-12-22); before it they stay empty.
   const r = await reviewApi(env, "GET", "/v1/admin/office");
-  return r.ok ? { ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [], messages: r.data.messages || [] } : { ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], messages: [], reason: r.reason };
+  const more = r.ok ? { done_today: r.data.done_today || null, unknown_senders: r.data.unknown_senders || [] } : {};
+  return r.ok ? { ...more, ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [], messages: r.data.messages || [] } : { ...more, ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], messages: [], reason: r.reason };
 }
 // Writes from the office page (founder 2026-11-12 and 2026-11-13): a note to the CEO, and the owner's yes or no on one
 // task card. Basic auth is sent by the browser on cross site posts too, so only same origin JSON requests may write.
@@ -1210,26 +1210,14 @@ async function officeTaskAnswer(request, env, url, id) {
   const code = { not_found: 404, not_waiting: 409, bad_answer: 400, bad_note: 400 }[r.reason] || 502;
   return officeJson({ ok: false, error: r.reason }, code);
 }
-const nyTime = (iso) => {
-  const d = new Date(iso || "");
-  if (isNaN(d)) return "-";
-  return new Intl.DateTimeFormat("tr-TR", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d) + " (New York)";
-};
 async function officePage(env, full = false) {
   const r = await officeAgents(env);
-  // With the task board, "Senden beklenen" counts the cards that wait for the owner's answer.
-  // Same rule as the page script: unanswered waiting task cards, plus sessions asking on their own row that have no such
-  // card yet. (Asks answered as a note are only known in the browser, which corrects the number after loading.)
-  const openTasks = (r.tasks || []).filter((t) => t.status === "waiting_owner" && !t.owner_answer);
-  const covered = new Set(openTasks.map((t) => t.assignee_id));
-  const waiting = openTasks.length + r.agents.filter((a) => (a.status === "waiting_owner" || a.needs_owner) && !covered.has(a.id)).length;
-  const chipCls = { g: "chip-g", y: "chip-y", r: "chip-r", n: "chip-n" };
-  const list = r.agents.map((a) => {
-    const [label, lv] = OFFICE_STATUS[a.status] || [a.status, "n"];
-    return `<li class="of-item" data-id="${esc(a.id)}"><div class="st-head" style="margin:0 0 6px"><b>${esc(a.role)}</b><span class="chip ${chipCls[lv]}">${esc(label)}</span></div>
-${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a.needs_owner ? `<p class="of-need"><b>Senden beklenen:</b> ${esc(a.needs_owner)}</p>` : ""}<p class="dim" style="margin:0;font-size:13px">${esc(nyTime(a.updated_at))}</p></li>`;
-  }).join("");
-  const empty = !r.ok ? "Ofis verisi okunamadı (office-db bağlı değil ya da API cevap vermedi)." : "Henüz kimse yok. CEO oturumu ilk durumu yazınca karakterler burada görünür.";
+  // The same functions as the page script (public/office-track.js), so the first HTML and the browser always agree.
+  // (Asks answered as a note are only known in the browser, which corrects the number after loading.)
+  const now = Date.now(), people = normalizeAgents(r.agents, now, r.tasks), sum = summaryOf({ ...r, agents: people }, now);
+  const list = toHtml(peopleView(people, now));
+  const empty = !r.ok ? "Ofis verisi okunamadı (office-db bağlı değil ya da API cevap vermedi)." : NOBODY;
+  const peopleBox = `<section class="of-people" id="of-people" aria-labelledby="of-people-h"><div class="of-people-t"><h2 id="of-people-h">Kişiler</h2>${full ? "" : '<a href="#of-main">Görevler ve 3D ofis</a>'}</div><ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul></section>`;
   return `<style>
 .of-top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:-8px 0 14px}
 .of-ask{font-size:17px;font-weight:700;margin:0}.of-ask b{color:var(--lime)}
@@ -1263,7 +1251,31 @@ ${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a
 .of-note button{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--lime);color:#111;font-weight:800;font-size:15px;cursor:pointer}
 .of-note button[disabled]{opacity:.5;cursor:default}
 .of-note-msg{margin:6px 0 0;font-size:13px;min-height:18px}
-.of-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.of-list,.of-list ul{list-style:none;margin:0;padding:0}.of-list{display:grid;gap:18px}
+.of-list ul{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.of-group h3{display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:13px;letter-spacing:.04em;color:var(--muted)}.of-group h3 i{width:9px;height:9px;border-radius:50%;background:var(--c)}.of-group h3 small{font-weight:500;letter-spacing:0}
+.of-people h2,.of-wait h2{font-size:16px;margin:0 0 8px}
+.of-item p{margin:0 0 6px;line-height:1.4}.of-item[role=button]{cursor:pointer}.of-item:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.of-item-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;margin:0 0 6px}.of-item-h .chip{flex:none}.of-item-h .of-chips{margin:0;justify-content:flex-end}
+.of-item .of-age,.of-age{margin:0;font-size:13px;color:var(--muted)}
+.of-item.old{background:transparent;border-style:dashed}.of-item.old,.of-item.old b{color:var(--muted)}
+.of-flow{display:flex;flex-direction:column}.of-h{margin-bottom:12px}.of-hint{margin:0;font-size:13px;color:var(--muted)}
+.of-sum{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 14px}#of-sum-rest{display:contents}
+.of-sum .of-ask,.of-sum-c{margin:0;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14px;font-weight:500;line-height:1.35;color:var(--muted)}
+.of-sum .of-ask{border-color:var(--lime);color:var(--text)}.of-sum .of-ask b,.of-sum-c>b{font:800 24px/1.15 var(--display);color:var(--text)}.of-sum .of-ask b{color:var(--lime)}
+.of-sum-two{display:flex;gap:4px 14px;flex-wrap:wrap}.of-sum-two b{font:800 24px/1.15 var(--display);color:var(--text)}.of-sum-c>span:first-child,.of-sum-c small,.of-sum .of-ask span span{display:block}.of-sum-c small{font-size:13px}
+.of-sum-c.old>b{color:#fde68a}.of-sum-c.wide{grid-column:span 3}.of-sum-note{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}.of-sum-note.warn{color:#fde68a}
+.of-people-t a{display:none}.of-wait{display:none}.of-people{order:9;margin:18px 0 0}.of-3d-spot{display:none}
+.of-more summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:#fde68a;font-size:14px}
+.of-panel dl{line-height:1.35}.of-panel dt{margin-bottom:-6px}.of-panel.sheet{position:fixed;top:auto;right:12px;bottom:12px;max-height:70dvh;z-index:65;background:#0f1013;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+@media (max-width:899px){.of-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.of-sum-c.wide{grid-column:auto}}
+@media (max-width:699px){.of-people-t{display:flex;align-items:center;justify-content:space-between}.of-people-t a{display:inline-flex;align-items:center;min-height:44px;color:#fde68a;font-size:14px}.of-people{order:0;margin:0 0 20px}.of-wait{display:block;margin:0 0 20px}.of-wait .of-card{min-height:44px;background:var(--surface)}.of-wait .of-card-m{display:block;line-height:1.5}.of-wait .of-card-m i{display:inline-block;margin-right:6px}.of-wait .of-pri{margin-left:6px;white-space:nowrap}
+.admin{padding-top:16px}.grps,.subnav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.grps>*,.subnav>*{flex:none}.grp{padding:12px 14px}.grp span{display:none}.subnav{margin-top:10px;padding-bottom:10px}.tab{display:inline-flex;align-items:center;min-height:44px}.top.of-h{margin:12px 0 10px;gap:4px 12px}.admin .of-h h1{font-size:26px}
+.of-3d-spot{display:grid;place-items:center;min-height:340px;padding:20px;border-radius:18px;border:1px dashed rgba(255,255,255,.3);color:var(--muted);text-align:center}
+.of-main.board .of-3d-spot,.of-main.sheet .of-3d-spot,.of-main:has(.of-stage.on) .of-3d-spot{display:none}
+.of-panel.sheet{left:10px;right:10px;bottom:10px;width:auto}
+#of-main.sheet .of-board{display:contents}#of-main.sheet .of-board>:not(.of-drawer){display:none}#of-main.sheet .of-drawer{position:fixed;inset:0;z-index:70;padding:16px 16px 32px}
+.admin .of-tabs button,.admin .of-d-back,.admin .of-seg button,.admin .of-tab-link,.admin .of-room-f,.admin .of-msg button,.admin .of-b-filter button,.admin .logout{min-height:44px}.admin .logout{display:inline-flex;align-items:center}}
 .of-item{padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}.of-item.sel{border-color:var(--lime)}
 .of-need{margin:0 0 6px;padding:8px 10px;border-radius:10px;background:rgba(255,214,10,.1);color:#ffe066}
 .chip-n{background:var(--surface-2);color:var(--muted)}
@@ -1278,12 +1290,12 @@ ${a.last_action ? `<p style="margin:0 0 6px">${esc(a.last_action)}</p>` : ""}${a
 .of-pad button:active,.of-pad button:focus-visible{background:#0b1b3a;outline:2px solid #ffd60a}
 .of-pad [data-key=ArrowUp]{grid-column:2;grid-row:1}.of-pad [data-key=ArrowLeft]{grid-column:1;grid-row:2}.of-pad [data-key=ArrowDown]{grid-column:2;grid-row:2}.of-pad [data-key=ArrowRight]{grid-column:3;grid-row:2}
 @media (pointer:coarse),(max-width:599px){.of-stage.walking .of-stick{position:absolute;left:16px;bottom:16px;z-index:4;display:block;width:112px;height:112px;border-radius:50%;background:rgba(11,27,58,.35);border:2px solid rgba(255,255,255,.55);touch-action:none}.of-stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.3)}.of-stage.walking .of-pad{bottom:16px}.of-stage.walking .of-clock{display:none}}
-.of-stage.walking .of-mstrip{bottom:122px}
+.of-stage.walking .of-mstrip{bottom:136px}
 .of-dept.of-place{background:rgba(250,250,249,.94);color:#1c1917;border:1px solid rgba(0,0,0,.12)}
 .of-stage.of-max{position:fixed!important;inset:0;z-index:60;height:100dvh!important;min-height:0;border-radius:0;border:0}
 .of-stage:fullscreen{height:100%!important;border-radius:0;border:0}
 body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:none}
-.of-fullpage>.top,.of-fullpage>.of-tabs,.of-fullpage>.of-note,.of-fullpage>.of-note-msg,.of-fullpage>.of-notes,.of-fullpage>.of-legend,.of-fullpage>.of-list{display:none!important}
+.of-fullpage>.top,.of-fullpage>.of-tabs,.of-fullpage>.of-note,.of-fullpage>.of-note-msg,.of-fullpage>.of-notes,.of-fullpage>.of-legend,.of-fullpage>.of-people{display:none!important}
 .of-fullpage>.of-top{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;margin:0;padding:6px 14px;border-radius:999px;background:rgba(16,16,20,.9);border:1px solid var(--line)}.of-fullpage>.of-top .dim{display:none}
 @media (max-width:599px){.of-fullpage>.of-top{top:auto;bottom:96px;left:12px;transform:none;padding:4px 10px}.of-fullpage>.of-top .of-ask{font-size:12px}}
 .of-main.full{position:fixed;inset:0;gap:0;grid-template-columns:minmax(0,1fr) 380px}
@@ -1331,19 +1343,20 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-d-small{margin:6px 0 0;font-size:12px;color:var(--muted)}
 .of-notes{margin:14px 0 0}.of-notes h2{font-size:16px;margin:0 0 8px}
 .of-tab-link{display:inline-flex;align-items:center;padding:0 12px;min-height:36px;color:var(--muted);text-decoration:none;font-weight:600}
+.of-away{position:absolute;transform:translate(-50%,-100%);padding:3px 7px;border-radius:8px;background:rgba(30,27,75,.88);color:#fff;font:600 11px/1.15 system-ui,sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer}
 .of-mtg{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .of-mb{position:absolute;left:0;top:0;width:220px;text-align:left;background:#fff;color:#111827;font:500 12px/1.35 system-ui,sans-serif;border:0;border-left:4px solid #94a3b8;border-radius:12px;padding:7px 10px;box-shadow:0 4px 14px rgba(0,0,0,.28);overflow-wrap:anywhere;pointer-events:auto;cursor:pointer;animation:of-mpop .35s ease-out}
 .of-mb[hidden]{display:none!important}
 .of-mb b{font-weight:700}
 .of-mb.k-blocked{border-left-color:#ef4444;background:#fef2f2}.of-mb.k-question{border-left-color:#eab308;background:#fefce8}.of-mb.k-done{border-left-color:#22c55e;background:#f0fdf4}
 .of-mb.k-owner{border-left-color:#7c3aed;background:#f5f3ff;box-shadow:0 0 0 2px #7c3aed,0 6px 18px rgba(124,58,237,.45)}
-@media (max-width:599px){.of-mb{width:160px;font-size:11px}}
+@media (max-width:599px){.of-mb{width:160px;font-size:11px}.of-mb span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}}
 @keyframes of-mpop{from{opacity:0;transform:translateY(6px)}}
 .of-mstrip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;min-height:36px;max-width:calc(100% - 32px);padding:8px 14px;border:0;border-radius:999px;background:#1e1b4b;color:#fff;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 .of-mstrip[hidden]{display:none}
 .of-mstrip b{color:#ffd60a}
 .of-mstrip.k-blocked{background:#991b1b}.of-mstrip.k-question{background:#854d0e}.of-mstrip.k-done{background:#166534}.of-mstrip.k-owner{background:#6d28d9}
-@media (max-width:599px){.of-mstrip{bottom:52px;font-size:12px}}
+@media (max-width:599px){.of-mstrip{bottom:52px;min-height:44px;font-size:12px}}
 .of-mfull{white-space:pre-wrap;overflow-wrap:anywhere}
 .of-room{margin:18px 0 0}.of-room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.of-room-head h2{font-size:16px;margin:0}
 .of-room-f{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:36px}
@@ -1354,6 +1367,7 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-msg .kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.08)}
 .of-msg.k-blocked .kind{color:#f87171}.of-msg.k-question .kind{color:#facc15}.of-msg.k-done .kind{color:#4ade80}
 .of-msg p{margin:4px 0 0;white-space:pre-wrap}.of-msg button{font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
+.of-reply{display:flex;align-items:center;gap:4px;margin:8px 0 -8px;font-size:13px;color:#fde68a}.of-reply[hidden]{display:none}.of-reply button{width:44px;height:44px;border:0;background:none;color:inherit;font-size:20px;cursor:pointer}
 .of-notes-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .of-note-item{padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
 .of-note-item p{margin:0;white-space:pre-wrap;line-height:1.45}
@@ -1362,10 +1376,15 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:13px;color:var(--muted)}.of-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--c)}
 @media (max-width:600px){.of-stage{height:min(74vh,150vw);min-height:340px}.of-panel{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:55%}.of-dept{font-size:11px;padding:3px 6px;gap:4px}.of-dept i{width:6px;height:6px}.of-name.quiet{padding:3px;gap:0;background:none;box-shadow:none;border-radius:50%}.of-name.quiet::after{display:none}.of-name.quiet i{width:10px;height:10px;box-shadow:0 0 0 1px rgba(24,24,27,.35)}.of-name.quiet.off i{opacity:.5}.of-name.quiet span{display:none}.of-name.quiet .of-mdl{display:none}.of-name em{font-size:11px}.of-name b{width:18px;height:18px;line-height:18px;font-size:12px;margin-left:-9px;top:-22px}}
 </style>
-<div class="top"><h1>Ofis</h1></div>
-<div class="of-top"><p class="of-ask" id="of-ask" aria-live="polite">Senden beklenen: <b>${waiting}</b> evet</p><p class="dim" style="margin:0;font-size:13px">30 saniyede bir yenilenir. Karaktere dokun.</p></div>
+${full ? `<div class="of-top"><p class="of-ask" id="of-ask" aria-live="polite">${toHtml(askView(sum))}</p></div>` : `<div class="top of-h"><h1>Ofis</h1><p class="of-hint">30 saniyede bir yenilenir. Kişiye dokun.</p></div>
+<div class="of-flow" id="of-flow">
+<section class="of-sum" aria-label="Özet"><p class="of-ask" id="of-ask" aria-live="polite">${toHtml(askView(sum))}</p><div id="of-sum-rest">${toHtml(summaryView(sum, now, r.unknown_senders))}</div></section>
+<section class="of-wait" aria-labelledby="of-wait-h"><h2 id="of-wait-h">Senden bekleyen</h2><div id="of-wait-list">${toHtml(waitView(waitingItems(people, r.tasks), now))}</div></section>
+<div id="of-list-spot" hidden></div>
+${peopleBox}`}
 <div class="of-tabs" role="tablist" aria-label="Görünüm"><button type="button" role="tab" id="of-tab-office" aria-selected="true" aria-controls="of-stage">Ofis</button><button type="button" role="tab" id="of-tab-board" aria-selected="false" aria-controls="of-board">Görevler <span id="of-tab-count"></span></button><a class="of-tab-link" href="#of-room">Toplantı Odası</a></div>
 <div class="of-main${full ? " full" : ""}" id="of-main">
+${full ? "" : '<div class="of-3d-spot" id="of-3d-spot"><p id="of-3d-text">3D ofis buraya inince açılır.</p></div>'}
 <div class="of-stage" id="of-stage" aria-label="Claude oturumları ofisi, 3D görünüm"><div class="of-tags" id="of-tags" aria-hidden="true"></div><div class="of-tools">${full
     ? '<a class="of-tool" href="/admin/office">‹ Panele dön</a><button type="button" class="of-tool" id="of-walk" aria-pressed="false">360° gez</button><button type="button" class="of-tool" id="of-home">Ev görünümü</button><button type="button" class="of-tool" id="of-board-toggle" aria-controls="of-board" aria-expanded="true">Görevler</button>'
     : '<button type="button" class="of-tool" id="of-full-btn">Tam ekran</button><a class="of-tool" href="/admin/office/full" target="_blank" rel="noopener">Yeni sekmede aç</a><button type="button" class="of-tool" id="of-walk" aria-pressed="false">360° gez</button><button type="button" class="of-tool" id="of-home">Ev görünümü</button>'}<button type="button" class="of-tool of-tool-x" id="of-full-x" hidden>Kapat ×</button></div><div class="of-panel" id="of-panel" role="dialog" aria-modal="false" aria-labelledby="of-p-title"><button type="button" class="of-close" id="of-close" aria-label="Kapat">×</button><h2 id="of-p-title"></h2><dl id="of-p-body"></dl></div></div>
@@ -1376,13 +1395,14 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 <p class="of-note-msg dim" id="of-note-msg" aria-live="polite"></p>
 <section class="of-room" id="of-room" aria-labelledby="of-room-h"><div class="of-room-head"><h2 id="of-room-h">Toplantı Odası</h2><label class="of-room-f"><input type="checkbox" id="of-room-mine"> Yalnız bana sorulanlar</label></div>
 <ol class="of-room-list" id="of-room-list" aria-live="polite"><li class="dim">Henüz mesaj yok.</li></ol>
-<form class="of-note" id="of-room-form"><label for="of-room-text">Toplantı odasına yaz</label><textarea id="of-room-text" maxlength="1500" rows="1" placeholder="Herkese yaz (bir mesaja cevap için satırdaki Cevapla)" required></textarea><button type="submit">Gönder</button></form>
-<p class="of-note-msg dim" id="of-room-msg" aria-live="polite"></p></section>
+<p class="of-reply" id="of-room-reply" hidden><span></span><button type="button" aria-label="Cevaplamayı bırak">×</button></p>
+<form class="of-note" id="of-room-form"><label for="of-room-text">Toplantı odasına yaz</label><textarea id="of-room-text" maxlength="1500" rows="1" placeholder="Herkese yaz" required></textarea><button type="submit">Gönder</button></form>
+<p class="of-note-msg dim" id="of-room-msg" aria-live="polite">Bir mesaja cevap için altındaki Cevapla düğmesine dokun.</p></section>
 <section class="of-notes" aria-labelledby="of-notes-h"><h2 id="of-notes-h">Notların</h2><ul class="of-notes-list" id="of-notes-list"><li class="dim">Henüz not yok.</li></ul></section>
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
-<ul class="of-list" id="of-list">${list || `<li class="of-item dim">${esc(empty)}</li>`}</ul>
-<script type="application/json" id="of-data">${JSON.stringify({ agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages }).replace(/</g, "\\u003c")}</script>
-<script type="module" src="/admin-office.js?v=4"></script>`;
+${full ? peopleBox : "</div>"}
+<script type="application/json" id="of-data">${JSON.stringify({ ok: r.ok, agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages, done_today: r.done_today, unknown_senders: r.unknown_senders }).replace(/</g, "\\u003c")}</script>
+<script type="module" src="/admin-office.js?v=6"></script>`;
 }
 
 // Small Dropolis summary for the status page (dropolis-db through DROPOLIS_DB, online count through DROPOLIS).

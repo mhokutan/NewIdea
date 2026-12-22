@@ -20,12 +20,17 @@ const STATE = mkdtempSync(join(tmpdir(), "office-d1-"));
 const SHOTS = process.env.OFFICE_SHOTS || join(ROOT, "docs/office-screenshots");
 const TOKEN = randomBytes(24).toString("hex"); // test only, never a real secret
 const PASS = "test-only-admin-pass";
-const API = "http://127.0.0.1:8791", WEB = "http://127.0.0.1:8792";
+// OFFICE_TEST_PORT: another port pair when two copies of the tests run at once (or OFFICE_API_PORT and OFFICE_WEB_PORT).
+const API_PORT = Number(process.env.OFFICE_API_PORT || process.env.OFFICE_TEST_PORT || 8791), WEB_PORT = Number(process.env.OFFICE_WEB_PORT || API_PORT + 1);
+const API = `http://127.0.0.1:${API_PORT}`, WEB = `http://127.0.0.1:${WEB_PORT}`;
 const AUTH = "Basic " + Buffer.from("admin:" + PASS).toString("base64");
 const ENV = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 const procs = [];
 // The test swaps the real OFFICE_DB line for a local only id in a throwaway config next to it (gitignored).
 const TEST_CFG = join(API_DIR, "wrangler.office-test.jsonc");
+// The admin pages allow 20 requests a minute per address. The tests make more than that from one address, and then a
+// random step got a 429, so the site runs with a high limit here (a throwaway config next to the real one, gitignored).
+const WEB_CFG = join(WEB_DIR, "wrangler.office-test.jsonc");
 const OFFICE_LINE = '{ "binding": "OFFICE_DB", "database_name": "office-db", "database_id": "00000000-0000-4000-8000-0000000000aa", "migrations_dir": "office-migrations" },';
 
 function startWorker(dir, port, vars, cfg) {
@@ -44,7 +49,16 @@ const d1 = (db, command) => spawnSync("npx", ["wrangler", "d1", "execute", db, "
 const sql = (command) => d1("office-db", command);
 // The local dev server can close a kept alive socket between requests ("other side closed"); try once more then.
 const get = async (url, opts) => { try { return await fetch(url, opts); } catch { return fetch(url, opts); } };
+// On a phone the 3D code loads only when the office comes near the screen (2026-12-22): scroll there first.
+const stageReady = async (page, timeout) => {
+  await page.evaluate(() => document.getElementById("of-3d-spot")?.scrollIntoView({ behavior: "instant", block: "center" }));
+  return page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout });
+};
+// Find and click in one step: the list is redrawn while the page refreshes, and a found row could be gone a moment later.
+const tapPerson = (page, id) => page.evaluate((x) => document.querySelector(`#of-list [data-id="${x}"]`).click(), id);
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// One row every 20 s: five or more rows in 10 s are a refresh of the whole table for the API, no proof of work.
+const since = (i) => `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${i * 20} seconds')`;
 const q = (s) => (s === null ? "null" : `'${String(s).replace(/'/g, "''")}'`);
 
 // A copy of the live 52 rows (read only, 2026-11-13), with one person set to "blocked" so that state is tested too.
@@ -74,9 +88,12 @@ before(async () => {
   const base = readFileSync(join(API_DIR, "wrangler.jsonc"), "utf8").replace(/^\s*\{ "binding": "OFFICE_DB".*$/m, "");
   const cfg = base.replace('"d1_databases": [', '"d1_databases": [\n    ' + OFFICE_LINE);
   writeFileSync(TEST_CFG, cfg);
+  const webBase = readFileSync(join(WEB_DIR, "wrangler.jsonc"), "utf8"), webCfg = webBase.replace(/("simple": \{ "limit": )\d+/, (_, a) => a + "100000");
+  assert.notEqual(webCfg, webBase, "the rate limit line of wrangler.jsonc was not found");
+  writeFileSync(WEB_CFG, webCfg);
   for (const db of ["promovote-db", "office-db"]) execFileSync("npx", ["wrangler", "d1", "migrations", "apply", db, "-c", TEST_CFG, "--local", "--persist-to", STATE], { cwd: API_DIR, stdio: "ignore", env: ENV });
   // The CEO session writes like this (direct SQL through the D1 tool).
-  const r = sql("insert into office_agents (id, role, status, last_action, needs_owner) values " + AGENTS.map((a) => `(${a.map(q).join(", ")})`).join(", "));
+  const r = sql("insert into office_agents (id, role, status, last_action, needs_owner, updated_at) values " + AGENTS.map((a, i) => `(${a.map(q).join(", ")}, ${since(i)})`).join(", "));
   assert.equal(r.status, 0, r.stderr);
   const tk = sql("insert into office_tasks (id, title, detail, project, assignee_id, status, kind, priority) values " + TASKS.map((x) => `(${x.map((v) => (typeof v === "number" ? v : q(v))).join(", ")})`).join(", "));
   assert.equal(tk.status, 0, tk.stderr);
@@ -104,14 +121,15 @@ before(async () => {
   const m = sql("insert into office_mail (id, from_id, to_id, label) values " + MAIL.map((x) => `(${x.map(q).join(", ")})`).join(", "));
   assert.equal(m.status, 0, m.stderr);
   await Promise.all([
-    startWorker(API_DIR, 8791, { ADMIN_API_TOKEN: TOKEN }, TEST_CFG),
-    startWorker(WEB_DIR, 8792, { ADMIN_PASSWORD: PASS, ADMIN_API_TOKEN: TOKEN, API_BASE_URL: API }),
+    startWorker(API_DIR, API_PORT, { ADMIN_API_TOKEN: TOKEN }, TEST_CFG),
+    startWorker(WEB_DIR, WEB_PORT, { ADMIN_PASSWORD: PASS, ADMIN_API_TOKEN: TOKEN, API_BASE_URL: API }, WEB_CFG),
   ]);
 });
 // Kill the whole process group (npx, wrangler and workerd), or node --test waits for them forever.
 after(() => {
   for (const p of procs) { try { process.kill(-p.pid, "SIGTERM"); } catch { /* already gone */ } }
   rmSync(TEST_CFG, { force: true });
+  rmSync(WEB_CFG, { force: true });
 });
 
 test("promovote-db has nothing of the office", () => {
@@ -310,7 +328,7 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
       const askTxt = (await page.locator("#of-ask").evaluate((e) => e.textContent)).trim();
       assert.match(askTxt, /^Senden beklenen: \d+ evet$/, `${name}: counter format`);
       assert.equal(await page.locator("#of-list [data-id]").count(), AGENTS.length);
-      await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 });
+      await stageReady(page, 60000);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 0, `${name}: no horizontal scroll (${overflow}px)`);
       // Labels: every department, name bubbles for all 9, "!" for the waiting one, "takıldı" for the blocked one.
@@ -335,8 +353,9 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
         // The first mail is walking now.
         await page.waitForTimeout(1200);
         await page.screenshot({ path: join(SHOTS, `office-${name}-mail.png`) });
-        await page.waitForSelector(".of-pop", { timeout: 15000 });
-        assert.match(await page.locator(".of-pop").first().innerText(), /Yeni posta: /);
+        // The bubble lives 2.5 s, so its text is read in the same step that finds it.
+        const pop = await page.waitForFunction(() => document.querySelector(".of-pop")?.textContent, null, { timeout: 15000 });
+        assert.match(await pop.jsonValue(), /Yeni posta: /);
       }
       // Both mails play once, one after the other, then the browser remembers them.
       await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem("office-mail-shown") || "[]").length >= 2; } catch { return false; } }, null, { timeout: 30000 });
@@ -377,7 +396,7 @@ test("page renders list, 3D office, mail walk, panel and note; screenshots", { t
       await page.screenshot({ path: join(SHOTS, `office-${name}-panel.png`) });
       // Task board. The 30s auto refresh can swap the task set from the shared local D1 mid test, so the checks read the
       // board's own LIVE state (the tasks variable the page is rendering), not the first page load, to stay deterministic.
-      if (name === "phone") await page.click("#of-tab-board");
+      if (name === "phone") { await page.click("#of-close"); await page.click("#of-tab-board"); }
       await page.waitForSelector("#of-board .of-card");
       const live = await page.evaluate(() => {
         const cards = [...document.querySelectorAll("#of-board .of-card")];
@@ -472,7 +491,7 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     }
     assert.equal(n, AGENTS.length, "full page rendered all agents (local stack busy)");
     assert.equal(await page.locator(".grps").count(), 0, "no site navigation on the full page");
-    await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 });
+    await stageReady(page, 60000);
     const box = await page.locator("#of-stage").boundingBox();
     assert.ok(box.height >= 1070 && box.width >= 1500, `stage fills the window (${Math.round(box.width)}x${Math.round(box.height)})`);
     assert.ok(await page.locator("#of-board").isVisible(), "board open beside the office");
@@ -541,18 +560,18 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     await page.waitForSelector("#of-tags .of-say", { state: "attached", timeout: 90000 });
     // Work talk: people gather at a desk and talk about a board item; afterwards the panel shows the last talk.
     await page.waitForFunction(() => Number(document.getElementById("of-stage").dataset.talks || 0) >= 1, null, { timeout: 150000 });
-    await page.locator('#of-list [data-id="hauling-dev"]').evaluate((e) => e.click());
+    await tapPerson(page, "hauling-dev");
     const hd = await page.locator("#of-p-body").innerText();
     assert.match(hd, /Kim\s*Masa Usta · kısa ve net/);
-    assert.match(hd, /Şu an\s*Masasında çalışıyor/);
+    assert.match(hd, /Ofiste\s*Masasında çalışıyor/);
     const off = AGENTS.find((a) => a[2] === "offline");
-    await page.locator(`#of-list [data-id="${off[0]}"]`).evaluate((e) => e.click());
-    assert.match(await page.locator("#of-p-body").innerText(), /Şu an\s*Masası boş, oturum kapalı/);
+    await tapPerson(page, off[0]);
+    assert.match(await page.locator("#of-p-body").innerText(), /Ofiste\s*Masası boş, oturum kapalı/);
     assert.match(await page.locator(".of-clock").innerText(), /^New York \d\d:\d\d · (Gündüz|Akşam|Gece)$/);
     await page.screenshot({ path: join(SHOTS, "office-life.png") });
     for (const [hour, word, light] of [["13", "Gündüz", "day"], ["22", "Gece", "night"]]) {
       await page.goto(WEB + "/admin/office/full?saat=" + hour, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 });
+      await stageReady(page, 60000);
       assert.equal(await page.locator("#of-stage").getAttribute("data-daylight"), light);
       assert.equal(await page.locator(".of-clock").innerText(), `New York ${hour}:00 · ${word}`);
       await page.waitForTimeout(1500);
@@ -562,12 +581,26 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     const rctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce", httpCredentials: { username: "admin", password: PASS } });
     const rpage = await rctx.newPage();
     await rpage.goto(WEB + "/admin/office/full", { waitUntil: "domcontentloaded" });
-    await rpage.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 });
+    await stageReady(rpage, 60000);
     await rpage.waitForTimeout(8000);
     assert.equal((await rpage.locator("#of-stage").getAttribute("data-out")) ?? "0", "0", "no breaks with reduced motion");
+    // New data: other statuses, and one department in another order, so its people change desks. Everybody must be at
+    // their own desk in the new pose at once, also with reduced motion (review 2026-12-22).
+    const waiting = await rpage.locator(".of-name b").count();
+    await rpage.route("**/admin/office.json", async (route) => {
+      const j = await (await route.fetch()).json(), of = (a) => /^hauling/.test(a.id), team = j.agents.filter(of);
+      j.agents.filter((a) => /^dropolis/.test(a.id)).forEach((a, i) => { a.status = a.now_status = ["waiting_owner", "working"][i % 2]; });
+      j.agents = [...j.agents.filter((a) => !of(a)), team.at(-1), ...team.slice(0, -1)];
+      j.mail = [];
+      await route.fulfill({ json: j });
+    });
+    await rpage.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await rpage.waitForFunction((n) => document.querySelectorAll(".of-name b").length !== n, waiting, { timeout: 60000 });
+    assert.equal(await rpage.locator("#of-stage").getAttribute("data-off-desk"), "0", "everybody at their own desk after new data");
+    assert.equal(await rpage.locator("#of-stage").getAttribute("data-bad-spots"), "0", "nobody inside a wall after new data");
     await rctx.close();
     await page.goto(WEB + "/admin/office/full", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 });
+    await stageReady(page, 60000);
     // The board closes and opens again.
     await page.click("#of-board-toggle");
     assert.equal(await page.locator("#of-board").isVisible(), false);
@@ -593,7 +626,7 @@ test("meeting room: sessions write with SQL, the page reads them, the founder wr
   assert.deepEqual(rows, [{ from_id: "owner", kind: "owner", reply_to: "m-seed-0001" }]);
 });
 
-test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 300000 }, async () => {
+test("villa: meeting room is full and talks, 360 walk, Poleris room", { timeout: 300000 }, async () => {
   sql("insert into office_messages (id, from_id, to_id, kind, text) values ('m-villa-0001', 'ceo', 'all', 'info', 'Saat 10:00 durum toplantısı: 1.1.0 build yüklendi.'), ('m-villa-0002', 'hauling-dev', 'ceo', 'blocked', 'Mac mini bağlantısı düştü, tekrar deniyorum. Bağlantı adresi https://example.com/x ve uzun bir metin ki balonda yüz yirmi karakterden sonra kesilsin ve sonunda üç nokta görünsün, tam metin panelde açılsın.'), ('m-villa-0003', 'promovote-dev', 'promovote-dev', 'info', 'KARAKTER: ad=Deniz; beden=f')");
   sql("insert into office_messages (id, from_id, to_id, kind, text, reply_to) values ('m-villa-0004', 'ceo', 'hauling-dev', 'answer', 'Tamam, Mac mini gelince haber ver.', 'm-villa-0002')");
   sql("insert or ignore into office_agents (id, role, status, last_action) values ('poleris-ui', 'Poleris Tasarımcı (Sonnet)', 'working', 'Takvim ekranı')");
@@ -610,13 +643,15 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 3
       page.on("pageerror", (e) => errors.push(e.message));
       for (let i = 0; i < 10; i++) {
         await page.goto(WEB + "/admin/office/full?saat=13", { waitUntil: "domcontentloaded" }).catch(() => {});
-        const ok = await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 }).then(() => true).catch(() => false);
+        const ok = await stageReady(page, 60000).then(() => true).catch(() => false);
         if (ok) break;
       }
       await page.waitForTimeout(2500);
-      await page.waitForSelector(".of-mb:not([hidden])", { timeout: 20000 });
+      // A phone starts on other rooms: the strip brings the camera to the table, then the bubble shows.
+      await page.locator(".of-mstrip").click();
+      await page.waitForSelector(".of-mb", { timeout: 20000 });
       assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: /, "meeting strip");
-      assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "KARAKTER lines never start a meeting");
+      assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "KARAKTER lines are never shown");
       if (name === "desktop") {
         await page.locator("#of-walk").click();
         assert.equal(await page.locator("#of-walk").getAttribute("aria-pressed"), "true");
@@ -632,22 +667,21 @@ test("villa: meeting room walks and talks, 360 walk, Poleris room", { timeout: 3
       assert.deepEqual(errors, [], name + " page errors");
       await ctx.close();
     }
-    // With motion: the writer and the reader walk to the meeting table and talk; a tap on the bubble opens the full text.
+    // With motion: the writers sit at the table and the newest one talks; a tap on the bubble opens the full text.
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: { username: "admin", password: PASS } });
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     for (let i = 0; i < 10; i++) {
       await page.goto(WEB + "/admin/office/full?saat=13", { waitUntil: "domcontentloaded" }).catch(() => {});
-      const ok = await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 }).then(() => true).catch(() => false);
+      const ok = await stageReady(page, 60000).then(() => true).catch(() => false);
       if (ok) break;
     }
     await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 20000 });
     console.log("# meeting:", await page.locator("#of-stage").getAttribute("data-mtg-who"));
     await page.locator(".of-mstrip").click();
-    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 60000 });
-    await page.waitForTimeout(5500);
-    await page.locator(".of-mb:not([hidden]):visible").last().click({ force: true });
+    await page.waitForTimeout(2500);
+    await page.locator(".of-mb:visible").last().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.deepEqual(errors, [], "motion page errors");
     await ctx.close();
@@ -663,7 +697,7 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
   const fx = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/office-real-2026-12-09.json"), "utf8"));
   const v = (x) => (x === null || x === undefined ? "null" : typeof x === "number" ? x : q(x));
   const seed = sql(["delete from office_task_log", "delete from office_tasks", "delete from office_mail", "delete from office_messages", "delete from office_agents",
-    "insert into office_agents (id, role, status) values " + fx.agents.map((a) => `(${q(a.id)}, ${q(a.role)}, ${q(a.status)})`).join(", "),
+    "insert into office_agents (id, role, status, updated_at) values " + fx.agents.map((a, i) => `(${q(a.id)}, ${q(a.role)}, ${q(a.status)}, ${since(i)})`).join(", "),
     "insert into office_tasks (id, title, project, assignee_id, status, kind, priority, stage, progress) values " + fx.tasks.map((t) => `(${[t.id, t.title, t.project, t.assignee_id, t.status, t.kind, t.priority, t.stage, t.progress].map(v).join(", ")})`).join(", "),
   ].join(";\n"));
   assert.equal(seed.status, 0, seed.stdout + seed.stderr);
@@ -678,7 +712,7 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     for (let i = 0; i < 10; i++) {
       await page.goto(WEB + url, { waitUntil: "domcontentloaded" }).catch(() => {});
       const n = await page.evaluate(() => { try { return (JSON.parse(document.getElementById("of-data").textContent).agents || []).length; } catch { return 0; } }).catch(() => 0);
-      const ok = n === fx.agents.length && await page.waitForSelector('#of-stage[data-ready="1"] canvas', { timeout: 60000 }).then(() => true).catch(() => false);
+      const ok = n === fx.agents.length && await stageReady(page, 60000).then(() => true).catch(() => false);
       if (ok) return page;
       await page.waitForTimeout(3000);
     }
@@ -722,7 +756,7 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.ok(full <= fx.agents.filter((a) => a.status === "blocked" || a.status === "waiting_owner").length, `names from far away: ${full}`);
     await page.screenshot({ path: join(SHOTS, "villa3-genel.png") });
     // Close-up of a few characters: a tap on a person moves the camera there, then zoom in.
-    await page.locator('#of-list [data-id="dovelet-ui"]').evaluate((e) => e.click());
+    await tapPerson(page, "dovelet-ui");
     await page.locator("#of-tags .of-name.sel").evaluate((e) => e.click());
     await page.waitForTimeout(2000);
     await page.click("#of-close");
@@ -763,36 +797,41 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.equal((await ds(page)).walk, "0");
     assert.deepEqual(page.errors, [], "desktop page errors");
     await ctx.close();
-    // 3) Meeting room: a question from PromoVote to the CEO and the CEO's answer. Both walk to the meeting room through
-    // the doors and talk. The Design Studio style note (a KARAKTER line) never starts a meeting.
+    // 3) Meeting room: a question from PromoVote to the CEO and the CEO's answer. Both sit at the table when the page
+    // opens, the CEO (the newest writer) has the bubble. Then a new writer walks in through the doors and takes over.
+    // The Design Studio style note (a KARAKTER line) never brings anyone.
     const m = sql(`insert into office_messages (id, from_id, to_id, kind, text) values ('m-v2-style', 'ortak-tasarim', 'all', 'info', ${q(fx.style_note)}), ('m-v2-0001', 'promovote-dev', 'ceo', 'question', 'PromoVote 1.1.0 Mac mini testine hazır. Testi bugün başlatayım mı, yoksa kurallar sayfası canlıya çıktıktan sonra mı?');
       insert into office_messages (id, from_id, to_id, kind, text, reply_to, created_at) values ('m-v2-0002', 'ceo', 'promovote-dev', 'answer', 'Bugün başlat. Kurallar sayfası ayrı ilerlesin.', 'm-v2-0001', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 seconds'))`);
     assert.equal(m.status, 0, m.stdout + m.stderr);
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: { username: "admin", password: PASS } });
     page = await open(ctx, "/admin/office/full?saat=13&basit=0");
     await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 30000 });
-    assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: PromoVote Geliştirici ile CEO$/);
-    assert.equal((await ds(page)).mtgWho, "promovote-dev*,ceo*", "the writer and the reader walk to the meeting room");
+    assert.match(await page.locator(".of-mstrip").textContent(), /^Toplantıda: CEO ile PromoVote Geliştirici$/);
+    assert.equal((await ds(page)).mtgWho, "ceo,promovote-dev", "both writers sit at the table");
     await page.locator(".of-mstrip").click();
-    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 90000 });
-    await page.waitForTimeout(6500);
-    const bubbles = await page.locator(".of-mb:not([hidden])").allInnerTexts();
-    assert.ok(bubbles.length >= 1 && /PromoVote Geliştirici: PromoVote 1\.1\.0/.test(bubbles[0]), "the writer's bubble: " + bubbles.join(" | "));
-    assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "the style note never starts a meeting");
+    await page.waitForTimeout(2500);
+    const bubbles = await page.locator(".of-mb").allInnerTexts();
+    assert.ok(bubbles.length === 1 && /^CEO: Bugün başlat/.test(bubbles[0]), "the newest writer's bubble: " + bubbles.join(" | "));
+    assert.ok(!(await page.locator(".of-mtg").textContent()).includes("KARAKTER"), "the style note is never shown");
     await page.screenshot({ path: join(SHOTS, "villa3-toplanti.png") });
-    await page.locator(".of-mb:not([hidden]):visible").last().click({ force: true });
+    await page.locator(".of-mb:visible").last().click({ force: true });
     assert.match(await page.locator("#of-p-title").textContent(), /Toplantı Odası/);
     assert.match(await page.locator("#of-p-body").innerText(), /Cevap: CEO[\s\S]*Bugün başlat/);
+    const m3 = sql("insert into office_messages (id, from_id, to_id, kind, text, created_at) values ('m-v2-0003', 'dovelet-dev', 'all', 'info', 'Dovelet testi bitti, rapor panoda.', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+2 seconds'))");
+    assert.equal(m3.status, 0, m3.stdout + m3.stderr);
+    await page.waitForFunction(() => /^Dovelet Ürün Lideri: Dovelet testi bitti/.test(document.querySelector(".of-mb")?.textContent || ""), null, { timeout: 90000 });
+    assert.match((await ds(page)).mtgWho, /^dovelet-dev,/, "the new writer sits too");
+    await tapPerson(page, "dovelet-dev");
+    assert.match(await page.locator("#of-p-body").innerText(), /Toplantıda, masası boş/);
+    assert.match(await page.locator('#of-list [data-id="dovelet-dev"]').innerText(), /toplantıda/);
     assert.deepEqual(page.errors, [], "meeting page errors");
     await ctx.close();
-    // The same meeting on a phone (newest two bubbles at most, 160 px wide).
+    // The same meeting on a phone (one bubble, 160 px wide).
     ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, httpCredentials: { username: "admin", password: PASS } });
-    await ctx.addInitScript(() => { try { localStorage.removeItem("of-mtg-seen"); } catch { /* fine */ } });
     page = await open(ctx, "/admin/office/full?saat=13");
     await page.waitForSelector(".of-mstrip:not([hidden])", { timeout: 30000 });
     await page.locator(".of-mstrip").click();
-    await page.waitForSelector("#of-stage[data-mtg-started]", { timeout: 90000 });
-    await page.waitForTimeout(6500);
+    await page.waitForTimeout(2500);
     const pb = await page.evaluate(() => [...document.querySelectorAll(".of-mb")].filter((e) => !e.hidden && getComputedStyle(e).display !== "none").map((e) => e.getBoundingClientRect().width));
     assert.ok(pb.length === 1 && pb.every((w) => w <= 161), "phone meeting bubbles: " + pb.join(","));
     // The counter pill does not cover the tool buttons.
