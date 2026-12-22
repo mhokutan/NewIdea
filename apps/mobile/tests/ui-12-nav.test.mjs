@@ -24,7 +24,7 @@ test("Duel left the tab bar but keeps its own /duel route", () => {
   assert.equal(has("app/duel.tsx"), true);
   assert.match(src("app/duel.tsx"), /<DuelView /);
   assert.match(src("app/duel.tsx"), /accessibilityLabel=\{t\('back'\)\}/, "a way back from the standalone screen");
-  assert.match(src("app/_layout.tsx"), /<Stack\.Screen name="duel" \/>/);
+  assert.match(src("app/_layout.tsx"), /<Stack\.Screen name="duel"/);
 });
 
 test("the feed has a small Duel text link with an arrow icon, at least 44 high", () => {

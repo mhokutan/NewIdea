@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stateIsOld, STATE_OLD_MS } from "../src/lib/viewer-keep.ts";
+import { clockColor } from "../src/lib/clock-color.ts";
 import { localDay } from "../src/lib/date-pick.ts";
 const src = (p) => readFileSync(new URL("../src/" + p, import.meta.url), "utf8");
 
@@ -57,6 +58,18 @@ test("opened details leave room for the row of icons over them", () => {
 test("navy screens: a white clock through the mounted StatusBar, not a call that the root overrides", () => {
   for (const f of ["app/(tabs)/index.tsx", "app/(tabs)/chain.tsx", "app/duel.tsx", "app/play/[handle].tsx"]) { assert.match(src(f), /<ScreenBar clock="light" \/>/, f); assert.doesNotMatch(src(f), /setStatusBarStyle/, f); }
   assert.match(src("app/z/[code].tsx"), /<ScreenBar clock="dark" \/>/, "the invite page is white in both themes");
+});
+
+test("iOS asks each screen for the clock color: the list, the screen options and ScreenBar agree", () => {
+  const l = src("app/_layout.tsx");
+  for (const scheme of ["light", "dark"]) {
+    for (const n of ["index", "chain", "duel", "play/[handle]"]) assert.equal(clockColor(n, scheme), "light", n);
+    assert.equal(clockColor("z/[code]", scheme), "dark");
+  }
+  for (const n of ["", "explore", "me", "activity"]) { assert.equal(clockColor(n, "light"), "dark"); assert.equal(clockColor(n, "dark"), "light"); }
+  assert.match(l, /name="\(tabs\)" options=\{clock\(tab\)\}/);
+  for (const n of ["duel", "play/[handle]", "z/[code]"]) assert.ok(l.includes(`name="${n}" options={clock('${n}')}`), n);
+  assert.match(l, /Platform\.OS === 'ios' \? \{ statusBarStyle: clockColor\(screen, scheme\) \}/);
 });
 
 test("Explore and Profile leave the room for the status bar once", () => {

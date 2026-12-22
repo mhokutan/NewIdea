@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -14,6 +14,7 @@ import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
 import { ChainIntroHost } from '@/ui/chain/ChainIntro';
 import { APP_FONTS } from '@/ui/app-fonts';
+import { clockColor } from '@/lib/clock-color';
 import { fontGate } from '@/lib/font-gate';
 import { toChainTab } from '@/ui/chain/nav';
 import { platformEvent, screenEvent } from '@/lib/app-events';
@@ -62,6 +63,14 @@ export default function RootLayout() {
   // Light or dark: the whole tree remounts with the new palette (styles are built per scheme in lib/theme.ts).
   const [scheme, setScheme] = useState(theme.scheme);
   useEffect(() => onThemeChange(() => setScheme(theme.scheme)), []);
+  // iOS: the clock follows the screen of react-native-screens on top, and a <StatusBar> is not asked (Mac test 1.3.0), so
+  // the color is an option of each screen here; lib/clock-color keeps the list. The tabs are one screen: the open tab
+  // decides, also while a sheet is over it. Android takes it from ui/ScreenBar.
+  const segments = useSegments() as string[];
+  const open = segments[0] === '(tabs)' ? segments[1] ?? 'index' : null;
+  const [tab, setTab] = useState(open ?? 'index');
+  if (open && open !== tab) setTab(open);
+  const clock = (screen: string) => (Platform.OS === 'ios' ? { statusBarStyle: clockColor(screen, scheme) } : {});
   if (!ready) return null;
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   const navTheme = { ...base, colors: { ...base.colors, background: C.bg, card: C.bg, primary: C.text, text: C.text, border: C.line } };
@@ -69,18 +78,18 @@ export default function RootLayout() {
     <GestureHandlerRootView key={scheme} style={{ flex: 1, backgroundColor: C.bg }}>
     <ThemeProvider value={navTheme}>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
-        <Stack.Screen name="(tabs)" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, ...clock('') }}>
+        <Stack.Screen name="(tabs)" options={clock(tab)} />
         <Stack.Screen name="creator/[handle]" />
-        <Stack.Screen name="play/[handle]" />
+        <Stack.Screen name="play/[handle]" options={clock('play/[handle]')} />
         <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="perk" options={{ presentation: 'modal' }} />
         <Stack.Screen name="upload" options={{ presentation: 'modal' }} />
         <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity" />
-        <Stack.Screen name="duel" />
-        <Stack.Screen name="z/[code]" />
+        <Stack.Screen name="duel" options={clock('duel')} />
+        <Stack.Screen name="z/[code]" options={clock('z/[code]')} />
       </Stack>
       <GateHost />
       <ChainIntroHost />
