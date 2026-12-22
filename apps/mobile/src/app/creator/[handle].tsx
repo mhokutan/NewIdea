@@ -2,7 +2,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -153,7 +153,7 @@ export default function CreatorScreen() {
       </View>
       {perk ? <PerkSheet handle={handle} name={p.name} visible={gift} onClose={() => setGift(false)} onReopen={() => setGift(true)} /> : null}
       <ReportMenu visible={menu} onClose={() => setMenu(false)} onReopen={() => setMenu(true)} kind="profile" id={handle} handle={handle}
-        onBlocked={() => { setBlocked(handle); router.back(); }} />
+        onBlocked={() => { setBlocked(handle); router.back(); }} onError={() => Alert.alert(t('error'))} />
     </ScrollView>
   );
 }

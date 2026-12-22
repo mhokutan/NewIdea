@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { deleteAccountFlow, lostDelete } from "../src/lib/delete-account.ts";
+import { deleteAccountFlow, LOST_MS, lostDelete } from "../src/lib/delete-account.ts";
 import { keepState, STATE_RETRY_MS } from "../src/lib/viewer-keep.ts";
 import { errorKey } from "../src/lib/error-text.ts";
 
@@ -26,6 +26,8 @@ test("delete account: a lost answer is checked, a sign in that ended by itself i
   assert.equal(await deleteAccountFlow("u1", no(0), no(0), why), "failed");
   assert.equal(await deleteAccountFlow("u1", no(401), no(401), why), "done");
   assert.equal(lostDelete.uid, null);
+  assert.equal(await deleteAccountFlow("u1", no(0), no(0), why, 1e6), "failed");
+  assert.equal(await deleteAccountFlow("u1", no(401), no(401), why, 1e6 + LOST_MS), "signed_out", "much later a 401 proves nothing");
 });
 
 test("signed in state: a failed read keeps calls, follows and blocks of the same account only, and is tried again", () => {
@@ -47,7 +49,7 @@ test("block: after a sign in the request itself runs, not a step of the closed m
 
 test("closing the sign in screen without a sign in forgets the tap that opened it", () => {
   const s = src("app/sign-in.tsx");
-  assert.match(s, /useEffect\(\(\) => \(\) => \{ if \(!signedIn\.current\) dropWaitingTap\(\); \}, \[\]\);/);
+  assert.match(s, /open\.current = false; if \(!signedIn\.current\) dropWaitingTap\(\); \}; \}, \[\]\);/);
   assert.ok(s.indexOf("signedIn.current = true") < s.indexOf("router.dismiss()"), "set before the screen closes");
   assert.match(src("app/(tabs)/me.tsx"), /label=\{t\('sign_in'\)\} onPress=\{goSignIn\}/);
 });
@@ -74,4 +76,27 @@ test("gifts and scout numbers: a failed read offers Try again, never 'no gift' o
 test("chain popup: a signed in person whose account is not read yet is not a guest", () => {
   const i = src("ui/chain/ChainIntro.tsx");
   assert.match(i, /const guest = !loading && !me && !waiting;/); assert.match(i, /const mayOpen = !loading && !waiting && /);
+});
+
+test("a failed block or report is said on the creator page, a failed wallet read is not 'no gifts'", () => {
+  assert.match(src("app/creator/[handle].tsx"), /onError=\{\(\) => Alert\.alert\(t\('error'\)\)\}/);
+  const m = src("app/(tabs)/me.tsx");
+  assert.doesNotMatch(m, /setWallet\(\[\]\)/); assert.match(m, /!wallet && walletFailed \? <LoadFailed onRetry=\{loadWallet\}/);
+});
+
+test("a tap made while the state read is on its way survives the answer", async () => {
+  // The real module, with react and the API replaced.
+  const code = src("lib/viewer-state.ts").replace(/^import .*$/gm, "").replace("export async function loadViewerState", "async function loadViewerState");
+  const { stripTypeScriptTypes } = await import("node:module");
+  const js = stripTypeScriptTypes(code).replace(/^export /gm, "");
+  let answer;
+  const api = { state: () => new Promise((ok, no) => { answer = { ok, no }; }) };
+  const v = new Function("api", "keepState", "useState", "useEffect", js + "; return { loadViewerState, clearViewerState, setBlocked, setFollowing, now: () => state };")(api, keepState);
+  const empty = () => ({ calls: {}, saves: [], following: ["mk"], blocked: [] });
+  let p = v.loadViewerState("u1"); v.setBlocked("mk"); answer.ok(empty()); await p;
+  assert.deepEqual([v.now().blocked, v.now().following], [["mk"], []]);
+  p = v.loadViewerState("u1"); answer.no(new Error("x")); assert.equal(await p, false); assert.deepEqual(v.now().blocked, ["mk"], "a failed read keeps it");
+  p = v.loadViewerState("u1"); v.setFollowing("a", true); v.clearViewerState(); answer.ok(empty()); await p;
+  assert.deepEqual(v.now().following, [], "signed out meanwhile: nothing of the old account comes back");
+  p = v.loadViewerState("u2"); answer.no(new Error("x")); await p; assert.deepEqual(v.now().blocked, [], "another account starts empty");
 });

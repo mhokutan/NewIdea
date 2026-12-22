@@ -308,12 +308,14 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   const [data, setData] = useState<ScoutSummary | null>(null);
   const [tab, setTab] = useState<'open' | 'saved' | 'following' | 'gifts'>('open');
   const [wallet, setWallet] = useState<WalletItem[] | null>(null);
+  const [walletFailed, setWalletFailed] = useState(false);
+  const loadWallet = useCallback(() => { setWalletFailed(false); api.myPerks().then((r) => setWallet(r.wallet)).catch(() => setWalletFailed(true)); }, []);
   const [failed, setFailed] = useState(false);
   const loadScout = useCallback(() => { setFailed(false); api.scout().then(setData).catch(() => setFailed(true)); }, []);
   useFocusEffect(useCallback(() => {
     loadScout();
-    api.myPerks().then((r) => setWallet(r.wallet)).catch(() => setWallet([]));
-  }, [loadScout]));
+    loadWallet();
+  }, [loadScout, loadWallet]));
   // Calls made before sign in reach the account a moment after this page opened: read the numbers again then.
   useEffect(() => onGuestSync(() => { api.scout().then(setData).catch(() => {}); }), []);
 
@@ -358,7 +360,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
         ))}
       </View>
 
-      {!data && failed ? <LoadFailed onRetry={loadScout} /> : !data ? <ActivityIndicator color={C.accent} /> : tab === 'open' ? (<>
+      {!data && failed ? <LoadFailed onRetry={() => { loadScout(); loadWallet(); }} /> : !data ? <ActivityIndicator color={C.accent} /> : tab === 'open' ? (<>
         {data.results.length ? <Text style={styles.h2}>{t('tab_results')}{data.accuracy != null ? `  ·  ${t('accuracy')} ${data.accuracy}%` : ''}</Text> : null}
         {data.results.map((o) => (
           <Pressable key={'r' + o.promo.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: o.promo.creator.handle, start: o.promo.slug } })} style={[styles.callRow, o.outcome === 'correct' && { borderColor: C.lime }]} accessibilityRole="button">
@@ -384,7 +386,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
           </Pressable>
         )) : data.results.length ? null : <Empty text={t('no_open_calls')} />}
       </>) : tab === 'gifts' ? (
-        !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? wallet.map((w) => <WalletRow key={w.id} item={w} />) : <Empty text={t('no_gifts')} />
+        !wallet && walletFailed ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? wallet.map((w) => <WalletRow key={w.id} item={w} />) : <Empty text={t('no_gifts')} />
       ) : tab === 'saved' ? (
         data.saved.length ? (
           <View style={styles.grid}>

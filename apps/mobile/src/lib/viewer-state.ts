@@ -8,7 +8,7 @@ const EMPTY: ViewerState = { calls: {}, saves: [], following: [], blocked: [] };
 let state: ViewerState = EMPTY;
 // True once the signed in state arrived (or there is nobody signed in), so screens that pick content by it can wait.
 // uid: whose state this is. gen: goes up on sign out and on each read, so a late answer never lands on another account.
-const meta: { loaded: boolean; uid: string | null; gen: number } = { loaded: false, uid: null, gen: 0 };
+const meta: { loaded: boolean; uid: string | null; gen: number; reading: number; taps: ((s: ViewerState) => ViewerState)[] } = { loaded: false, uid: null, gen: 0, reading: 0, taps: [] };
 export const viewerStateLoaded = () => meta.loaded;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -16,31 +16,36 @@ const emit = () => listeners.forEach((l) => l());
 /** False when the read failed: the same account keeps what it had, and the caller asks again later. */
 export async function loadViewerState(uid: string): Promise<boolean> {
   const my = ++meta.gen;
+  if (!meta.reading++) meta.taps = [];
   const got = await api.state().catch(() => null);
+  meta.reading--;
   if (my !== meta.gen) return true;
-  state = keepState(got, state, meta.uid === uid, EMPTY);
+  // A block, call, save or follow made while this read was on its way is not in the answer yet: put it on top.
+  state = got ? meta.taps.reduce((s, f) => f(s), got) : keepState(null, state, meta.uid === uid, EMPTY);
   meta.uid = uid; meta.loaded = true;
   emit();
   return !!got;
 }
-export function clearViewerState() { meta.gen++; meta.uid = null; state = EMPTY; meta.loaded = true; emit(); }
+export function clearViewerState() { meta.gen++; meta.taps = []; meta.uid = null; state = EMPTY; meta.loaded = true; emit(); }
+
+const change = (f: (s: ViewerState) => ViewerState) => { if (meta.reading) meta.taps.push(f); state = f(state); emit(); };
+const without = (list: string[], x: string) => list.filter((y) => y !== x);
 
 export function setCall(promoId: string, call: Call | null) {
-  const calls = { ...state.calls };
-  if (call) calls[promoId] = call; else delete calls[promoId];
-  state = { ...state, calls }; emit();
+  change((s) => {
+    const calls = { ...s.calls };
+    if (call) calls[promoId] = call; else delete calls[promoId];
+    return { ...s, calls };
+  });
 }
 export function setSaved(promoId: string, on: boolean) {
-  const saves = state.saves.filter((x) => x !== promoId);
-  state = { ...state, saves: on ? [promoId, ...saves] : saves }; emit();
+  change((s) => ({ ...s, saves: on ? [promoId, ...without(s.saves, promoId)] : without(s.saves, promoId) }));
 }
 export function setFollowing(handle: string, on: boolean) {
-  const following = state.following.filter((x) => x !== handle);
-  state = { ...state, following: on ? [handle, ...following] : following }; emit();
+  change((s) => ({ ...s, following: on ? [handle, ...without(s.following, handle)] : without(s.following, handle) }));
 }
-
 export function setBlocked(handle: string) {
-  state = { ...state, blocked: [handle, ...state.blocked.filter((x) => x !== handle)], following: state.following.filter((x) => x !== handle) }; emit();
+  change((s) => ({ ...s, blocked: [handle, ...without(s.blocked, handle)], following: without(s.following, handle) }));
 }
 
 /** True once the signed in state arrived. A hook (not a plain read) so the React Compiler re-renders on change. */

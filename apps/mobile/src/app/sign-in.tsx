@@ -28,7 +28,8 @@ export default function SignIn() {
   useEffect(() => { appleAvailable().then(setApple); api.event('sign_in_view'); }, []);
   // Closed in any way (Not now, swipe, Android back) without a sign in: the tap that opened it is over.
   const signedIn = useRef(false);
-  useEffect(() => () => { if (!signedIn.current) dropWaitingTap(); }, []);
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; if (!signedIn.current) dropWaitingTap(); }; }, []);
   const google = googleAvailable();
 
   const done = async (r: Result, provider?: 'apple' | 'google') => {
@@ -41,7 +42,8 @@ export default function SignIn() {
       // onboarding sheet, and iOS refuses to show a sheet while this modal is still closing.
       api.event('sign_in_done');
       api.event(provider === 'apple' ? 'sign_in_apple' : provider === 'google' ? 'sign_in_google' : 'sign_in_email'); // lib/app-events
-      if (router.canDismiss()) router.dismiss(); else router.navigate('/');
+      // Closed with "Not now" while the request was on its way: signed in anyway, but no other screen is closed for it.
+      if (open.current) { if (router.canDismiss()) router.dismiss(); else router.navigate('/'); }
       setTimeout(() => { refreshMe(); }, 600);
       return;
     }
