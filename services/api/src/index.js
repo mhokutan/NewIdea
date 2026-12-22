@@ -858,7 +858,7 @@ app.post("/v1/me/perks", async (c) => {
   if (code.length < 2 || code.length > 64) return fail(c, 400, "bad_code", "Enter the code people will use (2 to 64 characters).");
   const description = b.description ? String(b.description).trim().slice(0, 200) : null;
   // Gifts can never ask for anything in return, in the title or the description.
-  if (asksForSomething(`${title} ${description || ""}`)) return fail(c, 400, "no_conditions", "Gifts cannot ask for votes, follows, likes, reviews or shares.");
+  if (asksForSomething(title, description)) return fail(c, 400, "no_conditions", "Gifts cannot ask for votes, follows, likes, reviews or shares.");
   if (STAFF_NAME.test(`${title} ${description || ""}`)) return fail(c, 400, "reserved_name", "Gifts cannot say they come from PromoVote staff.");
   // Only creators with a live promo (or verified) can offer gifts, so a brand new account cannot post a fake one.
   if (!v.profile.is_verified) {
