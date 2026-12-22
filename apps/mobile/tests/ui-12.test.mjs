@@ -503,8 +503,8 @@ test("dev-notify is inert in store builds", async () => {
 test("R9: invite screen network error and 401 clears the account", async () => {
   const z = readFileSync(new URL("../src/app/z/[code].tsx", import.meta.url), "utf8");
   assert.match(z, /!inv && !gone \? \(/, "network error has its own state");
-  assert.match(z, /\{up\(t\('net_err_t'\)\)\}<\/Text><Text style=\{s\.p\}>\{t\('net_err_p'\)\}<\/Text><ArrowButton label=\{t\('retry'\)\}/);
-  assert.match(z, /\) : !inv \? \(\s*<><Text style=\{s\.h1\}>\{up\(t\('z_inv_missing'\)\)\}/, "not found only after a 4xx");
+  assert.match(z, /\{t\('net_err_t'\)\}<\/Text><Text style=\{s\.p\}>\{t\('net_err_p'\)\}<\/Text><ArrowButton label=\{t\('retry'\)\}/);
+  assert.match(z, /\) : !inv \? \(\s*<><Text style=\{s\.h1\}>\{t\('z_inv_missing'\)\}/, "not found only after a 4xx");
   const api = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
   assert.match(api, /if \(res\.status === 401 && cookie\) \{ try \{ onUnauthorized\?\.\(\); \}/);
   const um = readFileSync(new URL("../src/lib/use-me.ts", import.meta.url), "utf8");
@@ -576,7 +576,7 @@ test("audit 2026-12-17 second pass: form kept offline, retry count per username,
   assert.doesNotMatch(o, /if \(!\(e instanceof ApiError\)\) onDone\(\);/, "no account read after a network failure");
   assert.match(o, /if \(failsFor\.current !== handle\) \{ failsFor\.current = handle; fails\.current = 0; \}/);
   const me = readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
-  assert.match(me, /\{me\?\.needsOnboarding && !offline \? \(\s*<View[^>]*>\s*<Button label=\{t\('sign_out'\)\}[^\n]*\n\s*<Button label=\{t\('delete_account'\)\} ghost onPress=\{confirmDelete\} \/>/);
+  assert.match(me, /\{me\?\.needsOnboarding && !offline \? \(\s*<View[^>]*>\s*<QuietAction label=\{t\('sign_out'\)\}[^\n]*\n\s*<QuietAction label=\{t\('delete_account'\)\} danger onPress=\{confirmDelete\} \/>/);
   assert.match(me, /\) : null\}\s*<LegalLinks \/>/, "legal links for everyone");
   const i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
   for (const k of ["sign_out", "delete_account", "delete_q", "delete_done"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);

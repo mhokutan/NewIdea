@@ -1,6 +1,5 @@
 // "Right call" reveal: when calls resolved since the last visit, the feed greets the scout once with the result,
 // in the shape of the call ticket (the variable reward of the loop). Counts are kept on the device only.
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, Share, View } from 'react-native';
@@ -8,13 +7,14 @@ import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type ScoutSummary } from '@/lib/api';
-import { outcomeText, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { getLocal, setLocal } from '@/lib/store';
 import { C, F, R, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
 import { useViewerState, useViewerStateLoaded } from '@/lib/viewer-state';
-import { Icon } from './Icon';
+import { PAGE } from '@/lib/window-shape';
 import { Button } from './Pill';
+import { ResultTicket } from './ScoutResults';
 
 const KEY = 'pv_results_seen';
 type Seen = { right: number; total: number };
@@ -78,46 +78,34 @@ export function ResultReveal({ enabled }: { enabled: boolean }) {
     <Modal visible={!!news} transparent animationType="slide" onRequestClose={() => close()} statusBarTranslucent
       onDismiss={Platform.OS === 'ios' ? dismissed : undefined}
       onShow={() => { api.event('reveal_view'); }}>
+      <View style={styles.stage}>
       <Pressable style={styles.backdrop} onPress={() => close()} accessibilityRole="button" accessibilityLabel={t('close')} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
+      <View style={[styles.sheet, PAGE, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
         <View style={styles.grab} />
-        <Text style={styles.title} accessibilityRole="header">{title}</Text>
-        {top ? (
-          <View style={[styles.ticket, won && styles.ticketWin]}>
-            {top.promo.video.poster ? <Image source={{ uri: top.promo.video.poster }} style={styles.thumb} contentFit="cover" /> : <View style={styles.thumb} />}
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.small} numberOfLines={1}>{top.promo.creator.name}</Text>
-              <Text style={styles.promo} numberOfLines={2}>{top.promo.title}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icon name={top.choice === 'will_blow_up' ? 'chevrons' : 'down'} size={14} color={won ? C.lime : C.text2} />
-                <Text style={styles.small}>{t(top.choice)}</Text>
-              </View>
-            </View>
-            {won && top.points > 0 ? <Text style={styles.points}>+{top.points}</Text> : null}
-          </View>
-        ) : null}
-        <Text style={styles.text}>{top ? outcomeText(top.outcome, top.points, '', undefined) : (news?.right ? t('reveal_right_p') : t('reveal_p')).replace('{n}', String(news?.total ?? 0))}</Text>
+        <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.35}>{title}</Text>
+        {/* The same torn ticket as on the profile, yellow only for a right call. It says the outcome and the points. */}
+        {top ? <ResultTicket ticket={{ result: top, win: won && top.points > 0, points: won ? top.points : 0 }} play onOpen={() => close(() => router.push({ pathname: '/play/[handle]', params: { handle: top.promo.creator.handle, start: top.promo.slug } }))} />
+          : <Text style={styles.text}>{(news?.right ? t('reveal_right_p') : t('reveal_p')).replace('{n}', String(news?.total ?? 0))}</Text>}
         {news && news.total > 1 ? <Text style={styles.small}>{t('reveal_more').replace('{n}', String(news.total))}</Text> : null}
-        <View style={{ gap: 10, marginTop: 6 }}>
+        <View style={{ gap: 10, marginTop: 14 }}>
           <Button label={t('reveal_see')} onPress={() => close(() => router.navigate('/me'))} />
           {won ? <Button label={t('share')} ghost onPress={share} /> : null}
-          <Button label={t('not_now')} ghost onPress={() => close()} />
+          <Pressable onPress={() => close()} style={styles.later} accessibilityRole="button"><Text style={styles.laterText}>{t('not_now')}</Text></Pressable>
         </View>
+      </View>
       </View>
     </Modal>
   );
 }
 
 const styles = themed(() => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet: { backgroundColor: C.surface, borderTopLeftRadius: R.lg, borderTopRightRadius: R.lg, paddingHorizontal: 20, paddingTop: 10, gap: 12 },
-  grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line },
-  title: { color: C.text, fontSize: 22, ...F.display },
-  ticket: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, backgroundColor: C.surface2 },
-  ticketWin: { borderColor: C.lime },
-  thumb: { width: 56, height: 84, borderRadius: 10, backgroundColor: C.bg },
-  promo: { color: C.text, fontSize: 15, ...F.displayBold },
-  points: { color: C.accent, fontSize: 26, ...F.display },
-  small: { color: C.muted, fontSize: 13 },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
+  stage: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
+  sheet: { backgroundColor: C.bg, borderTopLeftRadius: R.lg, borderTopRightRadius: R.lg, paddingHorizontal: 20, paddingTop: 10 },
+  grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 18 },
+  title: { color: C.text, fontSize: 28, lineHeight: 33, ...F.display },
+  small: { color: C.muted, fontSize: 14, lineHeight: 19, marginTop: 14 },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21, marginTop: 8 },
+  later: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  laterText: { color: C.text2, fontSize: 15, fontWeight: '600' },
 }));

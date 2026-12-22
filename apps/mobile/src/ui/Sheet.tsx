@@ -7,6 +7,7 @@ import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';
+import { PAGE } from '@/lib/window-shape';
 import { Icon } from './Icon';
 
 export type SheetAction = { label: string; onPress: () => void; tone?: 'primary' | 'danger' | 'plain' };
@@ -29,8 +30,9 @@ export function Sheet({ visible, title, text, actions, onClose, onDismissed, chi
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent onShow={onShow}
       onDismiss={Platform.OS === 'ios' ? () => dismissed.current?.() : undefined}>
+      <View style={styles.stage}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('close')} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
+      <View style={[styles.sheet, PAGE, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
         <View style={styles.grab} />
         {closeButton ? (
           <View style={styles.head}>
@@ -39,29 +41,32 @@ export function Sheet({ visible, title, text, actions, onClose, onDismissed, chi
           </View>
         ) : title ? <Text style={styles.title} accessibilityRole="header">{title}</Text> : null}
         {text ? <Text style={styles.text}>{text}</Text> : null}
-        <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ gap: 10, marginTop: 8 }} bounces={false}>
+        <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ marginTop: 8 }} bounces={false}>
           {children}
           {actions.map((a) => (
             <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" android_ripple={{ color: C.line }}
               style={({ pressed }) => [styles.btn, a.tone === 'primary' && styles.primary, pressed && { opacity: 0.7 }]}>
-              <Text maxFontSizeMultiplier={1.4} style={[styles.btnText, a.tone === 'primary' && { color: C.bg }, a.tone === 'danger' && { color: C.danger }]}>{a.label}</Text>
+              <Text maxFontSizeMultiplier={1.4} style={[styles.btnText, a.tone === 'primary' && styles.primaryText, a.tone === 'danger' && { color: C.danger }]}>{a.label}</Text>
             </Pressable>
           ))}
         </ScrollView>
+      </View>
       </View>
     </Modal>
   );
 }
 
 const styles = themed(() => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  stage: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { backgroundColor: C.surface, borderTopLeftRadius: R.lg, borderTopRightRadius: R.lg, paddingHorizontal: 20, paddingTop: 10, gap: 6 },
   grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  title: { color: C.text, fontSize: 18, ...F.display },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
-  btn: { minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  primary: { backgroundColor: C.text, borderColor: C.text },
-  btnText: { color: C.text, fontSize: 15, fontWeight: '700' },
+  title: { color: C.text, fontSize: 22, lineHeight: 27, ...F.display },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
+  btn: { minHeight: 52, justifyContent: 'center', paddingVertical: 8 },
+  primaryText: { color: C.bg, ...F.display, letterSpacing: -0.1, fontSize: 16 },
+  primary: { backgroundColor: C.text, borderRadius: 16, alignItems: 'center', paddingHorizontal: 18, marginBottom: 6 },
+  btnText: { color: C.text, fontSize: 17, lineHeight: 22, fontWeight: '600' },
 }));

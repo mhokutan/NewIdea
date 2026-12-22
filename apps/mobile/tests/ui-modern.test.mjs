@@ -224,3 +224,27 @@ test("Chain seats: the free seat is one button, a ticket's stub goes under it wi
   assert.match(seats, /<Paper down=\{beside\}/);
   assert.match(v, /tkAct: \{ minHeight: 56, minWidth: 64/);
 });
+
+// ---- the other screens in the same look (owner's yes 2026-12-22, for 1.3.0)
+test("shared parts: fields and choices without frames, everything to tap at least 44 high", () => {
+  const th = src("lib/theme.ts"), pill = src("ui/Pill.tsx"), sheet = src("ui/Sheet.tsx");
+  assert.match(th, /export const field = \(\) => \(\{[^}]*minHeight: 52 \}\)/);
+  assert.match(pill, /pill: \{ minHeight: 44, minWidth: 44/);
+  assert.doesNotMatch(pill, /borderColor/);
+  assert.match(sheet, /btn: \{ minHeight: 52/);
+  for (const f of ["app/edit-profile.tsx", "app/upload.tsx", "app/perk.tsx", "app/sign-in.tsx", "ui/Onboarding.tsx"]) assert.match(src(f), /input: \{ \.\.\.field\(\)/, f);
+  for (const f of ["app/edit-profile.tsx", "app/upload.tsx", "app/perk.tsx"]) assert.match(src(f), /cancelBox: \{ minHeight: 44/, f);
+  assert.match(src("app/sign-in.tsx"), /legalLink: \{ minHeight: 44/);
+});
+
+test("results: the sheet shows the same ticket as the profile, yellow only for a right call with points", () => {
+  const r = src("ui/ResultReveal.tsx");
+  assert.match(r, /<ResultTicket ticket=\{\{ result: top, win: won && top\.points > 0, points: won \? top\.points : 0 \}\}/);
+  assert.match(r, /t\('not_now'\)/, "it can always be closed");
+});
+
+test("errors never look empty: activity and the creator page use the shared error view with a way back", () => {
+  assert.match(src("app/activity.tsx"), /error \? \(\s*<ErrorView onRetry=\{load\}/);
+  const c = src("app/creator/[handle].tsx");
+  assert.match(c, /if \(error\) return [^\n]*<ErrorView[^\n]*router\.back\(\)/);
+});

@@ -17,7 +17,7 @@ import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { C, F, themed, setThemePref, theme, type SchemePref } from '@/lib/theme';
 import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal } from '@/lib/store';
-import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
+import { fillText, groupNum, nextCard, trDative, type CardState } from '@/lib/chain-text';
 import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, pendingInvite, showRaceNewsSwitch } from '@/lib/chain-intro';
 import { levelProgress } from '@/lib/level';
 import { newestTicket } from '@/lib/result-hero';
@@ -84,7 +84,8 @@ export default function MeScreen() {
     </View>
   );
   else if (!me) body = (
-    <View style={styles.card}>
+    <View style={styles.guest}>
+      <Icon name="chevrons" size={56} color={C.accent} />
       {/* Mac test 1.2.0 T3 (iPhone SE, largest accessibility text): the title broke inside a word. */}
       <Text style={styles.h1} maxFontSizeMultiplier={1.6}>{t('guest_t')}</Text>
       <Text style={styles.text} maxFontSizeMultiplier={2}>{t('guest_p')}</Text>
@@ -131,9 +132,9 @@ export default function MeScreen() {
       {/* Audit 2026-12-17 (store review risk): a signed in account that has not finished its profile can still delete
           the account, sign out and read the privacy and terms pages; before, all of it was hidden until the profile. */}
       {me?.needsOnboarding && !offline ? (
-        <View style={{ gap: 8, marginTop: 24 }}>
-          <Button label={t('sign_out')} ghost onPress={async () => { await signOut(); refresh(); }} />
-          <Button label={t('delete_account')} ghost onPress={confirmDelete} />
+        <View style={{ marginTop: 28 }}>
+          <QuietAction label={t('sign_out')} onPress={async () => { await signOut(); refresh(); }} />
+          <QuietAction label={t('delete_account')} danger onPress={confirmDelete} />
         </View>
       ) : null}
       <LegalLinks />
@@ -242,21 +243,20 @@ function ChainEntry() {
   return (
     <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" accessibilityLabel={`${state.name || t('z_entry')}. ${state.live !== null ? `${groupNum(state.live, lang)} ${tn('z_live_links', state.live).replace(/[, ]+$/, '')}` : entryP}${note && !state.offline ? `. ${note}` : ''}`} style={({ pressed }) => [chainStyles.card, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={chainStyles.title}>{upper(state.name || t('z_entry'), lang)}</Text>
+        <Text style={chainStyles.title}>{state.name || t('z_entry')}</Text>
         <Text style={chainStyles.sub}>{state.live !== null ? `${groupNum(state.live, lang)} ${tn('z_live_links', state.live).replace(/[, ]+$/, '')}` : entryP}</Text>
-        {state.offline ? <Text style={[chainStyles.sub, { color: '#FFD60A' }]}>{t('z_offline_t')}</Text> : note ? <Text style={chainStyles.note}>{note}</Text> : null}
+        {state.offline ? <Text style={[chainStyles.sub, { color: C.accent }]}>{t('z_offline_t')}</Text> : note ? <Text style={chainStyles.note}>{note}</Text> : null}
       </View>
-      <Icon name="chevrons" size={22} color="#FFD60A" />
+      <Icon name="next" size={20} color={C.muted} />
     </Pressable>
   );
 }
-// Fixed navy card in both themes (colors B, docs/RENKLER.md).
-const chainStyles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0B1B3A', borderRadius: 14, padding: 16, marginBottom: 16, minHeight: 64 },
-  title: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
-  sub: { color: '#B6C2D9', fontSize: 13, marginTop: 2 },
-  note: { color: '#FFD60A', fontSize: 13, fontWeight: '600', marginTop: 6 },
-});
+const chainStyles = themed(() => ({
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14, minHeight: 56 },
+  title: { color: C.text, ...F.display, fontSize: 19, lineHeight: 24 },
+  sub: { color: C.muted, fontSize: 14, lineHeight: 19 },
+  note: { color: C.accent, fontSize: 14, lineHeight: 19, fontWeight: '600', marginTop: 2 },
+}));
 
 // ------------------------------------------------------------------ header shared by both profiles
 // quiet (the scout's page): smaller, bare icons, so the score below is the one big thing.
@@ -265,8 +265,8 @@ function Header({ name, handle, avatar, sub, onSettings, quiet }: { name: string
     <View style={styles.header}>
       <Avatar uri={avatar} mono={name} size={quiet ? 44 : 64} radius={quiet ? 13 : 18} />
       <View style={{ flex: 1 }}>
-        <Text style={quiet ? styles.nameQuiet : styles.h1} numberOfLines={1} maxFontSizeMultiplier={quiet ? 1.6 : undefined}>{name}</Text>
-        <Text style={quiet ? styles.small : styles.text} numberOfLines={quiet ? 2 : 1} maxFontSizeMultiplier={quiet ? 1.6 : undefined}>@{handle}  ·  {sub}</Text>
+        <Text style={quiet ? styles.nameQuiet : styles.nameBig} numberOfLines={quiet ? 1 : 2} maxFontSizeMultiplier={quiet ? 1.6 : 1.35}>{name}</Text>
+        <Text style={quiet ? styles.small : styles.text} numberOfLines={2} maxFontSizeMultiplier={1.6}>@{handle}  ·  {sub}</Text>
       </View>
       <Bell quiet={quiet} />
       <Pressable onPress={onSettings} style={[styles.gear, quiet && styles.gearQuiet]} accessibilityRole="button" accessibilityLabel={t('settings')} hitSlop={6}>
@@ -293,6 +293,11 @@ function Bell({ quiet }: { quiet?: boolean }) {
       {dot ? <View style={styles.bellDot} /> : null}
     </Pressable>
   );
+}
+
+/** Rare actions under a form: words, not buttons that compete with the next step. */
+function QuietAction({ label, danger, onPress }: { label: string; danger?: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.quiet, pressed && { opacity: 0.6 }]}><Text style={[styles.quietText, danger && { color: C.danger }]}>{label}</Text></Pressable>;
 }
 
 // A read that failed: say so with a way to try again, never zeros or an endless spinner (review 2026-12-22).
@@ -420,7 +425,7 @@ function WalletRow({ item }: { item: WalletItem }) {
           </Pressable>
         ) : null}
         <Text style={styles.small}>{ended ? t('gift_none') : fmt(t('gift_ends'), { date: shortDate(item.endsAt) })}</Text>
-        {item.redeemUrl && !ended ? <Pressable onPress={() => openExternal(item.redeemUrl)} accessibilityRole="link" hitSlop={8}><Text style={{ color: C.accent, fontWeight: '700' }}>{t('open_link')} ›</Text></Pressable> : null}
+        {item.redeemUrl && !ended ? <Pressable onPress={() => openExternal(item.redeemUrl)} accessibilityRole="link" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: C.accent, fontWeight: '700', fontSize: 15 }}>{t('open_link')} ›</Text></Pressable> : null}
       </View>
     </View>
   );
@@ -475,7 +480,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
         // Same totals scouts see on the public page: followers, saves and calls (never the Will blow up split).
         <View style={styles.totals}>
           {([[data.profile.followers, 'stat_followers'], [data.stats.saves, 'stat_saves'], [data.calls.total, 'stat_calls']] as const).map(([n, k]) => (
-            <View key={k} style={styles.total} accessible accessibilityLabel={`${n} ${t(k)}`}>
+            <View key={k} style={{ flexShrink: 1 }} accessible accessibilityLabel={`${n} ${t(k)}`}>
               <Text style={styles.totalN} maxFontSizeMultiplier={1.3}>{compact(n)}</Text>
               <Text style={styles.statL} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t(k)}</Text>
               {k === 'stat_followers' && data.stats.d7.follows ? <Text style={styles.delta}>{t('this_week_plus').replace('{n}', String(data.stats.d7.follows))}</Text> : null}
@@ -498,7 +503,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
       ) : null}
 
       <View style={styles.card}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={styles.between}>
           <Text style={styles.h2}>{t('stats_t')}</Text>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <Pill label={t('last7')} active={range === 'd7'} onPress={() => setRange('d7')} />
@@ -546,7 +551,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
       </View>
 
       <View style={styles.card}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={styles.between}>
           <Text style={styles.h2}>{t('my_uploads')}</Text>
           {uploads ? <Text style={styles.small}>{fmt(t('up_left'), { n: uploads.quota.left, limit: uploads.quota.limit })}</Text> : null}
         </View>
@@ -596,22 +601,21 @@ function Stat({ n, label }: { n: number | string; label: string }) {
 
 
 const styles = themed(() => ({
-  upRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line },
-  card: { backgroundColor: C.surface, borderRadius: 18, padding: 18, gap: 10, borderWidth: 1, borderColor: C.line },
-  h1: { color: C.text, fontSize: 24, ...F.display },
-  h2: { color: C.text, fontSize: 16, ...F.display },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
+  between: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  guest: { gap: 14, paddingTop: 36 },
+  quiet: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  quietText: { color: C.muted, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  upRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  card: { gap: 12, marginTop: 18 },
+  h1: { color: C.text, fontSize: 28, lineHeight: 33, ...F.display },
+  h2: { color: C.text, fontSize: 19, lineHeight: 24, ...F.display, flexShrink: 1 },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
   small: { color: C.muted, fontSize: 13, lineHeight: 18 },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
-  dateField: { flex: 1, minWidth: 0 },
-  dateBox: { alignSelf: 'flex-start', backgroundColor: C.surface, borderRadius: 12, padding: 6 },
-  check: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 },
-  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  gear: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+  gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   banner: { height: 120, borderRadius: 16, marginBottom: -4 },
-  gearQuiet: { width: 44, borderRadius: 0, backgroundColor: 'transparent' },
+  gearQuiet: { width: 44 },
+  nameBig: { color: C.text, fontSize: 24, lineHeight: 29, ...F.display },
   nameQuiet: { color: C.text, fontSize: 18, lineHeight: 23, ...F.displayBold },
   scoreLabel: { color: C.text, fontWeight: '700' },
   levelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 2 },
@@ -626,27 +630,25 @@ const styles = themed(() => ({
   tabBtn: { minHeight: 44, justifyContent: 'center' },
   tabText: { color: C.muted, fontWeight: '700', fontSize: 16, lineHeight: 21 },
   tabLine: { position: 'absolute', left: 0, right: 0, bottom: 5, height: 3 },
-  bar: { height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden', marginVertical: 4 },
-  barFill: { height: 6, borderRadius: 3, backgroundColor: C.lime },
+  bar: { height: 4, borderRadius: 2, backgroundColor: C.line, overflow: 'hidden', marginVertical: 2 },
+  barFill: { height: 4, borderRadius: 2, backgroundColor: C.accent },
   bellDot: { position: 'absolute', top: 9, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: C.pink, borderWidth: 1.5, borderColor: C.bg },
-  delta: { color: C.accent, fontSize: 11, fontWeight: '700' },
-  totals: { flexDirection: 'row', paddingVertical: 12, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  total: { flex: 1, alignItems: 'center', gap: 2 },
-  totalN: { color: C.text, fontSize: 18, ...F.display },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { flexGrow: 1, flexBasis: '30%', backgroundColor: C.surface2, borderRadius: 14, padding: 12, gap: 2 },
-  statN: { color: C.text, fontSize: 20, ...F.display },
-  statL: { color: C.muted, fontSize: 12 },
+  delta: { color: C.accent, fontSize: 13, lineHeight: 17, fontWeight: '700' },
+  totals: { flexDirection: 'row', gap: 32, marginTop: 4 },
+  totalN: { color: C.text, fontSize: 24, lineHeight: 29, ...F.display, fontVariant: ['tabular-nums' as const] },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
+  stat: { width: '33.3%', paddingRight: 10 },
+  statN: { color: C.text, fontSize: 24, lineHeight: 29, ...F.display, fontVariant: ['tabular-nums' as const] },
+  statL: { color: C.muted, fontSize: 13, lineHeight: 17 },
   streakDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: C.muted },
   streakDotOn: { backgroundColor: C.accent, borderColor: C.accent },
-  walletCode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, marginTop: 4 },
+  walletCode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 16, minHeight: 52, marginVertical: 4 },
   walletCodeText: { color: C.text, fontSize: 15, fontWeight: '800', letterSpacing: 1.5 },
-  typeIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
-  callRow: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: C.surface, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: 'transparent' },
-  rowTitle: { color: C.text, fontSize: 14, fontWeight: '700' },
+  callRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  rowTitle: { color: C.text, ...F.displayBold, fontSize: 16, lineHeight: 21 },
   followRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6, minHeight: 48 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { borderRadius: 12, overflow: 'hidden', backgroundColor: C.surface },
+  tile: { borderRadius: 10, overflow: 'hidden', backgroundColor: C.surface },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   checkDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
 }));

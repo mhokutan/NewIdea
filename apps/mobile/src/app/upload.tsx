@@ -16,7 +16,7 @@ import { openExternal } from '@/lib/links';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { errorKey } from '@/lib/error-text';
 import { lang as appLang, t } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, field, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { useFormOpen } from '@/ui/chain/nav';
@@ -167,9 +167,9 @@ export default function UploadScreen() {
   return (
     <KeyboardSafeScroll sheet style={styles.root} contentContainerStyle={{ padding: 16, paddingTop: top, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={styles.top}>
-          <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.cancel}>{t('cancel')}</Text></Pressable>
+          <Pressable onPress={() => router.back()} style={styles.cancelBox} accessibilityRole="button"><Text style={styles.cancel} numberOfLines={1} maxFontSizeMultiplier={1.4}>{t('cancel')}</Text></Pressable>
           <Text style={styles.title} accessibilityRole="header">{t('up_t')}</Text>
-          <View style={{ width: 60 }} />
+          <View style={{ width: 84 }} />
         </View>
 
         {quota ? <Text style={styles.small}>{noQuota ? fmt(t('up_none_left'), { limit: quota.limit }) : fmt(t('up_left'), { n: quota.left, limit: quota.limit })}</Text> : null}
@@ -227,12 +227,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const styles = themed(() => ({
   root: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cancel: { color: C.text2, fontSize: 15, width: 60 },
-  title: { color: C.text, fontSize: 16, ...F.display },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
-  small: { color: C.muted, fontSize: 12 },
+  cancelBox: { minHeight: 44, minWidth: 84, justifyContent: 'center' },
+  cancel: { color: C.text2, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  title: { color: C.text, fontSize: 18, lineHeight: 23, flexShrink: 1, textAlign: 'center', ...F.display },
+  label: { color: C.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  input: { ...field(), paddingVertical: 14 },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   preview: { alignSelf: 'center', width: 200, height: 356, borderRadius: 18, overflow: 'hidden', backgroundColor: C.surface },
   check: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 },

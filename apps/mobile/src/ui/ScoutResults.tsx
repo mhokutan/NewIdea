@@ -65,7 +65,7 @@ export function Score({ score, gained, play }: { score: number; gained: number; 
 }
 
 /** The newest result. Right: a yellow ticket with the points on the stub. Otherwise the same ticket without color. */
-export function ResultTicket({ ticket, play }: { ticket: { result: Result; win: boolean; points: number }; play: boolean }) {
+export function ResultTicket({ ticket, play, onOpen }: { ticket: { result: Result; win: boolean; points: number }; play: boolean; onOpen?: () => void }) {
   const { result, win, points } = ticket;
   // Narrow phones and large text: a smaller picture and number, so no word breaks.
   const { width, fontScale } = useWindowDimensions();
@@ -85,7 +85,7 @@ export function ResultTicket({ ticket, play }: { ticket: { result: Result; win: 
   );
   return (
     <TearOff play={play} from={-26} angle={win ? -1.4 : 0} style={styles.ticketBox}>
-      <Pressable onPress={() => openPromo(promo)} accessibilityRole="button" accessibilityLabel={`${said} ${promo.title}. ${t(result.choice)}`} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+      <Pressable onPress={onOpen ?? (() => openPromo(promo))} accessibilityRole="button" accessibilityLabel={`${said} ${promo.title}. ${t(result.choice)}`} style={({ pressed }) => pressed && { opacity: 0.85 }}>
         <Paper down torn="left" radius={16} color={win ? C.lime : C.surface} dash={win ? '#6B5900' : C.muted} head={body}>
           {points ? <View style={styles.stub}><Text style={[styles.points, small && styles.pointsSmall]} allowFontScaling={false}>+{points}</Text></View> : null}
         </Paper>
@@ -134,7 +134,7 @@ export function SectionTitle({ title, side }: { title: string; side: string }) {
   );
 }
 
-export function QuietStat({ n, label }: { n: number; label: string }) {
+export function QuietStat({ n, label }: { n: number | string; label: string }) {
   return (
     <View style={{ flexShrink: 1 }} accessible accessibilityLabel={`${label}: ${n}`}>
       <Text style={styles.statN} maxFontSizeMultiplier={1.4}>{n}</Text>

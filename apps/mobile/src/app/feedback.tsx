@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { diagnostics, failCode, failStatus, feedbackApi } from '@/lib/feedback-api';
 import { checkFeedback, counter, diagLine, FB_CATEGORIES, fbText, PER_DAY, sendErrorKey, TEXT_MAX, type FbCategory, type FbItem, type FbKey } from '@/lib/feedback-text';
 import { lang } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, field, themed } from '@/lib/theme';
 import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { Button } from '@/ui/Pill';
 import { useFormOpen } from '@/ui/chain/nav';
@@ -156,29 +156,29 @@ function Message({ item, isNew }: { item: FbItem; isNew: boolean }) {
 const styles = themed(() => ({
   root: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  bar: { paddingHorizontal: 16, paddingBottom: 10, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.line, zIndex: 1 },
-  h1: { color: C.text, fontSize: 24, flexShrink: 1, ...F.display },
-  h2: { color: C.text, fontSize: 17, ...F.display },
-  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+  bar: { paddingHorizontal: 16, paddingBottom: 10, backgroundColor: C.bg, zIndex: 1 },
+  h1: { color: C.text, fontSize: 26, lineHeight: 31, flexShrink: 1, ...F.display },
+  h2: { color: C.text, fontSize: 19, lineHeight: 24, ...F.display },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   closeText: { color: C.text, fontSize: 17, fontWeight: '700' },
-  card: { backgroundColor: C.surface, borderRadius: 18, padding: 18, gap: 10, borderWidth: 1, borderColor: C.line },
+  card: { gap: 10 },
   text: { color: C.text2, fontSize: 15, lineHeight: 22 },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
+  label: { color: C.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
   small: { color: C.muted, fontSize: 13, lineHeight: 18 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 34, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 99, borderWidth: 1, borderColor: C.line },
-  chipOn: { backgroundColor: C.text, borderColor: C.text },
-  chipText: { color: C.text2, fontWeight: '600', fontSize: 14 },
+  chip: { minHeight: 44, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: C.surface },
+  chipOn: { backgroundColor: C.text },
+  chipText: { color: C.text, fontWeight: '600', fontSize: 15, lineHeight: 20 },
   chipTextOn: { color: C.bg },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, lineHeight: 21, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, height: 120, textAlignVertical: 'top' },
-  diag: { gap: 2, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: C.surface2 },
+  input: { ...field(), lineHeight: 21, borderWidth: 1.5, borderColor: 'transparent', paddingVertical: 14, height: 120, textAlignVertical: 'top' },
+  diag: { gap: 2 },
   diagText: { color: C.text, fontSize: 13, fontWeight: '600' },
   err: { color: C.danger, fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  msg: { backgroundColor: C.surface, borderRadius: 14, padding: 14, gap: 6, borderWidth: 1, borderColor: C.line },
+  msg: { gap: 6, paddingVertical: 8 },
   msgHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   msgCat: { color: C.text, fontSize: 13, fontWeight: '800' },
   msgText: { color: C.text2, fontSize: 14, lineHeight: 20 },
-  reply: { marginTop: 4, padding: 12, borderRadius: 12, backgroundColor: C.surface2, gap: 4 },
+  reply: { marginTop: 6, padding: 16, borderRadius: 16, backgroundColor: C.surface, gap: 4 },
   replyFrom: { color: C.text, fontSize: 13, fontWeight: '700' },
   newTag: { color: C.pink, fontSize: 12, fontWeight: '800' },
 }));

@@ -13,6 +13,7 @@ import { asMember } from '@/lib/gate';
 import { lang, t } from '@/lib/i18n';
 import { C, R, F, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
+import { PAGE } from '@/lib/window-shape';
 import { Button } from './Pill';
 
 const fmt = (s: string, v: Record<string, string | number>) => Object.entries(v).reduce((a, [k, x]) => a.replace(`{${k}}`, String(x)), s);
@@ -55,8 +56,9 @@ export function PerkSheet({ handle, name, visible, onClose, onReopen }: { handle
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent onDismiss={Platform.OS === 'ios' ? afterClose : undefined}>
+      <View style={styles.stage}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('close')} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
+      <View style={[styles.sheet, PAGE, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
         <View style={styles.grab} />
         <Text style={styles.kicker}>{fmt(t('gift_t'), { name })}</Text>
         {failed && !perk ? (
@@ -91,20 +93,22 @@ export function PerkSheet({ handle, name, visible, onClose, onReopen }: { handle
           </>
         )}
       </View>
+      </View>
     </Modal>
   );
 }
 
 const styles = themed(() => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  stage: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { backgroundColor: C.surface, borderTopLeftRadius: R.lg, borderTopRightRadius: R.lg, paddingHorizontal: 20, paddingTop: 10, gap: 8 },
   grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
-  kicker: { color: C.accent, fontWeight: '700', fontSize: 13 },
-  title: { color: C.text, fontSize: 20, ...F.display },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
+  kicker: { color: C.text2, fontWeight: '600', fontSize: 15, lineHeight: 20 },
+  title: { color: C.text, fontSize: 26, lineHeight: 31, ...F.display },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
   small: { color: C.muted, fontSize: 13 },
-  code: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 2, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 14, paddingHorizontal: 16, minHeight: 48 },
-  codeText: { color: C.text, fontSize: 20, fontWeight: '800', letterSpacing: 2 },
-  copy: { color: C.accent, fontWeight: '700' },
-  rule: { color: C.muted, fontSize: 12, marginTop: 8 },
+  code: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: C.lime, borderRadius: 16, paddingHorizontal: 18, minHeight: 60 },
+  codeText: { color: C.ink, fontSize: 20, fontWeight: '800', letterSpacing: 2, flexShrink: 1 },
+  copy: { color: C.ink, fontWeight: '700', fontSize: 15 },
+  rule: { color: C.muted, fontSize: 13, lineHeight: 18, marginTop: 8 },
 }));

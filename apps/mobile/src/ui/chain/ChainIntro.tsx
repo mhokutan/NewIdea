@@ -23,7 +23,7 @@ import { useMe } from '@/lib/use-me';
 import { useViewerState } from '@/lib/viewer-state';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 import { WaveChain, Z } from './ChainArt';
-import { ArrowButton, FONT, up } from './ChainViews';
+import { ArrowButton, FONT } from './ChainViews';
 import { InviteCodeEntry } from './InviteCodeEntry';
 
 // Moves the screen reader to one element (sendAccessibilityEvent where it exists, setAccessibilityFocus otherwise).
@@ -42,7 +42,7 @@ export function ChainIntroCard({ onGo, onLater, invite, guest = false, shown = t
   const title = useRef<View>(null);
   const [laid, setLaid] = useState(false);
   const action = introAction(invite, guest);
-  const heading = up(t('z_intro_t')), sentence = fillText(t('z_intro_p'), {}, lang);
+  const heading = t('z_intro_t'), sentence = fillText(t('z_intro_p'), {}, lang);
   // Read as words, not capitals: the label uses the title as written.
   const a11y = introA11y(t('z_intro_t'), sentence, Platform.OS);
   // The drawing follows the card's real inner width (measured), with the window as the first guess.
@@ -212,10 +212,9 @@ const s = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(4,10,24,0.72)' },
   scroll: { flex: 1 },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 420, backgroundColor: Z.page, borderRadius: 6, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10, gap: 12, borderWidth: 1, borderColor: Z.line },
-  // Big Shoulders Display needs a line of 1.2 x the size for İ, Ü (Mac mini test 2026-12-08, bug 3).
+  card: { width: '100%', maxWidth: 420, backgroundColor: Z.page, borderRadius: 24, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 10, gap: 14 },
   top: { gap: 12 },
-  title: { fontFamily: FONT.d8, fontSize: 36, lineHeight: 44, color: Z.white },
+  title: { fontFamily: FONT.d8, letterSpacing: -0.6, fontSize: 32, lineHeight: 37, color: Z.white },
   p: { fontFamily: FONT.b4, fontSize: 16, lineHeight: 22, color: Z.muted },
   later: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   laterText: { fontFamily: FONT.b6, fontSize: 15, color: Z.muted, textDecorationLine: 'underline' },

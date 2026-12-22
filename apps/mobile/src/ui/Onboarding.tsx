@@ -11,7 +11,7 @@ import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
-import { C, F, theme, themed } from '@/lib/theme';
+import { C, F, field, theme, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
@@ -179,7 +179,7 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
     <View style={{ gap: 6 }}>
       <Text style={styles.small}>{fmt(t('onb_step'), { n: index + 1, total: steps.length })}</Text>
       <View style={styles.progress}>{steps.map((s, i) => <View key={s} style={[styles.seg, i <= index && styles.segOn]} />)}</View>
-      <Text style={styles.h1} accessibilityRole="header">{title}</Text>
+      <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.35}>{title}</Text>
       {sub ? <Text style={styles.text}>{sub}</Text> : null}
     </View>
   );
@@ -333,12 +333,12 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
 function TypeCard({ title, text, icon, onPress }: { title: string; text: string; icon: 'chevrons' | 'ticket'; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-      <View style={styles.typeIcon}><Icon name={icon} size={22} color={C.accent} /></View>
+      <Icon name={icon} size={34} color={C.accent} />
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={styles.h2}>{title}</Text>
+        <Text style={styles.h2} maxFontSizeMultiplier={1.4}>{title}</Text>
         <Text style={styles.text}>{text}</Text>
       </View>
-      <Text style={{ color: C.muted, fontSize: 20 }}>›</Text>
+      <Icon name="next" size={20} color={C.muted} />
     </Pressable>
   );
 }
@@ -348,22 +348,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const styles = themed(() => ({
-  h1: { color: C.text, fontSize: 24, ...F.display },
-  h2: { color: C.text, fontSize: 16, ...F.display },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
-  small: { color: C.muted, fontSize: 13 },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
+  h1: { color: C.text, fontSize: 28, lineHeight: 33, marginTop: 6, ...F.display },
+  h2: { color: C.text, fontSize: 22, lineHeight: 27, ...F.display },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
+  label: { color: C.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  input: { ...field(), paddingVertical: 14 },
   dateField: { flex: 1, minWidth: 0, width: 0, textAlign: 'center' },
   dateBox: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, minHeight: 44 },
-  dateButton: { justifyContent: 'center', minHeight: 48 },
+  dateButton: { justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   progress: { flexDirection: 'row', gap: 4 },
-  seg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: C.surface2 },
+  seg: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: C.line },
   segOn: { backgroundColor: C.text },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: C.line },
-  typeIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
-  check: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 24 },
+  check: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44, paddingVertical: 4 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: C.text, borderColor: C.text },
   tick: { color: C.bg, fontWeight: '800' },

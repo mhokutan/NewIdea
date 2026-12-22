@@ -13,7 +13,7 @@ import { authClient } from '@/lib/auth';
 import { dropWaitingTap } from '@/lib/gate';
 import { t } from '@/lib/i18n';
 import { appleAvailable, EMAIL_LOGIN, googleAvailable, type Result, signInWithApple, signInWithGoogle } from '@/lib/social-sign-in';
-import { C, F, themed, theme } from '@/lib/theme';
+import { C, F, field, themed, theme } from '@/lib/theme';
 import { signInFailKey } from '@/lib/sign-in-text';
 import { refreshMe } from '@/lib/use-me';
 import { Icon } from '@/ui/Icon';
@@ -70,7 +70,7 @@ export default function SignIn() {
         <View style={styles.values}>
           {([['chevrons', 'value_call'], ['ticket', 'value_result'], ['save', 'value_save']] as const).map(([icon, key]) => (
             <View key={key} style={styles.value}>
-              <View style={styles.valueIcon}><Icon name={icon} size={16} color={C.accent} /></View>
+              <View style={styles.valueIcon}><Icon name={icon} size={22} color={C.accent} /></View>
               <Text style={styles.valueText}>{t(key)}</Text>
             </View>
           ))}
@@ -79,7 +79,7 @@ export default function SignIn() {
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
             buttonStyle={theme.scheme === 'light' ? AppleAuthentication.AppleAuthenticationButtonStyle.BLACK : AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-            cornerRadius={14}
+            cornerRadius={16}
             style={{ height: 52 }}
             onPress={async () => { setBusy(true); setErr(''); done(await signInWithApple(), 'apple'); }}
           />
@@ -97,12 +97,12 @@ export default function SignIn() {
           </Pressable>
         )}
         {err ? <Text style={styles.err} accessibilityLiveRegion="polite">{err}</Text> : null}
-        <Text style={styles.fine}>
-          {t('legal_note')}{' '}
-          <Text style={styles.fineLink} accessibilityRole="link" onPress={() => Linking.openURL('https://promovote.com/terms')}>{t('help_terms')}</Text>
-          {'  ·  '}
-          <Text style={styles.fineLink} accessibilityRole="link" onPress={() => Linking.openURL('https://promovote.com/privacy')}>{t('help_privacy')}</Text>
-        </Text>
+        <Text style={styles.fine}>{t('legal_note')}</Text>
+        <View style={styles.legal}>
+          {([['help_terms', 'https://promovote.com/terms'], ['help_privacy', 'https://promovote.com/privacy']] as const).map(([k, url]) => (
+            <Pressable key={k} onPress={() => Linking.openURL(url)} style={styles.legalLink} accessibilityRole="link"><Text style={styles.fineLink}>{t(k)}</Text></Pressable>
+          ))}
+        </View>
       </View>
       </KeyboardSafeScroll>
     </View>
@@ -150,24 +150,26 @@ const styles = themed(() => ({
   root: { flex: 1, backgroundColor: C.bg },
   fill: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center' },
-  box: { padding: 24, gap: 14 },
+  box: { padding: 20, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center' },
   close: { position: 'absolute', top: Platform.OS === 'ios' ? 16 : 40, right: 16, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, zIndex: 2 },
   closeText: { color: C.text2, fontSize: 15, fontWeight: '600' },
-  logo: { width: 64, height: 64, borderRadius: 16, marginBottom: 4 },
-  values: { gap: 12, marginVertical: 8 },
-  value: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  valueIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
-  valueText: { color: C.text2, fontSize: 15, lineHeight: 20, flex: 1 },
-  title: { color: C.text, fontSize: 26, ...F.display },
+  logo: { width: 72, height: 72, borderRadius: 18, marginBottom: 6 },
+  values: { gap: 18, marginTop: 6, marginBottom: 18 },
+  value: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  valueIcon: { width: 28, alignItems: 'center' },
+  valueText: { color: C.text, fontSize: 16, lineHeight: 22, flex: 1 },
+  title: { color: C.text, fontSize: 32, lineHeight: 37, ...F.display },
   text: { color: C.text2, fontSize: 15, lineHeight: 20, marginBottom: 6 },
   // Google branding guidelines: white button, #747775 border, standard G logo, "Continue with Google".
-  google: { height: 52, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: '#747775', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  google: { height: 52, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#747775', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
   googleText: { color: '#1f1f1f', fontWeight: '500', fontSize: 15 },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 14 },
+  input: { ...field(), paddingVertical: 14 },
   code: { letterSpacing: 8, fontSize: 22, textAlign: 'center' },
-  err: { color: C.danger, fontSize: 13 },
-  emailLink: { alignSelf: 'center', paddingVertical: 10 },
+  err: { color: C.danger, fontSize: 14, lineHeight: 19 },
+  emailLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   emailLinkText: { color: C.text2, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' },
-  fineLink: { color: C.text2, textDecorationLine: 'underline' },
-  fine: { color: C.muted, fontSize: 12, lineHeight: 17, marginTop: 6 },
+  legal: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: -8 },
+  legalLink: { minHeight: 44, justifyContent: 'center' },
+  fineLink: { color: C.text2, fontSize: 14, lineHeight: 19, fontWeight: '600', textDecorationLine: 'underline' },
+  fine: { color: C.muted, fontSize: 13, lineHeight: 18, marginTop: 6 },
 }));

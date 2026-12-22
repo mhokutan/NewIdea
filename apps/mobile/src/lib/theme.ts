@@ -100,6 +100,9 @@ export function themed<T extends StyleSheet.NamedStyles<T>>(make: () => T): T {
   });
 }
 
+/** A text field: a filled place without a frame. Call it inside `themed`. */
+export const field = () => ({ backgroundColor: C.surface, color: C.text, fontSize: 16, borderRadius: 16, paddingHorizontal: 16, minHeight: 52 });
+
 export const R = { sm: 10, md: 14, lg: 22 };
 
 // One font family (owner decision 2026-12-14, UI 1.2): Instrument Sans 400, 600 and 700 everywhere (lib/fonts,
