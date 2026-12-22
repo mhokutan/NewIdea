@@ -15,7 +15,7 @@ test("each shape gets its layout; a normal phone keeps the one it had", () => {
   for (const [w, h] of PHONES) { assert.equal(reelBeside(w, h), false); assert.equal(duelBeside(w, h), false, `${w}`); assert.equal(gridColumns(w), 2); assert.equal(pageWidth(w), w); }
   assert.deepEqual([reelBeside(...DUO.closed), reelBeside(...DUO.open), reelBeside(...DUO.side)], [false, false, true]);
   for (const s of Object.values(DUO)) assert.equal(duelBeside(...s), true);
-  assert.deepEqual([gridColumns(466), gridColumns(669), gridColumns(951)], [2, 3, 4]);
+  assert.deepEqual([gridColumns(466), gridColumns(669), gridColumns(951)], [2, 3, 3]);
   assert.equal(pageWidth(951), 600);
   assert.equal(titleSize(320).fontSize, 26); assert.equal(titleSize(466).fontSize, 32);
   assert.equal(buttonHeight(320), 46); assert.equal(buttonHeight(390), 50);

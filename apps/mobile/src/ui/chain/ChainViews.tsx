@@ -101,6 +101,7 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
   const badge = t2.next ? fill(tn('z_badge_left', t2.next - live), { n: fmt(t2.next - live) }) : t('z_all_marks');
   const ev = (e: NonNullable<MyChain['lately']>[number]) => e.kind === 'counted' ? fill(t('z_ev_counted'), { name: e.name }) : e.via === 'you' ? fill(t('z_ev_seat'), { name: e.name }) : fill(t('z_ev_joined'), { name: e.name, via: e.via || '' });
   const W = size.w;
+  const numSize = W ? bigSize(fmt(live), W, 682) : 132;
   return (
     <ScrollView style={st.fill} contentContainerStyle={{ paddingBottom: 26 }} showsVerticalScrollIndicator={false} refreshControl={pull(refresh)} onLayout={onView}>
       <View style={[st.hero, { height: heroH }]} onLayout={onLayout}>
@@ -118,13 +119,13 @@ export function ChainView({ data, onInvite, sig, refresh, onOpen }: { data: MyCh
         ) : null}
         <View style={st.score} pointerEvents="none" onLayout={onText}>
           <Text style={st.name} numberOfLines={2} maxFontSizeMultiplier={1.3}>{c.name}</Text>
-          {/* What the number counts stands over it, as on the profile, so nothing sits under the number where the chain
-              comes back. Mac retest 1.2.0 (Android es, store shot 05): "enlaces activos" showed as "enlaces": Android
-              measured the bold label narrower than it draws it and cut the last word. The label takes the full width of
-              the score box instead of its own measured width. */}
-          <Text style={[st.sub, st.plate, st.plateFull]} textBreakStrategy="simple" maxFontSizeMultiplier={1.6}>{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
-          <Animated.Text allowFontScaling={false} style={[st.big, { fontSize: W ? bigSize(fmt(live), W, 682) : 132, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
-          {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white }]}>{t('z_start')}</Text> : null}
+          <Animated.Text allowFontScaling={false} style={[st.big, { fontSize: numSize, transform: [{ scale }] }]} accessibilityLabel={`${fmt(live)} ${tn('z_live_links', live)}`}>{fmt(live)}</Animated.Text>
+          {/* Right under the number it counts (CEO 2026-12-22). No plate behind it: a full width one cut the chain in two.
+              Mac retest 1.2.0 (Android es, store shot 05): "enlaces activos" showed as "enlaces": Android measured the
+              bold label narrower than it draws it and cut the last word. The label takes the full width of the score box
+              instead of its own measured width. */}
+          <Text style={[st.sub, st.liveLabel, st.plateFull, { marginTop: -Math.round(numSize * 0.13) }]} textBreakStrategy="simple" maxFontSizeMultiplier={1.6}>{tn('z_live_links', live).replace(/[,\s]+$/, '')}</Text>
+          {c.members === 1 ? <Text style={[st.sub, st.plate, { color: Z.white, marginTop: 8 }]}>{t('z_start')}</Text> : null}
         </View>
       </View>
       <View style={st.foot} onLayout={onFoot}>
@@ -444,6 +445,7 @@ const st = StyleSheet.create({
   name: { fontFamily: FONT.d8, letterSpacing: -0.4, fontSize: 22, lineHeight: 27, color: Z.white },
   big: { fontFamily: FONT.d9, color: Z.accent, letterSpacing: -5, lineHeight: undefined, marginLeft: -5, marginTop: -4, includeFontPadding: false, fontVariant: ['tabular-nums'] },
   sub: { fontFamily: FONT.b6, fontSize: 13, color: Z.muted, lineHeight: 18 },
+  liveLabel: { color: Z.white, fontFamily: FONT.b7, fontSize: 14, lineHeight: 19 },
   plate: { alignSelf: 'flex-start', backgroundColor: Z.page },
   plateFull: { alignSelf: 'stretch' },
   foot: { paddingHorizontal: 16, paddingBottom: 10 },

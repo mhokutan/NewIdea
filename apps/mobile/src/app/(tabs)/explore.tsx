@@ -28,7 +28,7 @@ const CATS = [{ id: 'all', label: 'all' as const }, ...EXPLORE_CATEGORIES];
 const WEB_MENU = Platform.OS === 'web' ? 64 : 0;
 // Room the text block under each image takes when the columns are balanced (two title lines and the creator line).
 const TEXT_H = 82;
-const GAP = 3;
+const GAP = 4;
 
 export default function Explore() {
   const params = useLocalSearchParams<{ tag?: string; cat?: string }>();

@@ -14,8 +14,8 @@ export const NARROW = 360;
 export const titleSize = (width: number) => (width < NARROW ? { fontSize: 26, lineHeight: 29 } : { fontSize: 32, lineHeight: 36 });
 export const buttonHeight = (width: number) => (width < NARROW ? 46 : 50);
 
-/** Columns of the Explore grid. */
-export const gridColumns = (width: number) => (width >= 900 ? 4 : width >= 600 ? 3 : 2);
+/** Columns of the Explore grid: 3 on an open iPhone Duo both ways (CEO 2026-12-22). */
+export const gridColumns = (width: number) => (width >= 1100 ? 4 : width >= 600 ? 3 : 2);
 
 /** The answers stand to the right of the video instead of under it: a wide window that is also low. */
 export const REEL_SIDE = 340;
