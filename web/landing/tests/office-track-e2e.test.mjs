@@ -79,7 +79,7 @@ test("phone: order, no 3D file before it is near, numbers agree, answer from the
   await page.waitForTimeout(1500);
   const heavy = () => page.paths.filter((p) => /\/vendor\/|\/office\/models\/|personas/.test(p));
   assert.deepEqual(heavy(), [], "nothing of the 3D office yet");
-  const tops = await page.evaluate(() => [".of-sum", ".of-apps", ".of-wait", ".of-people", "#of-3d-spot"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  const tops = await page.evaluate(() => [".of-sum", ".of-wait", ".of-people", "#of-3d-spot"].map((s) => document.querySelector(s).getBoundingClientRect().top));
   assert.deepEqual(tops, [...tops].sort((a, b) => a - b), "order on the phone");
   assert.equal(await text(page, "#of-ask"), "Senden beklenen: 3 evet");
   assert.equal(await page.locator(".of-wait [data-wait]").count(), 3);

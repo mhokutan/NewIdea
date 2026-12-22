@@ -197,20 +197,6 @@ export function waitView(items, now) {
   return [["ul", { class: "of-cards" }, ...items.slice(0, WAIT_SHOWN).map(row)],
     rest.length ? ["details", { class: "of-more" }, ["summary", {}, `${rest.length} iş daha`], ["ul", { class: "of-cards" }, ...rest.map(row)]] : null];
 }
-// One line per app; iOS and Android apart. Nothing is guessed: what our own data cannot prove says "bilinmiyor", and
-// the line under the list says where each number comes from and where to look.
-export function appsView(apps) {
-  if (!apps?.length) return [["li", { class: "of-app" }, "Sürüm bilgisi okunamadı."]];
-  const on = (t) => (timeOf(t) === null ? null : nyDate(timeOf(t)));
-  const side = (os, known, big, small) => ["span", { class: "of-app-s" + (known ? "" : " unk") }, ["small", {}, os], ["b", {}, big], small ? ["small", {}, small] : null];
-  const ios = (x) => (x?.state === "live" ? side("iOS", true, x.version, on(x.at) ? "yayın " + on(x.at) : null)
-    : x?.state === "none" ? side("iOS", false, "kayıt yok", "kimliği bizde yok")
-    : x?.state === "missing" ? side("iOS", false, "görünmüyor", "ABD App Store'da yok")
-    : side("iOS", false, "bilinmiyor", x?.listed ? "yayında, sürüm okunamadı" : "App Store cevap vermedi"));
-  const android = (x) => (x?.state === "review" ? side("Android", true, "en az " + x.version, on(x.at) ? "yorum " + on(x.at) : null)
-    : side("Android", false, "bilinmiyor", x?.seen ? `${x.seen} görüldü, test olabilir` : null));
-  return apps.map((a) => ["li", { class: "of-app", "data-app": a.key }, ["strong", {}, a.name], ios(a.ios), android(a.android)]);
-}
 
 // ---------- trees to HTML (Worker) and to DOM (browser) ----------
 const escText = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -247,13 +233,12 @@ export function render(box, views) {
 // ---------- browser only ----------
 const byId = (id) => document.getElementById(id);
 const isPhone = () => matchMedia(PHONE).matches;
-// The page around the board and the 3D: summary, apps, waiting section, people list.
+// The page around the board and the 3D: summary, waiting section, people list.
 export function renderTracking(d) {
   const now = Date.now(), s = summaryOf(d, now, d.answered);
   render(byId("of-ask"), [askView(s)]);
   render(byId("of-sum-rest"), summaryView(s, now, d.unknown_senders || [], d.offline));
   render(byId("of-wait-list"), waitView(waitingItems(d.agents, d.tasks, d.answered), now));
-  if (d.apps) render(byId("of-apps-list"), appsView(d.apps));
   if (d.agents.length) render(byId("of-list"), peopleView(closeAsks(d.agents, d.tasks), now, d.selected));
 }
 // On a phone the people list sits before the 3D office, on a wide screen at the end of the page (as before). The HTML

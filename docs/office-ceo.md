@@ -144,8 +144,6 @@ satırı (`office_messages`). Yeni uç nokta ya da anahtar yok, oturumlar satır
   ikisinde de olabilir. Kartın ayrı bir bitiş zamanı yok: bitmiş bir kartı sonradan düzeltirken `updated_at` değerini
   DEĞİŞTİRME, yoksa bugün bitmiş sayılır.
 * `office_agents` içinde satırı olmayan gönderenler özetin altında yazar; onlar için satır ekle.
-* Uygulama satırları: iOS sürümü Apple'ın herkese açık sorgusundan (1 saat önbellek), Android yalnız bizdeki Google Play
-  yorumlarından ("en az"). Kanıt yoksa "bilinmiyor".
 
 Her oturum için paragraf:
 

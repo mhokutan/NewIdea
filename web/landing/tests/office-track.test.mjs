@@ -1,9 +1,8 @@
-// Tracking rules of the office page (public/office-track.js, src/app-versions.js). Pure functions, invented data, no
+// Tracking rules of the office page (public/office-track.js). Pure functions, invented data, no
 // network. Run: node --test web/landing/tests/office-track.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { INFO_STALE_MS, ageText, appsView, askKey, groupPeople, normalizeAgents, nowLabel, peopleAsking, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
-import { appLines, appleVersions, buildLines, newest } from "../src/app-versions.js";
+import { INFO_STALE_MS, ageText, askKey, groupPeople, normalizeAgents, nowLabel, peopleAsking, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
 
 const NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 const at = (ms) => new Date(NOW - ms).toISOString();
@@ -126,39 +125,3 @@ test("text from the data is always escaped", () => {
   assert.ok(html.includes("&lt;img src=x onerror=&quot;a()&quot;&gt;"));
 });
 
-test("app versions: live, missing, none, unknown; Android only from our own data", async () => {
-  assert.equal(newest(["1.9.0", "1.10", "57", "1.10.0-beta", null]), "1.10");
-  const res = (o, ok = true) => async () => ({ ok, json: async () => o });
-  assert.equal(await appleVersions(res({}, false)), null);
-  assert.equal(await appleVersions(async () => { throw new Error("timeout"); }), null);
-  assert.equal(await appleVersions(res({ nope: 1 })), null);
-  const apple = await appleVersions(res({ results: [{ trackId: 6819894584, version: "9.1.0", currentVersionReleaseDate: at(48 * H) }] }));
-  const facts = { reviews: [{ product_id: "dropolis", version: "0.9.2", at: at(H) }, { product_id: "dropolis", version: "0.10.0", at: at(2 * H) }, { product_id: "poleris", version: "88", at: at(H) }], seen: [{ version: "9.2.0" }] };
-  const by = Object.fromEntries(buildLines(apple, facts).map((x) => [x.key, x]));
-  assert.deepEqual([by.promovote.ios.state, by.promovote.ios.version, by.poleris.ios.state, by.dropolis.ios.state], ["live", "9.1.0", "missing", "none"]);
-  assert.deepEqual([by.dropolis.android.version, by.poleris.android.state, by.promovote.android.seen], ["0.10.0", "unknown", "9.2.0"]);
-  assert.equal(buildLines(null, facts).find((x) => x.key === "poleris").ios.state, "unknown");
-  // A version without a dot is a version; an unreadable one is "unknown", never "not in the store".
-  const odd = Object.fromEntries(buildLines(await appleVersions(res({ results: [{ trackId: 6819894584, version: "3" }, { trackId: 6792844860, version: "beta" }] })), facts).map((x) => [x.key, x.ios]));
-  assert.deepEqual([odd.promovote.state, odd.promovote.version, odd.poleris.state, odd.haulingempire.state], ["live", "3", "unknown", "missing"]);
-  assert.match(toHtml(appsView([{ key: "poleris", name: "P", ios: odd.poleris, android: {} }])), /bilinmiyor.*yayında, sürüm okunamadı/);
-  assert.equal(await appleVersions(res({ resultCount: 0, results: [] })), null, "nothing at all proves nothing");
-  const html = toHtml(appsView(Object.values(by)));
-  assert.match(html, /en az 0\.10\.0/);
-  assert.match(html, /bilinmiyor[\s\S]*9\.2\.0 görüldü, test olabilir/);
-});
-
-test("app versions: cached for an hour, a failure for 5 minutes, nothing throws without a database", async () => {
-  const store = new Map(), age = [];
-  const cache = { match: async (k) => store.get(k)?.clone(), put: async (k, r) => { store.set(k, r); age.push(r.headers.get("Cache-Control")); } };
-  let calls = 0;
-  const fetcher = async () => { calls++; return { ok: true, json: async () => ({ results: [{ trackId: 6819894584, version: "9.1.0" }] }) }; };
-  const a = await appLines({}, { fetcher, cache });
-  assert.deepEqual(await appLines({}, { fetcher, cache }), a);
-  assert.equal(calls, 1);
-  store.clear();
-  await appLines({}, { fetcher: async () => { throw new Error("x"); }, cache });
-  store.clear();
-  await appLines({}, { fetcher: async () => ({ ok: true, json: async () => ({ results: [] }) }), cache });
-  assert.deepEqual(age, ["max-age=3600", "max-age=300", "max-age=300"]);
-});

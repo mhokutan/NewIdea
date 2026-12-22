@@ -1,8 +1,7 @@
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
-import { appLines } from "./app-versions.js";
-import { appsView, askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
+import { askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
 
 // Creator perks are only revealed after a verified waitlist signup (never in page source).
@@ -1167,8 +1166,8 @@ const quietLine = (ids) => ids.length ? `Google Play: ${ids.map((k) => STORE_NAM
 async function officeAgents(env) {
   // Read through promovote-api (founder 2026-11-12): the API answers only with ADMIN_API_TOKEN, held by this admin site.
   // done_today and unknown_senders come with the tracking version of the API (2026-12-22); before it they stay empty.
-  const [r, apps] = await Promise.all([reviewApi(env, "GET", "/v1/admin/office"), appLines(env).catch(() => [])]);
-  const more = r.ok ? { done_today: r.data.done_today || null, unknown_senders: r.data.unknown_senders || [], apps } : { apps };
+  const r = await reviewApi(env, "GET", "/v1/admin/office");
+  const more = r.ok ? { done_today: r.data.done_today || null, unknown_senders: r.data.unknown_senders || [] } : {};
   return r.ok ? { ...more, ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [], messages: r.data.messages || [] } : { ...more, ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], messages: [], reason: r.reason };
 }
 // Writes from the office page (founder 2026-11-12 and 2026-11-13): a note to the CEO, and the owner's yes or no on one
@@ -1252,10 +1251,10 @@ async function officePage(env, full = false) {
 .of-note button{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--lime);color:#111;font-weight:800;font-size:15px;cursor:pointer}
 .of-note button[disabled]{opacity:.5;cursor:default}
 .of-note-msg{margin:6px 0 0;font-size:13px;min-height:18px}
-.of-list,.of-list ul,.of-apps ul{list-style:none;margin:0;padding:0}.of-list{display:grid;gap:18px}
+.of-list,.of-list ul{list-style:none;margin:0;padding:0}.of-list{display:grid;gap:18px}
 .of-list ul{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
 .of-group h3{display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:13px;letter-spacing:.04em;color:var(--muted)}.of-group h3 i{width:9px;height:9px;border-radius:50%;background:var(--c)}.of-group h3 small{font-weight:500;letter-spacing:0}
-.of-people h2,.of-apps h2,.of-wait h2{font-size:16px;margin:0 0 8px}
+.of-people h2,.of-wait h2{font-size:16px;margin:0 0 8px}
 .of-item p{margin:0 0 6px;line-height:1.4}.of-item[role=button]{cursor:pointer}.of-item:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .of-item-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;margin:0 0 6px}.of-item-h .chip{flex:none}
 .of-item .of-age,.of-age{margin:0;font-size:13px;color:var(--muted)}
@@ -1266,17 +1265,11 @@ async function officePage(env, full = false) {
 .of-sum .of-ask{border-color:var(--lime);color:var(--text)}.of-sum .of-ask b,.of-sum-c>b{font:800 24px/1.15 var(--display);color:var(--text)}.of-sum .of-ask b{color:var(--lime)}
 .of-sum-two{display:flex;gap:4px 14px;flex-wrap:wrap}.of-sum-two b{font:800 24px/1.15 var(--display);color:var(--text)}.of-sum-c>span:first-child,.of-sum-c small,.of-sum .of-ask span span{display:block}.of-sum-c small{font-size:13px}
 .of-sum-c.old>b{color:#fde68a}.of-sum-c.wide{grid-column:span 3}.of-sum-note{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}.of-sum-note.warn{color:#fde68a}
-.of-apps{margin:0 0 16px}.of-apps ul{display:grid;gap:8px;grid-template-columns:repeat(5,minmax(0,1fr))}
-.of-app{padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;gap:6px 10px;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}.of-app strong{grid-column:1/-1;font-size:15px}
-.of-app-s{line-height:1.3;overflow-wrap:anywhere}.of-app-s>*{display:block}.of-app-s b{font-size:15px}.of-app-s small{font-size:12px;color:var(--muted)}.of-app-s.unk b{color:var(--muted);font-weight:500}
-.of-apps-src{margin-top:6px}.of-apps-src a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px;color:#fde68a}
 .of-people-t a{display:none}.of-wait{display:none}.of-people{order:9;margin:18px 0 0}.of-3d-spot{display:none}
 .of-more summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:#fde68a;font-size:14px}
 .of-panel dl{line-height:1.35}.of-panel dt{margin-bottom:-6px}.of-panel.sheet{position:fixed;top:auto;right:12px;bottom:12px;max-height:70dvh;z-index:65;background:#0f1013;box-shadow:0 12px 40px rgba(0,0,0,.5)}
-@media (max-width:1199px){.of-apps ul{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
 @media (max-width:899px){.of-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.of-sum-c.wide{grid-column:auto}}
 @media (max-width:699px){.of-people-t{display:flex;align-items:center;justify-content:space-between}.of-people-t a{display:inline-flex;align-items:center;min-height:44px;color:#fde68a;font-size:14px}.of-people{order:0;margin:0 0 20px}.of-wait{display:block;margin:0 0 20px}.of-wait .of-card{min-height:44px;background:var(--surface)}.of-wait .of-card-m{display:block;line-height:1.5}.of-wait .of-card-m i{display:inline-block;margin-right:6px}.of-wait .of-pri{margin-left:6px;white-space:nowrap}
-.of-apps ul{grid-template-columns:minmax(0,1fr);gap:0;border-radius:14px;background:var(--surface);border:1px solid var(--line)}.of-app{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);align-items:start;border:0;border-radius:0;background:none;padding:8px 12px}.of-app+.of-app{border-top:1px solid var(--line)}.of-app strong{grid-column:auto;font-size:14px}
 .admin{padding-top:16px}.grps,.subnav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.grps>*,.subnav>*{flex:none}.grp{padding:12px 14px}.grp span{display:none}.subnav{margin-top:10px;padding-bottom:10px}.tab{display:inline-flex;align-items:center;min-height:44px}.top.of-h{margin:12px 0 10px;gap:4px 12px}.admin .of-h h1{font-size:26px}
 .of-3d-spot{display:grid;place-items:center;min-height:340px;padding:20px;border-radius:18px;border:1px dashed rgba(255,255,255,.3);color:var(--muted);text-align:center}
 .of-main.board .of-3d-spot,.of-main.sheet .of-3d-spot,.of-main:has(.of-stage.on) .of-3d-spot{display:none}
@@ -1384,8 +1377,6 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 ${full ? `<div class="of-top"><p class="of-ask" id="of-ask" aria-live="polite">${toHtml(askView(sum))}</p></div>` : `<div class="top of-h"><h1>Ofis</h1><p class="of-hint">30 saniyede bir yenilenir. Kişiye dokun.</p></div>
 <div class="of-flow" id="of-flow">
 <section class="of-sum" aria-label="Özet"><p class="of-ask" id="of-ask" aria-live="polite">${toHtml(askView(sum))}</p><div id="of-sum-rest">${toHtml(summaryView(sum, now, r.unknown_senders))}</div></section>
-<section class="of-apps" aria-labelledby="of-apps-h"><h2 id="of-apps-h">Uygulamalar</h2><ul id="of-apps-list">${toHtml(appsView(r.apps))}</ul>
-<p class="of-hint of-apps-src">iOS: App Store'daki sürüm. Android: bizdeki Google Play yorumlarından bilinen en yeni sürüm, yorum yoksa bilinmez. Kesin bilgi: <a href="https://play.google.com/console" target="_blank" rel="noopener noreferrer">Play Console</a> <a href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener noreferrer">App Store Connect</a></p></section>
 <section class="of-wait" aria-labelledby="of-wait-h"><h2 id="of-wait-h">Senden bekleyen</h2><div id="of-wait-list">${toHtml(waitView(waitingItems(people, r.tasks), now))}</div></section>
 <div id="of-list-spot" hidden></div>
 ${peopleBox}`}
@@ -1407,7 +1398,7 @@ ${full ? "" : '<div class="of-3d-spot" id="of-3d-spot"><p id="of-3d-text">3D ofi
 <section class="of-notes" aria-labelledby="of-notes-h"><h2 id="of-notes-h">Notların</h2><ul class="of-notes-list" id="of-notes-list"><li class="dim">Henüz not yok.</li></ul></section>
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
 ${full ? peopleBox : "</div>"}
-<script type="application/json" id="of-data">${JSON.stringify({ ok: r.ok, agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages, done_today: r.done_today, unknown_senders: r.unknown_senders, apps: r.apps }).replace(/</g, "\\u003c")}</script>
+<script type="application/json" id="of-data">${JSON.stringify({ ok: r.ok, agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages, done_today: r.done_today, unknown_senders: r.unknown_senders }).replace(/</g, "\\u003c")}</script>
 <script type="module" src="/admin-office.js?v=5"></script>`;
 }
 
