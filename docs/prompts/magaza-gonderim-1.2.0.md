@@ -2,7 +2,9 @@
 
 > **DUR: `docs/release/1.2.0/TAM-HAZIR.md` tam dolu olmadan VE sahip aynı gün "gönder" demeden bu kutudaki HİÇBİR adım yapılmaz.** Önceki günlerin sözü yetmez.
 
-**Tek mağaza kaynağı (CEO 2026-12-22):** `mhokutan/nakliye-patronu`, dal `claude/pazarlama-birimi-1207`, commit `aa4d84a3` ya da CEO'nun yazdığı daha yeni commit, klasör `docs/pazarlama/PROMOVOTE-1.2.0-SON-PAKET/<dil>/`. Başka görsel ya da metin seti kullanılmaz.
+**Tek mağaza kaynağı (CEO 2026-12-22):** `mhokutan/nakliye-patronu`, dal `claude/pazarlama-birimi-1207`, metinler commit `07000bf6` ile son hâlinde, klasör `docs/pazarlama/PROMOVOTE-1.2.0-SON-PAKET/<dil>/`. Başka görsel ya da metin seti kullanılmaz.
+
+> **02 ve 03 BEKLİYOR, YÜKLEME YAPILMASIN (2026-12-22):** iki resim 6 dilde yeniden çekiliyor (tarih ve puan örneği yanlıştı). Son commit buraya yazılmadan paketten hiçbir görsel yüklenmez: **SON GÖRSEL COMMIT: (bekleniyor)**.
 
 **Bu bir taslaktır. Build ve gönderim YOK.** Kutu, sahip "build al" ve "gönder" dediğinde CEO tarafından masaüstüne verilir.
 Tarayıcıda sahibin oturumu açık App Store Connect ve Play Console ile çalışılır. **Şifre, kod ya da anahtar sohbete ve
