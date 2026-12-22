@@ -6,7 +6,7 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | # | Şart | Durum (2026-12-22) | Kanıt |
 |---|---|---|---|
 | 1 | Kapsam donmuş | AÇIK | 25 Aralık akşamı, commit buraya yazılır |
-| 2 | Bütün testler son uçta yeşil | bugün yeşil, donunca yeniden | uygulama 304/304, tsc temiz, lint 0 hata; birleştirme provasında sunucu 154/154 |
+| 2 | Bütün testler son uçta yeşil | bugün yeşil, donunca yeniden | uygulama 308/308, tsc temiz, lint 0 hata; birleştirme provasında sunucu 154/154 |
 | 3 | Bağımsız okumada açık yüksek ya da orta bulgu yok | TAMAM, donunca yalnız yeni fark | masaüstü 5 tur okudu; son uç 51e14ac kodu temiz |
 | 4 | Sunucu düzeltmeleri canlıda | TAMAM (8ed20e2, sürüm 9b467bb5, 2026-12-22; 76fdfcb içinde) | `docs/ops/api-1222-yayin-kutusu.md` |
 | 5 | Ekran ve 6 dil kontrolü | bugün tamam, donunca yeniden | 72 ekran, 320 ve 390 genişlik; yeni metinler ana dili konuşan biri tarafından okunmadı |
@@ -16,6 +16,7 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | 9 | Android'de gerçek Google girişi | AÇIK | `docs/prompts/google-giris-denemesi.md`: canlı 1.1.1 derleme beklemez, 1.2.0 için TEK test derlemesi |
 | 10 | iOS: gönderilecek paket gerçek telefonda | DENENMEDİ | TestFlight'tan güncelleme, 3 soğuk açılış, giriş, ana ekran, bir oy ver |
 | 11 | iOS SDK | BİLİNİYOR, FARKLI | Mac denemesi Xcode 27.1. Gönderim paketi GitHub makinesinde (macos-26, `eas build --local`; EAS bulutu değil, eas.json'daki image satırı etkilemez). Son derleme (13 Aralık) Xcode 26.6, iOS 26.5 SDK. Yani Mac'te denenen paket gönderilenle aynı SDK değil. Apple Nisan 2027'den sonra iOS 27 SDK istiyor. Yeni derlemede sürüm "Xcode version" adımından okunur |
+| 12 | Son uygulama kodu | `50a3a14` | 51e14ac üstüne iki düzeltme (sonuç penceresi, hediye listesi), CEO onayı 2026-12-22, bağımsız okuma temiz. Yukarıdaki emülatör satırları 51e14ac ile geçti; bu uçla kısa tekrar masaüstünde bekliyor |
 
 ## Denendi / denenmedi
 | Konu | Android | iPhone |

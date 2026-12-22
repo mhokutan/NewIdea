@@ -51,6 +51,7 @@ Fikir: reklam parasını doğrudan uygulama indirme reklamına değil promovote.
 
 * Robotları ayırma (CEO onayladı, 2026-12-22; ayrıntı `docs/release/1.2.0/DAVRANIS.md`): Android uygulaması Google Test Lab işaretini (`firebase.test.lab`) okuyup kendini test cihazı diye bildirir. Yedek, sunucuda: yalnız son Play yüklemesinden sonraki 24 saat VE Google ağı birlikte tutarsa test sayılır; tek koşul yetmez. Test: VPN kullanan gerçek kişi sayılmaya devam eder.
 * 1.2.0'dan sonraki iki öncelik (CEO): iOS'ta kayıt ve ilk tahmin; Android'de görünürlük (ASO oturumunda, 26 Aralık).
+* Zincir penceresi, başka bir pencere kapandıktan hemen sonra (1 saniye içinde) açılmaya çalışmasın.
 * Hediyeler: "Tekrar dene"ye basınca kısa süre yükleniyor işareti çıksın.
 * Kaydetme başarısız olursa geri alma, daha önce kayıtlı olanı silmesin.
 * Sonuç penceresi: uygulama günlerce açık kalınca da yeni sonuç gelsin (şimdi yeniden açılışta geliyor).
