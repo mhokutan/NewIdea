@@ -9,6 +9,8 @@ pm = p12.pm; B = pm.B; pm.V.clear()
 pm.STORE["poleris"] = {"en":"Manifest & Rituals, on the App Store","tr":"App Store'da Manifest & Rituals","es":"Manifest & Rituals en la App Store","fr":"Manifest & Rituals sur l'App Store","pt":"Manifest & Rituals na App Store"}
 pm.STORE["promovote"] = {"en":"The prediction game, on the App Store","tr":"App Store'da tahmin oyunu","es":"El juego de predicción en la App Store"}
 pm.NAME["promovote"] = "PromoVote"
+# Play listing title is now "Dropolis: Delivery Tycoon Game" (checked 2026-12-22)
+pm.STORE["dropolis"] = {"en":"Delivery Tycoon Game, on Google Play","tr":"Google Play'de Delivery Tycoon Game","es":"Delivery Tycoon Game, en Google Play"}
 p12.TAGS["promovote"] = "#PromoVote #Scout"
 V = {}
 def add(vid, date, app, slides, hz, langs, mode="full"):

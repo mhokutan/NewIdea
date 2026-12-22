@@ -42,13 +42,16 @@ IMG_TOP = 300  # screenshot headline lands below the attribution line
 ATTRIB = {"hauling-empire": "Map data © OpenStreetMap contributors · © OpenMapTiles",
           "dovelet": "Weather: MET Norway · City data: GeoNames"}
 
-def full_width(a, s):
+# screenshots of other apps that show a map (PromoVote Duel shows the Hauling Empire map)
+ATTRIB_SLIDE = {("promovote", "s2"): ATTRIB["hauling-empire"]}
+
+def full_width(a, s, top=IMG_TOP):
     """Screenshot at full 1080 width; the top band repeats its first rows so there is no empty strip."""
     im = Image.open(a/f"{s}.jpg").convert("RGB")
     im = im.resize((1080, round(im.height * 1080 / im.width)), Image.LANCZOS)
     canvas = Image.new("RGB", (1080, 1920), im.getpixel((5, im.height - 5)))
-    canvas.paste(im.crop((0, 0, 1080, 4)).resize((1080, IMG_TOP)), (0, 0))
-    canvas.paste(im, (0, IMG_TOP))
+    canvas.paste(im.crop((0, 0, 1080, 4)).resize((1080, top)), (0, 0))
+    canvas.paste(im, (0, top))
     # below 1470 only picture, no readable text: soft blur with a short ramp
     y = 1920 - SAFE_BOTTOM
     mask = Image.new("L", (1080, 1920), 0)
@@ -67,17 +70,19 @@ def build(proj, key):
     t_img0 = t_int; t_note0 = t_img0 + per*n; t_end0 = t_note0 + t_note; total = round(t_end0 + t_end, 2)
     if c["mode"] == "full":
         for s in slides:
-            full_width(a, s)
+            # a source line above a status bar needs extra room
+            full_width(a, s, 380 if (c.get("app"), s) in ATTRIB_SLIDE else IMG_TOP)
     if c["mode"] == "card":
         for s in slides:
             im = Image.open(a/f"{s}.jpg").convert("RGB"); w,h = im.size; x0,y0,x1,y1 = c["crop"]
             im.crop((int(w*x0),int(h*y0),int(w*x1),int(h*y1))).save(a/f"{s}_c.jpg", quality=92)
     intro = "".join(f'<span class="line"><span{" class=o" if i==c["intro_acc"] else ""}>{t}</span></span>' for i,t in enumerate(c["intro"]))
     imgs = ""
-    credit = ATTRIB.get(c.get("app", ""), "")
-    if credit: credit = f'<div class="credit"><span>{credit}</span></div>'
+    base_credit = ATTRIB.get(c.get("app", ""), "")
     for i,s in enumerate(slides):
         st = round(t_img0+per*i,2)
+        line = base_credit or ATTRIB_SLIDE.get((c.get("app", ""), s), "")
+        credit = f'<div class="credit"><span>{line}</span></div>' if line else ""
         if c["mode"] == "full":
             imgs += f'<div id="i{i}" class="clip" data-start="{st}" data-duration="{per}" data-track-index="2"><img class="fg" src="assets/{s}_f.jpg" alt="">{credit}</div>\n'
         else:
