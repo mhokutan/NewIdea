@@ -14,6 +14,8 @@ Bu liste dolmadan mağaza derlemesi yok. Hedef 28 Aralık 2026; eksik varsa 4 Oc
 | 7 | Android kayıt yolu A, A2, B, D | GEÇTİ | emülatör, e-posta yolu |
 | 8 | 1.1.1 karşılaştırması | GEÇTİ | emülatör; 1.1.1'den güncellemede oturum, tahmin ve kayıt duruyor |
 | 9 | Android'de gerçek Google girişi | AÇIK | `docs/prompts/google-giris-denemesi.md`: canlı 1.1.1 derleme beklemez, 1.2.0 için TEK test derlemesi |
+| 10 | iOS: gönderilecek paket gerçek telefonda | DENENMEDİ | TestFlight'tan güncelleme, 3 soğuk açılış, giriş, ana ekran, bir oy ver |
+| 11 | iOS SDK | BİLİNİYOR, FARKLI | Mac denemesi Xcode 27.1. Gönderim paketi GitHub makinesinde (macos-26, `eas build --local`; EAS bulutu değil, eas.json'daki image satırı etkilemez). Son derleme (13 Aralık) Xcode 26.6, iOS 26.5 SDK. Yani Mac'te denenen paket gönderilenle aynı SDK değil. Apple Nisan 2027'den sonra iOS 27 SDK istiyor. Yeni derlemede sürüm "Xcode version" adımından okunur |
 
 ## Denendi / denenmedi
 | Konu | Android | iPhone |
