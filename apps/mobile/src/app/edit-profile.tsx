@@ -1,7 +1,7 @@
 // Edit profile (modal). Everyone: photo, name, bio. Creators also: banner, category (+2), main button and up to
 // 8 links. Photos are resized on the phone before upload (logo 512 px, banner 1500 x 500).
 import { Image } from 'expo-image';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +13,7 @@ import { api, ApiError, uploadErrorKey } from '@/lib/api';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
 import { errorKey } from '@/lib/error-text';
 import { t } from '@/lib/i18n';
+import { middleCrop } from '@/lib/photo-crop';
 import { C, F, field, themed } from '@/lib/theme';
 import { refreshMe, useMe } from '@/lib/use-me';
 import { Avatar } from '@/ui/Avatar';
@@ -68,12 +69,16 @@ export default function EditProfile() {
   }, [me, isCreator, loadTry]);
 
   const pick = async (kind: 'avatar' | 'banner') => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
+    // No crop screen for the cover on iOS: it is always square there and would cut a wide picture. The middle is used.
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'avatar' || Platform.OS === 'android', aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
     if (r.canceled || !r.assets[0]) return;
     setBusy(kind); setPhotoErr('');
     try {
       const size = kind === 'avatar' ? { width: 512, height: 512 } : { width: 1500, height: 500 };
-      const out = await manipulateAsync(r.assets[0].uri, [{ resize: size }], { compress: 0.82, format: SaveFormat.JPEG });
+      // The size of the decoded photo, not the picker's numbers: those can be of the photo before it was turned.
+      const photo = await ImageManipulator.manipulate(r.assets[0].uri).renderAsync();
+      const img = await ImageManipulator.manipulate(photo).crop(middleCrop(photo, size)).resize(size).renderAsync();
+      const out = await img.saveAsync({ compress: 0.82, format: SaveFormat.JPEG });
       const up = await api.uploadMedia(kind, out.uri);
       if (kind === 'avatar') setAvatar(up.url); else setBanner(up.url);
       // The new photo is stored at once; refresh the account so the Profile tab shows it even without Save.
