@@ -26,3 +26,13 @@ test("every API call carries the test headers and app events send the app versio
   assert.equal((src.match(/\.\.\.TEST_HEADERS/g) || []).length, 2, "call and sendFile (uploadMedia and uploadFile both go through sendFile)");
   assert.match(src, /'\/v1\/events\/app', \{ method: 'POST', body: JSON\.stringify\(\{ name, deviceId: d, appVersion: Application\.nativeApplicationVersion \|\| null \}\)/);
 });
+
+test("Google's test phones say so: the module is found by its name and only a plain yes counts", () => {
+  const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+  const kt = read("modules/test-lab/android/src/main/java/com/promovote/testlab/TestLabModule.kt"), cfg = JSON.parse(read("modules/test-lab/expo-module.config.json"));
+  assert.deepEqual(cfg, { platforms: ["android"], android: { modules: ["com.promovote.testlab.TestLabModule"] } });
+  assert.match(kt, /Name\("TestLab"\)[\s\S]*Constant\("isTestLab"\)[\s\S]*"firebase\.test\.lab"\) == "true"/);
+  const api = read("src/lib/api.ts");
+  assert.match(api, /requireOptionalNativeModule<[^>]*>\('TestLab'\)\?\.isTestLab === true/);
+  assert.equal((api.match(/\.\.\.EMULATOR_HEADERS/g) || []).length, 2, "uploads too");
+});

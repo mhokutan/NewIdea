@@ -9,8 +9,8 @@ Kapsam 2026-12-22'de donduruldu (CEO). Kural: tam hazır olmadan derleme ve mağ
 | Expo 58, React Native 0.88 (iOS 27.1 SDK için) | Kod birleşti | Gerçek derleme ve telefon |
 | Yeni görünüm, bütün ekranlar, katlanan telefon; düelloda da "PromoVote kurucusunun yapımı" | Kod birleşti, iki bağımsız okuma yapıldı, bulgular kapandı | Telefon |
 | 1.2.0'ın işleri (davet kodu, zincir, sonuç penceresi, hediyeler) | Kod birleşti | Telefonda sonuç penceresi |
-| Küçük uygulama işleri: günlük hatırlatmayı yeniden kurma, yükleme hatasının yeri, kaydetmeyi geri alma, "Tekrar dene" işareti, uzun açık uygulamada yeni sonuç, pencereler arası bekleme, kayıtta yerel gün, sessiz yazma hatasına uyarı | Kod ve testler hazır (370 test) | Telefon |
-| Android test cihazı işareti (Google Test Lab) | Başlamadı, yerel kod ister | İlk gerçek derleme geçtikten sonra |
+| Küçük uygulama işleri: günlük hatırlatmayı yeniden kurma, yükleme hatasının yeri, kaydetmeyi geri alma, "Tekrar dene" işareti, uzun açık uygulamada yeni sonuç, pencereler arası bekleme, kayıtta yerel gün, sessiz yazma hatasına uyarı | Kod ve testler hazır (373 test) | Telefon |
+| Android test cihazı işareti (Google Test Lab) | Kod hazır (`modules/test-lab`) | Android derlemesi |
 | Sunucu: hediye metni süzgeci 6 dilde, yaşı kişinin gününe göre sayma (`feat/api-1.3`) | Kod ve testler hazır (158 test), yayında değil | Sahip onayıyla yayın, uygulamadan önce |
 | Mağaza metni, ekran resimleri (6 dil), sürüm kutusu | Metin taslağı var | Ekranlar donunca çekim |
 

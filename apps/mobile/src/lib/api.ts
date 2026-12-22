@@ -1,6 +1,7 @@
 // Small typed client for https://api.promovote.com (services/api).
 import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
+import { requireOptionalNativeModule } from 'expo';
 import * as Device from 'expo-device';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
@@ -88,7 +89,9 @@ export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized
 
 // An emulator or simulator is never a real user (CEO 2026-12-16): its requests carry the same test mark as test builds,
 // so the admin counts only real phones (services/api/src/real-users.js isTestRequest).
-const EMULATOR_HEADERS: Record<string, string> = Platform.OS !== 'web' && Device.isDevice === false ? { 'X-PromoVote-Test': '1' } : {};
+// Google's test phones (Play's pre-launch check) are real devices, so they need their own sign (modules/test-lab).
+const TEST_LAB = Platform.OS === 'android' && requireOptionalNativeModule<{ isTestLab?: boolean }>('TestLab')?.isTestLab === true;
+const EMULATOR_HEADERS: Record<string, string> = Platform.OS !== 'web' && (Device.isDevice === false || TEST_LAB) ? { 'X-PromoVote-Test': '1' } : {};
 
 /** No API call waits longer than this (audit 2026-12-17 F1). Uploads use their own path and limits. */
 export const CALL_TIMEOUT_MS = 10_000;
@@ -226,7 +229,7 @@ export const FILE_UNREADABLE = 'file_unreadable';
 // in JS memory); the web build reads it into a Blob, and a failed read stops here instead of sending the wrong bytes.
 async function sendFile(method: 'POST' | 'PUT', path: string, uri: string, type: string): Promise<{ status: number; text: string }> {
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
+  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...EMULATOR_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
   if (Platform.OS === 'web') {
     const src = await fetch(uri).catch(() => null);
     const blob = src && src.ok ? await src.blob().catch(() => null) : null;

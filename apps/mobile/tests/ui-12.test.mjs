@@ -535,7 +535,7 @@ test("app events: names on the API allow list, screen and step mapping, one devi
   assert.equal(onbStepEvent("type"), null);
   const a = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
   assert.match(a, /if \(!devicePromise\) devicePromise = readDeviceId\(\)/, "concurrent first requests share one id");
-  assert.match(a, /Device\.isDevice === false \? \{ 'X-PromoVote-Test': '1' \} : \{\}/, "emulators are marked as tests");
+  assert.match(a, /Device\.isDevice === false \|\| TEST_LAB\) \? \{ 'X-PromoVote-Test': '1' \} : \{\}/, "emulators are marked as tests");
   const o = readFileSync(new URL("../src/ui/Onboarding.tsx", import.meta.url), "utf8");
   assert.match(o, /handleState === 'error' \|\| handleState === 'stopped' \? t\('net_err_p'\)/, "a failed handle check is visible");
   assert.match(o, /api\.event\('onb_fail'\);/);

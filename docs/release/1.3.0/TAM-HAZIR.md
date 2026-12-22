@@ -5,14 +5,14 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | # | Madde | Durum (2026-12-22) |
 |---|---|---|
 | 1 | Kapsam donduruldu (`KAPSAM.md`) | Geçti |
-| 2 | Otomatik testler, tip ve kural kontrolü | Geçti: 372 test. Son uçta tekrar edilecek |
+| 2 | Otomatik testler, tip ve kural kontrolü | Geçti: 373 test. Son uçta tekrar edilecek |
 | 3 | Bağımsız kod okuması, yüksek ve orta bulgu kalmadı | Üç okuma yapıldı, bulgular kapandı. Donmadan önce son bir okuma |
 | 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | Derleme ve açılış geçti (661e001, iPhone 17e simülatörü); davranış turu bekliyor |
 | 5 | Android gerçek derleme, emülatör turu | DENENMEDİ |
 | 6 | iPhone Duo: katlama, yan tutuş | DENENMEDİ |
 | 7 | Mağazadaki 1.1.1'in üstüne güncelleme (Android ve iOS) | DENENMEDİ |
 | 8 | 6 dil, yazı boyu 1.0 ve 1.15, Android'de kesik kelime yok | DENENMEDİ |
-| 9 | Google Test Lab işareti | Başlamadı (ilk derlemeden sonra) |
+| 9 | Google Test Lab işareti (`modules/test-lab`, yalnız Android) | Kod hazır, Android derlemesi DENENMEDİ |
 | 10 | Sunucu `feat/api-1.3` yayında | Bekliyor (sahibin sözü) |
 | 11 | Mağaza resimleri: sürüm donup denendikten sonra GERÇEK simülatör ekranından, `tasarim/vitrin-1.3.0` setiyle aynı sırada yeniden çekildi (akış, doğru tahmin bileti, düello, zincir, davet biletleri, profil). Tarihli bilet (2b) sete girmez | Bekliyor |
 | 12 | Mağaza metni 6 dilde son ekranlarla karşılaştırıldı | Taslak var |
