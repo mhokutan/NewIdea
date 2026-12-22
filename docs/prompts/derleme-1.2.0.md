@@ -5,14 +5,17 @@
 
 ## 0. Donma
 * Liste 25 Aralık Cuma akşamı kapanır. `feat/ui-1.2-codex` dalının o anki ucu donar; geliştirici commit numarasını buraya yazar: **DONAN UÇ: (25 Aralık'ta yazılacak)**.
+* Bu iş oturum hatırlatmasına bağlı değildir (hatırlatmalar düşebiliyor). Masaüstünün son sonuçları gelince hemen yapılır, en geç 25 Aralık akşamı.
+* Donma günü sırası: 1) son uçta testler, tsc, lint 2) 1. bölümdeki iki birleştirmenin provası 3) 6 dil ekran kontrolü 4) commit numarasını buraya ve `TAM-HAZIR.md` 1. satıra yaz 5) CEO'ya haber.
 * Donduktan sonra yalnız derlemeyi durduran hata düzeltilir, onu da CEO onaylar.
 
 ## 1. Derlemeden önce (derleme işareti YOK)
 1. `git fetch origin && git checkout claude/gracious-pasteur-nu8ssc && git pull`
-2. `git merge --no-ff <DONAN UÇ>`. 22 Aralık provasında çakışma yoktu. Çakışma çıkarsa DUR, geliştiriciye yaz.
+2. Önce `git merge --no-ff origin/feat/api-ofis-2` (canlı sunucu kodu 8ed20e2), sonra `git merge --no-ff <DONAN UÇ>`. 22 Aralık provasında ikisinde de çakışma yoktu; uygulama kodu donan uçla, sunucu kodu canlıyla aynı çıktı; sunucu 154/154, uygulama 304/304, tsc temiz, lint 0 hata. Çakışma çıkarsa DUR, geliştiriciye yaz.
+   SIRA ÖNEMLİ: donan uç önce birleştirilirse `services/api/src/index.js` çakışır (denendi). Canlı sunucu kodu 22 Aralık'ta ortak dala alındı (yalnız `services/api`), yine de ilk birleştirme atlanmaz.
 3. `cd apps/mobile && npm ci && npx tsc --noEmit && npx expo lint && node --test tests/*.test.mjs`. tsc temiz, lint 0 hata, testlerin hepsi geçmeli.
 4. `app.json` sürümü `1.2.0`. `git diff <DONAN UÇ> -- apps/mobile` boş olmalı.
-5. Canlı sunucu: `https://api.promovote.com/health` ok; `feat/api-1222` ikinci parçası (76fdfcb) yayında olmalı.
+5. Canlı sunucu: `https://api.promovote.com/health` ok; canlı kod 8ed20e2 (sürüm 9b467bb5, 22 Aralık; 76fdfcb bunun içinde) ya da yenisi olmalı.
    **SIRA (CEO 2026-12-22): ÖNCE sunucu, SONRA uygulama.** Yayında değilse derleme yok: eski sunucu, düzeltilen tanıtımın yeni dilini ve düğmesini sessizce yok sayar. Eski uygulama yeni sunucuyla çalışır: 1.1.1 web derlemesiyle kayıt, tahmin, takip, zincir, engelleme, profil ve Keşfet denendi, 10/10, sunucu hatası yok (2026-12-22, yerel sunucu). Tanıtımı eski uygulama gibi düzeltmek ayrı sunucu testinde (`neighbours-1222.test.mjs`).
 6. İşaretsiz mesajla commit ve push.
 
@@ -65,8 +68,8 @@ Not: sahibin mevcut hesabıyla giriş yeterlidir. Sonuç "geçti" diye varsayıl
 | Şart (CEO 2026-12-22) | Durum |
 |---|---|
 | Android'de gerçek Google girişi (bölüm 3) | bekliyor, derleme sonrası |
-| Son adımın baştan açılması emülatörde (7ad9358 ya da yenisi) | bekliyor, masaüstü |
-| 1.1.1 karşılaştırması (yol C) | bekliyor, masaüstü |
+| Son adımın baştan açılması emülatörde (51e14ac) | geçti, 22 Aralık |
+| 1.1.1 karşılaştırması (yol C) | geçti, 22 Aralık |
 | iPhone Apple ve Google girişi yazıldı | denenmedi diye yazılı |
 
 Hepsi dolunca ve sahip "gönder" deyince mağaza kutusuna geçilir. Geri dönüş: gönderilmemiş derleme hiçbir kullanıcıya ulaşmaz.
