@@ -62,7 +62,7 @@ app.post("/v1/webhooks/apple", (c) => c.body(null, 200));
 app.use("/v1/*", async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "OPTIONS") return next();
   // Photo, video and poster uploads check their own (larger) limits in the route.
-  if (c.req.path !== "/v1/me/media" && c.req.path !== "/v1/admin/ingest" && !/^\/v1\/me\/promos\/[^/]+\/(video|poster)$/.test(c.req.path)) {
+  if (c.req.path !== "/v1/me/media" && c.req.path !== "/v1/admin/ingest" && !(c.req.path === "/v1/admin/promos" && adminOk(c)) && !/^\/v1\/me\/promos\/[^/]+\/(video|poster)$/.test(c.req.path)) {
     // A chunked body has no Content-Length and could skip the size check, so it is refused.
     // Requests without a body (taps like save or claim) still pass.
     if (/chunked/i.test(c.req.header("Transfer-Encoding") || "")) return c.json({ error: { code: "length_required", message: "Content-Length required." } }, 411);
@@ -894,14 +894,20 @@ app.post("/v1/perks/:id/claim", async (c) => {
   const db = c.env.DB, id = c.req.param("id");
   const k = await db.prepare("select * from perks where id = ? and status = 'active' and ends_at > ?").bind(id, now()).first();
   if (!k) return fail(c, 404, "perk_ended", "This gift has ended.");
-  // Claim first, then take stock only for a new claim, so two taps at once never use two units.
-  const ins = await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
-  if (ins.meta.changes && k.stock_left !== null) {
-    const r = await db.prepare("update perks set stock_left = stock_left - 1 where id = ? and stock_left > 0").bind(id).run();
-    if (!r.meta.changes) {
-      await db.prepare("delete from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).run();
-      return fail(c, 410, "perk_gone", "All gifts have been claimed.");
-    }
+  // Take one from the stock first (only when this person has no claim yet), then write the claim; a second tap at the
+  // same moment gives its unit back. A claim row therefore always had stock behind it, and an empty stock never answers
+  // with the code (2026-12-22).
+  const has = () => db.prepare("select 1 from perk_claims where perk_id = ? and user_id = ?").bind(id, v.user.id).first();
+  if (!(await has())) {
+    const limited = k.stock_left !== null;
+    if (limited) {
+      const r = await db.prepare("update perks set stock_left = stock_left - 1 where id = ? and stock_left > 0").bind(id).run();
+      if (!r.meta.changes && !(await has())) return fail(c, 410, "perk_gone", "All gifts have been claimed.");
+      if (r.meta.changes) {
+        const ins = await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
+        if (!ins.meta.changes) await db.prepare("update perks set stock_left = stock_left + 1 where id = ?").bind(id).run();
+      }
+    } else await db.prepare("insert or ignore into perk_claims (perk_id, user_id) values (?, ?)").bind(id, v.user.id).run();
   }
   const code = await db.prepare("select code_encrypted from perk_codes where perk_id = ? limit 1").bind(id).first();
   return c.json({ ok: true, perk: perkOut(k), code: code ? await openCode(c.env, code.code_encrypted) : null });
@@ -2002,12 +2008,14 @@ async function accountFiles(db, userId, base) {
 async function daily(env) {
   const db = env.DB;
   // Drafts nobody touched for 7 days and never sent (a founder draft waiting for a yes has a sent time) are deleted with their files (uploads, founder decision 2026-10-16).
-  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.submitted_at is null and pr.updated_at < ? limit 200")
+  const oldDrafts = await db.prepare("select pr.id, v.mp4_url, v.poster_url from promos pr left join promo_videos v on v.promo_id = pr.id where pr.status = 'draft' and pr.submitted_at is null and pr.updated_at < ? and not exists (select 1 from creator_details d where d.profile_id = pr.creator_profile_id and d.founder_owned = 1) limit 200")
     .bind(new Date(Date.now() - 7 * 864e5).toISOString()).all();
   const base = `${env.API_URL || "https://api.promovote.com"}/media/`;
   for (const r of oldDrafts.results) {
+    // The row first, its files only when the row really went: a draft sent to review meanwhile keeps its video.
+    const gone = await db.prepare("delete from promos where id = ? and status = 'draft' and submitted_at is null").bind(r.id).run();
+    if (!gone.meta.changes) continue;
     for (const u of [r.mp4_url, r.poster_url]) if (u && u.startsWith(base)) await env.MEDIA?.delete(u.slice(base.length)).catch(() => {});
-    await db.prepare("delete from promos where id = ? and status = 'draft'").bind(r.id).run();
   }
   const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();
   // Hard delete accounts whose 30 day grace has ended (cascades to profile, follows, saves, calls, feedback).
@@ -2033,6 +2041,7 @@ async function daily(env) {
     // The account's stored files (pictures, promo videos and posters): read before the rows go, removed once the
     // account is really gone (a person who signed in again meanwhile keeps everything).
     const files = await accountFiles(db, u, base);
+    const { results: followed } = await db.prepare("select f.creator_profile_id as id from follows f join profiles p on p.id = f.follower_profile_id where p.owner_user_id = ?").bind(u).all();
     try { await db.batch([...extras, ...logAndDelete]); }
     catch (e) {
       // A database without the push or feedback tables (older migrations) still deletes the account.
@@ -2040,6 +2049,10 @@ async function daily(env) {
       await db.batch(logAndDelete);
     }
     const gone = !(await db.prepare('select 1 from "user" where id = ?').bind(u).first());
+    // The creators this person followed: count again (the follows went with the account).
+    if (gone) for (let i = 0; i < followed.length; i += 50) {
+      await db.batch(followed.slice(i, i + 50).map((f) => db.prepare("update profiles set follower_count = (select count(*) from follows where creator_profile_id = profiles.id) where id = ?").bind(f.id)));
+    }
     if (gone && files.length && env.MEDIA) await env.MEDIA.delete(files).catch((e) => console.error("account files", e));
   }
   await db.batch([

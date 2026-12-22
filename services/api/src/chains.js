@@ -428,6 +428,27 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     return r.meta.changes ? c.json({ ok: true }) : fail(c, 404, "not_found", "Chain not found.");
   });
 
+  // Moderator: the answer to one open flag. "clear": the people it put on hold go back to waiting (they still have to
+  // make their calls to count); a person another open flag names stays on hold. "keep": only the decision is stored.
+  app.post("/v1/admin/chains/flags/:id", async (c) => {
+    if (!adminOk?.(c)) return fail(c, 403, "forbidden", "Forbidden.");
+    const db = c.env.DB, id = Number(c.req.param("id"));
+    const { decision } = await c.req.json().catch(() => ({}));
+    if (!["clear", "keep"].includes(decision)) return fail(c, 400, "bad_decision", "Use clear or keep.");
+    const f = Number.isInteger(id) ? await db.prepare("select id, chain_id, profile_id, reason from chain_flags where id = ? and decision is null").bind(id).first() : null;
+    if (!f) return fail(c, 404, "not_found", "Flag not found.");
+    // fast_branch names the inviter: the held people are the ones they invited. same_device names the person.
+    const who = f.reason === "fast_branch" ? "inviter_profile_id = ?2" : "profile_id = ?2";
+    const stmts = [db.prepare("update chain_flags set decision = ? where id = ? and decision is null").bind(decision, id)];
+    if (decision === "clear" && f.profile_id) {
+      stmts.push(db.prepare(`update chain_members set status = 'pending' where chain_id = ?1 and ${who} and status = 'review'
+        and not exists (select 1 from chain_flags x where x.chain_id = ?1 and x.decision is null and (
+          (x.reason = 'same_device' and x.profile_id = chain_members.profile_id) or (x.reason = 'fast_branch' and x.profile_id = chain_members.inviter_profile_id)))`).bind(f.chain_id, f.profile_id));
+    }
+    const r = await db.batch(stmts);
+    return c.json({ ok: true, freed: r[1]?.meta?.changes || 0 });
+  });
+
   // The race: chains by live members.
   app.get("/v1/chains/leaderboard", async (c) => {
     const { results } = await c.env.DB.prepare(
