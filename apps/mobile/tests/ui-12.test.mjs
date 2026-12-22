@@ -192,10 +192,11 @@ test("web build: the keyboard container never calls native only APIs on web", ()
   assert.match(k, /Platform\.OS === 'web' \? null : Keyboard\.metrics\(\)/);
 });
 
-test("320 wide: the counter stays on one line, the card is tighter, labels wrap instead of cutting", () => {
+test("320 wide: the card is tighter, labels wrap instead of cutting", () => {
   const feed = src("app/(tabs)/index.tsx");
-  assert.match(src("ui/FeedHeader.tsx"), /counter: \{ flexShrink: 0,/);
-  // The header has its own space above the video since the ticket design: no scrim, nothing over the promo's own text.
+  // The header lies on the video since the edge to edge look: segments instead of a counter (its number stays in the
+  // label for screen readers); the scrim under it belongs to the reel.
+  assert.match(src("ui/FeedHeader.tsx"), /accessible=\{!!count\} accessibilityLabel=\{count\}/);
   assert.doesNotMatch(feed, /<Fade/);
   assert.match(feed, /topInset=\{headH\}/);
   const reel = src("ui/PromoReel.tsx");

@@ -1,6 +1,6 @@
-// The home feed's header (design study 2026-12): the title opens a menu with the four lists that used to be tabs, next
-// to it Duel and sound, under it today's progress. It has its own space above the video, so the text inside a promo
-// never runs into it. With large text the title gets its own row.
+// The home feed's header (design study 2026-12): today's progress as thin segments at the very top, under it the title,
+// which opens a menu with the four lists that used to be tabs, then Duel and sound. It lies on the video, on the reel's own
+// soft scrim (ui/PromoReel). With large text the title gets its own row.
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -24,7 +24,7 @@ function Bars({ p, small }: { p: DropProgress | null; small?: boolean }) {
   const bars = p?.bars ?? Array.from({ length: 7 }, () => ({ called: false, now: false }));
   return (
     <View style={[styles.bars, small && styles.barsSmall]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {bars.map((b, i) => <View key={i} style={[small ? menuStyles.bar : styles.bar, b.called ? styles.called : b.now ? styles.now : null, b.called && b.now && styles.calledNow]} />)}
+      {bars.map((b, i) => <View key={i} style={[small ? menuStyles.bar : styles.bar, b.called ? styles.called : b.now ? styles.now : null, b.now && !small && styles.thick]} />)}
     </View>
   );
 }
@@ -48,16 +48,13 @@ export function FeedHeader({ tab, onTab, progress, rowHidden, following, muted, 
   const pick = (id: FeedTab) => { setMenu(false); onTab(id); };
   const count = progress?.at ? `${progress.at} / ${progress.size}` : '';
   const counter = tab === 'drop' && !rowHidden ? (
-    <View style={[styles.progress, big && { flex: 1 }]} accessible={!!count} accessibilityLabel={count}>
-      <Bars p={progress} />
-      {count ? <Text style={styles.counter} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{count}</Text> : null}
-    </View>
-  ) : null;
+    <View style={styles.progress} accessible={!!count} accessibilityLabel={count}><Bars p={progress} /></View>
+  ) : <View style={styles.progress} />;
   const tools = (
     <>
       <Pressable onPress={() => router.push('/duel')} style={styles.duel} accessibilityRole="link" accessibilityLabel={t('d_title')}>
         <Text style={styles.duelText} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{t('d_title')}</Text>
-        <Icon name="link" size={14} color={D.text2} />
+        <Icon name="link" size={14} />
       </Pressable>
       <Pressable onPress={onMuted} style={styles.sound} accessibilityRole="button" accessibilityLabel={muted ? t('sound_on') : t('sound_off')}>
         <Icon name={muted ? 'mute' : 'sound'} size={22} />
@@ -66,6 +63,7 @@ export function FeedHeader({ tab, onTab, progress, rowHidden, following, muted, 
   );
   return (
     <View style={styles.head} pointerEvents="box-none">
+      {counter}
       <View style={styles.row} pointerEvents="box-none">
         <Pressable ref={title} onPress={() => setMenu(true)} style={[styles.pick, big && { flex: 1 }]} accessibilityRole="button" accessibilityLabel={t(now.label)} aria-expanded={menu}>
           <Text style={[styles.pickText, width < 360 && styles.pickSmall]} numberOfLines={big ? 2 : 1} maxFontSizeMultiplier={MAX_TEXT}>{t(now.label)}</Text>
@@ -74,7 +72,7 @@ export function FeedHeader({ tab, onTab, progress, rowHidden, following, muted, 
         {big ? null : <View style={{ flex: 1 }} pointerEvents="none" />}
         {big ? null : tools}
       </View>
-      {big ? <View style={styles.row} pointerEvents="box-none">{counter ?? <View style={{ flex: 1 }} pointerEvents="none" />}{tools}</View> : counter}
+      {big ? <View style={styles.row} pointerEvents="box-none">{tools}</View> : null}
 
       <Sheet visible={menu} title={t('tab_feed')} closeButton actions={[]} onClose={() => setMenu(false)}
         onShow={() => focusOn(row.current)} onDismissed={() => focusOn(title.current)}>
@@ -103,23 +101,22 @@ export function FeedHeader({ tab, onTab, progress, rowHidden, following, muted, 
 }
 
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: 12, paddingBottom: 6 },
+  head: { paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   pick: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  pickText: { color: '#fff', ...F.display, letterSpacing: -0.3, fontSize: 20, lineHeight: 24, flexShrink: 1 },
+  pickText: { color: '#fff', ...F.display, letterSpacing: -0.3, fontSize: 22, lineHeight: 27, flexShrink: 1 },
   pickSmall: { fontSize: 17, lineHeight: 21 },
   duel: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 44, paddingHorizontal: 6, flexShrink: 0 },
-  duelText: { color: D.text2, fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  sound: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 16 },
-  counter: { flexShrink: 0, color: D.muted, fontSize: 13, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  bars: { flex: 1, flexDirection: 'row', gap: 4 },
+  duelText: { color: '#fff', fontSize: 15, lineHeight: 19, fontWeight: '600' },
+  sound: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
+  progress: { height: 10, justifyContent: 'center' },
+  bars: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   barsSmall: { flex: 0, flexBasis: 'auto', width: 58, gap: 2 },
-  bar: { flex: 1, height: 8, borderRadius: 2, backgroundColor: D.surface2 },
+  bar: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.38)' },
   called: { backgroundColor: D.lime },
   now: { backgroundColor: '#fff' },
-  // Called and on screen: yellow with a white frame.
-  calledNow: { borderWidth: 2, borderColor: '#fff' },
+  // The promo on screen, called (yellow) or not (white): also thicker, so color is not the only sign.
+  thick: { height: 5, borderRadius: 2.5 },
 });
 const menuStyles = themed(() => ({
   item: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14 },

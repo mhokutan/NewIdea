@@ -91,7 +91,7 @@ test("the founder disclosure is never one of the hidden lines, at any size", () 
   assert.doesNotMatch(reel, /styles\.founder[^\n]*numberOfLines/, "the disclosure wraps, it is never cut");
 });
 
-test("the video keeps its shape, fills the ticket's width and starts at its top", () => {
+test("the video keeps its shape, runs edge to edge and starts at the very top", () => {
   assert.deepEqual(videoBox(374, 500, 9 / 16), { left: 0, top: 0, width: 374, height: 665 });
   const wide = videoBox(374, 500, 16 / 9);
   assert.equal(wide.width, 374);
@@ -102,10 +102,10 @@ test("the video keeps its shape, fills the ticket's width and starts at its top"
   assert.equal(videoBox(374, 500, 0).height, 665, "unknown shape: a phone video");
 });
 
-test("after a call the video strip is at least tall enough for the creator lines", () => {
-  assert.equal(artMinHeight({ info: 50, short: true }), 100);
-  assert.equal(artMinHeight({ info: 120, short: true }), 156);
-  assert.equal(artMinHeight({ info: 50, short: false }), 120);
+test("after a call the creator lines stay in full, clear of the header on the video", () => {
+  assert.equal(artMinHeight({ info: 20, short: true, top: 100 }), 160);
+  assert.equal(artMinHeight({ info: 120, short: true, top: 100 }), 256);
+  assert.equal(artMinHeight({ info: 20, short: false, top: 0 }), 80);
 });
 
 // ---- title menu

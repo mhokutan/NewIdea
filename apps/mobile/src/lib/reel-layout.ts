@@ -1,4 +1,4 @@
-// How a reel (the ticket: video on top, call buttons under the perforated line) fits small phones and large text
+// How a reel (the ticket: the video edge to edge, call buttons under the tear line) fits small phones and large text
 // (design study 2026-12, up to 200% text and 320 points wide). Text grows, icons and gutters do not. Lines that do not fit
 // move to the "..." sheet. The founder disclosure is not one of them: it always stays on the reel.
 // Pure (no React, no native modules) so node --test runs it (tests/call-ticket.test.mjs).
@@ -56,8 +56,8 @@ export function reelLayout(p: { width: number; body: number; fontScale: number }
 
 export type Box = { left: number; top: number; width: number; height: number };
 
-/** Where the video sits in its frame: as wide as the ticket and from its top, so the promo's own title is never cut or
- * under a control; a landscape video is centered. On a wide screen (tablet) the whole video shows. */
+/** Where the video sits in its frame: edge to edge from the very top; what does not fit is cut at the bottom, under the
+ * two answers. A landscape video is centered. On a wide screen (tablet) the whole video shows. */
 export function videoBox(frameW: number, frameH: number, aspect: number): Box {
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 9 / 16;
   const full = Math.round(frameW / a);
@@ -68,7 +68,45 @@ export function videoBox(frameW: number, frameH: number, aspect: number): Box {
   return { left: 0, top: full < frameH ? Math.round((frameH - full) / 2) : 0, width: frameW, height: full };
 }
 
-/** After a call the video shrinks to a strip above the ticket; the creator lines on it stay in full. */
-export function artMinHeight(p: { info: number; short: boolean }): number {
-  return Math.max(p.short ? 100 : 120, p.info + 36);
+/** After a call the ticket lies over the lower part of the video; the creator lines above it stay in full and clear of
+ * the header (`top`), which sits on the video. */
+export function artMinHeight(p: { info: number; short: boolean; top: number }): number {
+  return p.top + Math.max(p.short ? 60 : 80, p.info + 36);
+}
+
+/** The one helper line next to the question: until the first call that a wrong one costs nothing, then how long a result
+ * takes. The other one is in the "..." sheet. None where the screen has no room for a second line. */
+export function askHelper(p: { room: boolean; firstCall: boolean }): 'call_safe' | 'call_wait' | null {
+  return !p.room ? null : p.firstCall ? 'call_safe' : 'call_wait';
+}
+
+/** "This one blows up" in the duel grows less than the title, so the title keeps its two lines. */
+export const PICK_TEXT = 1.4;
+/** The text in one half of the duel: `free` is the height left under the header and above the bottom. Two title lines come
+ * first; on the smallest screens with the largest text the creator's name steps back (it stays in the label a screen
+ * reader says). Line heights are the ones of ui/DuelView. */
+export function duelText(p: { free: number; fontScale: number }): { lines: 1 | 2; who: boolean; big: boolean } {
+  const scale = Math.min(MAX_TEXT, p.fontScale > 0 ? p.fontScale : 1), big = scale >= 1.3;
+  const line = (big ? 24 : 30) * scale, pick = 7 + 20 * Math.min(PICK_TEXT, scale);
+  const lines = p.free >= 2 * line + pick ? 2 : 1;
+  return { lines, who: p.free >= lines * line + pick + 19 * scale, big };
+}
+
+/** Darkness of the scrim over a video: where the icons start (3:1 for white icons on white) and where the text starts
+ * (4.5:1 for the grey and yellow lines on white). No darker than that, so the video stays bright. */
+export const SHADE = { icons: 0.58, text: 0.72, edge: 0.88 };
+const shade = (a: number) => `rgba(5,12,30,${a})`;
+
+/** The scrim under the header, over a video: from the top edge to the last line on it, then a soft end. */
+export function topShade(p: { top: number; line: boolean }): { height: number; colors: [string, string, string]; locations: [number, number, number] } {
+  const text = p.top + (p.line ? 40 : 0), height = text + 60;
+  return { height, colors: [shade(0.88), shade(0.76), shade(0)], locations: [0, text / height, 1] };
+}
+
+/** The scrim behind the creator lines, from the bottom up: `text` high the lines, `icons` high the icons next to them,
+ * and `up` more where it fades out. */
+export function infoShade(p: { up: number; icons: number; text: number }): { colors: [string, string, string, string]; locations: [number, number, number, number] } {
+  const all = p.up + Math.max(p.icons, p.text), text = Math.max(0.1, 1 - (p.text + 14) / all);
+  // Never a hard edge: with both starting at the same height the first step moves up into the fade.
+  return { colors: [shade(0), shade(SHADE.icons), shade(SHADE.text), shade(SHADE.edge)], locations: [0, Math.min(p.up / all, text * 0.62), text, 1] };
 }

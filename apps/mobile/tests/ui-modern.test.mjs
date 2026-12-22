@@ -1,0 +1,125 @@
+// Run: node --test apps/mobile/tests/ui-modern.test.mjs
+// The edge to edge look of the feed, the duel and the scout's results (release after 1.2.0): the torn ticket shape, the
+// scrims that carry text on video, the one helper line, the score that counts up, and the rules the look must keep.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ticketPath } from "../src/lib/ticket-shape.ts";
+import { countUp, newestTicket, resultKey, rightWord } from "../src/lib/result-hero.ts";
+import { askHelper, duelText, infoShade, SHADE, topShade } from "../src/lib/reel-layout.ts";
+
+const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
+
+// Walks a path of M, l and a commands: the end point and how often it bit into the paper (sweep 0).
+function walk(d) {
+  let x = 0, y = 0, bites = 0, minX = 0, minY = 0, maxX = 0, maxY = 0;
+  for (const [, c, args] of d.matchAll(/([Mla])([^Mlaz]*)/g)) {
+    const v = args.trim().split(/\s+/).map(Number);
+    assert.ok(v.every(Number.isFinite), d);
+    if (c === "M") [x, y] = v; else if (c === "l") { x += v[0]; y += v[1]; } else { x += v[5]; y += v[6]; if (v[4] === 0) bites++; }
+    minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  }
+  return { x, y, bites, minX, minY, maxX, maxY };
+}
+
+test("the ticket outline closes, stays in its box and has bites only on the torn side and two notches", () => {
+  for (const torn of [undefined, "top", "right", "bottom", "left"]) for (const across of [true, false]) {
+    const w = 358, h = 128, d = ticketPath({ w, h, radius: 16, torn, notch: { across, at: 60, r: 8 } }), e = walk(d);
+    const start = d.match(/^M([\d.]+)/)[1];
+    assert.ok(Math.abs(e.x - start) < 0.5 && Math.abs(e.y) < 0.5, `${torn} ${across} ends at ${e.x} ${e.y}`);
+    assert.ok(e.minX > -0.5 && e.minY > -0.5 && e.maxX < w + 0.5 && e.maxY < h + 0.5);
+    const side = torn === "top" || torn === "bottom" ? w - 0 : h;
+    if (!torn) assert.equal(e.bites, 2);
+    else assert.ok(e.bites >= Math.floor((side - 32) / 12), String(e.bites));
+  }
+  assert.equal(ticketPath({ w: 0, h: 10, radius: 4 }), "", "not measured yet");
+  assert.equal(walk(ticketPath({ w: 100, h: 40, radius: 8, notch: { across: true, at: 39, r: 8 } })).bites, 0, "no room for a notch");
+});
+
+// ---- contrast on video
+const lum = (c) => { const f = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+/** The scrim over a white video, its worst case. */
+const over = (a) => [5, 12, 30].map((v) => v * a + 255 * (1 - a));
+const WHITE = [255, 255, 255], TEXT2 = [0xdc, 0xe3, 0xef], YELLOW = [0xff, 0xd6, 0x0a];
+const alpha = (rgba) => Number(rgba.match(/([\d.]+)\)$/)[1]);
+
+test("text on video reaches 4.5:1 and icons 3:1 even over a white picture", () => {
+  for (const c of [WHITE, TEXT2, YELLOW]) assert.ok(ratio(c, over(SHADE.text)) >= 4.5, `${c} ${ratio(c, over(SHADE.text)).toFixed(2)}`);
+  assert.ok(ratio(WHITE, over(SHADE.icons)) >= 4.5, "icons and the small save count");
+  const t = topShade({ top: 100, line: true });
+  for (const c of t.colors.slice(0, 2)) assert.ok(ratio(TEXT2, over(alpha(c))) >= 4.5);
+  assert.equal(Math.round(t.locations[1] * t.height), 140, "dark until the end of the extra line");
+});
+
+test("the scrim under the creator lines has its stops in order and is dark at the first line", () => {
+  for (const [up, icons, text] of [[96, 156, 134], [96, 134, 156], [56, 174, 70], [70, 130, 96], [48, 340, 280]]) {
+    const { colors, locations: l } = infoShade({ up, icons, text });
+    assert.equal(colors.length, 4);
+    assert.ok(l[0] === 0 && l[0] < l[1] && l[1] < l[2] && l[2] < l[3] && l[3] === 1, l.join());
+    const all = up + Math.max(icons, text);
+    assert.ok(l[2] * all <= all - text, "full strength above the first line");
+    assert.ok(l[1] * all <= up + 0.01, "the icons start on the scrim");
+  }
+});
+
+// ---- texts
+test("one helper line at a time: nothing to lose until the first call, then how long it takes", () => {
+  assert.equal(askHelper({ room: true, firstCall: true }), "call_safe");
+  assert.equal(askHelper({ room: true, firstCall: false }), "call_wait");
+  assert.equal(askHelper({ room: false, firstCall: true }), null);
+  const reel = src("ui/PromoReel.tsx");
+  assert.match(reel, /!call && helper !== 'call_wait' \?/, "the other one is in the ... sheet");
+  assert.match(reel, /!call && helper !== 'call_safe' \?/);
+});
+
+test("duel text: two title lines first, the creator's name steps back where both do not fit", () => {
+  assert.deepEqual(duelText({ free: 270, fontScale: 1 }), { lines: 2, who: true, big: false });
+  assert.deepEqual(duelText({ free: 187, fontScale: 2 }), { lines: 2, who: true, big: true }, "360 x 740 at 200%");
+  assert.deepEqual(duelText({ free: 140, fontScale: 2 }), { lines: 2, who: false, big: true });
+  assert.deepEqual(duelText({ free: 125, fontScale: 2 }), { lines: 1, who: true, big: true });
+  assert.deepEqual(duelText({ free: 90, fontScale: 2 }), { lines: 1, who: false, big: true });
+});
+
+// ---- results
+const R = (o) => ({ outcome: "correct", points: 30, resolvedAt: "2027-01-19T09:07:00.000Z", promo: { id: "a" }, ...o });
+test("the newest result is the ticket: a win with its points, anything else calm", () => {
+  assert.equal(newestTicket([]), null);
+  assert.deepEqual([newestTicket([R(), R({ points: 5 })]).win, newestTicket([R()]).points], [true, 30]);
+  assert.deepEqual([newestTicket([R({ points: 0 })]).win, newestTicket([R({ points: 0 })]).points], [true, 0], "right beyond the first 7 of a day");
+  for (const outcome of ["incorrect", "void"]) assert.deepEqual([newestTicket([R({ outcome, points: 0 })]).win, newestTicket([R({ outcome, points: 0 })]).points], [false, 0]);
+  assert.notEqual(resultKey(R()), resultKey(R({ resolvedAt: "2027-01-20T09:07:00.000Z" })));
+});
+
+test("the score counts from before the new points to exactly the score, never past it", () => {
+  assert.equal(countUp(180, 30, 0), 150);
+  assert.equal(countUp(180, 30, 1), 180);
+  assert.equal(countUp(180, 30, 2), 180);
+  let last = 0;
+  for (let p = 0; p <= 1.001; p += 0.05) { const n = countUp(180, 30, p); assert.ok(n >= last && n <= 180); last = n; }
+  assert.equal(countUp(180, 0, 0.4), 180, "nothing gained: it stands still");
+});
+
+test("'Right call' without its number reads right in all 6 languages", () => {
+  const all = [...src("lib/i18n.ts").matchAll(/outcome_right: "([^"]+)"/g)].map((m) => rightWord(m[1]));
+  assert.deepEqual(all, ["Right call", "Acertaste", "Doğru tahmin", "Palpite certo", "Richtiger Tipp", "Bien vu !"]);
+});
+
+// ---- rules
+test("duel: the whole half is the choice and says so, sound is its own button, nobody is told they lost", () => {
+  const d = src("ui/DuelView.tsx");
+  assert.match(d, /onPress=\{onPick\}[\s\S]{0,300}accessibilityLabel=\{`\$\{t\('d_pick'\)\}: \$\{promo\.creator\.name\}\. \$\{promo\.title\}`\}/);
+  assert.match(d, /onPress=\{onSound\}[\s\S]{0,200}t\('sound_off'\) : t\('sound_on'\)/);
+  assert.match(d, /sound: \{[^}]*width: 48, height: 48/);
+  assert.match(d, /setTimeout\(next, 1100\)/);
+  assert.match(d, /api\.duel\(pair\[0\]\.id, pair\[1\]\.id, p\.id\)/);
+  assert.doesNotMatch(d, /t\('[a-z_]*(lost|lose|loser)[a-z_]*'\)/);
+});
+
+test("motion stands still when the phone asks for less", () => {
+  for (const f of ["ui/Ticket.tsx", "ui/PromoReel.tsx", "ui/DuelView.tsx", "ui/ScoutResults.tsx", "ui/Skeleton.tsx"]) assert.match(src(f), /useReducedMotion\(\)/, f);
+});
+
+test("the scout score keeps 'no cash value' next to it", () => {
+  assert.match(src("app/(tabs)/me.tsx"), /t\('scout_score'\)\}<\/Text>\{`  ·  \$\{t\('score_note'\)\}`\}/);
+});

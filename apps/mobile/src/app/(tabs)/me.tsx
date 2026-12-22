@@ -20,6 +20,7 @@ import { ACTIVITY_SEEN, CHAIN_CARD, chainMem, getBig, getLocal, setBig, setLocal
 import { fillText, groupNum, nextCard, trDative, upper, type CardState } from '@/lib/chain-text';
 import { chainNote, NOTE_KEY, noteInputFrom, readSnapshot, seenSnapshot, pendingInvite, showRaceNewsSwitch } from '@/lib/chain-intro';
 import { levelProgress } from '@/lib/level';
+import { newestTicket } from '@/lib/result-hero';
 import { inviteAfterProfile } from '@/lib/seat-after-sign-in';
 import { useFlags } from '@/lib/flags';
 import { onGuestSync } from '@/lib/guest-calls';
@@ -36,7 +37,9 @@ import { FeedbackEntry } from '@/ui/FeedbackEntry';
 import { LegalLinks } from '@/ui/LegalLinks';
 import { Button, Pill } from '@/ui/Pill';
 import { Onboarding } from '@/ui/Onboarding';
+import { EmptyLine, pctText, PromoRow, QuietStat, ResultRow, ResultTicket, Score, SectionTitle, useNewResult } from '@/ui/ScoutResults';
 import { Sheet } from '@/ui/Sheet';
+import { ScoutSkeleton } from '@/ui/Skeleton';
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
 const fmt = (s: string, vars: Record<string, string | number>) => Object.entries(vars).reduce((a, [k, v]) => a.replace(`{${k}}`, String(v)), s);
@@ -255,16 +258,17 @@ const chainStyles = StyleSheet.create({
 });
 
 // ------------------------------------------------------------------ header shared by both profiles
-function Header({ name, handle, avatar, sub, onSettings }: { name: string; handle: string; avatar: string | null; sub: string; onSettings: () => void }) {
+// quiet (the scout's page): smaller, bare icons, so the score below is the one big thing.
+function Header({ name, handle, avatar, sub, onSettings, quiet }: { name: string; handle: string; avatar: string | null; sub: string; onSettings: () => void; quiet?: boolean }) {
   return (
     <View style={styles.header}>
-      <Avatar uri={avatar} mono={name} size={64} radius={18} />
+      <Avatar uri={avatar} mono={name} size={quiet ? 44 : 64} radius={quiet ? 13 : 18} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.h1} numberOfLines={1}>{name}</Text>
-        <Text style={styles.text} numberOfLines={1}>@{handle}  ·  {sub}</Text>
+        <Text style={quiet ? styles.nameQuiet : styles.h1} numberOfLines={1} maxFontSizeMultiplier={quiet ? 1.6 : undefined}>{name}</Text>
+        <Text style={quiet ? styles.small : styles.text} numberOfLines={quiet ? 2 : 1} maxFontSizeMultiplier={quiet ? 1.6 : undefined}>@{handle}  ·  {sub}</Text>
       </View>
-      <Bell />
-      <Pressable onPress={onSettings} style={styles.gear} accessibilityRole="button" accessibilityLabel={t('settings')} hitSlop={6}>
+      <Bell quiet={quiet} />
+      <Pressable onPress={onSettings} style={[styles.gear, quiet && styles.gearQuiet]} accessibilityRole="button" accessibilityLabel={t('settings')} hitSlop={6}>
         <Icon name="more" size={20} color={C.text} />
       </Pressable>
     </View>
@@ -272,7 +276,7 @@ function Header({ name, handle, avatar, sub, onSettings }: { name: string; handl
 }
 
 // Bell: opens Activity. The dot shows when a result or a new promo from a followed creator arrived since the last visit.
-function Bell() {
+function Bell({ quiet }: { quiet?: boolean }) {
   const [dot, setDot] = useState(false);
   useFocusEffect(useCallback(() => {
     let alive = true;
@@ -283,7 +287,7 @@ function Bell() {
     return () => { alive = false; };
   }, []));
   return (
-    <Pressable onPress={() => router.push('/activity')} style={styles.gear} accessibilityRole="button" accessibilityLabel={dot ? `${t('activity')}, ${t('act_new')}` : t('activity')} hitSlop={6}>
+    <Pressable onPress={() => router.push('/activity')} style={[styles.gear, quiet && styles.gearQuiet]} accessibilityRole="button" accessibilityLabel={dot ? `${t('activity')}, ${t('act_new')}` : t('activity')} hitSlop={6}>
       <Icon name="bell" size={20} color={C.text} />
       {dot ? <View style={styles.bellDot} /> : null}
     </Pressable>
@@ -319,74 +323,61 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
   // Calls made before sign in reach the account a moment after this page opened: read the numbers again then.
   useEffect(() => onGuestSync(() => { api.scout().then(setData).catch(() => {}); }), []);
 
+  // The newest result is the ticket at the top; the first time it is seen on this phone the score counts up to it.
+  const newest = data ? newestTicket(data.results) : null;
+  const fresh = useNewResult(p.handle, newest?.result ?? null, !!data);
   const progress = data ? levelProgress(data.score, data.level, data.nextLevelAt) : 0;
+  const rest = data ? data.results.slice(1) : [];
   const tileW = (width - 32 - 16) / 3;
   return (
     <View style={{ gap: 16 }}>
       {/* Mac test 1.2.0, Y1: the scout's own photo (from /v1/me) was never passed, so the tab kept the letter. */}
-      <Header name={p.name} handle={p.handle} avatar={p.avatar ?? null} sub={t('scout')} onSettings={onSettings} />
-      <View style={styles.scoreCard}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <View>
-            <Text style={styles.label}>{t('scout_score')}</Text>
-            <Text style={styles.score}>{data?.score ?? '-'}</Text>
+      <Header name={p.name} handle={p.handle} avatar={p.avatar ?? null} sub={t('scout')} onSettings={onSettings} quiet />
+      {!data || fresh === null ? (failed && !data ? null : <ScoutSkeleton />) : (
+        <View>
+          <Text style={styles.small} maxFontSizeMultiplier={1.6}><Text style={styles.scoreLabel}>{t('scout_score')}</Text>{`  ·  ${t('score_note')}`}</Text>
+          <Score score={data.score} gained={newest?.points ?? 0} play={fresh} />
+          <View style={styles.levelRow}>
+            <Text style={styles.levelText} maxFontSizeMultiplier={1.6}>{t('level')} {data.level}</Text>
+            <Text style={styles.small} maxFontSizeMultiplier={1.6}>{fmt(t('to_next'), { n: Math.max(0, data.nextLevelAt - data.score), l: data.level + 1 })}</Text>
           </View>
-          <Text style={styles.levelChip}>{t('level')} {data?.level ?? '-'}</Text>
-        </View>
-        <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
-        <Text style={styles.small}>{data ? fmt(t('to_next'), { n: Math.max(0, data.nextLevelAt - data.score), l: data.level + 1 }) : ' '}</Text>
-        <Text style={styles.small}>{t('score_note')}</Text>
-        {data?.streak ? (
-          <View style={styles.streak} accessible accessibilityLabel={`${fmt(tn('streak_weeks', data.streak.weeks), { n: data.streak.weeks })}. ${fmt(t('streak_week'), { n: Math.min(data.streak.daysThisWeek, data.streak.daysNeeded), m: data.streak.daysNeeded })}`}>
-            <Text style={styles.streakText}>{fmt(tn('streak_weeks', data.streak.weeks), { n: data.streak.weeks })}{data.streak.freezes ? `  ·  ${fmt(t('streak_freezes'), { n: data.streak.freezes })}` : ''}</Text>
-            <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-              {Array.from({ length: data.streak.daysNeeded }, (_, i) => <View key={i} style={[styles.streakDot, i < data.streak!.daysThisWeek && styles.streakDotOn]} />)}
-              <Text style={styles.small}>  {fmt(t('streak_week'), { n: Math.min(data.streak.daysThisWeek, data.streak.daysNeeded), m: data.streak.daysNeeded })}</Text>
+          <View style={styles.barThin}><View style={[styles.barThinFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+          {data.streak ? (
+            <View style={styles.streakLine} accessible accessibilityLabel={`${fmt(tn('streak_weeks', data.streak.weeks), { n: data.streak.weeks })}${data.streak.freezes ? `. ${fmt(t('streak_freezes'), { n: data.streak.freezes })}` : ''}. ${fmt(t('streak_week'), { n: Math.min(data.streak.daysThisWeek, data.streak.daysNeeded), m: data.streak.daysNeeded })}`}>
+              <Text style={styles.small} maxFontSizeMultiplier={1.6}>{fmt(tn('streak_weeks', data.streak.weeks), { n: data.streak.weeks })}{data.streak.freezes ? `  ·  ${fmt(t('streak_freezes'), { n: data.streak.freezes })}` : ''}</Text>
+              <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                {Array.from({ length: data.streak.daysNeeded }, (_, i) => <View key={i} style={[styles.streakDot, i < data.streak!.daysThisWeek && styles.streakDotOn]} />)}
+              </View>
             </View>
+          ) : null}
+          {newest ? <ResultTicket ticket={newest} play={fresh} /> : null}
+          <View style={styles.stats}>
+            <QuietStat n={data.open.length} label={t('open_calls')} />
+            <QuietStat n={data.right} label={t('right_calls')} />
+            <QuietStat n={data.calledIt} label={t('called_it')} />
           </View>
-        ) : null}
-        <View style={styles.statRow}>
-          <Stat n={data?.open.length ?? '-'} label={t('open_calls')} />
-          <Stat n={data?.right ?? '-'} label={t('right_calls')} />
-          <Stat n={data?.calledIt ?? '-'} label={t('called_it')} />
         </View>
-      </View>
+      )}
 
-      <View style={styles.segment} accessibilityRole="tablist">
+      <View style={styles.tabs} accessibilityRole="tablist">
         {(['open', 'saved', 'following', 'gifts'] as const).map((k) => (
-          <Pressable key={k} onPress={() => setTab(k)} style={[styles.segBtn, tab === k && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
-            <Text style={[styles.segText, tab === k && { color: C.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(k === 'open' ? 'tab_calls' : k === 'saved' ? 'tab_saved' : k === 'gifts' ? 'tab_gifts' : 'tab_following')}</Text>
+          <Pressable key={k} onPress={() => setTab(k)} style={styles.tabBtn} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
+            <Text style={[styles.tabText, tab === k && { color: C.text }]} numberOfLines={1}>{t(k === 'open' ? 'tab_calls' : k === 'saved' ? 'tab_saved' : k === 'gifts' ? 'tab_gifts' : 'tab_following')}</Text>
+            <View style={[styles.tabLine, tab === k && { backgroundColor: C.text }]} />
           </Pressable>
         ))}
       </View>
 
-      {!data && failed ? <LoadFailed onRetry={() => { loadScout(); loadWallet(); }} /> : !data ? <ActivityIndicator color={C.accent} /> : tab === 'open' ? (<>
-        {data.results.length ? <Text style={styles.h2}>{t('tab_results')}{data.accuracy != null ? `  ·  ${t('accuracy')} ${data.accuracy}%` : ''}</Text> : null}
-        {data.results.map((o) => (
-          <Pressable key={'r' + o.promo.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: o.promo.creator.handle, start: o.promo.slug } })} style={[styles.callRow, o.outcome === 'correct' && { borderColor: C.lime }]} accessibilityRole="button">
-            {o.promo.video.poster ? <Image source={{ uri: o.promo.video.poster }} style={styles.callThumb} contentFit="cover" /> : <View style={styles.callThumb} />}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle} numberOfLines={1}>{o.promo.title}</Text>
-              <Text style={styles.small} numberOfLines={1}>{t(o.choice)}</Text>
-              <Text style={[styles.small, o.outcome === 'correct' && { color: C.accent, fontWeight: '700' }]} numberOfLines={2}>
-                {outcomeText(o.outcome, o.points, o.resolvedAt || '', undefined)}
-              </Text>
-            </View>
-          </Pressable>
-        ))}
-        {data.results.length && data.open.length ? <Text style={styles.h2}>{t('open_calls')}</Text> : null}
+      {!data && failed ? <LoadFailed onRetry={() => { loadScout(); loadWallet(); }} /> : !data || fresh === null ? null : tab === 'open' ? (<>
+        {rest.length ? <SectionTitle title={t('tab_results')} side={data.accuracy != null ? `${t('accuracy')} ${pctText(data.accuracy)}` : ''} /> : null}
+        {rest.map((o) => <ResultRow key={'r' + o.promo.id} item={o} />)}
+        {data.results.length && data.open.length ? <SectionTitle title={t('open_calls')} side="" /> : null}
         {data.open.length ? data.open.map((o) => (
-          <Pressable key={o.promo.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: o.promo.creator.handle, start: o.promo.slug } })} style={styles.callRow} accessibilityRole="button">
-            {o.promo.video.poster ? <Image source={{ uri: o.promo.video.poster }} style={styles.callThumb} contentFit="cover" /> : <View style={styles.callThumb} />}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle} numberOfLines={1}>{o.promo.title}</Text>
-              <Text style={styles.small} numberOfLines={1}>{o.promo.creator.name}</Text>
-              <Text style={[styles.small, { color: o.choice === 'will_blow_up' ? C.accent : C.text2 }]}>{t(o.choice)}  ·  {outcomeText('pending', 0, o.resolvesAt, o.finalBy) || `${t('result_on')} ${shortDate(o.resolvesAt)}`}</Text>
-            </View>
-          </Pressable>
-        )) : data.results.length ? null : <Empty text={t('no_open_calls')} />}
+          <PromoRow key={o.promo.id} promo={o.promo} choice={o.choice}
+            line={outcomeText('pending', 0, o.resolvesAt, o.finalBy) || `${t('result_on')} ${shortDate(o.resolvesAt)}`} />
+        )) : data.results.length ? null : <EmptyLine text={t('no_open_calls')} action={t('home_drop')} onPress={() => router.navigate('/')} />}
       </>) : tab === 'gifts' ? (
-        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? wallet.map((w) => <WalletRow key={w.id} item={w} />) : <Empty text={t('no_gifts')} />
+        walletFailed && !wallet?.length ? <LoadFailed onRetry={loadWallet} /> : !wallet ? <ActivityIndicator color={C.accent} /> : wallet.length ? wallet.map((w) => <WalletRow key={w.id} item={w} />) : <EmptyLine text={t('no_gifts')} action={t('home_drop')} onPress={() => router.navigate('/')} />
       ) : tab === 'saved' ? (
         data.saved.length ? (
           <View style={styles.grid}>
@@ -396,7 +387,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
               </Pressable>
             ))}
           </View>
-        ) : <Empty text={t('no_saved')} />
+        ) : <EmptyLine text={t('no_saved')} action={t('home_drop')} onPress={() => router.navigate('/')} />
       ) : (
         data.following.length ? data.following.map((f) => (
           <Link key={f.handle} href={`/creator/${f.handle}`} asChild>
@@ -405,7 +396,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
               <Text style={styles.rowTitle}>{f.name}</Text>
             </Pressable>
           </Link>
-        )) : <Empty text={t('no_following')} />
+        )) : <EmptyLine text={t('no_following')} action={t('find_creators')} onPress={() => router.navigate('/explore')} />
       )}
     </View>
   );
@@ -599,9 +590,6 @@ function Stat({ n, label }: { n: number | string; label: string }) {
     </View>
   );
 }
-function Empty({ text }: { text: string }) {
-  return <View style={styles.empty}><Text style={[styles.text, { textAlign: 'center' }]}>{text}</Text></View>;
-}
 
 // ------------------------------------------------------------------ onboarding: type, then details
 
@@ -622,12 +610,23 @@ const styles = themed(() => ({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   gear: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   banner: { height: 120, borderRadius: 16, marginBottom: -4 },
-  scoreCard: { backgroundColor: C.surface, borderRadius: 20, padding: 18, gap: 6, borderWidth: 1, borderColor: 'rgba(255,214,10,0.25)' },
-  score: { color: C.accent, fontSize: 40, ...F.display },
-  levelChip: { color: C.text, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line, fontWeight: '800', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, overflow: 'hidden', marginBottom: 10 },
+  gearQuiet: { width: 44, borderRadius: 0, backgroundColor: 'transparent' },
+  nameQuiet: { color: C.text, fontSize: 18, lineHeight: 23, ...F.displayBold },
+  scoreLabel: { color: C.text, fontWeight: '700' },
+  levelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 2 },
+  levelText: { color: C.text, fontSize: 17, lineHeight: 22, ...F.display },
+  barThin: { height: 4, borderRadius: 2, backgroundColor: C.line, overflow: 'hidden', marginTop: 10 },
+  barThinFill: { height: 4, borderRadius: 2, backgroundColor: C.accent },
+  streakLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, marginTop: 12 },
+  stats: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, marginTop: 24 },
+  // Each tab is as wide as its word and the row wraps, so long words (Pronósticos, Gespeichert) never break or get cut
+  // (Mac mini test 2026-12-08, bug 8).
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, marginTop: 6 },
+  tabBtn: { minHeight: 44, justifyContent: 'center' },
+  tabText: { color: C.muted, fontWeight: '700', fontSize: 16, lineHeight: 21 },
+  tabLine: { position: 'absolute', left: 0, right: 0, bottom: 5, height: 3 },
   bar: { height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden', marginVertical: 4 },
   barFill: { height: 6, borderRadius: 3, backgroundColor: C.lime },
-  statRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   bellDot: { position: 'absolute', top: 9, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: C.pink, borderWidth: 1.5, borderColor: C.bg },
   delta: { color: C.accent, fontSize: 11, fontWeight: '700' },
   totals: { flexDirection: 'row', paddingVertical: 12, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
@@ -637,26 +636,16 @@ const styles = themed(() => ({
   stat: { flexGrow: 1, flexBasis: '30%', backgroundColor: C.surface2, borderRadius: 14, padding: 12, gap: 2 },
   statN: { color: C.text, fontSize: 20, ...F.display },
   statL: { color: C.muted, fontSize: 12 },
-  streak: { marginTop: 4, gap: 6 },
-  streakText: { color: C.text, fontSize: 13, fontWeight: '700' },
   streakDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: C.muted },
-  streakDotOn: { backgroundColor: C.lime, borderColor: C.lime },
+  streakDotOn: { backgroundColor: C.accent, borderColor: C.accent },
   walletCode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, marginTop: 4 },
   walletCodeText: { color: C.text, fontSize: 15, fontWeight: '800', letterSpacing: 1.5 },
-  segment: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 14, padding: 4, gap: 4 },
-  // Each tab is as wide as its word, then the row shares what is left, so long words (Pronósticos, Gespeichert)
-  // never break or get cut (Mac mini test 2026-12-08, bug 8).
-  segBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   typeIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: C.text },
-  segText: { color: C.text2, fontWeight: '700', fontSize: 13, textAlign: 'center' },
   callRow: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: C.surface, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: 'transparent' },
-  callThumb: { width: 54, height: 72, borderRadius: 10, backgroundColor: C.surface2 },
   rowTitle: { color: C.text, fontSize: 14, fontWeight: '700' },
   followRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6, minHeight: 48 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { borderRadius: 12, overflow: 'hidden', backgroundColor: C.surface },
-  empty: { padding: 24, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   checkDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
 }));

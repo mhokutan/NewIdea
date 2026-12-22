@@ -1,8 +1,8 @@
 // One full screen promo in the vertical feed. Plays only while it is the active item.
-// The reel is a ticket (design study 2026-12, the release after 1.2.0): the video on top, a perforated line, and the two
-// answers under it, always the same size and weight. Right after a call the lower part tears off as a ticket in the color
-// of the answer (yellow or white) with the result dates the server gave, and "Next promo". A call made earlier shows as a
-// short ticket. A call that failed to save shows a retry, never a confirmation (lib/call-card, tested).
+// The reel is a ticket (design study 2026-12, the release after 1.2.0): the video edge to edge from the very top, the tear
+// line, and the two answers under it, always the same size and weight. Everything on the video is bare text and icons on
+// one soft scrim, no boxes. Right after a call the lower part tears off as a ticket in the color of the answer (yellow or
+// white) with the result dates the server gave, and "Next promo". A call made earlier shows as a short line. A call that failed to save shows a retry, never a confirmation (lib/call-card, tested).
 // Small phones and large text: lib/reel-layout decides what stays; the rest is in the "..." sheet. The founder
 // disclosure always stays on the reel.
 import { useEventListener } from 'expo';
@@ -11,7 +11,7 @@ import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/Text';
 
@@ -23,20 +23,20 @@ import { markKeepPending } from '@/lib/chain-intro';
 import { addGuestCall, guestCallCount, GUEST_FREE_CALLS } from '@/lib/guest-calls';
 import { barMode, sameCallPct, ticketLines } from '@/lib/call-card';
 import { dayTrack, ticketDates, ticketWhen, type TrackDay } from '@/lib/call-ticket';
-import { fillText, upper } from '@/lib/chain-text';
+import { fillText } from '@/lib/chain-text';
 import { oneDot } from '@/lib/drop-end';
 import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
-import { artMinHeight, MAX_TEXT, railShows, reelLayout, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
+import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SMALL_WIDTH, topShade, videoBox } from '@/lib/reel-layout';
 import { C, D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { PerkSheet } from './PerkSheet';
 import { ReportMenu } from './ReportMenu';
-import { CallKey, Chevrons, Perforation } from './Ticket';
+import { CallKey, Chevrons, Paper, Seam, TearOff } from './Ticket';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { Fade } from './Fade';
 
@@ -52,11 +52,11 @@ function whenText(call: Call, date = longDate) {
 }
 const pctText = (n: number) => { try { return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(n / 100); } catch { return `${n}%`; } };
 
-export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, bottomInset = 0, banner, onNext }: {
+export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, bottomInset = 0, banner: line, onNext }: {
   promo: Promo; active: boolean; height: number; muted: boolean; onSeen: (id: string) => void;
-  /** Height of the screen's own header and of a tab bar that floats over the reel: the ticket sits between them. */
+  /** Height of the screen's own header, which lies on the video, and of a tab bar that floats over the reel. */
   topInset?: number; bottomInset?: number;
-  /** The one extra line (score, note, chain strip) above the video. */
+  /** The one extra line (score, note, chain strip) under the header. */
   banner?: ReactNode;
   /** "Next" on the post-call card; the card has no Next button without it. */
   onNext?: () => void;
@@ -239,6 +239,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // The two date track needs room and both dates; otherwise one sentence says it.
   const track = when === 'call_range' && !L.short && !L.big ? dayTrack(dates) : null;
   const torn = mode === 'card';
+  // One thing at a time: the extra line steps back while the torn off ticket shows.
+  const banner = torn ? null : line;
   const rail = railShows({ torn, big: L.big });
   // Right after a call the video is a strip: only who made it stays on it (the ticket tells the rest).
   const showTitle = L.title && !torn;
@@ -246,8 +248,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const vidW = art.w || width - 16;
   const box = videoBox(vidW, art.h || Math.round(vidW / aspect), aspect);
   const boxStyle = { left: box.left, top: box.top, width: box.width, height: box.height };
-  // The column of three buttons becomes a row when the text under it needs the height.
-  const railRow = L.railRow || (art.h > 0 && infoH > art.h - (torn ? 184 : 160));
+  // Save, share and more stand next to the creator lines, on the same scrim; a row above them when the height is short.
+  const railRow = L.railRow || (art.h > 0 && art.h - topInset - (torn ? 26 : 0) < 190);
+  const railBottom = (torn ? 26 : 8) + (rail === 'more' ? Math.max(0, infoH - 48) : railRow ? infoH + 4 : 0);
   // Notify me at launch = follow the creator (followers hear about the launch). Tapping again does nothing.
   const following = vs.following.includes(c.handle);
   const notifyMe = () => {
@@ -271,28 +274,35 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const showAndroidSoon = Platform.OS === 'android' && c.androidStatus === 'soon';
   const keyMin = Math.max(L.keyMin, L.stacked ? Math.max(keyH.no, keyH.yes) + 8 : 0);
   const accentInk = call?.choice === 'will_blow_up' ? D.lime : '#fff';
-  const extras = promo.aiGenerated || promo.hasPerk || (cta?.kind === 'notify' && !cta.url) || reelLink;
   const tight = L.big && L.short;
-  const shadeUp = L.big || torn ? 36 : 64;
+  const canOpen = !!promo.description || promo.tags.length > 0;
+  const showMore = showTitle && !L.big && canOpen;
+  const extras = promo.aiGenerated || (!tight && !torn && (showMore || promo.hasPerk || (cta?.kind === 'notify' && !cta.url) || reelLink));
+  const helper = askHelper({ room: L.wait, firstCall: Object.keys(vs.calls).length === 0 });
+  // The scrim reaches over the taller of the creator lines and the icons, plus a soft start above them.
+  const onShade = Math.max(infoH, railRow ? infoH + (rail === 'all' ? 48 : 0) : 148) + (torn ? 26 : 8);
+  const shadeUp = L.big || torn ? 56 : 96;
+  const head = topShade({ top: topInset, line: !!banner });
   const notify = cta?.kind === 'notify' && !cta.url ? (
-    <Pressable onPress={notifyMe} style={({ pressed }) => [styles.cta, following && styles.ctaDone, pressed && styles.pressed]} accessibilityRole="button" android_ripple={{ color: 'rgba(0,0,0,0.12)' }}>
-      <Text maxFontSizeMultiplier={1.35} style={[styles.ctaText, following && { color: '#fff' }]}>{following ? t('notify_on') : t('cta_notify')}</Text>
+    <Pressable onPress={notifyMe} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={4}>
+      {following ? <Icon name="done" size={14} /> : null}
+      <Text maxFontSizeMultiplier={1.35} style={styles.linkText}>{following ? t('notify_on') : t('cta_notify')}</Text>
     </Pressable>
   ) : null;
   const store = reelLink && cta ? (
-    <Pressable onPress={openCta} style={({ pressed }) => [styles.cta, pressed && styles.pressed]} accessibilityRole="link">
-      <Text maxFontSizeMultiplier={1.35} style={styles.ctaText}>{t(ctaLabel(cta.kind))}</Text>
-      <Icon name="link" size={14} color={D.ink} />
+    <Pressable onPress={openCta} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="link" hitSlop={4}>
+      <Text maxFontSizeMultiplier={1.35} style={styles.linkText}>{t(ctaLabel(cta.kind))}</Text>
+      <Icon name="link" size={13} />
     </Pressable>
   ) : null;
   // What the reel could not show at this size, on top of the "..." sheet.
-  const details = L.hidden || rail === 'more' ? {
+  const details = L.hidden || rail === 'more' || !call ? {
     text: (
       <View style={{ gap: 8, marginBottom: 6 }}>
         {!showTitle ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dTitle, { color: C.text }]}>{promo.title}</Text> : null}
         {!showTitle && promo.description ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{promo.description}</Text> : null}
-        {!call && !L.wait ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{t('call_wait')}</Text> : null}
-        {!call && !L.safe ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{t('call_safe')}</Text> : null}
+        {!call && helper !== 'call_wait' ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{t('call_wait')}</Text> : null}
+        {!call && helper !== 'call_safe' ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{t('call_safe')}</Text> : null}
         {call && tight && scoutLine ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{scoutLine}</Text> : null}
         {call && tight && afterLine ? <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.dText, { color: C.text2 }]}>{afterLine}</Text> : null}
       </View>
@@ -306,13 +316,11 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
     ],
   } : undefined;
   return (
-    <View style={{ height, backgroundColor: D.bg, paddingTop: topInset, paddingBottom: bottomInset }}>
-      {banner}
-      <View style={styles.ticketBox}>
-      <View style={[styles.art, torn && styles.artTorn, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
+    <View style={{ height, backgroundColor: D.bg, paddingBottom: bottomInset }}>
+      <View style={[styles.art, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short, top: topInset }) : 0 }]}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); }}>
-      {/* The video fills the ticket's width from its top (lib/reel-layout videoBox), so the promo's own title is never
-          under a control. Spare space shows a blurred, dimmed copy of the poster. */}
+      {/* The video runs edge to edge from the very top (lib/reel-layout videoBox). Spare space shows a blurred, dimmed copy
+          of the poster. */}
       {promo.video.poster ? (
         <>
           <Image source={{ uri: promo.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
@@ -349,14 +357,16 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       {paused ? <View style={styles.paused} pointerEvents="none"><Icon name="play" size={34} /></View> : null}
       {loading && slow ? <View style={styles.paused} pointerEvents="none" accessibilityLabel={t('loading')}><ActivityIndicator color="#fff" size="large" /></View> : null}
 
-      {/* Dark enough from the first text line on: the promo's own text can be right behind the creator lines. */}
-      <Fade colors={['rgba(5,12,30,0)', 'rgba(5,12,30,0.86)', 'rgba(5,12,30,0.96)']} locations={[0, shadeUp / (infoH + shadeUp + 20), 1]} style={[styles.shade, { height: infoH + shadeUp + (torn ? 26 : 6) }]} />
+      {/* Two soft scrims carry all text and icons: 4.5:1 over a white video from the first line on (tests/ui-modern). */}
+      <Fade colors={head.colors} locations={head.locations} style={[styles.shadeTop, { height: head.height }]} />
+      <Fade {...infoShade({ up: shadeUp, icons: onShade, text: infoH + (torn ? 26 : 8) })} style={[styles.shade, { height: onShade + shadeUp }]} />
+      {banner ? <View style={[styles.banner, { top: topInset }]} pointerEvents="box-none">{banner}</View> : null}
 
-      <InfoBox scroll={open} maxHeight={Math.max(80, art.h - 64)} style={[styles.info, torn && styles.infoTorn]} onHeight={setInfoH}>
+      <InfoBox scroll={open} maxHeight={Math.max(80, art.h - topInset - (banner ? 56 : 16))} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
         <View style={[styles.whoRow, L.big && { flexWrap: 'wrap' }, rail === 'more' && styles.whoRowRail]}>
           <Link href={`/creator/${c.handle}`} asChild>
             <Pressable style={StyleSheet.flatten([styles.who, L.big && { flexBasis: '100%' }])} accessibilityRole="link" hitSlop={6}>
-              {tight ? null : <Avatar uri={c.avatar} mono={c.mono} size={40} />}
+              {tight ? null : <Avatar uri={c.avatar} mono={c.mono} size={36} />}
               <View style={{ flexShrink: 1 }}>
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.whoName} numberOfLines={1}>{c.name}</Text>
                 {/* A disclosure: it wraps instead of being cut and never leaves the reel. */}
@@ -366,7 +376,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
             </Pressable>
           </Link>
           {canFollow && showFollow ? (
-            <Pressable onPress={follow} style={({ pressed }) => [styles.followPill, pressed && styles.pressed]} accessibilityRole="button"
+            <Pressable onPress={follow} style={({ pressed }) => [styles.follow, pressed && styles.pressed]} accessibilityRole="button"
               accessibilityLabel={`${t('follow')} ${c.name}`}>
               <Text maxFontSizeMultiplier={1.6} style={styles.followText}>{t('follow')}</Text>
             </Pressable>
@@ -375,12 +385,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         {/* Collapsed by default so the video stays visible. Tapping the text opens the full details. */}
         {showTitle ? (
           <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={4} style={styles.titleBox}>
-            <View style={styles.titleRow}>
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.title} numberOfLines={open ? undefined : L.short ? 1 : 2}>{promo.title}</Text>
-              {!open && !L.big && (promo.description || promo.tags.length) ? <Text maxFontSizeMultiplier={1.35} style={styles.more}>{t('more')}</Text> : null}
-            </View>
+            <Text maxFontSizeMultiplier={L.short ? 1.6 : MAX_TEXT} style={[styles.title, (L.short || L.big) && styles.titleShort]} numberOfLines={open ? undefined : L.short && L.big ? 1 : 2}>{promo.title}</Text>
             {open && promo.description ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.desc}>{promo.description}</Text> : null}
-            {open ? <Text maxFontSizeMultiplier={1.35} style={[styles.more, { marginTop: 4 }]}>{t('less')}</Text> : null}
+            {open && L.big ? <Text maxFontSizeMultiplier={1.35} style={[styles.linkText, { marginTop: 4 }]}>{t('less')}</Text> : null}
           </Pressable>
         ) : null}
         {open && showTitle && promo.tags.length ? (
@@ -396,18 +403,23 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
             {showAndroidSoon ? <Text maxFontSizeMultiplier={1.35} style={styles.chip}>{t('android_soon')}</Text> : null}
           </View>
         ) : null}
-        {/* One row, so a short screen keeps its video. The AI label is a disclosure too: it stays at every size. */}
-        {extras && (promo.aiGenerated || (!tight && !torn)) ? (
+        {/* One quiet row of plain text links. The AI label is a disclosure: it stays at every size. */}
+        {extras ? (
           <View style={styles.extras}>
+            {showMore && !torn ? (
+              <Pressable onPress={() => setOpen(!open)} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" hitSlop={4}>
+                <Text maxFontSizeMultiplier={1.35} style={styles.linkText}>{t(open ? 'less' : 'more')}</Text>
+              </Pressable>
+            ) : null}
             {promo.aiGenerated ? (
               <View style={styles.ai} accessible accessibilityLabel={t('made_with_ai')}>
                 <Text maxFontSizeMultiplier={1.3} style={styles.aiText}>{t('made_with_ai')}</Text>
               </View>
             ) : null}
             {promo.hasPerk && !tight && !torn ? (
-              <Pressable onPress={() => { tap(); setGift(true); }} style={({ pressed }) => [styles.gift, pressed && styles.pressed]} accessibilityRole="button" hitSlop={4}>
-                <Icon name="ticket" size={14} color={D.ink} />
-                <Text maxFontSizeMultiplier={1.35} style={styles.giftText}>{t('gift')}</Text>
+              <Pressable onPress={() => { tap(); setGift(true); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]} accessibilityRole="button" hitSlop={4}>
+                <Icon name="ticket" size={15} color={D.lime} />
+                <Text maxFontSizeMultiplier={1.35} style={[styles.linkText, { color: D.lime }]}>{t('gift')}</Text>
               </Pressable>
             ) : null}
             {!tight && !torn ? notify : null}
@@ -416,7 +428,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         ) : null}
       </InfoBox>
 
-      <View style={[styles.rail, railRow && styles.railRow]}>
+      <View style={[styles.rail, railRow && styles.railRow, { bottom: railBottom }]}>
         {rail === 'all' ? (
           <>
           <RailButton icon={saved ? 'saved' : 'save'} count={saveCount ? compact(saveCount) : ''} label={`${saved ? t('saved') : t('save')}${saveCount ? `, ${saveCount}` : ''}`} on={saved} onPress={toggleSave} />
@@ -426,9 +438,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         <RailButton icon="more" label={t('more_actions')} onPress={() => { tap(); setMenu(true); }} />
       </View>
       {torn && call && !L.short && !L.big ? (
-        <Animated.View entering={FadeInDown.duration(700)} style={[styles.rise, { bottom: infoH + 40 }]} pointerEvents="none">
-          <Chevrons down={call.choice === 'not_for_me'} size={88} color={accentInk} color2="#fff" />
-        </Animated.View>
+        <Rise down={call.choice === 'not_for_me'} color={accentInk} bottom={onShade + 24} />
       ) : null}
       </View>
 
@@ -437,10 +447,11 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
           <ScrollView style={styles.slipScroll} contentContainerStyle={styles.slipPad} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}
             scrollEnabled={slip.content > slip.view + 1} onLayout={(e) => { const h = e.nativeEvent.layout.height; setSlip((x) => ({ ...x, view: h })); }}
             onContentSizeChange={(_, h) => setSlip((x) => ({ ...x, content: h }))}>
-            <Animated.View entering={FadeInDown.springify().damping(16)} accessibilityLiveRegion="polite">
-              <Slip call={call} kept={just === 'kept'} small={L.short} scoutLine={just === 'saved' ? scoutLine : ''}
+            <TearOff play from={30} angle={call.choice === 'will_blow_up' ? -1.2 : 1.2}>
+              <View accessibilityLiveRegion="polite"><Slip call={call} kept={just === 'kept'} small={L.short} scoutLine={just === 'saved' ? scoutLine : ''}
                 lines={just === 'kept' ? [t('call_kept_p').replace('{choice}', t(call.choice))] : [whenText(call)]}
-                track={track} early={dates.early} late={dates.late} />
+                track={track} early={dates.early} late={dates.late} /></View>
+            </TearOff>
               {/* The crowd split only from 5 calls, never before the viewer's own call; below that no empty bar. */}
               {same !== null ? (
                 <View style={styles.split} accessible accessibilityLabel={`${t('call_same')}: ${pctText(same)}`}>
@@ -451,7 +462,6 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
                   <View style={styles.splitBar}><View style={[styles.splitFill, { width: `${same}%` }]} /></View>
                 </View>
               ) : just === 'saved' && !(L.short && !L.big) ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.splitWait}>{t('call_split_wait')}</Text> : null}
-            </Animated.View>
           </ScrollView>
           {onNext ? (
             <Pressable onPress={() => { tap(); onNext(); }} style={({ pressed }) => [styles.next, L.short && styles.nextShort, tight && { paddingHorizontal: 6 }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t('call_next')} android_ripple={{ color: 'rgba(0,0,0,0.12)' }}>
@@ -462,7 +472,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         </>
       ) : (
         <>
-          <Perforation color={D.surface} dash="#4A6AA5" small={tight} />
+          <Seam />
           <View style={[styles.stub, tight && styles.stubTight]}>
             {mode === 'ticket' && call ? (
               <View style={styles.earlier} accessible accessibilityLabel={`${t('called')}: ${t(call.choice)}. ${oneDot(`${sub}. `)}${scoutLine}${afterLine ? ` ${afterLine}` : ''}`}>
@@ -489,7 +499,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
                 {L.ask ? (
                   <View style={styles.ask}>
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.askText} accessibilityRole="header">{t('call_ask')}</Text>
-                    {L.wait ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.waitText}>{t('call_wait')}</Text> : null}
+                    {helper ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.waitText}>{t(helper)}</Text> : null}
                   </View>
                 ) : null}
                 {/* The core action, always Not for me then Will blow up, both from CallKey: same size and weight. */}
@@ -499,15 +509,13 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
                   <CallKey yes label={t('will_blow_up')} icon={L.keyIcon} minHeight={keyMin} wide={L.stacked} small={width < SMALL_WIDTH} disabled={busy}
                     busy={saving === 'will_blow_up'} dimmed={saving === 'not_for_me'} onPress={() => vote('will_blow_up')} onTextHeight={(yes) => setKeyH((k) => ({ ...k, yes }))} />
                 </View>
-                {L.safe ? <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.safe}>{t('call_safe')}</Text> : null}
               </>
             )}
           </View>
         </>
       )}
-      </View>
 
-      {note ? <View style={[styles.toast, { bottom: bottomInset + 70 }]} pointerEvents="none"><Text maxFontSizeMultiplier={1.35} style={styles.toastText}>{note}</Text></View> : null}
+      {note ? <View style={[styles.toast, { top: topInset + (banner ? 52 : 8) }]} pointerEvents="none"><Text maxFontSizeMultiplier={1.35} style={styles.toastText}>{note}</Text></View> : null}
 
       {promo.hasPerk ? <PerkSheet handle={c.handle} name={c.name} visible={gift} onClose={() => setGift(false)} onReopen={() => setGift(true)} /> : null}
       <ReportMenu visible={menu} details={details} onClose={() => setMenu(false)} onReopen={() => setMenu(true)} kind="promo" id={promo.id} handle={c.handle}
@@ -520,7 +528,7 @@ function RailButton({ icon, label, count, onPress, on }: { icon: IconName; label
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.railBtn, pressed && styles.pressed]} accessibilityRole="button"
       accessibilityLabel={label} accessibilityState={{ selected: !!on }} android_ripple={{ color: 'rgba(255,255,255,0.2)', borderless: true }}>
-      <Icon name={icon} size={22} color={on ? D.lime : '#fff'} />
+      <Icon name={icon} size={26} color={on ? D.lime : '#fff'} />
       {count ? <Text maxFontSizeMultiplier={1.2} style={styles.railCount} numberOfLines={1}>{count}</Text> : null}
     </Pressable>
   );
@@ -538,6 +546,23 @@ function InfoBox({ scroll, maxHeight, style, onHeight, children }: { scroll: boo
   );
 }
 
+/** The moment of the call: the chevrons shoot up over the video (down for Not for me) and are gone. */
+function Rise({ down, color, bottom }: { down: boolean; color: string; bottom: number }) {
+  const still = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => { if (!still) p.set(withDelay(120, withTiming(1, { duration: 850, easing: Easing.out(Easing.cubic) }))); }, [p, still]);
+  const look = useAnimatedStyle(() => ({
+    opacity: interpolate(p.get(), [0, 0.12, 0.6, 1], [0, 1, 1, 0]),
+    transform: [{ translateY: interpolate(p.get(), [0, 1], down ? [-70, 20] : [40, -90]) }, { scale: interpolate(p.get(), [0, 0.25, 1], [0.7, 1, 1]) }],
+  }));
+  if (still) return null;
+  return (
+    <Animated.View style={[styles.rise, { bottom }, look]} pointerEvents="none">
+      <Chevrons down={down} size={104} color={color} color2="#fff" />
+    </Animated.View>
+  );
+}
+
 /** The torn off part: the same layout for both answers, yellow for Will blow up and white for Not for me. */
 function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
   call: Call; kept: boolean; small: boolean; scoutLine: string; lines: string[]; track: TrackDay[] | null; early: number | null; late: number | null;
@@ -548,13 +573,13 @@ function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
   const text = lines.filter(Boolean);
   const day = (ms: number | null) => (ms === null ? '' : shortDate(new Date(ms).toISOString()));
   return (
-    <View style={[styles.slip, { backgroundColor: paper, transform: [{ rotate: yes ? '-1.2deg' : '1.2deg' }] }]} accessible
-      accessibilityLabel={`${title}: ${t(call.choice)}. ${scoutLine ? `${scoutLine} ` : ''}${text.join(' ')}`}>
-      <View style={[styles.slipTop, small && styles.slipTopSmall]}>
-        <Chevrons down={!yes} size={small ? 24 : 40} />
-        <Text maxFontSizeMultiplier={1.3} style={[styles.slipTitle, small && styles.slipTitleSmall]}>{upper(t(call.choice), lang)}</Text>
-      </View>
-      <Perforation color="transparent" dash={yes ? '#6B5900' : '#5B6B8C'} />
+    <View accessible accessibilityLabel={`${title}: ${t(call.choice)}. ${scoutLine ? `${scoutLine} ` : ''}${text.join(' ')}`}>
+      <Paper torn="top" color={paper} dash={yes ? '#6B5900' : '#5B6B8C'} head={(
+        <View style={[styles.slipTop, small && styles.slipTopSmall]}>
+          <Chevrons down={!yes} size={small ? 26 : 44} />
+          <Text maxFontSizeMultiplier={1.3} style={[styles.slipTitle, small && styles.slipTitleSmall]}>{t(call.choice)}</Text>
+        </View>
+      )}>
       <View style={[styles.slipBody, small && styles.slipBodySmall]}>
         <View style={styles.slipOk}>
           <Icon name="done" size={16} color={D.ink} />
@@ -579,77 +604,75 @@ function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
             </View>
           </>
         ) : null}
-        {text.map((x) => <Text key={x} maxFontSizeMultiplier={MAX_TEXT} style={[styles.slipText, small && styles.slipTextSmall]}>{x}</Text>)}
+        {/* The track already names both dates. */}
+        {track ? null : text.map((x) => <Text key={x} maxFontSizeMultiplier={MAX_TEXT} style={[styles.slipText, small && styles.slipTextSmall]}>{x}</Text>)}
       </View>
+      </Paper>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(0,0,0,0.45)' },
-  ticketBox: { flex: 1, marginHorizontal: 8, marginTop: 2, marginBottom: 8 },
-  art: { flex: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: D.surface },
-  artTorn: { borderBottomLeftRadius: 22, borderBottomRightRadius: 22 },
+  art: { flex: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', backgroundColor: D.surface },
   // Explicit size: on web the <video> element ignores left/right/top/bottom and would draw at its natural size.
   video: { position: 'absolute' },
   paused: { position: 'absolute', top: '50%', left: '50%', width: 76, height: 76, marginLeft: -38, marginTop: -38, borderRadius: 38, backgroundColor: 'rgba(10,10,10,0.55)', alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  shadeTop: { position: 'absolute', left: 0, right: 0, top: 0 },
+  banner: { position: 'absolute', left: 0, right: 0 },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
-  info: { position: 'absolute', left: 12, right: 12, bottom: 6 },
+  info: { position: 'absolute', left: 16, right: 16, bottom: 8 },
+  // Room for the icons next to the creator lines.
+  infoRail: { right: 64 },
   // Above the part of the strip the slip lies on.
   infoTorn: { bottom: 26 },
-  extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 },
-  ai: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: 'rgba(5,12,30,0.6)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-  aiText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36 },
+  linkText: { color: D.text2, fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  ai: { minHeight: 36, justifyContent: 'center' },
+  aiText: { color: D.text2, fontSize: 13, lineHeight: 17, fontWeight: '600' },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // The "..." button lies next to the creator lines on the short strip.
   whoRowRail: { paddingRight: 56 },
   boxNone: { pointerEvents: 'box-none' },
-  followPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(5,12,30,0.6)' },
-  followText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  follow: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  followText: { color: '#fff', fontWeight: '700', fontSize: 15, lineHeight: 19 },
+  who: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   whoName: { color: '#fff', fontWeight: '700', fontSize: 15, lineHeight: 19 },
   whoKind: { color: D.text2, fontSize: 12, lineHeight: 15 },
   founder: { color: D.text2, fontSize: 12, lineHeight: 15 },
-  gift: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: D.lime, borderRadius: 99, paddingHorizontal: 12, minHeight: 36 },
-  giftText: { color: D.ink, fontWeight: '800', fontSize: 12 },
-  titleBox: { minHeight: 44, justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  title: { color: '#fff', ...F.display, fontSize: 19, lineHeight: 23, flexShrink: 1 },
-  desc: { color: D.text2, fontSize: 14, lineHeight: 19, marginTop: 4 },
-  more: { color: D.text2, fontSize: 13, fontWeight: '700', flexShrink: 0 },
+  titleBox: { minHeight: 44, justifyContent: 'center', paddingTop: 2 },
+  title: { color: '#fff', ...F.display, letterSpacing: -0.6, fontSize: 26, lineHeight: 30 },
+  titleShort: { fontSize: 21, lineHeight: 25, letterSpacing: -0.4 },
+  desc: { color: D.text2, fontSize: 15, lineHeight: 21, marginTop: 6 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4 },
   hashtag: { color: '#fff', fontFamily: FONT_600, fontSize: 13, paddingVertical: 11, paddingRight: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   chip: { color: '#fff', fontSize: 12, fontWeight: '600', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' },
-  cta: { borderRadius: 12, backgroundColor: '#fff', minHeight: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  ctaDone: { backgroundColor: 'rgba(28,28,30,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  ctaText: { color: D.ink, fontWeight: '700', fontSize: 13 },
-  rail: { position: 'absolute', right: 8, top: 8, gap: 2, padding: 2, borderRadius: 26, backgroundColor: 'rgba(11,27,58,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  rail: { position: 'absolute', right: 8, alignItems: 'center' },
   railRow: { flexDirection: 'row' },
-  railBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  railCount: { color: '#fff', fontSize: 11, lineHeight: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  railBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  railCount: { color: '#fff', fontSize: 12, lineHeight: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rise: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  stub: { backgroundColor: D.surface, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, paddingHorizontal: 12, paddingBottom: 12 },
-  stubTight: { paddingHorizontal: 10, paddingBottom: 6 },
-  ask: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, marginBottom: 9 },
-  askText: { color: '#fff', ...F.display, letterSpacing: -0.2, fontSize: 17, lineHeight: 21 },
+  stub: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  stubTight: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 6 },
+  ask: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginBottom: 12 },
+  askText: { color: '#fff', ...F.display, letterSpacing: -0.3, fontSize: 19, lineHeight: 23 },
   waitText: { color: D.muted, fontSize: 13, lineHeight: 17 },
   keys: { flexDirection: 'row', gap: 8 },
   keysStacked: { gap: 6 },
-  safe: { color: D.muted, fontSize: 12, lineHeight: 15, textAlign: 'center', marginTop: 6 },
   earlier: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 66 },
   earlierIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   earlierTitle: { color: '#fff', ...F.display, fontSize: 16, lineHeight: 20 },
   earlierSub: { color: D.text2, fontSize: 13, lineHeight: 17, marginTop: 1 },
   // The padding leaves room for the turned corners; the negative margin lays the slip over the video.
-  slipScroll: { flexGrow: 0, flexShrink: 1, marginTop: -30, marginHorizontal: -8 },
-  slipPad: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
-  slip: { boxShadow: '0px 10px 18px rgba(0,0,0,0.35)', borderRadius: 22 },
-  slipTop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 },
+  slipScroll: { flexGrow: 0, flexShrink: 1, marginTop: -30 },
+  slipPad: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 },
+  slipTop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 8 },
   slipTopSmall: { gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 0 },
-  slipTitle: { color: D.ink, ...F.display, letterSpacing: -0.8, fontSize: 28, lineHeight: 34, flexShrink: 1 },
-  slipTitleSmall: { fontSize: 21, lineHeight: 26, letterSpacing: -0.5 },
+  slipTitle: { color: D.ink, ...F.display, letterSpacing: -1.2, fontSize: 38, lineHeight: 42, flexShrink: 1 },
+  slipTitleSmall: { fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
   slipBody: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 16 },
   slipBodySmall: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 10 },
   slipOk: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -665,18 +688,18 @@ const styles = StyleSheet.create({
   labels: { flexDirection: 'row', marginTop: 6 },
   labelDay: { color: D.ink, fontWeight: '700', fontSize: 14, lineHeight: 17 },
   labelWord: { color: D.ink, fontWeight: '600', fontSize: 12, lineHeight: 15 },
-  split: { marginTop: 12, backgroundColor: D.surface, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  split: { marginTop: 18, paddingHorizontal: 4, gap: 8 },
   splitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   splitLabel: { color: '#fff', fontSize: 14, fontWeight: '700', flexShrink: 1 },
   splitPct: { color: '#fff', fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
   splitBar: { height: 6, borderRadius: 3, backgroundColor: D.line, overflow: 'hidden' },
   splitFill: { height: 6, borderRadius: 3, backgroundColor: D.lime },
-  splitWait: { color: D.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 12 },
-  next: { minHeight: 54, borderRadius: 16, marginHorizontal: 8, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 6 },
+  splitWait: { color: D.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 14 },
+  next: { minHeight: 56, borderRadius: 16, marginHorizontal: 16, marginBottom: 14, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 6 },
   nextShort: { minHeight: 48 },
   nextText: { color: D.ink, ...F.display, letterSpacing: -0.2, fontSize: 17, lineHeight: 20, flexShrink: 1, textAlign: 'center' },
-  failRow: { minHeight: 66, borderRadius: 14, borderWidth: 1, borderColor: D.danger, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', alignContent: 'center', gap: 8, paddingLeft: 12 },
-  failText: { color: '#fff', fontSize: 14, fontWeight: '700', flexGrow: 1, flexShrink: 1, flexBasis: 140, paddingVertical: 8 },
+  failRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', alignContent: 'center', gap: 8 },
+  failText: { color: D.danger, fontSize: 14, fontWeight: '700', flexGrow: 1, flexShrink: 1, flexBasis: 140, paddingVertical: 8 },
   retry: { minHeight: 44, borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   retryText: { color: D.ink, fontWeight: '800', fontSize: 14 },
   failX: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

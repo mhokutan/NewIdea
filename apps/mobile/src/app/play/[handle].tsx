@@ -63,7 +63,7 @@ export default function CreatorPlayer() {
           initialNumToRender={2}
         />
       )}
-      {/* The bar has its own space above the video (topInset), like the feed header. */}
+      {/* The bar lies on the video, on the reel's own scrim (topInset), like the feed header. */}
       <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
         <Pressable onPress={() => router.back()} style={styles.round} accessibilityRole="button" accessibilityLabel={t('back')}><Icon name="back" size={20} /></Pressable>
         <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.3}>{name}{promos?.length ? `  ·  ${active + 1} / ${promos.length}` : ''}</Text>
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: D.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: D.bg },
   msg: { color: D.text2, fontSize: 15 },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 6, backgroundColor: D.bg, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: D.surface, alignItems: 'center', justifyContent: 'center' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  round: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '800' },
 });
