@@ -1331,13 +1331,14 @@ body.of-bare{margin:0;overflow:hidden}.of-fullpage{padding:0;margin:0;max-width:
 .of-d-small{margin:6px 0 0;font-size:12px;color:var(--muted)}
 .of-notes{margin:14px 0 0}.of-notes h2{font-size:16px;margin:0 0 8px}
 .of-tab-link{display:inline-flex;align-items:center;padding:0 12px;min-height:36px;color:var(--muted);text-decoration:none;font-weight:600}
+.of-away{position:absolute;transform:translate(-50%,-100%);padding:3px 7px;border-radius:8px;background:rgba(30,27,75,.88);color:#fff;font:600 11px/1.15 system-ui,sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer}
 .of-mtg{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .of-mb{position:absolute;left:0;top:0;width:220px;text-align:left;background:#fff;color:#111827;font:500 12px/1.35 system-ui,sans-serif;border:0;border-left:4px solid #94a3b8;border-radius:12px;padding:7px 10px;box-shadow:0 4px 14px rgba(0,0,0,.28);overflow-wrap:anywhere;pointer-events:auto;cursor:pointer;animation:of-mpop .35s ease-out}
 .of-mb[hidden]{display:none!important}
 .of-mb b{font-weight:700}
 .of-mb.k-blocked{border-left-color:#ef4444;background:#fef2f2}.of-mb.k-question{border-left-color:#eab308;background:#fefce8}.of-mb.k-done{border-left-color:#22c55e;background:#f0fdf4}
 .of-mb.k-owner{border-left-color:#7c3aed;background:#f5f3ff;box-shadow:0 0 0 2px #7c3aed,0 6px 18px rgba(124,58,237,.45)}
-@media (max-width:599px){.of-mb{width:160px;font-size:11px}}
+@media (max-width:599px){.of-mb{width:160px;font-size:11px}.of-mb span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}}
 @keyframes of-mpop{from{opacity:0;transform:translateY(6px)}}
 .of-mstrip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;min-height:36px;max-width:calc(100% - 32px);padding:8px 14px;border:0;border-radius:999px;background:#1e1b4b;color:#fff;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 .of-mstrip[hidden]{display:none}

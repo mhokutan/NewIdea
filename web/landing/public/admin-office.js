@@ -12,6 +12,7 @@ import { GLTFLoader } from "/vendor/three-0.160.0-GLTFLoader.js";
 import { clone as cloneSkinned } from "/vendor/three-0.160.0-SkeletonUtils.js";
 import { mergeGeometries } from "/vendor/three-0.160.0-BufferGeometryUtils.js";
 import { OrbitControls } from "/vendor/three-0.160.0-OrbitControls.js";
+import { byAge, isKarakter, meetingPlan } from "/office-meeting.js";
 
 const STATUS = {
   working: { label: "Çalışıyor", css: "chip-g", dot: "#22c55e" },
@@ -198,6 +199,8 @@ const slotOf = (id) => slots.find((s) => s.agent?.id === id) || null;
 const roomLabel = (r) => r.name;
 
 // ---------- plain list and side panel (work with or without 3D) ----------
+// The meeting table: who sits there (newest writer first), on which chair, and the newest message ("the meeting room").
+const MTG = { ids: [], seat: new Map(), top: null, rect: null };
 const listEl = document.getElementById("of-list");
 const askEl = document.getElementById("of-ask");
 const panel = document.getElementById("of-panel");
@@ -210,7 +213,7 @@ function renderList() {
   listEl.replaceChildren(...agents.map((a) => {
     const s = st(a.status);
     return el("li", { class: "of-item" + (a.id === selected ? " sel" : ""), "data-id": a.id, tabindex: "0", role: "button", "aria-label": `${a.role}: ${s.label}` },
-      el("div", { class: "st-head", style: "margin:0 0 6px" }, el("b", {}, shortName(a.role), modelOf(a.role) ? el("span", { class: "of-model" }, modelOf(a.role)) : null), el("span", { class: "chip " + s.css }, s.label)),
+      el("div", { class: "st-head", style: "margin:0 0 6px" }, el("b", {}, shortName(a.role), modelOf(a.role) ? el("span", { class: "of-model" }, modelOf(a.role)) : null), el("span", { class: "of-chips" }, MTG.ids.includes(a.id) ? el("span", { class: "chip chip-n" }, "toplantıda") : null, el("span", { class: "chip " + s.css }, s.label))),
       a.last_action ? el("p", { style: "margin:0 0 6px" }, a.last_action) : null,
       a.needs_owner ? el("p", { class: "of-need" }, el("b", {}, "Senden beklenen:"), " " + a.needs_owner) : null,
       el("p", { class: "dim", style: "margin:0;font-size:13px" }, ny(a.updated_at)));
@@ -1258,13 +1261,20 @@ function furnishSalon(r) {
   NIGHT.pools.push([X(cx), Z(cz), 5.5]);
 }
 let SALON_TV = [];
-const MEET = { x: null, z: null }; // meeting table, set by furnishMeeting()
+const MEET = { x: null, z: null, seats: [] }; // meeting table and its chairs, set by furnishMeeting()
+const meetRoom = () => ROOMS.find((r) => r.place === "toplanti") || null;
 function furnishMeeting(g, r) {
   const cx = r.x + r.w / 2, cz = r.z + r.d / 2 + 0.1;
   MEET.x = cx; MEET.z = cz;
   rug(4.8, 3.5, 0xe4ddd0, cx, cz); for (const dz of [-1.55, 1.55]) rug(4.5, 0.05, 0xd9a05e, cx, cz + dz, 0.016);
   put("toplanti_masasi", cx, cz, 0, { footprint: [1.35, 0.6], ao: [3.4, 2.0] });
-  for (const dx of [-0.92, 0.92]) for (const s of [-1, 1]) put("koltuk_sari", cx + dx, cz + s * 0.84, s > 0 ? 0 : Math.PI, { footprint: [0.24, 0.24], ao: [0.95, 0.95] });
+  // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). A person sits a
+  // little in front of the middle of the chair and looks at the table; "back" is the chair's own turn.
+  // The chairs at the short ends stand a bit further out, so nobody at a corner leans into the next person.
+  MEET.seats = [];
+  for (const [dx, dz, back] of [[0, -0.88, Math.PI], [-1, 0.88, 0], [1, -0.88, Math.PI], [-2.02, 0, -Math.PI / 2], [1, 0.88, 0], [-1, -0.88, Math.PI], [2.02, 0, Math.PI / 2], [0, 0.88, 0]]) {
+    if (put("koltuk_sari", cx + dx, cz + dz, back, { footprint: [0.24, 0.24], ao: [0.95, 0.95] })) MEET.seats.push({ x: cx + dx - Math.sin(back) * 0.03, z: cz + dz - Math.cos(back) * 0.03, rot: back + Math.PI });
+  }
   for (const [dx, dz, ry] of [[-0.85, 0.32, 0.1], [0.8, -0.3, Math.PI - 0.15]]) { vb(0.34, 0.015, 0.23, 0xc3c7cd, cx + dx, 0.77, cz + dz, { ry }); vb(0.34, 0.22, 0.012, 0x3a4d6b, cx + dx - Math.sin(ry) * 0.13, 0.87, cz + dz - Math.cos(ry) * 0.13, { ry, rx: -0.25 }); }
   pendants(r, cz, [cx - 0.8, cx, cx + 0.8]);
   // A screen with numbers on the back wall, plants in the corners.
@@ -1546,12 +1556,12 @@ const CHAT = [
   ["Bu hafta video var mı?", "İki tane, pazar."], ["Harika iş!", "Teşekkürler!"], ["Toplantı kaçta?", "Saat üçte."],
 ];
 const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
-const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor", mtg: "Toplantı odasında" };
+const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor" };
 const SPEED = 1.9; // meters per second
 const STAND_X = 1.15; // someone standing beside a desk: clear of the desk and of the next one
 const outMax = () => (reduce ? 0 : stage.clientWidth < 600 ? 3 : 8);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
-const outCount = () => people.filter((p) => p.life && p.life.state !== "desk" && p.life.state !== "host").length;
+const outCount = () => people.filter((p) => p.life && p.life.state !== "desk" && p.life.state !== "host" && !atTable(p)).length; // the meeting is no break
 function pathTo(s, target) {
   // Villa 2: the way through the doors comes from the walk grid (A*), from the chair to the target.
   const [ex, ez] = target.slot ? target.end || [target.slot.x + STAND_X, target.slot.z + 0.6] : [target.x, target.z];
@@ -1560,16 +1570,20 @@ function pathTo(s, target) {
 function lens(path) { const segs = []; let len = 0; for (let i = 1; i < path.length; i++) { const l = path[i].distanceTo(path[i - 1]); segs.push(l); len += l; } return { segs, len }; }
 function act(p, name, ts = 1, w = 1) { p.mx.stopAllAction(); return p.play(name, w, ts); }
 function cupVisible(p, on) { const c = p.body?.getObjectByName("cup"); if (c) c.visible = on; }
-function sitAtDesk(p) {
-  const s = p.slot;
-  p.actor.position.set(s.x, SEAT.chair, s.z + SIT_Z);
-  p.actor.rotation.y = Math.PI;
+// Sitting on an office chair, the same for the desks and the meeting table: posed once, then no cost per frame.
+function sitOn(p, x, z, rot, lean = 0) {
+  p.actor.position.set(x, SEAT.chair, z);
+  p.actor.rotation.y = rot;
   act(p, "sit");
   p.mx.update(0.5);
-  p.body.rotation.x = -0.22;
+  p.body.rotation.x = lean;
   p.mixer = null;
   cupVisible(p, false);
   p.walking = false;
+}
+function sitAtDesk(p) {
+  const s = p.slot;
+  sitOn(p, s.x, s.z + SIT_Z, Math.PI, -0.22);
   p.life.state = "desk";
   p.life.t = 8 + Math.random() * 35;
   p.life.doing = null;
@@ -1623,9 +1637,8 @@ function arrive(p) {
   L.state = "do"; L.t = 0;
   p.walking = false;
   if (L.kind === "mtg") {
-    p.actor.position.set(L.target.x, 0, L.target.z);
-    p.actor.rotation.y = L.target.rot; // face the table
-    act(p, "idle");
+    sitOn(p, L.target.x, L.target.z, L.target.rot); // on a chair of the meeting table
+    tableArms(p, true);
     L.dur = Infinity; // the meeting room ends it
     L.lines = [];
   } else if (L.kind === "meeting") {
@@ -1714,7 +1727,7 @@ function stepLife(dt) {
 function doingText(p) {
   const a = p?.agent;
   if (!a) return "-";
-  if (p.mtg) return "Toplantı odasında";
+  if (MTG.ids.includes(a.id)) return "Toplantıda, masası boş" + ({ waiting_owner: "; senden evet bekliyor", blocked: "; takıldı, yardım bekliyor", offline: "; oturum şimdi kapalı" }[a.status] || "");
   if (a.status === "offline") return "Masası boş, oturum kapalı";
   if (a.status === "working") return "Masasında çalışıyor";
   if (a.status === "waiting_owner") return "Masasının yanında, senden evet bekliyor";
@@ -1859,6 +1872,11 @@ function stepMeetings(dt) {
 // ---------- people, bubbles and labels ----------
 let people = []; // { agent, slot, actor, mixer, body, bubble }
 let peopleGroup = null;
+// On the way to the meeting table, sitting there, or on the way back.
+const atTable = (p) => p?.life?.kind === "mtg" && p.life.state !== "desk";
+const roomNow = (p) => (atTable(p) ? meetRoom() : p.slot?.room || null);
+// The desk chair: out for the person, or pushed in while the desk is empty.
+const pushChair = (s, away) => s?.chair?.set?.(s.z + (away ? 0.55 : CHAIR_Z));
 const HALO_GEO = new THREE.PlaneGeometry(2.9, 2.9).rotateX(-Math.PI / 2);
 let haloM = null;
 const haloMat = () => (haloM ||= new THREE.MeshBasicMaterial({ color: 0xff3030, map: aoMaterial().map, transparent: true, opacity: 0.4, depthWrite: false }));
@@ -1895,18 +1913,21 @@ const personName = (a) => { const b = personaOf(a)?.body; const list = b ? PEOPL
 // Hands on the keyboard: the "sit" clip rests the arms, so a working person's arms are turned toward the keyboard after
 // the clip, with a small typing move.
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion();
-function aimArms(p) {
-  const rig = RIG[personName(p.agent)], s = p.slot;
-  if (!rig) return;
+function aimArms(p) { p.arms = armsTo(p, p.slot.x, DESK_Y + 0.06, p.slot.z + 0.15, Math.PI); }
+// Both hands to a place (x, y, z) in front of a person who looks toward rot.
+function armsTo(p, x, y, z, rot) {
+  const rig = RIG[personName(p.agent)];
+  if (!rig) return null;
   p.actor.updateMatrixWorld(true);
-  p.arms = [["arm-right", rig.handR, 0.1], ["arm-left", rig.handL, -0.18]].map(([name, hand, dx]) => {
+  return [["arm-right", rig.handR, 0.1], ["arm-left", rig.handL, -0.18]].map(([name, hand, dx]) => {
     const b = p.body.getObjectByName(name);
     if (!b || !hand) return null;
+    const tx = x - Math.cos(rot) * dx, tz = z + Math.sin(rot) * dx; // dx is to the person's right
     // Aim from the shoulder to a point above the keyboard, in the space of the arm's parent.
     const from = hand.clone().normalize().applyQuaternion(b.quaternion);
     const inv = Q1.copy(b.parent.getWorldQuaternion(new THREE.Quaternion())).invert();
-    const to = V1.set(s.x + dx, DESK_Y + 0.06, s.z + 0.15).sub(b.getWorldPosition(V2)).applyQuaternion(inv).normalize();
-    const reach = hand.length() * b.getWorldScale(new THREE.Vector3()).y, need = Math.hypot(s.x + dx - V2.x, DESK_Y + 0.06 - V2.y, s.z + 0.15 - V2.z);
+    const to = V1.set(tx, y, tz).sub(b.getWorldPosition(V2)).applyQuaternion(inv).normalize();
+    const reach = hand.length() * b.getWorldScale(new THREE.Vector3()).y, need = Math.hypot(tx - V2.x, y - V2.y, tz - V2.z);
     return { b, q: new THREE.Quaternion().setFromUnitVectors(from, to).multiply(b.quaternion), k: Math.min(1, need / reach), ph: hash(p.agent.id + name) % 7 };
   }).filter(Boolean);
 }
@@ -2000,6 +2021,7 @@ function buildPeople() {
   });
   syncBubbles();
   tagsKey = "";
+  mtgMove(true); // who is in the meeting keeps the same chair, nobody walks in again
   // Check for the tests: nobody stands or sits inside a wall.
   if (stage && NAV.wall) stage.dataset.badSpots = String(people.filter((p) => p.actor && !freeAt(p.actor.position.x, p.actor.position.z, NAV.wall)).length);
 }
@@ -2091,7 +2113,7 @@ let tagsKey = "";
 const head = new THREE.Vector3();
 function placeTags() {
   const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + (p.life ? p.life.state + (p.life.kind || "") : "")), selected].join("|");
+  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + (p.life ? p.life.state + (p.life.kind || "") : "")), selected, ...Object.values(MTG.rect || {})].join("|");
   if (key === tagsKey) return;
   tagsKey = key;
   const visible = ([x, y]) => x > -60 && x < W0 + 60 && y > -40 && y < H0 + 40;
@@ -2106,7 +2128,7 @@ function placeTags() {
     p.bubble.classList.toggle("walk", !!p.walking);
     if (p.walking) { p.bubble.style.display = "none"; continue; }
     const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + SIT_Z);
-    const standing = p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console");
+    const standing = !atTable(p) && (p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console"));
     head.set(base.x, (standing ? 1.7 : 1.32) + (p.actor ? base.y : SEAT.chair), base.z);
     const xy = project(head), far = !(walk.on || camera.zoom >= 1.7);
     // From far away idle and offline people have no dot at all (Design Studio review), unless selected.
@@ -2128,15 +2150,37 @@ function placeTags() {
   const close = walk.on || camera.zoom >= 1.7;
   const cx0 = W0 / 2, cy0 = H0 / 2;
   const pool = names.filter((n) => !n.badge && n.rank !== -1)
-    .sort((a, b) => (b.p.slot?.room === focusRoom) - (a.p.slot?.room === focusRoom) || Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b.x - cx0, b.y - cy0));
+    .sort((a, b) => (roomNow(b.p) === focusRoom) - (roomNow(a.p) === focusRoom) || Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b.x - cx0, b.y - cy0));
   const named = new Set(close ? pool.slice(0, 8) : []);
   for (const n of names) n.full = n.rank === -1 || n.badge || named.has(n);
   names.sort((a, b) => a.rank - b.rank || b.full - a.full || b.y - a.y);
   // Room labels win over everything (Design Studio review): placed first, and never hidden.
   const taken = [];
   settle(depts, taken);
+  if (MTG.rect) taken.push(MTG.rect); // names, and the marks of blocked and waiting people, step aside for the message
   taken.push(...heads);
   settle(names, taken);
+  settle(awayTags(close, visible), taken);
+}
+// "toplantıda" over the empty desk of everyone who sits in the meeting (close up, like the names).
+const awayEls = new Map();
+function awayTags(close, visible) {
+  const out = [], gone = new Set(awayEls.keys());
+  for (const p of people) {
+    if (!close || !atTable(p)) continue;
+    head.set(p.slot.x, 1.25, p.slot.z + 0.4);
+    const xy = project(head), id = p.agent.id;
+    if (!visible(xy) || !seen(head)) continue;
+    if (!awayEls.has(id)) {
+      const e = el("div", { class: "of-away", title: `${personaOf(p.agent).name}: toplantı odasında` }, "toplantıda");
+      e.addEventListener("click", () => { openPanel(id); flyToPerson(id); });
+      tagsEl.append(e); awayEls.set(id, e);
+    }
+    gone.delete(id);
+    out.push({ elm: awayEls.get(id), x: xy[0], y: xy[1], kind: "desk" });
+  }
+  for (const id of gone) { awayEls.get(id).remove(); awayEls.delete(id); }
+  return out;
 }
 
 // ---------- mail: walk with an envelope from one desk to another ----------
@@ -2184,6 +2228,8 @@ function startNextMail() {
   const from = slotOf(m.from_id), to = slotOf(m.to_id);
   if (!from || !to || from === to) return startNextMail();
   const fromRec = people.find((p) => p.agent.id === m.from_id);
+  // Someone in the meeting does not get up for a letter: it is simply on the other desk.
+  if (atTable(fromRec)) { popAt(to.x, to.z, "Yeni posta: " + String(m.label || "")); return startNextMail(); }
   const made = makeActor(personName(fromRec?.agent || { id: m.from_id }), fromRec?.agent || null);
   if (!made) return startNextMail();
   const path = route(from, to);
@@ -2522,7 +2568,7 @@ function flyToRoom(r) {
 function flyToPerson(id) {
   const p = people.find((q) => q.agent.id === id);
   if (!p) return;
-  focusRoom = p.slot?.room || null; tagsKey = "";
+  focusRoom = roomNow(p); tagsKey = "";
   const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + SIT_Z);
   if (walk.on && p.actor) {
     // Stand in front of the person, so the face shows.
@@ -2619,7 +2665,7 @@ function animate() {
   const raw = clock.getDelta(), dt = Math.min(0.05, raw);
   if (!reduce) for (const p of people) {
     p.mixer?.update(dt);
-    if (p.arms) { if (p.actor.position.y > 0.2 && !p.life) typeArms(p, clock.elapsedTime); else for (const a of p.arms) a.b.scale.setScalar(1); }
+    if (p.arms) { if (p.actor.position.y > 0.2 && !p.life) typeArms(p, clock.elapsedTime); else if (!atTable(p)) for (const a of p.arms) a.b.scale.setScalar(1); }
     if (p.react > 0 && p.actor) { p.react = Math.max(0, p.react - dt); const s = 1 + 0.08 * Math.sin(Math.PI * (1 - p.react / 0.3)); p.actor.scale.set(1, s, 1); }
   }
   for (const p of people) if (p.actor) p.actor.userData.blob.position.y = 0.026 - p.actor.position.y; // the soft shadow stays on the floor
@@ -2690,7 +2736,7 @@ function buildOffice() {
   const office = new THREE.Group();
   officeGroup = office;
   scene.add(office);
-  OBST = []; SPOTS = []; NIGHT.lights = []; NIGHT.pools = []; meetSignObj = null; MEET.x = null;
+  OBST = []; SPOTS = []; NIGHT.lights = []; NIGHT.pools = []; meetSignObj = null; MEET.x = null; MEET.seats = [];
   floors(office);
   buildWalls(office);
   villaOutside(office);
@@ -3002,123 +3048,167 @@ async function pollRoom() {
     const r = await fetch("/admin/office/messages.json", { credentials: "same-origin", cache: "no-store" });
     if (!r.ok) return;
     const j = await r.json();
-    if (Array.isArray(j.messages)) { messages = j.messages; renderRoom(); mtgTake(); }
+    if (j.ok !== false && Array.isArray(j.messages)) { messages = j.messages; renderRoom(); mtgTake(); }
   } catch { /* keep the last list */ }
 }
 renderRoom();
 setInterval(pollRoom, 10000);
 
-// ---------- the meeting room comes alive (founder 2026-12-08: "odaya birisi yazdı mı ... oraya gitsin, sen de git") ----------
-// A new office_messages row: the writer gets up and walks to the meeting table, the reader comes too (to 'ceo' the CEO,
-// to 'all' the CEO and up to two people who are free, to an id that person). They stand face to face, the writer's
-// bubble shows the text (first 120 characters, a tap opens all of it in the side panel), replies (reply_to) follow as
-// the reader's bubbles, and after 20 to 30 s everyone goes back to the desk. One meeting at a time, the rest wait in a
-// queue. On the first open the messages of the last 10 minutes play once per browser; older ones stay in the list.
-// KARAKTER lines are data only and never start a meeting. Text always goes in through textContent (el()), and
-// anything that looks like a link, an email, a key or a long number is hidden in the bubble.
-// Villa 2: the meeting room is its own room with a long table. The writer stands at the west end, the reader at the
-// east end, face to face; more readers take the long sides. Paths come from the walk grid, so everyone uses the doors.
-const MTG_SEATS = [
-  { dx: -1.65, dz: 0, rot: Math.PI / 2 }, // the writer
-  { dx: 1.65, dz: 0, rot: -Math.PI / 2 }, // the reader
-  { dx: 0, dz: -1.05, rot: 0 },
-  { dx: 0, dz: 1.05, rot: Math.PI },
-];
+// ---------- the meeting room is full while people talk (founder 2026-12-08 and 2026-12-22) ----------
+// Everyone who wrote in office_messages in the last 60 minutes sits at the meeting table (nobody did: the writers of
+// the last 10 messages), at most 8, or 6 on a phone; public/office-meeting.js decides who. When the page opens they
+// already sit. A new message: its writer walks in and sits, the reader comes too for a while (to 'ceo' the CEO, to
+// 'all' the CEO and up to two free people, to an id that person). Whoever has been silent for an hour walks back to the
+// desk. The writer of the newest message talks and has the bubble (first 120 characters, a tap opens all of it in the
+// side panel); several new messages, for example a question and its answer, are shown one after the other.
+// Text always goes in through textContent (el()), and anything that looks like a link, an email, a key or a long
+// number is hidden in the bubble. MTG and atTable() are at "people, bubbles and labels", the chairs in furnishMeeting().
 const MTG_KIND = { info: "bilgi", done: "bitti", question: "soru", answer: "cevap", blocked: "takıldı", owner: "sahip" };
-const MTG_SEEN_KEY = "of-mtg-seen";
+const LINE_S = 5, STAY_S = 20; // seconds per bubble when more are waiting, and how long a reader stays after the last one
 const mtgEl = el("div", { class: "of-mtg" });
 const mtgStrip = el("button", { type: "button", class: "of-mstrip", hidden: "" });
-stage.append(mtgEl, mtgStrip);
-let mtgSeen = new Set();
-try { mtgSeen = new Set(JSON.parse(localStorage.getItem(MTG_SEEN_KEY) || "[]")); } catch { /* private window: play again next time */ }
-const mtgQueue = [];
-let mtgNow = null;
-let mtgFirst = true;
-let mtgWait = 0;
-// KARAKTER lines and the KARAKTER STİL NOTU (Design Studio style note) are data only.
-const isKarakter = (m) => /^\s*KARAKTER(\s*:|\s+ST)/i.test(m.text || "");
-function mtgSave() { try { localStorage.setItem(MTG_SEEN_KEY, JSON.stringify([...mtgSeen].slice(-400))); } catch { /* fine */ } }
+stage?.append(mtgEl, mtgStrip);
+let mtgSeen = null; // ids of the messages that were already here
+let mtgLines = []; // new messages that wait for their bubble
+const mtgGuests = new Set(), mtgListen = new Set(); // readers who came for a message, and listeners of one to everybody
+let mtgCur = null, mtgB = null; // the message in the bubble, and its element (its place on the screen: MTG.rect)
+let mtgT = 0, mtgWait = 0, mtgTick = 0, mtgTalker = null;
 function maskText(t) { return String(t || "").replace(/\S+@\S+|https?:\/\/\S+|\b[A-Za-z0-9_-]{28,}\b|\d{7,}/g, "…"); }
 function shortText(t) { const s = maskText(t).replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 120).trimEnd() + "..." : s; }
-// Put new messages in the queue (oldest first). Called on load and after every poll.
-function mtgTake() {
-  const now = Date.now();
-  const fresh = messages.filter((m) => !mtgSeen.has(m.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || (a.reply_to ? 1 : 0) - (b.reply_to ? 1 : 0));
-  const freshIds = new Set(fresh.filter((m) => !isKarakter(m)).map((m) => m.id));
-  for (const m of fresh) {
-    mtgSeen.add(m.id);
-    if (isKarakter(m)) continue;
-    if (m.reply_to && freshIds.has(m.reply_to)) continue; // its message opens the meeting and plays the replies
-    if (mtgFirst && !(now - Date.parse(m.created_at) < 10 * 60 * 1000)) continue; // older: only in the list
-    // A reply to a message that is still waiting or playing joins that meeting instead of opening its own.
-    const parent = m.reply_to && (mtgQueue.find((q) => q.id === m.reply_to) || (mtgNow?.msg.id === m.reply_to ? mtgNow.msg : null));
-    if (parent) { if (mtgNow?.msg === parent) mtgAddLine(mtgNow, m); continue; } // a waiting parent picks it up when it starts
-    mtgQueue.push(m);
-  }
-  mtgFirst = false;
-  mtgSave();
-  if (stage) stage.dataset.mtgQueue = String(mtgQueue.length);
-}
 const personOf = (id) => people.find((q) => q.agent.id === id);
-const mtgFree = (q) => q && q.actor && !q.walking && !q.meeting && !q.mtg && (!q.life || q.life.state === "desk");
-function mtgReaders(m) {
-  const out = [];
-  const add = (q) => { if (q && !out.includes(q) && q.agent.id !== m.from_id) out.push(q); };
-  if (m.to_id === "all") {
-    add(personOf("ceo"));
-    for (const q of people.filter((x) => x.agent.status === "idle" && mtgFree(x) && x.agent.id !== m.from_id && x.agent.id !== "ceo").sort(() => Math.random() - 0.5).slice(0, 2)) add(q);
-  } else if (m.to_id !== "owner") add(personOf(m.to_id));
-  return out;
-}
-function mtgStart(m) {
-  const writer = personOf(m.from_id);
-  const readers = mtgReaders(m).slice(0, 3);
-  const members = [writer, ...readers];
-  const mt = { msg: m, members: [], lines: [], t: 0, started: false, shown: 0, ids: [m.from_id, m.to_id] };
-  members.forEach((p, i) => {
-    const seat = MTG_SEATS[i];
-    const at = [MEET.x + seat.dx, MEET.z + seat.dz];
-    const rec = { p, id: i === 0 ? m.from_id : p?.agent.id, at, rot: seat.rot };
-    rec.seat = seat;
-    mt.members.push(rec);
-    mtgSend(mt, rec);
-  });
-  mtgAddLine(mt, m);
-  for (const r of messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(0, 3)) { mtgSeen.add(r.id); mtgAddLine(mt, r); }
-  mtgSave();
-  mtgNow = mt;
-  mtgStrip.replaceChildren("Toplantıda: ", el("b", {}, who(m.from_id)), " ile ", el("b", {}, m.to_id === "all" ? "herkes" : who(m.to_id)));
-  mtgStrip.className = "of-mstrip k-" + m.kind;
-  mtgStrip.hidden = false;
-  if (stage) { stage.dataset.mtg = m.id; stage.dataset.mtgWho = mt.members.map((r) => (r.id || "?") + (r.walks ? "*" : "")).join(","); }
-}
-function mtgSend(mt, rec) {
-  const p = rec.p;
-  if (!p || rec.walks || reduce || !mtgFree(p)) return;
-  p.mtg = mt;
-  goTo(p, { x: rec.at[0], z: rec.at[1], rot: rec.seat.rot }, "mtg");
-  react(p);
-  rec.walks = true;
-}
-// One bubble per line: the writer's message first, then each reply from its own writer (or the reader's seat).
-function mtgAddLine(mt, m) {
-  let spot = mt.members.find((r) => r.id === m.from_id);
-  if (!spot) {
-    // A reply from someone who is not at the table yet: they speak from the next free seat.
-    const i = Math.min(mt.members.length, MTG_SEATS.length - 1), seat = MTG_SEATS[i];
-    spot = { p: null, id: m.from_id, at: [MEET.x + seat.dx, MEET.z + seat.dz], rot: seat.rot };
-    mt.members.push(spot);
+const mtgIdle = (q) => !q.walking && !q.meeting && (!q.life || q.life.state === "desk"); // no break, no letter on the way
+const mtgFree = (q) => !!q.actor && mtgIdle(q);
+const mtgSits = (q) => atTable(q) && q.life.state === "do";
+const mtgMax = () => (SIMPLE || (stage?.clientWidth || 9999) < 600 ? 6 : 8);
+// Called on load and after every poll.
+function mtgTake() {
+  const fresh = mtgSeen ? messages.filter((m) => !mtgSeen.has(m.id) && !isKarakter(m) && Date.now() - Date.parse(m.created_at) < 10 * 60 * 1000).sort(byAge).slice(-6) : [];
+  mtgSeen = new Set(messages.map((m) => m.id));
+  if (!messages.length) { mtgLines = []; mtgGuests.clear(); mtgListen.clear(); } // no messages: an empty room
+  for (const m of fresh) {
+    if (m.from_id !== "owner" && !personOf(m.from_id)) continue; // unknown writer: only in the list
+    if (!mtgLines.length) mtgWait = 0;
+    mtgLines.push(m);
+    for (const id of mtgReaders(m)) { const set = m.to_id === "all" ? mtgListen : mtgGuests; set.delete(id); set.add(id); } // the newest last
   }
-  const b = el("button", { type: "button", class: "of-mb k-" + m.kind, hidden: "" }, el("b", {}, who(m.from_id) + ": "), shortText(m.text));
-  b.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m.reply_to ? messages.find((x) => x.id === m.reply_to) || m : m); });
-  mtgEl.append(b);
-  mt.lines.push({ m, spot, b });
+  mtgSync();
+}
+function mtgReaders(m) {
+  const here = (q) => q?.actor && q.agent.status !== "offline" && q.agent.id !== m.from_id;
+  if (m.to_id === "all") {
+    const idle = people.filter((q) => here(q) && q.agent.status === "idle" && q.agent.id !== "ceo" && mtgFree(q)).sort(() => Math.random() - 0.5).slice(0, 2);
+    return mtgListen.size ? [] : [personOf("ceo"), ...idle].filter(here).map((q) => q.agent.id);
+  }
+  return here(personOf(m.to_id)) ? [m.to_id] : [];
+}
+// Who should be at the table now, and on which chair (everybody keeps the chair they have).
+function mtgSync() {
+  const known = new Set(slots.filter((s) => s.agent).map((s) => s.agent.id));
+  const next = meetingPlan({ messages, known, now: Date.now(), max: mtgMax(), seated: MTG.ids, guests: [...mtgGuests], listeners: [...mtgListen] });
+  const changed = next.ids.join() !== MTG.ids.join();
+  Object.assign(MTG, { ids: next.ids, top: next.message });
+  for (const id of [...MTG.seat.keys()]) if (!next.ids.includes(id)) MTG.seat.delete(id);
+  const taken = new Set(MTG.seat.values());
+  for (const id of next.ids) if (!MTG.seat.has(id)) { let i = 0; while (taken.has(i)) i++; taken.add(i); MTG.seat.set(id, i); }
+  if (!mtgCur || !MTG.top) mtgSay(MTG.top);
+  if (!changed) return;
+  const names = next.ids.map((id) => el("b", {}, who(id))), shown = (stage?.clientWidth || 0) < 600 ? 1 : 2;
+  mtgStrip.replaceChildren("Toplantıda: ", ...(names.length <= shown ? names.flatMap((b, i) => (i ? [" ile ", b] : [b])) : [...names.slice(0, shown).flatMap((b, i) => (i ? [", ", b] : [b])), ` ve ${names.length - shown} kişi daha`]));
+  mtgStrip.hidden = !names.length;
+  if (stage) stage.dataset.mtgWho = next.ids.join(",");
+  renderList();
+  if (selected && agents.some((a) => a.id === selected)) openPanel(selected);
+}
+// Send people to the table or back to the desk. now: at once, without walking (page open, new people, reduced motion).
+function mtgMove(now = reduce) {
+  if (MEET.x === null) return;
+  for (const p of people) {
+    const seat = MEET.seats[MTG.seat.get(p.agent.id)];
+    if (atTable(p)) {
+      if (!seat && p.life.state !== "back") mtgLeave(p);
+      continue;
+    }
+    if (!seat || !mtgIdle(p) || (!p.actor && !mtgBody(p))) continue; // busy: as soon as they are free
+    pushChair(p.slot, true);
+    if (now) { p.life = { ...p.life, state: "go", kind: "mtg", target: seat, path: null }; arrive(p); } else { goTo(p, seat, "mtg"); react(p); }
+  }
+}
+// Someone whose session is closed but who wrote in the last hour was in the meeting, so they get a body for it.
+function mtgBody(p) {
+  if (p.agent.status !== "offline") return false;
+  const made = makeActor(personName(p.agent), p.agent);
+  if (!made) return false;
+  Object.assign(p, { actor: made.actor, body: made.body, mx: made.mixer, play: made.play });
+  p.actor.userData.agentId = p.agent.id;
+  p.actor.position.set(p.slot.x, 0, p.slot.z + SIT_Z);
+  peopleGroup.add(p.actor);
+  return true;
+}
+// Hands on the table: the sitting clip lets the arms hang out to the sides, into the next chair.
+function tableArms(p, on) {
+  if (!on) { for (const n of ["arm-right", "arm-left"]) p.body.getObjectByName(n)?.scale.setScalar(1); return; }
+  const t = p.life.target;
+  try { for (const a of armsTo(p, t.x + Math.sin(t.rot) * 0.5, 0.82, t.z + Math.cos(t.rot) * 0.5, t.rot) || []) { a.b.quaternion.copy(a.q); a.b.scale.setScalar(1).y = a.k; } } catch { /* another model: the clip's own arms */ }
+}
+function mtgLeave(p) {
+  const L = p.life;
+  tableArms(p, false);
+  if (reduce) { backFromMtg(p); return; }
+  if (!L.path) { L.path = pathTo(p.slot, L.target); Object.assign(L, lens(L.path)); }
+  const done = L.state === "go" ? Math.max(0, L.len - L.d) : 0; // turned around on the way
+  leave(p);
+  p.life.d = done;
+}
+// Back at the desk after a meeting: the pose of the person's own status (an idle person sits back, as after a break).
+function backFromMtg(p) {
+  const a = p.agent, s = p.slot;
+  if (a.status === "offline") {
+    peopleGroup.remove(p.actor);
+    p.actor.traverse((o) => { if (o.isMesh && o.geometry !== SHADOW_GEO) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
+    Object.assign(p, { actor: null, body: null, mx: null, mixer: null, life: null, walking: false });
+    return;
+  }
+  pushChair(s, false);
+  if (a.status === "idle") { sitAtDesk(p); return; }
+  if (a.status === "waiting_owner") { p.actor.position.set(s.x + STAND_X, 0, s.z + 0.2); p.actor.rotation.y = -0.6; p.walking = false; p.body.rotation.x = 0; act(p, "idle"); }
+  else {
+    sitOn(p, s.x, s.z + SIT_Z, Math.PI);
+    if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
+  }
+  p.life = null;
+  p.mixer = reduce ? null : p.mx;
+}
+// The speaker's hands and head move a little, with short pauses. Only bones, no clip, so it works for every model whose
+// bones have these names; a model with a talking clip can play it here instead.
+function setTalk(p, on) {
+  if (!p?.body) return;
+  if (p.gesture) for (const t of p.gesture) t.b.quaternion.copy(t.q);
+  p.gesture = on ? ["arm-right", "arm-left", "head"].map((n) => p.body.getObjectByName(n)).map((b) => b && { b, q: b.quaternion.clone() }).filter(Boolean) : null;
+}
+function stepTalk(p, t) {
+  const k = Math.min(1, Math.max(0, Math.sin(t * 0.9) * 2 + 1.2)); // talks, stops, talks
+  for (const { b, q } of p.gesture || []) {
+    b.quaternion.copy(q);
+    if (b.name === "head") { b.rotateX(Math.sin(t * 4.2) * 0.06 * k); b.rotateY(Math.sin(t * 1.3) * 0.16 * k); }
+    else { const r = b.name === "arm-right"; b.rotateX(-(r ? 0.75 : 0.3) * k + Math.sin(t * (r ? 5.2 : 3.7)) * (r ? 0.28 : 0.14) * k); }
+  }
+}
+// The bubble of one message.
+function mtgSay(m) {
+  mtgCur = m; mtgT = 0;
+  mtgB?.remove(); mtgB = null;
+  if (stage) stage.dataset.mtg = m ? m.id : "";
+  if (!m) return;
+  mtgB = el("button", { type: "button", class: "of-mb k-" + m.kind, style: "display:none" }, el("span", {}, el("b", {}, who(m.from_id) + ": "), shortText(m.text)));
+  mtgB.addEventListener("click", (e) => { e.stopPropagation(); openMsgPanel(m.reply_to ? messages.find((x) => x.id === m.reply_to) || m : m); });
+  mtgEl.append(mtgB);
+  mtgStrip.className = "of-mstrip k-" + m.kind;
 }
 function openMsgPanel(m) {
   if (!panel || !m) return;
   selected = null;
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v || "-")];
-  const replies = messages.filter((x) => x.reply_to === m.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const replies = messages.filter((x) => x.reply_to === m.id).sort(byAge);
   pTitle.replaceChildren("Toplantı Odası");
   pBody.replaceChildren(...row("Kimden", who(m.from_id)), ...row("Kime", m.to_id === "all" ? "herkes" : who(m.to_id)),
     ...row("Tür", MTG_KIND[m.kind] || m.kind), ...row("Saat", ny(m.created_at)), ...row("Mesaj", el("span", { class: "of-mfull" }, m.text)),
@@ -3126,91 +3216,47 @@ function openMsgPanel(m) {
   panel.classList.add("on");
   syncBubbles();
 }
-function mtgEnd(mt) {
-  for (const r of mt.members) {
-    const p = r.p;
-    if (!p || p.mtg !== mt) continue;
-    if (p.life?.kind === "mtg" && (p.life.state === "do" || p.life.state === "go")) leave(p);
-    p.mtg = null;
-  }
-  for (const l of mt.lines) l.b.remove();
-  mtgNow = null;
-  mtgStrip.hidden = true;
-  if (stage) { delete stage.dataset.mtg; stage.dataset.mtgDone = String((Number(stage.dataset.mtgDone) || 0) + 1); }
-}
-// Back at the desk after a meeting: the pose of the person's own status (an idle person sits back, as after a break).
-function backFromMtg(p) {
-  const a = p.agent;
-  if (a.status === "idle") { sitAtDesk(p); return; }
-  const s = p.slot;
-  p.walking = false; p.life = null; p.body.rotation.x = 0;
-  p.mx.stopAllAction();
-  if (a.status === "waiting_owner") { p.actor.position.set(s.x + STAND_X, 0, s.z + 0.2); p.actor.rotation.y = -0.6; p.play("idle"); }
-  else {
-    p.actor.position.set(s.x, SEAT.chair, s.z + SIT_Z); p.actor.rotation.y = Math.PI; p.play("sit");
-    if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
-  }
-  p.mx.update(0.5);
-  p.mixer = a.status === "working" || a.status === "waiting_owner" || a.status === "blocked" ? p.mx : null;
-}
-const LINE_S = 5; // seconds per bubble
 function stepMtg(dt) {
   if (MEET.x === null) return;
-  // The next meeting waits until everyone from the last one is back at the desk (at most 25 s).
-  const returning = people.some((q) => q.life?.kind === "mtg" && (q.life.state === "back" || q.life.state === "go"));
-  mtgWait = returning ? mtgWait + dt : 0;
-  if (!mtgNow && mtgQueue.length && people.length && (!returning || mtgWait > 25)) mtgStart(mtgQueue.shift());
-  const mt = mtgNow;
-  if (!mt) return;
-  // A rebuild of the people (new data) drops the old actors: end the meeting cleanly.
-  if (mt.members.some((r) => r.p && !people.includes(r.p))) { mtgEnd(mt); return; }
-  mt.t += dt;
-  // Someone who was busy (carrying mail, on a break) at the start joins as soon as they are free.
-  if (!mt.started || mt.t - mt.t0 < 10) for (const r of mt.members) if (r.p && !r.walks && r.seat) mtgSend(mt, r);
-  const walkers = mt.members.filter((r) => r.walks);
-  if (!mt.started && (walkers.every((r) => r.p.life?.state === "do") || mt.t > 30)) { mt.started = true; mt.t0 = mt.t; if (stage) stage.dataset.mtgStarted = mt.msg.id; }
-  if (!mt.started) return;
-  const k = Math.floor((mt.t - mt.t0) / LINE_S);
-  for (let i = 0; i < mt.lines.length; i++) mt.lines[i].b.hidden = i > k;
-  const len = Math.min(30, Math.max(20, mt.lines.length * LINE_S + 6));
-  if (mt.t - mt.t0 > len) mtgEnd(mt);
+  if ((mtgTick += dt) > 5) { mtgTick = 0; mtgSync(); } // the hour of silence runs out without a new message too
+  mtgMove();
+  mtgT += dt;
+  if (mtgLines.length) {
+    // The next bubble opens when its writer sits (a busy writer: after 25 s anyway).
+    mtgWait += dt;
+    const p = personOf(mtgLines[0].from_id);
+    if ((!p || mtgSits(p) || mtgWait > 25) && (mtgT > LINE_S || !mtgCur)) { mtgSay(mtgLines.shift()); mtgWait = 0; }
+  } else if (mtgT > STAY_S) {
+    if (mtgGuests.size || mtgListen.size) { mtgGuests.clear(); mtgListen.clear(); mtgSync(); }
+    if (mtgCur !== MTG.top && mtgCur?.id !== MTG.top?.id) mtgSay(MTG.top); // for example after a message of the owner
+  }
+  const sp = !reduce && mtgCur ? personOf(mtgCur.from_id) : null, talker = sp && mtgSits(sp) ? sp : null;
+  if (talker !== mtgTalker) { setTalk(mtgTalker, false); mtgTalker = talker; setTalk(talker, true); }
+  if (talker) stepTalk(talker, performance.now() / 1000);
 }
 const mtgV = new THREE.Vector3();
 window.__placeMeet = () => {
-  const mt = mtgNow;
-  if (!mt) return;
-  const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const shown = mt.lines.filter((l) => !l.b.hidden);
-  // Only the newest bubble (Design Studio review), so the room stays readable; the side panel has all of it.
-  const keep = shown.slice(-1);
-  const taken = [];
-  for (const l of mt.lines) if (!keep.includes(l)) l.b.style.display = "none";
-  for (const l of [...keep].reverse()) {
-    // The bubble sits over the speaker once they are at the table; before that over their seat.
-    const a = l.spot.p?.mtg === mt && l.spot.p.life?.state === "do" ? l.spot.p.actor : null;
-    // Over the name bubble, so both stay readable.
-    if (a) mtgV.set(a.position.x, a.position.y + 1.9, a.position.z); else mtgV.set(l.spot.at[0], 1.9, l.spot.at[1]);
-    mtgV.project(activeCam);
-    if (mtgV.z > 1) { l.b.style.display = "none"; continue; }
-    l.b.style.display = "";
-    let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
-    // Keep the bubble inside the stage (it is about 240 px wide, 160 on a phone) and above the ones already placed.
-    const bw = W0 < 600 ? 160 : 220, bh = l.b.offsetHeight || 48;
-    x = Math.max(bw / 2 + 6, Math.min(W0 - bw / 2 - 6, x)); y = Math.max(bh + 50, y);
-    for (let n = 0; n < 6; n++) {
-      const hit = taken.find((t) => Math.abs(t.x - x) < bw && y > t.y - t.h - 6 && y - bh < t.y + 6);
-      if (!hit) break;
-      y = hit.y - hit.h - 8;
-    }
-    taken.push({ x, y, h: bh });
-    l.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-  }
+  MTG.rect = null;
+  if (!mtgB || MEET.x === null) return;
+  const W0 = stage.clientWidth, H0 = stage.clientHeight, p = personOf(mtgCur.from_id), seat = MEET.seats[MTG.seat.get(mtgCur.from_id)];
+  // Over the speaker's name, or over their chair until they sit; a message of the owner stands over the table.
+  if (p && mtgSits(p)) mtgV.set(p.actor.position.x, p.actor.position.y + 1.32, p.actor.position.z); else mtgV.set(seat?.x ?? MEET.x, 1.8, seat?.z ?? MEET.z);
+  const ok = seen(mtgV);
+  mtgV.project(activeCam);
+  let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;
+  if (!ok || mtgV.z > 1 || x < -40 || x > W0 + 40 || y < -20 || y > H0 + 40) { mtgB.style.display = "none"; return; }
+  mtgB.style.display = "";
+  // Keep the bubble inside the stage (220 px wide, 160 on a phone).
+  const bw = W0 < 600 ? 160 : 220, bh = mtgB.offsetHeight || 48;
+  x = Math.max(bw / 2 + 6, Math.min(W0 - bw / 2 - 6, x)); y = Math.max(bh + 50, y - (p?.agent.status === "waiting_owner" ? 48 : 26));
+  MTG.rect = { l: Math.round(x - bw / 2), r: Math.round(x + bw / 2), t: Math.round(y - bh), b: Math.round(y) };
+  mtgB.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
 };
 window.__stepMtg = stepMtg;
 // The strip: a tap moves the camera to the meeting room (smoothly, in both views).
 mtgStrip.addEventListener("click", () => {
   if (MEET.x === null) return;
-  focusRoom = ROOMS.find((r) => r.place === "toplanti") || null;
+  focusRoom = meetRoom();
   if (walk.on) { const at = standNear(MEET.x, MEET.z, 2.4); if (at) flyWalk(at[0], at[1], MEET.x, MEET.z, -0.2); }
   else flyHome(MEET.x, MEET.z, stage.clientWidth < 600 ? 2.0 : 2.4);
 });
