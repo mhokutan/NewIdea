@@ -32,7 +32,7 @@
       const h = Math.max(0, Math.round((Date.parse(i.expiresAt) - Date.now()) / 3600e3));
       $("title").textContent = t("inv_saved", { name: i.inviter });
       $("pass-chain").textContent = i.chain;
-      $("pass-h").textContent = `${h}h`;
+      $("pass-h").textContent = t("inv_hours", { h });
       $("pass").hidden = false;
       $("text").textContent = t("inv_text", { n: fmt(i.live), h });
       $("stores").hidden = false;

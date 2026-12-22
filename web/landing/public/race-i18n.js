@@ -26,7 +26,7 @@
       inv_incomplete_t: "This invite link is not complete", inv_incomplete_p: "Ask your friend to send the link again.",
       inv_notfound_t: "Invite not found", inv_notfound_p: "It may be mistyped, or the race has not started yet.",
       inv_gone_t: "This seat in {chain} is gone", inv_gone_p: "The invite was used, taken back or ran out after 48 hours. Ask your friend for a new one.",
-      inv_saved: "{name} saved you a seat", inv_text: "{n} live links so far. Which chain reaches 1,000 first? The seat is yours for {h} more hours.",
+      inv_saved: "{name} saved you a seat", inv_text: "Live links so far: {n}. Which chain reaches 1,000 first? Hours left on your seat: {h}.", inv_hours: "{h}h",
       inv_error_t: "Could not load the invite", inv_error_p: "Check your connection and try again.",
     },
     es: {
@@ -51,7 +51,7 @@
       inv_incomplete_t: "Este enlace de invitación está incompleto", inv_incomplete_p: "Pídele a tu amigo que te envíe el enlace otra vez.",
       inv_notfound_t: "No encontramos la invitación", inv_notfound_p: "Puede estar mal escrita, o la carrera aún no empezó.",
       inv_gone_t: "Este lugar en {chain} ya no está", inv_gone_p: "La invitación se usó, se retiró o venció a las 48 horas. Pídele una nueva a tu amigo.",
-      inv_saved: "{name} te guardó un lugar", inv_text: "{n} eslabones activos hasta ahora. ¿Qué cadena llega primero a 1.000? El lugar es tuyo por {h} horas más.",
+      inv_saved: "{name} te guardó un lugar", inv_text: "Eslabones activos hasta ahora: {n}. ¿Qué cadena llega primero a 1.000? Horas que te quedan para ocupar tu lugar: {h}.", inv_hours: "{h} h",
       inv_error_t: "No se pudo cargar la invitación", inv_error_p: "Revisa tu conexión e inténtalo de nuevo.",
     },
     tr: {
@@ -76,7 +76,7 @@
       inv_incomplete_t: "Bu davet bağlantısı eksik", inv_incomplete_p: "Arkadaşından bağlantıyı yeniden göndermesini iste.",
       inv_notfound_t: "Davet bulunamadı", inv_notfound_p: "Yanlış yazılmış olabilir ya da yarış henüz başlamadı.",
       inv_gone_t: "{chain} zincirindeki bu koltuk artık yok", inv_gone_p: "Davet kullanıldı, geri alındı ya da 48 saat dolup bitti. Arkadaşından yenisini iste.",
-      inv_saved: "{name} sana bir koltuk ayırdı", inv_text: "Şimdiye kadar {n} canlı halka. 1.000 halkaya ilk hangi zincir ulaşacak? Koltuk {h} saat daha senin.",
+      inv_saved: "{name} sana bir koltuk ayırdı", inv_text: "Şimdiye kadar {n} canlı halka. 1.000 halkaya ilk hangi zincir ulaşacak? Koltuk {h} saat daha senin.", inv_hours: "{h} sa",
       inv_error_t: "Davet yüklenemedi", inv_error_p: "Bağlantını kontrol et ve tekrar dene.",
     },
     pt: {
@@ -101,7 +101,7 @@
       inv_incomplete_t: "Este link de convite está incompleto", inv_incomplete_p: "Peça ao seu amigo para enviar o link de novo.",
       inv_notfound_t: "Convite não encontrado", inv_notfound_p: "Pode ter sido digitado errado, ou a corrida ainda não começou.",
       inv_gone_t: "Esta vaga em {chain} acabou", inv_gone_p: "O convite foi usado, cancelado ou venceu após 48 horas. Peça um novo ao seu amigo.",
-      inv_saved: "{name} guardou uma vaga para você", inv_text: "{n} elos ativos até agora. Qual corrente chega primeiro a 1.000? A vaga é sua por mais {h} horas.",
+      inv_saved: "{name} guardou uma vaga para você", inv_text: "Elos ativos até agora: {n}. Qual corrente chega primeiro a 1.000? Horas que restam para ocupar sua vaga: {h}.", inv_hours: "{h} h",
       inv_error_t: "Não foi possível carregar o convite", inv_error_p: "Verifique sua conexão e tente de novo.",
     },
     de: {
@@ -126,7 +126,7 @@
       inv_incomplete_t: "Dieser Einladungslink ist unvollständig", inv_incomplete_p: "Bitte deinen Freund, den Link nochmal zu schicken.",
       inv_notfound_t: "Einladung nicht gefunden", inv_notfound_p: "Vielleicht ist sie falsch geschrieben, oder das Rennen hat noch nicht begonnen.",
       inv_gone_t: "Dieser Platz in {chain} ist weg", inv_gone_p: "Die Einladung wurde genutzt, zurückgenommen oder ist nach 48 Stunden abgelaufen. Frag deinen Freund nach einer neuen.",
-      inv_saved: "{name} hat dir einen Platz freigehalten", inv_text: "Bisher {n} aktive Glieder. Welche Kette erreicht zuerst 1.000? Der Platz gehört noch {h} Stunden dir.",
+      inv_saved: "{name} hat dir einen Platz freigehalten", inv_text: "Aktive Glieder bisher: {n}. Welche Kette erreicht zuerst 1.000? Verbleibende Stunden für deinen Platz: {h}.", inv_hours: "{h} Std.",
       inv_error_t: "Die Einladung wurde nicht geladen", inv_error_p: "Prüf deine Verbindung und versuch es nochmal.",
     },
     fr: {
@@ -151,7 +151,7 @@
       inv_incomplete_t: "Ce lien d'invitation est incomplet", inv_incomplete_p: "Demande à ton ami de renvoyer le lien.",
       inv_notfound_t: "Invitation introuvable", inv_notfound_p: "Elle est peut-être mal saisie, ou la course n'a pas encore commencé.",
       inv_gone_t: "Cette place dans {chain} n'est plus libre", inv_gone_p: "L'invitation a été utilisée, reprise ou a expiré après 48 heures. Demande-en une nouvelle à ton ami.",
-      inv_saved: "{name} t'a gardé une place", inv_text: "{n} maillons actifs pour l'instant. Quelle chaîne atteindra 1 000 en premier ? La place est à toi encore {h} heures.",
+      inv_saved: "{name} t'a gardé une place", inv_text: "Maillons actifs pour l'instant : {n}. Quelle chaîne atteindra 1 000 en premier ? Heures restantes pour ta place : {h}.", inv_hours: "{h} h",
       inv_error_t: "Impossible de charger l'invitation", inv_error_p: "Vérifie ta connexion et réessaie.",
     },
   };
