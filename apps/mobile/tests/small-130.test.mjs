@@ -96,3 +96,16 @@ test("no React Native LayoutAnimation anywhere: with Reanimated 4.7 it crashes t
   assert.ok(files.length > 50);
   for (const f of files) assert.doesNotMatch(src(f), /\bLayoutAnimation\.|import \{[^}]*\bLayoutAnimation\b|KeyboardAvoidingView\b[^)]*from 'react-native'/, f);
 });
+
+test("a fixed top on iOS only in screens that open as a sheet; every other one leaves room for the clock", () => {
+  const l = src("app/_layout.tsx"), sheets = [...l.matchAll(/name="([^"]+)" options=\{\{ presentation: 'modal' \}\}/g)].map((m) => m[1]);
+  assert.ok(sheets.includes("sign-in") && !sheets.includes("activity"));
+  const files = readdirSync(new URL("../src/app/", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".tsx") && !/native-intent|_layout|dev-notify|zincir\.tsx/.test(f));
+  assert.ok(files.length >= 13);
+  for (const f of files) {
+    if (sheets.includes(f.replace(/\.tsx$/, ""))) continue;
+    const s = src("app/" + f);
+    assert.doesNotMatch(s, /'ios' \? \d+ : insets\.top/, f);
+    assert.match(s, /insets\.top/, f);
+  }
+});

@@ -3,7 +3,7 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -66,7 +66,7 @@ export default function ActivityScreen() {
   };
 
   return (
-    <View style={[styles.root, { paddingTop: Platform.OS === 'ios' ? 12 : insets.top + 8 }]}>
+    <View style={[styles.root, { paddingTop: insets.top + 8, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View style={styles.top}>
         <Pressable onPress={() => router.back()} style={styles.back} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={6}>
           <Icon name="back" size={20} color={C.text} />
