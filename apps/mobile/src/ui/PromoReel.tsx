@@ -29,13 +29,14 @@ import { compact } from '@/lib/format';
 import { lang, outcomeText, t, tn } from '@/lib/i18n';
 import { useMe } from '@/lib/use-me';
 import { FONT_600 } from '@/lib/fonts';
-import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SHADE, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
+import { artMinHeight, askHelper, infoShade, MAX_TEXT, railShows, reelLayout, SHADE, SMALL_WIDTH, softEdge, videoBox } from '@/lib/reel-layout';
 import { C, D, F } from '@/lib/theme';
 import { setBlocked, setCall, setFollowing, setSaved, useViewerState } from '@/lib/viewer-state';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { PerkSheet } from './PerkSheet';
 import { ReportMenu } from './ReportMenu';
+import { VideoSides } from './VideoSides';
 import { CallKey, Chevrons, Paper, Seam, TearOff } from './Ticket';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { Fade } from './Fade';
@@ -327,7 +328,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       <View style={[styles.art, { minHeight: torn ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if (!torn) setRestH(h); }}>
       {/* The video starts at the top of its frame, under the header, edge to edge or whole (lib/reel-layout videoBox), so a
-          promo's own title is never under ours. Spare space shows a blurred, dimmed copy of the poster. */}
+          promo's own title is never under ours. Spare space shows its own blurred colors (ui/VideoSides). */}
       {promo.video.poster ? (
         <>
           <Image source={{ uri: promo.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
@@ -337,11 +338,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         </>
       ) : null}
       <VideoView player={player} style={[styles.video, boxStyle]} contentFit="contain" nativeControls={false} surfaceType="textureView" />
-      {/* The seam between the whole video and its blurred sides: both darken softly toward it, so no hard line shows. */}
-      {side > 0 ? [0, 1].map((r) => (
-        <Fade key={r} across colors={['rgba(5,12,30,0)', SEAM, 'rgba(5,12,30,0)']} locations={[0, 0.65, 1]}
-          style={[styles.seam, r ? { right: side - 52, transform: [{ scaleX: -1 }] } : { left: side - 52 }]} />
-      )) : null}
+      {side > 0 && promo.video.poster ? <VideoSides uri={promo.video.poster} side={side} width={vidW} height={box.height} video={box.width} active={active} /> : null}
       {/* The video area is also the reel summary for VoiceOver and TalkBack, with every action in the actions rotor. */}
       <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaused(!paused)} accessibilityRole="button"
         accessibilityLabel={`${c.name}. ${promo.title}.${call ? ` ${t('called')}: ${t(call.choice)}. ${sub}` : ''}`}
@@ -371,7 +368,14 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
 
       {/* One soft scrim carries the text and icons on the video: 4.5:1 over a white video from the first line on (tests/ui-modern). */}
       <Fade {...infoShade({ up: shadeUp, icons: onShade, text: infoH + (torn ? 26 : 8) })} style={[styles.shade, { height: onShade + shadeUp }]} />
-      {aside && !railRow ? <Fade colors={['rgba(5,12,30,0)', `rgba(5,12,30,${SHADE.icons})`, `rgba(5,12,30,${SHADE.icons})`]} locations={[0, 0.25, 1]} style={[styles.sideShade, { width: side, height: railH + (torn ? 26 : 8) + 44 }]} /> : null}
+      {/* Behind the icons on the side, with a soft edge toward the video. */}
+      {aside && !railRow ? (
+        <View style={[styles.sideShade, { width: side + 20, height: railH + (torn ? 26 : 8) + 44 }]} pointerEvents="none">
+          {softEdge({ width: 26, steps: 13, max: SHADE.icons }).map((x) => (
+            <Fade key={x.width} colors={ICON_SHADE} locations={[0, 0.25, 1]} style={[styles.sideDark, { width: side - 6 + x.width, opacity: x.opacity }]} />
+          ))}
+        </View>
+      ) : null}
 
       <InfoBox scroll={open} maxHeight={Math.max(80, art.h - 16)} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
         {/* Normal text: title and creator next to the logo, so our lines cover as little of the video as they can. */}
@@ -650,9 +654,8 @@ function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
   );
 }
 
+const ICON_SHADE = ['rgba(5,12,30,0)', 'rgb(5,12,30)', 'rgb(5,12,30)'] as const;
 const LINK_SLOP = { top: 4, bottom: 10, left: 6, right: 6 };
-/** The darkest point of the soft seam next to a whole video. */
-const SEAM = 'rgba(5,12,30,0.74)';
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(5,12,30,0.3)' },
   art: { flex: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', backgroundColor: D.surface },
@@ -661,7 +664,7 @@ const styles = StyleSheet.create({
   paused: { position: 'absolute', top: '50%', left: '50%', width: 76, height: 76, marginLeft: -38, marginTop: -38, borderRadius: 38, backgroundColor: 'rgba(10,10,10,0.55)', alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   sideShade: { position: 'absolute', right: 0, bottom: 0 },
-  seam: { position: 'absolute', top: 0, bottom: 0, width: 80 },
+  sideDark: { position: 'absolute', top: 0, bottom: 0, right: 0 },
   // Above the video, so a tap target may reach a little over its top edge.
   banner: { zIndex: 1 },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },

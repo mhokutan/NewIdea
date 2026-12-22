@@ -181,6 +181,7 @@ export default function UploadScreen() {
         ) : null}
         <Button label={video ? t('up_change') : t('up_pick')} ghost={!!video} onPress={pick} disabled={busy || noQuota} />
         <Text style={styles.small}>{t('up_rules')}</Text>
+        <Text style={styles.small}>{t('up_safe')}</Text>
 
         <Field label={t('up_title')}><TextInput value={title} onChangeText={setTitle} maxLength={60} style={styles.input} accessibilityLabel={t('up_title')} /></Field>
         <Field label={t('up_desc')}><TextInput value={desc} onChangeText={setDesc} maxLength={280} multiline style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]} accessibilityLabel={t('up_desc')} /></Field>

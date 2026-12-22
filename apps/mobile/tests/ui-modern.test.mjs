@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ticketPath } from "../src/lib/ticket-shape.ts";
 import { countUp, newestTicket, resultKey, rightWord } from "../src/lib/result-hero.ts";
-import { askHelper, duelText, headerHeight, infoShade, MAX_CUT, reelLayout, SHADE, videoBox } from "../src/lib/reel-layout.ts";
+import { askHelper, duelText, headerHeight, infoShade, MAX_CUT, reelLayout, SHADE, sideFadeWidth, softEdge, videoBox } from "../src/lib/reel-layout.ts";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
@@ -109,7 +109,29 @@ test("duel: both halves start under the header, each video at its own top", () =
   assert.match(d, /const video = \{ position: 'absolute' as const, left: 0, top: 0,/);
 });
 
+test("the sides of a whole video fade out without a step: layers from one edge that add up", () => {
+  for (const [width, steps, max] of [[24, 16, 1], [26, 13, SHADE.icons]]) {
+    const l = softEdge({ width, steps, max });
+    assert.equal(l.length, steps);
+    assert.equal(l.at(-1).width, width);
+    // What shows in each step, from the edge inward: the layers that reach that far, on top of each other.
+    const seen = l.map((_, i) => 1 - l.slice(i).reduce((a, x) => a * (1 - x.opacity), 1));
+    assert.ok(seen[0] > max * 0.98 && seen[0] <= max && seen.at(-1) < 0.02, seen.join());
+    for (let i = 1; i < steps; i++) assert.ok(seen[i - 1] > seen[i] && seen[i - 1] - seen[i] < 0.12, "always a small step down");
+  }
+  assert.equal(sideFadeWidth(286), 24);
+  assert.equal((src("ui/VideoSides.tsx").match(/VideoView|useVideoPlayer/g) || []).length, 0, "no second player");
+});
+
 // ---- texts
+test("the upload tip: the bottom fifth, in all 6 languages, in the app's own words", () => {
+  const all = [...src("lib/i18n.ts").matchAll(/up_safe: "([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(all.length, 6);
+  const words = [[/bottom fifth/, /buttons/], [/quinta parte de abajo/, /botones/], [/en alt beşte birine/, /butonlar/], [/quinto de baixo/, /botões/], [/unterste Fünftel/, /Buttons/], [/cinquième du bas/, /boutons/]];
+  all.forEach((x, i) => { for (const w of words[i]) assert.match(x, w); assert.doesNotMatch(x, /[\u2013\u2014]/); assert.ok(x.length <= 110, x); });
+  assert.match(src("app/upload.tsx"), /t\('up_rules'\)[^\n]*\n[^\n]*t\('up_safe'\)/, "right under the rules");
+});
+
 test("one helper line at a time: nothing to lose until the first call, then how long it takes", () => {
   assert.equal(askHelper({ room: true, firstCall: true }), "call_safe");
   assert.equal(askHelper({ room: true, firstCall: false }), "call_wait");

@@ -72,6 +72,16 @@ export function videoBox(frameW: number, frameH: number, aspect: number): Box {
   return { left: 0, top: full < frameH ? Math.round((frameH - full) / 2) : 0, width: frameW, height: full };
 }
 
+/** A soft edge out of plain layers (there is no soft mask in the app): `steps` layers from the same edge, each a little
+ * wider than the one before, whose opacities add up to `max` at the edge and to nothing `width` points further. */
+export function softEdge(p: { width: number; steps: number; max: number }): { width: number; opacity: number }[] {
+  const left = (i: number) => { const x = (i + 0.5) / p.steps; return i >= p.steps ? 1 : 1 - p.max * (1 - x * x * (3 - 2 * x)); };
+  return Array.from({ length: p.steps }, (_, i) => ({ width: ((i + 1) * p.width) / p.steps, opacity: 1 - left(i) / left(i + 1) }));
+}
+/** How far the color beside a whole video fades over the video's own edge: a twelfth of its width (many app promos have
+ * blurred bars of that width baked in). */
+export const sideFadeWidth = (videoW: number) => Math.max(16, Math.round(videoW / 12));
+
 /** After a call the ticket lies over the lower part of the video; the creator lines above it stay in full. */
 export function artMinHeight(p: { info: number; short: boolean }): number {
   return Math.max(p.short ? 60 : 80, p.info + 36);
