@@ -439,14 +439,14 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     if (!f) return fail(c, 404, "not_found", "Flag not found.");
     // fast_branch names the inviter: the held people are the ones they invited. same_device names the person.
     // An inviter who left (account deleted) has no id any more: their held people joined in the minutes before the flag.
-    const left = f.reason === "fast_branch" && !f.profile_id;
-    const who = left ? "inviter_profile_id is null and joined_at between ?3 and ?4" : f.reason === "fast_branch" ? "inviter_profile_id = ?3" : "profile_id = ?3";
+    const fast = f.reason.startsWith("fast_branch"), left = fast && !f.profile_id;
+    const who = left ? "inviter_profile_id is null and joined_at between ?3 and ?4" : fast ? "inviter_profile_id = ?3" : "profile_id = ?3";
     const stmts = [db.prepare("update chain_flags set decision = ? where id = ? and decision is null").bind(decision, id)];
     if (decision === "clear" && (f.profile_id || left)) {
       const at = Date.parse(f.created_at) || Date.now();
       stmts.push(db.prepare(`update chain_members set status = 'pending' where chain_id = ?1 and ${who} and status = 'review'
         and not exists (select 1 from chain_flags x where x.chain_id = ?1 and (x.decision is null or x.decision = 'keep') and x.id <> ?2 and (
-          (x.reason = 'same_device' and x.profile_id = chain_members.profile_id) or (x.reason = 'fast_branch' and x.profile_id = chain_members.inviter_profile_id)))`).bind(...(left ? [f.chain_id, id, iso(at - 11 * 60e3), iso(at + 60e3)] : [f.chain_id, id, f.profile_id])));
+          (x.reason = 'same_device' and x.profile_id = chain_members.profile_id) or (x.reason = 'fast_branch' and x.profile_id = chain_members.inviter_profile_id and (x.decision is null or chain_members.joined_at <= x.created_at))))`).bind(...(left ? [f.chain_id, id, iso(at - 11 * 60e3), iso(at + 60e3)] : [f.chain_id, id, f.profile_id])));
     }
     const r = await db.batch(stmts);
     return c.json({ ok: true, freed: r[1]?.meta?.changes || 0 });
@@ -506,7 +506,8 @@ export async function countChains(env, nowMs = Date.now()) {
     having count(distinct ca.scout_profile_id) > max(${HERD_LIMIT}, (select count(*) from chain_members x where x.chain_id = m.chain_id and x.live = 1) / 4)`;
   await db.batch([
     // Flag each herd once (open flags are unique per chain and reason).
-    db.prepare(`insert or ignore into chain_flags (chain_id, reason) select chain_id, 'herd_calls:' || promo_id || '@' || h from (${HERD.replace("?2", "?1")})`).bind(herdSince),
+    db.prepare(`insert or ignore into chain_flags (chain_id, reason) select chain_id, 'herd_calls:' || promo_id || '@' || h from (${HERD.replace("?2", "?1")}) hc
+      where not exists (select 1 from chain_flags f where f.chain_id = hc.chain_id and f.reason = 'herd_calls:' || hc.promo_id || '@' || hc.h)`).bind(herdSince),
     // Counted: 3 calls on 2 different UTC days since joining, account at least 3 days old, herd calls left out.
     // Review members never count.
     db.prepare(
