@@ -272,6 +272,8 @@ export default function Feed() {
           ) : (
             <PromoReel promo={item.promo} active={focused && index === active} far={Math.abs(index - active) > 1} folding={!!keep} height={height} muted={muted} onSeen={onSeen} topInset={headH} bottomInset={bottomInset} banner={banner(index)} onNext={() => next(index)} />
           )}
+          // iPhone Duo: the clock is at the side and our header lies where iOS takes a tap as "back to the top".
+          scrollsToTop={false}
           pagingEnabled
           snapToInterval={height}
           decelerationRate="fast"

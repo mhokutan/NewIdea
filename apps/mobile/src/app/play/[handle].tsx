@@ -55,6 +55,8 @@ export default function CreatorPlayer() {
           extraData={height}
           renderItem={({ item, index }) => <PromoReel promo={item} active={index === active} far={Math.abs(index - active) > 1} folding={!!keep} height={height} muted={muted} onSeen={onSeen} topInset={insets.top + 54} bottomInset={insets.bottom}
             onNext={index + 1 < promos.length ? () => listRef.current?.scrollToIndex({ index: index + 1, animated: true }) : undefined} />}
+          // iPhone Duo: the clock is at the side and our header lies where iOS takes a tap as "back to the top".
+          scrollsToTop={false}
           pagingEnabled
           snapToInterval={height}
           decelerationRate="fast"

@@ -81,3 +81,7 @@ test("no size is read once at start", () => {
     for (const line of src(String(f)).split("\n")) if (/Dimensions\.get\(/.test(line)) assert.match(line, /=> Dimensions\.get/, `${f}: ${line.trim()}`);
   }
 });
+
+test("a tap on the header never sends the pager back to the first promo", () => {
+  for (const f of ["app/(tabs)/index.tsx", "app/play/[handle].tsx"]) assert.match(src(f), /scrollsToTop=\{false\}\s*pagingEnabled/, f);
+});
