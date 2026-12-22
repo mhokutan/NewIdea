@@ -1,0 +1,56 @@
+# Masaüstü kutusu: PromoVote 1.2.0 derleme ve göndermeden önceki son deneme (promovote-dev, 2026-12-22)
+
+**Bekliyor.** Yalnız sahibin "build al" sözüyle başlar. Hedef gün 28 Aralık Pazartesi. Mağazaya gönderme ayrı kutu: `docs/prompts/magaza-gonderim-1.2.0.md` (sahibin "gönder" sözüyle).
+Şifre, kod, e-posta ve anahtar hiçbir rapora, commit'e ya da sohbete yazılmaz.
+
+## 0. Donma
+* Liste 25 Aralık Cuma akşamı kapanır. `feat/ui-1.2-codex` dalının o anki ucu donar; geliştirici commit numarasını buraya yazar: **DONAN UÇ: (25 Aralık'ta yazılacak)**.
+* Donduktan sonra yalnız derlemeyi durduran hata düzeltilir, onu da CEO onaylar.
+
+## 1. Derlemeden önce (derleme işareti YOK)
+1. `git fetch origin && git checkout claude/gracious-pasteur-nu8ssc && git pull`
+2. `git merge --no-ff <DONAN UÇ>`. 22 Aralık provasında çakışma yoktu. Çakışma çıkarsa DUR, geliştiriciye yaz.
+3. `cd apps/mobile && npm ci && npx tsc --noEmit && npx expo lint && node --test tests/*.test.mjs`. tsc temiz, lint 0 hata, testlerin hepsi geçmeli.
+4. `app.json` sürümü `1.2.0`. `git diff <DONAN UÇ> -- apps/mobile` boş olmalı.
+5. Canlı sunucu: `https://api.promovote.com/health` ok; API sürümü en az 5e95fc7b (yayında).
+6. İşaretsiz mesajla commit ve push.
+
+## 2. Derleme (sahibin sözü alındıktan sonra)
+Boş olmayan küçük bir commit (örnek: `docs/release/1.2.0/PLAN-DURUM.md` içine derleme günü) ve mesajında `[build ios] [build android]`. Tek push. GitHub Actions biter: iOS TestFlight'a, Android Play **kapalı teste (alpha)** gider. Üretime kendiliğinden çıkmaz.
+Rapor: iki işin sonucu, iOS derleme numarası, Android sürüm kodu.
+
+## 3. Gerçek Google girişi, Android (GÖNDERME ŞARTI)
+Neden kapalı testten: Google girişi uygulamanın imzasına bakar. Mağaza imzası yalnız Play'den kurulan sürümde vardır. Elle kurulan APK bu denemeyi kanıtlamaz.
+Hazırlık: Google Play olan telefon ya da emülatör imajı. Kapalı test listesinde olan ve PromoVote'ta hesabı OLMAYAN bir Google hesabı. Hesabı telefona **sahip kendisi** ekler. Uygulama önce kaldırılır, sonra Play'deki test bağlantısından kurulur; sürüm 1.2.0 ve kurulum kaynağı Play olmalı.
+
+| Adım | Beklenen |
+|---|---|
+| 1. Girişsiz 3 tahmin | 3. tahminden sonra "Tahminlerini sakla" penceresi |
+| 2. Giriş yap, Google ile devam et | Hesap seçimi açılır; hata yazısı yok |
+| 3. Hesabı seç | "Profilini tamamla" çıkar ya da profil adımları açılır |
+| 4. Kaşif, ad, kullanıcı adı, doğum tarihi; aşağı kaydırıp İleri | Son adım EN BAŞTAN açılır, başlık ve ilgi alanları görünür |
+| 5. Profili oluştur | Profil açılır, bekleyen tahmin sayısı 3 |
+| 6. Uygulamayı tamamen kapat, yeniden aç | Giriş duruyor, tahminler duruyor |
+| 7. Çıkış yap, yeniden Google ile gir | Aynı hesap ve profil gelir |
+
+Not: bu deneme canlı sunucuda olur. 3 tahmin gerçek sayılır, başka tahmin yapmayın. Hesabı silmeyin; geliştirici ve CEO nasıl ayıklanacağına karar verir.
+**2, 3, 5 ya da 6 kalırsa gönderme DURUR.** Ekrandaki yazıyı aynen CEO'ya ve geliştiriciye yazın. "DEVELOPER_ERROR" ya da kod 10 çoğunlukla imza parmak izi eksiktir: Play Console, App signing içindeki SHA-1'in Google Cloud'daki Android istemcisinde olup olmadığına bakın, değeri kendiniz değiştirmeyin.
+
+## 4. iPhone girişi (TestFlight)
+Simülatör işi istenmez. Sahip kendi iPhone'unda bakarsa iki satır yazılır, bakmazsa "denenmedi" kalır.
+| Giriş | 1.2.0'da durum |
+|---|---|
+| Apple ile giriş | DENENMEDİ |
+| Google ile giriş | DENENMEDİ |
+
+Not: sahibin mevcut hesabıyla giriş yeterlidir. Sonuç "geçti" diye varsayılmaz.
+
+## 5. Gönderme kapısı
+| Şart (CEO 2026-12-22) | Durum |
+|---|---|
+| Android'de gerçek Google girişi (bölüm 3) | bekliyor, derleme sonrası |
+| Son adımın baştan açılması emülatörde (7ad9358 ya da yenisi) | bekliyor, masaüstü |
+| 1.1.1 karşılaştırması (yol C) | bekliyor, masaüstü |
+| iPhone Apple ve Google girişi yazıldı | denenmedi diye yazılı |
+
+Hepsi dolunca ve sahip "gönder" deyince mağaza kutusuna geçilir. Geri dönüş: gönderilmemiş derleme hiçbir kullanıcıya ulaşmaz.
