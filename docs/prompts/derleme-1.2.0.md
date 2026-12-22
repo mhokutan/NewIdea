@@ -12,7 +12,7 @@
 ## 1. Derlemeden önce (derleme işareti YOK)
 1. `git fetch origin && git checkout claude/gracious-pasteur-nu8ssc && git pull`
 2. Önce `git merge --no-ff origin/feat/api-ofis-2` (canlı sunucu kodu 8ed20e2), sonra `git merge --no-ff <DONAN UÇ>`. 22 Aralık provasında ikisinde de çakışma yoktu; uygulama kodu donan uçla, sunucu kodu canlıyla aynı çıktı; sunucu 154/154, uygulama 304/304, tsc temiz, lint 0 hata. Çakışma çıkarsa DUR, geliştiriciye yaz.
-   Bu birleştirme yapılana kadar sunucu yayını ortak daldan YAPILMAZ: ortak dalda canlı sunucu kodu yok, yalnız `feat/api-ofis-2` dalında var.
+   SIRA ÖNEMLİ: donan uç önce birleştirilirse `services/api/src/index.js` çakışır (denendi). Canlı sunucu kodu 22 Aralık'ta ortak dala alındı (yalnız `services/api`), yine de ilk birleştirme atlanmaz.
 3. `cd apps/mobile && npm ci && npx tsc --noEmit && npx expo lint && node --test tests/*.test.mjs`. tsc temiz, lint 0 hata, testlerin hepsi geçmeli.
 4. `app.json` sürümü `1.2.0`. `git diff <DONAN UÇ> -- apps/mobile` boş olmalı.
 5. Canlı sunucu: `https://api.promovote.com/health` ok; canlı kod 8ed20e2 (sürüm 9b467bb5, 22 Aralık; 76fdfcb bunun içinde) ya da yenisi olmalı.
