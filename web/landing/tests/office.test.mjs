@@ -584,6 +584,20 @@ test("full page: only the office and the board, whole window; screenshot at 1920
     await stageReady(rpage, 60000);
     await rpage.waitForTimeout(8000);
     assert.equal((await rpage.locator("#of-stage").getAttribute("data-out")) ?? "0", "0", "no breaks with reduced motion");
+    // New data: other statuses, and one department in another order, so its people change desks. Everybody must be at
+    // their own desk in the new pose at once, also with reduced motion (review 2026-12-22).
+    const waiting = await rpage.locator(".of-name b").count();
+    await rpage.route("**/admin/office.json", async (route) => {
+      const j = await (await route.fetch()).json(), of = (a) => /^hauling/.test(a.id), team = j.agents.filter(of);
+      j.agents.filter((a) => /^dropolis/.test(a.id)).forEach((a, i) => { a.status = a.now_status = ["waiting_owner", "working"][i % 2]; });
+      j.agents = [...j.agents.filter((a) => !of(a)), team.at(-1), ...team.slice(0, -1)];
+      j.mail = [];
+      await route.fulfill({ json: j });
+    });
+    await rpage.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await rpage.waitForFunction((n) => document.querySelectorAll(".of-name b").length !== n, waiting, { timeout: 60000 });
+    assert.equal(await rpage.locator("#of-stage").getAttribute("data-off-desk"), "0", "everybody at their own desk after new data");
+    assert.equal(await rpage.locator("#of-stage").getAttribute("data-bad-spots"), "0", "nobody inside a wall after new data");
     await rctx.close();
     await page.goto(WEB + "/admin/office/full", { waitUntil: "domcontentloaded" });
     await stageReady(page, 60000);
@@ -807,7 +821,7 @@ test("villa 2: real data, rooms by department, walk inside, meeting room, phone;
     assert.equal(m3.status, 0, m3.stdout + m3.stderr);
     await page.waitForFunction(() => /^Dovelet Ürün Lideri: Dovelet testi bitti/.test(document.querySelector(".of-mb")?.textContent || ""), null, { timeout: 90000 });
     assert.match((await ds(page)).mtgWho, /^dovelet-dev,/, "the new writer sits too");
-    await page.locator('#of-list [data-id="dovelet-dev"]').evaluate((e) => e.click());
+    await tapPerson(page, "dovelet-dev");
     assert.match(await page.locator("#of-p-body").innerText(), /Toplantıda, masası boş/);
     assert.match(await page.locator('#of-list [data-id="dovelet-dev"]').innerText(), /toplantıda/);
     assert.deepEqual(page.errors, [], "meeting page errors");

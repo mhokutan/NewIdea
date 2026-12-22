@@ -129,6 +129,7 @@ Veri değişmedi; ofis `office_agents.status` ile yaşar:
 ## Gerçekçi görünüm (2026-12-22)
 
 Veri ve kurallar değişmedi, sadece görünüm: kendi mobilya modellerimiz, meşe parke, ince siyah çerçeveli cam odalar, her birimde kendi renginde pano ve halı, pencereden gelen sıcak güneş ve yumuşak gölge. Gece görünümünde lambalar ve havuz yanar (`?saat=22` ile bakılır).
+* Kişiler: kendi modellerimiz, gerçek insan boyunda (1,73 m). Aynı `id` her zaman aynı kişidir; beden, saç ve kıyafet rengi `personas.json` ile `id` değerinden gelir.
 * Toplantı masası: son 60 dakikada `office_messages` içine yazanlar (kimse yazmadıysa son 10 mesajın yazanları) masada oturur, en çok 8, telefonda 6 kişi. Listede "toplantıda" etiketi olur; durum ve sayılar kişinin kendi durumuna göre kalır.
 * Ekranlar yine durumu gösterir: çalışırken kod, grafik ya da tasarım; boşta logo; onay beklerken sarı; takılınca kırmızı; kapalıyken siyah.
 * Telefonda ve zayıf cihazda aynı ofis gölgesiz ve hafif modellerle çizilir (`?basit=1` ya da `?basit=0` ile denenir).

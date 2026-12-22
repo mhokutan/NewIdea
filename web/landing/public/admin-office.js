@@ -2,7 +2,7 @@
 // black framed windows, a warm oak floor, glass rooms per department with thin black frames, a color panel and a rug in
 // the department color, a kitchen, a living room, a meeting room, a terrace with a pool. Realistic look since
 // 2026-12-22 (our own furniture models, sun and soft shadows; SIMPLE devices draw the same house without shadows).
-// Every Claude session is a small character at a desk with a name bubble. Mail rows from office_mail (last 10 minutes)
+// Every Claude session is a person at a desk with a name bubble. Mail rows from office_mail (last 10 minutes)
 // play as a walk with an envelope from one desk to another.
 // Data: /admin/office.json (same admin login). Models: public/office/models (credits in web/landing/CREDITS.md).
 // If WebGL or the models fail, the page keeps the plain list the server rendered.
@@ -10,8 +10,8 @@
 // three.js loads later, with await import() under "3D office", so a phone shows the list and the board first. Never add
 // a static import of a three file here: it would load everything at once again.
 import { DEPTS, CEO_DEPT, deptOf, modelOf, shortName, normalizeAgents, closeAsks, stateLabel, peopleAsking, askTitle, askDetail, askKey, nowLabel, nowText, ageLine,
-  renderTracking, placeList, near3d, spot3d, placePanel, sheetCard } from "/office-track.js?v=5";
-import { byAge, isKarakter, meetingPlan } from "/office-meeting.js?v=5";
+  renderTracking, placeList, near3d, spot3d, placePanel, sheetCard } from "/office-track.js?v=6";
+import { byAge, isKarakter, meetingPlan } from "/office-meeting.js?v=6";
 
 const STATUS = {
   working: { label: "Çalışıyor", css: "chip-g", dot: "#22c55e" },
@@ -29,7 +29,7 @@ const st = (s) => STATUS[s] || STATUS.idle;
 // along a hall; the rows end at the foyer (antre) on the east side, where the entrance door opens onto the terrace and
 // the pool. The CEO room is next to the entrance, the living room (SALON), the kitchen (MUTFAK) and the meeting room
 // (TOPLANTI ODASI) are rooms of the house too. World meters: x to the right, z toward the viewer.
-const WALL_H = 2.7, CUT_H = 0.95, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
+const WALL_H = 2.7, HALL = 2.4, FOYER = 2.8, WALL_T = 0.2;
 // DEPTS, CEO_DEPT, deptOf, modelOf and shortName live in office-track.js (the Worker renders the list with them too).
 const MAX_DESKS = 16;
 let W = 40, D = 30, RX = 36, ROOMS = [], DOORS = [], layoutKey = "";
@@ -584,27 +584,15 @@ const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
 let controls = null;
 const clock = new THREE.Clock();
 const M = {};
-// Furniture: our own models (Blender, sizes in meters, web/landing/CREDITS.md). People: Kenney Mini Characters (CC0).
+// Furniture: our own models (Blender, sizes in meters, web/landing/CREDITS.md), people too.
 const FURNITURE = ["ofis_masa_bos", "ofis_masa_ceo_bos", "ofis_koltuk_siyah", "kanepe", "berjer_krem", "sehpa", "bitki_a", "bitki_b", "kitaplik", "kitaplik_alcak",
   "mutfak_ada", "bar_tabure", "sarkit", "toplanti_masasi"];
-const PEOPLE = ["mini_male_a", "mini_female_a", "mini_male_b", "mini_female_b", "mini_male_c", "mini_female_c"];
+const PEOPLE = ["kisi_erkek_a", "kisi_kadin_a", "kisi_erkek_b", "kisi_kadin_b", "kisi_erkek_c", "kisi_kadin_c"];
 const MODEL_FILES = [...FURNITURE, ...PEOPLE];
 // Phones load a light version of the models that repeat a lot (a third to a half of the triangles, same colors).
 const LIGHT_FILES = new Set(["ofis_koltuk_siyah", "bitki_a", "bitki_b", "kitaplik", "kitaplik_alcak", "berjer_krem", "kanepe"]);
 const fileOf = (n) => (SIMPLE && LIGHT_FILES.has(n) ? n + "_hafif" : n);
 
-function fit(obj, { h, w }) {
-  const box = new THREE.Box3().setFromObject(obj);
-  const size = box.getSize(new THREE.Vector3());
-  const k = h ? h / (size.y || 1) : w / (Math.max(size.x, size.z) || 1);
-  obj.scale.multiplyScalar(k);
-  const b2 = new THREE.Box3().setFromObject(obj);
-  const c = b2.getCenter(new THREE.Vector3());
-  obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y -= b2.min.y;
-  const wrap = new THREE.Group();
-  wrap.add(obj);
-  return wrap;
-}
 // ---------- drawing with few draw calls ----------
 // Every static thing goes into a list per material: our furniture models (their plain colors become vertex colors, only
 // the two wood textures stay), and small shapes drawn in code. flushStatic() then draws each model that is used more
@@ -623,7 +611,7 @@ const FURN = {
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // bulbs and small lights
 };
 const NO_SHADOW = new Set(["ground", "glow"]);
-const KIT = {}; // model name -> [{ kind, geo }], measured and centered like fit(): x and z in the middle, y from the floor
+const KIT = {}; // model name -> [{ kind, geo }], measured and centered: x and z in the middle, y from the floor
 // Colors that change per variant: the seat of the chairs and the cloth of the armchairs come from one file each.
 const TINT = { siyah: 0x33373e, krem: 0xe8e4da, sari: 0xe2a72e, kahve: 0x5a3a28, turuncu: 0xd08a3e };
 const VARIANT = { koltuk_siyah: ["ofis_koltuk_siyah", null], koltuk_krem: ["ofis_koltuk_siyah", "krem"], koltuk_sari: ["ofis_koltuk_siyah", "sari"], koltuk_ceo: ["ofis_koltuk_siyah", "kahve"], berjer_turuncu: ["berjer_krem", "turuncu"] };
@@ -988,7 +976,7 @@ function buildRoom(g, r) {
   // Desks. The person sits on the south side of the desk, facing the screen.
   for (const s of filled) {
     put(r.ceo ? "ofis_masa_ceo_bos" : "ofis_masa_bos", s.x, s.z, 0, { footprint: [r.ceo ? 0.95 : 0.75, 0.38], ao: [r.ceo ? 2.4 : 2.0, 1.25] });
-    s.chair = put(r.ceo ? "koltuk_ceo" : hash(r.key) % 2 ? "koltuk_krem" : "koltuk_siyah", s.x, s.z + CHAIR_Z, 0, { move: true, footprint: [0.28, 0.28], ao: [0.95, 0.95] }); // people walk around it
+    s.chair = put(r.ceo ? "koltuk_ceo" : hash(r.key) % 2 ? "koltuk_krem" : "koltuk_siyah", s.x, s.z + DESK_Z.rest - CHAIR_IN, 0, { move: true, footprint: CHAIR_FOOT, ao: [0.95, 0.95] }); // people walk around it
     s.lamp = hash(r.key + s.x + ":" + s.z) % 2 === 1;
   }
   if (r.ceo) return furnishCeo(r);
@@ -1016,7 +1004,7 @@ function furnishCeo(r) {
   const X = (u) => r.x + u, Z = (v) => r.z + v, s = slots.find((q) => q.room === r);
   rug(4.1, 3.7, 0x22304d, s.x - 0.05, s.z - 0.05); rug(3.9, 3.5, 0x2b3b5e, s.x - 0.05, s.z - 0.05, 0.016);
   // Two chairs for visitors, facing the desk.
-  for (const dx of [-0.48, 0.48]) put("koltuk_krem", s.x + dx, s.z - 0.88, Math.PI + dx * 0.3, { footprint: [0.28, 0.28], ao: [0.95, 0.95] });
+  for (const dx of [-0.48, 0.48]) put("koltuk_krem", s.x + dx, s.z - 0.88, Math.PI + dx * 0.3, { footprint: CHAIR_FOOT, ao: [0.95, 0.95] });
   put("kitaplik_alcak", X(3.62), Z(0.3), 0, { footprint: [1.32, 0.17], ao: [2.9, 0.75] });
   for (const [dx, h] of [[-0.45, 0.2], [0, 0.27], [0.45, 0.2]]) { vb(0.12, 0.05, 0.12, 0x1c1c1f, X(3.62) + dx, 1.275, Z(0.3)); vc(0.05, h, 0xe0a62a, X(3.62) + dx, 1.3 + h / 2, Z(0.3)); ball(0.13, 0xe0a62a, X(3.62) + dx, 1.32 + h, Z(0.3)); }
   put("bitki_a", X(0.75), Z(r.d - 0.75), 1, { s: 0.9, ...PLANT });
@@ -1236,10 +1224,10 @@ function roomKit(g, r) {
     solid(x - 0.5, z - 0.22, x + 0.5, z + 0.22); AO.push([x, z, 1.1, 0.8, 0]);
   }
 }
-// Where a sitting person's hips rest: the seat height of the office chairs and of the sofas, measured from the models.
-const SEAT = { chair: 0.49, sofa: 0.43 };
-// How far south of the desk's middle the chair stands and the person sits: the chair back stays behind the person.
-const CHAIR_Z = 0.82, SIT_Z = 0.67;
+// A desk by the person's status: working people sit close with the hands on the keyboard, the others roll back a little
+// (meters south of the desk's middle). A chair stands CHAIR_IN meters further toward the desk or table than its person.
+const DESK_Z = { work: 0.665, rest: 0.86 }, CHAIR_IN = 0.05;
+const CHAIR_FOOT = [0.31, 0.32]; // half the width and depth of the office chair, for the way around it
 const LED_GEO = new THREE.BoxGeometry(0.03, 0.03, 0.01);
 const RING_GEO = new THREE.TorusGeometry(0.28, 0.03, 8, 28);
 
@@ -1286,7 +1274,10 @@ function furnishKitchen(r) {
   // The island with stools on the terrace side and lamps above; people get their coffee on the other side.
   const wide = w > 10, ix = X(wide ? w * 0.68 : w / 2), iz = Z(3.55);
   put("mutfak_ada", ix, iz, 0, { footprint: [1.4, 0.5], ao: [3.4, 1.7] });
-  for (const dx of [-0.9, 0, 0.9]) put("bar_tabure", ix + dx, iz + 0.72, 0, { footprint: [0.12, 0.12], ao: [0.55, 0.55] });
+  for (const dx of [-0.9, 0, 0.9]) {
+    // Sit down with a coffee, looking at the island: walk behind the stool first ("via"), then the last step onto it.
+    if (put("bar_tabure", ix + dx, iz + 0.72, 0, { footprint: [0.12, 0.12], ao: [0.55, 0.55] })) spot("stool", ix + dx, iz + 0.72, Math.PI, { via: [ix + dx, iz + 1.32] });
+  }
   pendants(r, iz, [ix - 0.85, ix, ix + 0.85]);
   spot("coffee", ix + 0.75, iz - 0.86, 0);
   spot("coffee", ix - 0.35, iz - 0.86, 0);
@@ -1309,10 +1300,10 @@ function furnishSalon(r) {
   put("sehpa", X(cx + 0.38), Z(cz), 0, { footprint: [0.68, 0.52], ao: [1.7, 1.4] });
   put("berjer_krem", X(cx + 0.25), Z(cz - 1.55), 0.5, { footprint: [0.52, 0.48], ao: [1.4, 1.3] });
   put("berjer_turuncu", X(cx + 0.25), Z(cz + 1.55), Math.PI - 0.5, { footprint: [0.52, 0.48], ao: [1.4, 1.3] });
-  spot("sofa", X(cx - 1.4), Z(cz - 0.5), Math.PI / 2, { y: SEAT.sofa });
-  spot("sofa", X(cx - 1.4), Z(cz + 0.5), Math.PI / 2, { y: SEAT.sofa });
-  spot("console", X(cx + 0.3), Z(cz - 1.47), 0.5, { y: SEAT.sofa, pair: 2 });
-  spot("console", X(cx + 0.3), Z(cz + 1.47), Math.PI - 0.5, { y: SEAT.sofa, pair: 2 });
+  spot("sofa", X(cx - 1.4), Z(cz - 0.5), Math.PI / 2);
+  spot("sofa", X(cx - 1.4), Z(cz + 0.5), Math.PI / 2);
+  spot("console", X(cx + 0.3), Z(cz - 1.47), 0.5, { pair: 2 });
+  spot("console", X(cx + 0.3), Z(cz + 1.47), Math.PI - 0.5, { pair: 2 });
   // TV on a low oak board with the console.
   vb(0.42, 0.36, 1.9, 0, X(w - 0.36), 0.26, Z(cz), { kind: "oak" }); vb(0.36, 0.08, 1.8, B, X(w - 0.36), 0.04, Z(cz)); solid(X(w - 0.6), Z(cz - 0.95), X(w - 0.12), Z(cz + 0.95)); AO.push([X(w - 0.42), Z(cz), 0.95, 2.3, 0]);
   vb(0.045, 0.78, 1.36, B, X(w - 0.3), 0.93, Z(cz)); vb(0.18, 0.1, 0.5, B, X(w - 0.3), 0.49, Z(cz)); vb(0.2, 0.05, 0.28, 0x2a2d33, X(w - 0.34), 0.465, Z(cz - 0.62));
@@ -1345,13 +1336,13 @@ function furnishMeeting(g, r) {
   rug(4.8, 3.5, 0xe4ddd0, cx, cz); for (const dz of [-1.55, 1.55]) rug(4.5, 0.05, 0xd9a05e, cx, cz + dz, 0.016);
   put("toplanti_masasi", cx, cz, 0, { footprint: [1.35, 0.6], ao: [3.4, 2.0] });
   // Eight chairs, in the order they fill up (the first ones face each other and look at the viewer). The numbers
-  // are the person's place, looking at the table; the chair stands as far behind as at the desks, so its back stays
-  // behind the person. "back" is the chair's own turn.
+  // are the person's place, looking at the table; the chair stands under them as at the desks. "back" is the chair's
+  // own turn.
   // The chairs at the short ends stand a bit further out, so nobody at a corner leans into the next person.
   MEET.seats = [];
   for (const [dx, dz, back] of [[0, -0.85, Math.PI], [-1, 0.85, 0], [1, -0.85, Math.PI], [-1.99, 0, -Math.PI / 2], [1, 0.85, 0], [-1, -0.85, Math.PI], [1.99, 0, Math.PI / 2], [0, 0.85, 0]]) {
-    const x = cx + dx, z = cz + dz, gap = CHAIR_Z - SIT_Z;
-    if (put("koltuk_sari", x + Math.sin(back) * gap, z + Math.cos(back) * gap, back, { footprint: [0.28, 0.28], ao: [0.95, 0.95] })) MEET.seats.push({ x, z, rot: back + Math.PI });
+    const x = cx + dx, z = cz + dz;
+    if (put("koltuk_sari", x - Math.sin(back) * CHAIR_IN, z - Math.cos(back) * CHAIR_IN, back, { footprint: CHAIR_FOOT, ao: [0.95, 0.95] })) MEET.seats.push({ x, z, rot: back + Math.PI });
   }
   for (const [dx, dz, ry] of [[-0.85, 0.32, 0.1], [0.8, -0.3, Math.PI - 0.15]]) { vb(0.34, 0.015, 0.23, 0xc3c7cd, cx + dx, 0.77, cz + dz, { ry }); vb(0.34, 0.22, 0.012, 0x3a4d6b, cx + dx - Math.sin(ry) * 0.13, 0.87, cz + dz - Math.cos(ry) * 0.13, { ry, rx: -0.25 }); }
   pendants(r, cz, [cx - 0.8, cx, cx + 0.8]);
@@ -1370,7 +1361,7 @@ const nyHour = () => {
   const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
   return (get("hour") % 24) + get("minute") / 60;
 };
-const DAY_BG = new THREE.Color(0xdde2e7), NIGHT_BG = new THREE.Color(0x111727), WHITE = new THREE.Color(0xffffff);
+const DAY_BG = new THREE.Color(0xdde2e7), NIGHT_BG = new THREE.Color(0x111727);
 const SUN_DAY = new THREE.Color(0xffe0b8), SUN_DUSK = new THREE.Color(0xff9d5c), MOON = new THREE.Color(0x9fb4e8);
 const SKY_DAY = new THREE.Color(0xeaf0ff), SKY_NIGHT = new THREE.Color(0x8f9bd0), GROUND_DAY = new THREE.Color(0xd9c8b4), GROUND_NIGHT = new THREE.Color(0xa8805c);
 let clockEl = null;
@@ -1426,201 +1417,393 @@ function stepShadows() {
   if (shadowDirty || ++shadowTick >= (busy ? 2 : 12)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowTick = 0; }
 }
 
-// ---------- each person looks different (founder 2026-11-17) ----------
-// The CC0 characters share one color atlas: 8 columns of swatches, a colored band (v 0.5 to 0.75) and a band of
-// neutrals and skin tones (v 0.75 to 1). Moving a vertex's UV to another column changes that part's color, so every
-// person gets their own skin, clothes and hair from a hash of their id, with no new texture.
-// Villa 2 characters (Design Studio style note, 2026-12-09): the same proportions for everyone, navy and white as the
-// base colors, the brand yellow only as one small pin per person, calm skin and hair tones, and ONE mark that tells
-// people apart (the hair of the base model, or one accessory). Atlas column 10 is repainted navy at load (navyAtlas).
-const NAVY = 10, WHITE_COL = 12, CALM = new Set([0, 1, 5, 6, 9, 11]);
+// ---------- people (own models, 2026-12-22) ----------
+// Six people of real size (1.73 m), all with the same skeleton and the same clips. Every person is ONE skinned mesh:
+// the parts of the file (skin, hair, top, shirt, trousers, shoes, eyes, lips) are merged and their colors go into the
+// vertices, so a person costs one draw call. The same id always gets the same person: body from the persona, colors
+// from a hash of the id. The brand yellow is only the small badge on the chest.
+const PART = ["skin", "hair", "top", "top2", "bottom", "shoes", "eyes", "lip", "badge", "strap", "frame", "pads"];
+const SKIN = [0xf0c8a6, 0xe3b088, 0xcf9468, 0xad7449, 0x835434];
+const HAIR = { keep: 0x2a1d17, black: 0x17120f, brown: 0x5b3a24, chestnut: 0x7a4a2c, blonde: 0xc49a5c, ginger: 0xa4532d, gray: 0x9a9aa0 };
+const TOPS = [0x27406b, 0x4b6a8c, 0x9db7d1, 0xefebe2, 0xb9bfc6, 0x43474f, 0x8a9f7e, 0x3f6152, 0x74323d, 0xb26a4a, 0xcbb491, 0xb58a8c, 0x3c7073, 0x837b9f];
+const BOTTOMS = [0x24272e, 0x2c3b55, 0x4a6080, 0x5f584c, 0xa39478, 0x3a3b41];
+const SHOES = [0x2f1f16, 0x1c1d20, 0xe6e3dc, 0x5b3a25];
+// The colors the sessions chose for themselves (personas.json "look", numbers of the old color table), in calm tones.
+const OWN_TOP = { 0: [0xcbb491], 1: [0x3f6152, 0x5b8068], 3: [0xb26a4a], 4: [0x8e4338], 5: [0x27406b, 0x35557d, 0x4b6a8c, 0x2f4a5c], 6: [0x9db7d1], 7: [0x6d6390], 8: [0x43474f], 9: [0x6b7386], 11: [0xb9bfc6], 12: [0xefebe2] };
+const pickBy = (list, h) => list[h % list.length];
+const lum = (hex) => ((hex >> 16) * 0.3 + ((hex >> 8) & 255) * 0.6 + (hex & 255) * 0.1) / 255;
 function look(a) {
-  const h = hash("look:" + a.id);
-  // KARAKTER (2026-12-09): a session that chose its own look (personas.json "look") keeps its hair and accessory; the
-  // clothes follow the style note (navy or white, a calm second color).
-  const own = PERSONAS[a.id]?.look;
-  const ownMain = Number.isInteger(own?.shirt) ? own.shirt : null;
-  const light = ownMain !== null ? [11, 12].includes(ownMain) : (h >>> 3) % 3 === 0;
-  // The persona's own main garment color when it is not navy (blue counts as navy) and not yellow (yellow stays the
-  // one small accent); otherwise navy or white.
-  const shirt = ownMain !== null && ![2, 5, 10, 11, 12].includes(ownMain) ? ownMain : light ? WHITE_COL : NAVY;
-  const sec = Number.isInteger(own?.second) ? own.second : null;
-  const second = sec !== null && CALM.has(sec) ? sec : light ? NAVY : WHITE_COL;
-  const role = a.id + " " + a.role;
-  let acc = null;
-  if (own) acc = own.headphones ? "headphones" : own.hat ? "hat" : own.glasses ? "glasses" : own.phones || null;
-  else if (/qa|test|tester|panel/i.test(role)) acc = "phone";
-  else if (/ui|tasar|design/i.test(role)) acc = "tablet";
-  else acc = [null, "glasses", "headphones", null, "hat", "glasses"][(h >>> 12) % 6];
-  if (a.id === "ceo" && !acc) acc = "glasses";
-  const hairShape = own?.hairShape || ["short", "topbun", "sidebun", "lowbun", "bob", "short"][(h >>> 21) % 6];
-  return { h, skin: [5, 6, 7][h % 3], shirt, second, hair: own?.hair || ["keep", "brown", "blonde", "ginger", "gray", "keep"][(h >>> 9) % 6], acc, hairShape };
+  const h = hash("look:" + a.id), own = PERSONAS[a.id]?.look, role = a.id + " " + (a.role || "");
+  const top = pickBy((own && OWN_TOP[own.shirt]) || (own ? OWN_TOP[5] : TOPS), h >>> 3);
+  // Trousers are never close to the top, so the two read as two pieces of clothing.
+  const far = BOTTOMS.filter((c) => Math.abs(lum(c) - lum(top)) > 0.12);
+  const top2 = pickBy(lum(top) > 0.75 ? [0x9db7d1, 0x43474f, top] : [0xf1eee7, 0xd9e2ea, 0xf1eee7, top], h >>> 8);
+  let hand = own?.phones || null, face = null;
+  if (own) face = own.headphones ? "headphones" : own.glasses ? "glasses" : null;
+  else face = [null, "glasses", null, "headphones", null, "glasses"][(h >>> 12) % 6];
+  if (!hand && /qa|test|tester|panel/i.test(role)) hand = "phone";
+  else if (!hand && /ui|tasar|design/i.test(role)) hand = "tablet";
+  if (a.id === "ceo" && !face) face = "glasses";
+  const colors = {
+    skin: pickBy(SKIN, h), hair: HAIR[own?.hair] ?? pickBy([HAIR.keep, HAIR.black, HAIR.brown, HAIR.keep, HAIR.chestnut, HAIR.blonde, HAIR.brown, HAIR.gray], h >>> 16),
+    top, top2, bottom: pickBy(far.length ? far : BOTTOMS, h >>> 5), shoes: pickBy(SHOES, h >>> 11),
+    badge: 0xffd60a, strap: lum(top) > 0.5 ? 0x2b2f36 : 0xe4e2dc, frame: 0x17181b, pads: pickBy([0x1c1d20, 0xe6e3dc, 0x3a4d6b], h >>> 19),
+  };
+  return { colors, face, hand };
 }
-function recolor(body, L) {
-  body.traverse((m) => {
-    if (!m.isMesh || !m.geometry?.attributes?.uv) return;
-    const isHead = /head/.test(m.name);
-    // The head without shared corners, so hair and skin meet in a clean line (one color per triangle, no stripes).
-    m.geometry = isHead && m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    const uv = m.geometry.attributes.uv, pos = m.geometry.attributes.position;
-    // Dark parts of the head are hair, except on the lower half of the face (eyes, mouth).
-    const mean = (i, k) => { const t = i - (i % 3); return (pos.getComponent(t, k) + pos.getComponent(t + 1, k) + pos.getComponent(t + 2, k)) / 3; };
-    let midY = 0, maxZ = -Infinity, minZ = Infinity;
-    if (isHead) for (let i = 0; i < pos.count; i++) { midY += pos.getY(i) / pos.count; maxZ = Math.max(maxZ, pos.getZ(i)); minZ = Math.min(minZ, pos.getZ(i)); }
-    const isHair = (i) => mean(i, 1) > midY || mean(i, 2) < maxZ - (maxZ - minZ) * 0.2;
-    // Which colored columns this mesh uses, most used first: the first is the main color, the next the second one.
-    const count = new Map();
-    for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v >= 0.5 && v < 0.75) { const c = Math.min(7, Math.floor(uv.getX(i) * 8)); count.set(c, (count.get(c) || 0) + 1); } }
-    const order = [...count.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
-    // Columns 0..7 are the colored band; 8..12 are the neutrals one band lower (black, slate, navy gray, light gray, white).
-    const map = new Map(order.map((c, i) => [c, i === 0 ? L.shirt : i === 1 ? L.second : [9, 11, 12][i % 3]]));
-    for (let i = 0; i < uv.count; i++) {
-      const u = uv.getX(i), v = uv.getY(i), col = Math.min(7, Math.floor(u * 8));
-      let nc = col, nv = v;
-      if (v >= 0.75 && col >= 5) nc = L.skin; // skin tones
-      else if (v >= 0.5 && v < 0.75) { nc = map.get(col) ?? col; if (nc >= 8) { nc -= 8; nv = v + 0.25; } } // clothes
-      else if (isHead && v >= 0.75 && col === 0 && isHair(i) && L.hair !== "keep") {
-        // Dark hair gets the person's hair color.
-        if (L.hair === "brown") nv = v - 0.5; // the brown swatch painted by navyAtlas()
-        else if (L.hair === "gray") { nc = 3; }
-        else { nc = L.hair === "blonde" ? 2 : 3; nv = v - 0.25; }
-      }
-      if (nc !== col || nv !== v) { uv.setX(i, u + (nc - col) / 8); uv.setY(i, nv); }
+// The model follows the persona (a woman or a man, and a bun or long hair when the persona has it), else the id.
+const personName = (a) => {
+  const P = personaOf(a), b = P?.body, shape = PERSONAS[a.id]?.look?.hairShape;
+  const want = b === "f" ? (/bun/.test(shape) ? "kisi_kadin_b" : shape === "bob" ? "kisi_kadin_a" : null) : null;
+  if (want && M[want]) return want;
+  const list = (b ? PEOPLE.filter((n) => n.includes(b === "f" ? "_kadin" : "_erkek")) : PEOPLE).filter((n) => M[n]);
+  const from = list.length ? list : PEOPLE.filter((n) => M[n]);
+  return from[(hash("kisi:" + a.id) >>> 4) % from.length];
+};
+const boneMesh = (file) => { const out = []; M[file].scene.traverse((m) => { if (m.isSkinnedMesh) out.push(m); }); return out; };
+// Small things that stay on the body: a badge on a thin strap, glasses or headphones, at real size, in the rest pose.
+function wearables(meshes, face) {
+  const tris = []; // the clothes on the chest, to lay the strap on them
+  const eyes = [];
+  for (const m of meshes) {
+    const p = m.geometry.attributes.position, ix = m.geometry.index;
+    if (m.material.name === "eyes") for (let i = 0; i < p.count; i++) eyes.push([Math.abs(p.getX(i)), p.getY(i), p.getZ(i)]);
+    if (!/^top/.test(m.material.name)) continue;
+    for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map((k) => { const v = ix.getX(i + k); return [p.getX(v), p.getY(v), p.getZ(v)]; }); if (t.some((q) => q[2] > 0) && t.some((q) => q[1] > 1.05)) tris.push(t); }
+  }
+  const front = (x, y) => {
+    let z = -1;
+    for (const [a, b, c] of tris) {
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) z = Math.max(z, u * a[2] + v * b[2] + (1 - u - v) * c[2]);
     }
-    uv.needsUpdate = true;
+    return z;
+  };
+  const out = [];
+  const add = (part, bone, geo) => { geo.deleteAttribute("uv"); out.push({ part, bone, geo }); };
+  const bar = (part, bone, a, b, w, t) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), y = B.clone().sub(A), len = y.length(); y.normalize();
+    const x = y.clone().cross(new THREE.Vector3(0, 0, 1)).normalize(), z = x.clone().cross(y);
+    add(part, bone, new THREE.BoxGeometry(w, len + w * 0.4, t).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition(A.add(B).multiplyScalar(0.5))));
+  };
+  const by = 1.165, bw = 0.058, bh = 0.08;
+  for (const s of [-1, 1]) {
+    const pts = [];
+    for (let i = 0; i <= 9; i++) { const k = i / 9, x = s * (0.066 - 0.056 * k), y = 1.45 - (1.45 - by - bh / 2) * k, z = front(x, y); if (z > 0) pts.push([x, y, z + 0.007]); }
+    for (let i = 1; i < pts.length; i++) bar("strap", "torso", pts[i - 1], pts[i], 0.011, 0.003);
+  }
+  const bz = Math.max(...[-1, 1].flatMap((x) => [-1, 1].map((y) => front((x * bw) / 2, by + (y * bh) / 2))));
+  if (bz > 0) add("badge", "torso", new THREE.BoxGeometry(bw, bh, 0.005).translate(0, by, bz + 0.006));
+  if (face === "glasses" && eyes.length) {
+    const ex = eyes.reduce((s, e) => s + e[0], 0) / eyes.length, ey = eyes.reduce((s, e) => s + e[1], 0) / eyes.length, ez = Math.max(...eyes.map((e) => e[2])) + 0.009, r = 0.0185;
+    for (const s of [-1, 1]) { add("frame", "head", new THREE.TorusGeometry(r, 0.0026, 4, 12).scale(1.12, 0.92, 1).translate(s * ex, ey, ez)); bar("frame", "head", [s * (ex + r * 1.1), ey + 0.004, ez - 0.001], [s * 0.086, ey + 0.004, 0.0], 0.005, 0.004); }
+    bar("frame", "head", [-(ex - r), ey + 0.004, ez], [ex - r, ey + 0.004, ez], 0.004, 0.003);
+  } else if (face === "headphones") {
+    add("pads", "head", new THREE.TorusGeometry(0.098, 0.0085, 5, 16, Math.PI).scale(1, 1.32, 1.6).translate(0, 1.612, -0.008));
+    for (const s of [-1, 1]) add("pads", "head", new THREE.CylinderGeometry(0.036, 0.036, 0.026, 12).rotateZ(Math.PI / 2).translate(s * 0.098, 1.6, -0.008));
+  }
+  return out;
+}
+// The hair of the files is open in the middle of the crown (a ring of about 2 cm): a flat fan over the ring closes it.
+function closeCrown(geo) {
+  const p = geo.attributes.position; let top = -1;
+  for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  const ring = [], seen = new Set();
+  for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(4) + p.getZ(i).toFixed(4); if (top - p.getY(i) < 0.0005 && !seen.has(k)) { seen.add(k); ring.push(i); } }
+  if (ring.length < 3) return geo;
+  const cx = ring.reduce((s, i) => s + p.getX(i), 0) / ring.length, cz = ring.reduce((s, i) => s + p.getZ(i), 0) / ring.length, ang = (i) => Math.atan2(p.getX(i) - cx, p.getZ(i) - cz);
+  ring.sort((a, b) => ang(a) - ang(b));
+  const fan = []; for (let i = 1; i < ring.length - 1; i++) fan.push(ring[0], ring[i], ring[i + 1]);
+  return { attributes: geo.attributes, index: new THREE.BufferAttribute(new Uint16Array([...geo.index.array, ...fan]), 1) };
+}
+// One geometry per model and wearable: position, normal, bones and, per vertex, which part it is.
+const BASE = {};
+function personBase(file, face) {
+  const key = file + "|" + face;
+  if (BASE[key]) return BASE[key];
+  const meshes = boneMesh(file), bones = meshes[0].skeleton.bones.map((b) => b.name);
+  const list = [...meshes.map((m) => ({ part: m.material.name, geo: m.material.name === "hair" ? closeCrown(m.geometry) : m.geometry })), ...wearables(meshes, face)];
+  const n = list.reduce((s, q) => s + q.geo.attributes.position.count, 0), ni = list.reduce((s, q) => s + q.geo.index.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(ni), part = new Uint8Array(n);
+  let o = 0, io = 0;
+  for (const { part: name, geo, bone } of list) {
+    const g = geo.attributes, c = g.position.count, pi = Math.max(0, PART.indexOf(name)), bi = bone ? bones.indexOf(bone) : 0;
+    for (let i = 0; i < c; i++) {
+      const q = o + i;
+      part[q] = pi;
+      pos[q * 3] = g.position.getX(i); pos[q * 3 + 1] = g.position.getY(i); pos[q * 3 + 2] = g.position.getZ(i);
+      nor[q * 4] = Math.round(g.normal.getX(i) * 127); nor[q * 4 + 1] = Math.round(g.normal.getY(i) * 127); nor[q * 4 + 2] = Math.round(g.normal.getZ(i) * 127);
+      if (bone) { si[q * 4] = bi; sw[q * 4] = 255; } else for (let k = 0; k < 4; k++) { si[q * 4 + k] = g.skinIndex.getComponent(i, k); sw[q * 4 + k] = Math.round(g.skinWeight.getComponent(i, k) * 255); }
+    }
+    for (let i = 0; i < geo.index.count; i++) idx[io + i] = geo.index.getX(i) + o;
+    o += c; io += geo.index.count;
+    if (bone) geo.dispose();
+  }
+  const fixed = {}; // eyes and lips keep the color of the file
+  for (const m of meshes) if (m.material.name === "eyes" || m.material.name === "lip") fixed[m.material.name] = m.material.color;
+  return (BASE[key] = {
+    part, fixed, index: new THREE.BufferAttribute(idx, 1), small: smallIndex(pos, part, si, idx),
+    attrs: { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 4, true), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) },
   });
 }
-// Where the head and the right hand are, in bone space, per base model (found once from the mesh).
-const RIG = {};
-function rigOf(name, body) {
-  if (RIG[name]) return RIG[name];
-  body.updateMatrixWorld(true);
-  const headBone = body.getObjectByName("head"), armR = body.getObjectByName("arm-right"), armL = body.getObjectByName("arm-left");
-  const headMesh = body.getObjectByName("head-mesh"), bodyMesh = body.getObjectByName("body-mesh");
-  if (!headBone || !armR || !headMesh || !bodyMesh) return (RIG[name] = null);
-  const v = new THREE.Vector3();
-  const local = (mesh, bone, filter) => {
-    const out = [];
-    const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
-    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-      if (filter && !filter(i)) continue;
-      mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld).applyMatrix4(inv); out.push(v.clone());
+// A person who is small on the screen is drawn with fewer triangles: points of the same part and bone in one 4.5 cm cell
+// (2.2 cm on the face) become one point, and triangles that shrink to a line are left out. Same vertices, other index.
+function smallIndex(pos, part, bone, idx) {
+  const cells = new Map(), to = new Uint16Array(part.length), out = [];
+  for (let i = 0; i < part.length; i++) {
+    const c = pos[i * 3 + 1] > 1.5 ? 0.03 : 0.045, k = [part[i], bone[i * 4], ...[0, 1, 2].map((d) => Math.round(pos[i * 3 + d] / c))].join();
+    if (!cells.has(k)) cells.set(k, i);
+    to[i] = cells.get(k);
+  }
+  for (let i = 0; i < idx.length; i += 3) {
+    const name = PART[part[idx[i]]], a = to[idx[i]], b = to[idx[i + 1]], c = to[idx[i + 2]];
+    if (name === "lip" || name === "frame" || name === "eyes" || name === "strap") continue; // under a pixel from far away
+    if (a !== b && b !== c && a !== c) out.push(a, b, c);
+  }
+  return new THREE.BufferAttribute(new Uint16Array(out), 1);
+}
+// Real screen pixels per meter count, so a sharp screen shows faces earlier. Only people in the picture get the full model.
+const FULL_PX = 48;
+function stepDetail() {
+  const far = !walk.on && ((stage.clientHeight * camera.zoom) / (camera.top - camera.bottom)) * renderer.getPixelRatio() < FULL_PX;
+  for (const p of people) {
+    if (!p.actor) continue;
+    let small = walk.on ? Math.hypot(p.actor.position.x - walk.x, p.actor.position.z - walk.z) > 9 : far;
+    if (!small) { VS.center.copy(p.actor.position); small = !VIEW.intersectsSphere(VS); }
+    if (p.small !== small) { p.small = small; const B = p.mesh.geometry.userData.base; p.mesh.geometry.setIndex(small ? B.small : B.index); }
+  }
+}
+// The colored geometry of a person is kept while the person is in the office (people are built again when data changes).
+const LOOKS = new Map(); // agent id -> { key, geo }
+function personGeo(id, file, L) {
+  const key = file + "|" + L.face + "|" + Object.values(L.colors).join(","), old = LOOKS.get(id);
+  if (old?.key === key) return old.geo;
+  if (old) freeGeo(old.geo);
+  const B = personBase(file, L.face), geo = new THREE.BufferGeometry(), n = B.part.length, col = new Uint16Array(n * 4).fill(65535);
+  const table = PART.map((p) => { const c = B.fixed[p] || new THREE.Color(L.colors[p] ?? 0xffffff); const g = c.r * 0.3 + c.g * 0.6 + c.b * 0.1, k = p === "top" || p === "bottom" ? 0.2 : 0; return [c.r, c.g, c.b].map((v) => Math.round((v + (g - v) * k) * 65535)); }); // clothes a little softer than on paper: the sun makes colors stronger
+  for (let i = 0; i < n; i++) { const c = table[B.part[i]]; col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; }
+  for (const [k, a] of Object.entries(B.attrs)) geo.setAttribute(k, a);
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 4, true));
+  geo.setIndex(B.index);
+  geo.userData.base = B;
+  LOOKS.set(id, { key, geo });
+  return geo;
+}
+// Position, normal, bones and index are shared with other people: only this person's colors leave the graphics card.
+function freeGeo(geo) {
+  for (const k of Object.keys(geo.attributes)) if (k !== "color") geo.deleteAttribute(k);
+  geo.index = null;
+  geo.dispose();
+}
+let personMat = null;
+const personMaterial = () => (personMat ||= std(0xffffff, { vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }));
+
+// ---------- poses: the clips of the files, fitted to our seats ----------
+// The sitting clips put the thighs 0.444 m over the floor. LIFT raises the hips to the real seat (a cushion gives way
+// 2 cm); the thighs then slope down and the lower legs stay upright, so the feet stay on the floor. "up" takes the
+// upper body of another clip, "arm" turns the arms up (minus) or down, "turn" brings the hands closer together. "armL" and
+// "armR" hold one arm still as in another clip: whoever talks close to a table keeps the left hand on it, not in it.
+const lift = (seat) => Math.max(0, seat - 0.02 - 0.444);
+const LIFT = { chair: lift(0.51), sofa: lift(0.48), stool: lift(0.71) };
+const POSE = {
+  type: { low: "type", lift: LIFT.chair, arm: -0.05 },
+  rest: { low: "sit", lift: LIFT.chair, arm: 0.32, turn: 0.32 },
+  chat: { low: "sit-talk", lift: LIFT.chair, arm: -0.05 },
+  "table-chat": { low: "sit-talk", armL: "sit", lift: LIFT.chair, arm: -0.09 },
+  listen: { low: "sit", lift: LIFT.chair, arm: -0.06 },
+  phone: { low: "sit", up: "holding-right", lift: LIFT.chair, item: "phone" },
+  tablet: { low: "sit", up: "holding-both", lift: LIFT.chair, turn: 0.1, item: "tablet" },
+  sofa: { low: "sit", lift: LIFT.sofa, arm: 0.32, turn: 0.32 },
+  "sofa-chat": { low: "sit-talk", lift: LIFT.sofa },
+  game: { low: "sit", up: "holding-both", lift: LIFT.sofa, arm: 0.12, turn: 0.2, item: "pad" },
+  foosball: { low: "holding-both", arm: 0.42, turn: -0.05, swing: 0.13 },
+  stool: { low: "sit", up: "holding-right", lift: LIFT.stool, item: "cup" },
+  "stand-phone": { low: "holding-right", item: "phone" },
+  "stand-tablet": { low: "holding-both", turn: 0.1, item: "tablet" },
+  cup: { low: "holding-right", item: "cup" },
+  "walk-cup": { low: "walk", armR: "holding-right", item: "cup" },
+};
+const TALKING = { idle: "talk", type: "table-chat", rest: "chat", listen: "table-chat", phone: "chat", tablet: "chat", sofa: "sofa-chat", cup: "cup", "stand-phone": "talk", "stand-tablet": "talk" };
+const isSeated = (name) => !!POSE[name] && POSE[name].lift !== undefined;
+const CLIP = new Map();
+function clipOf(name) {
+  if (CLIP.has(name)) return CLIP.get(name);
+  const file = PEOPLE.find((n) => M[n]), raw = (n) => THREE.AnimationClip.findByName(M[file].animations, n), P = POSE[name] || { low: name };
+  const low = raw(P.low), up = P.up ? raw(P.up) : null;
+  if (!low) { CLIP.set(name, null); return null; }
+  const isLeg = (t) => /^(root|leg|shin)/.test(t.name);
+  let tracks = up ? [...low.tracks.filter(isLeg), ...up.tracks.filter((t) => !isLeg(t))] : low.tracks.slice();
+  for (const [from, arm] of [[P.armR, /^(arm|forearm)-right/], [P.armL, /^(arm|forearm)-left/]]) {
+    if (from) tracks = [...tracks.filter((t) => !arm.test(t.name)), ...raw(from).tracks.filter((t) => arm.test(t.name)).map((t) => new t.constructor(t.name, [0], t.values.slice(0, t.getValueSize())))];
+  }
+  tracks = tracks.map((t) => t.clone());
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), k = new THREE.Quaternion();
+  const turnTrack = (t, fn) => { for (let i = 0; i < t.values.length; i += 4) { q.fromArray(t.values, i); fn(q, i); q.toArray(t.values, i); } };
+  if (P.lift) {
+    const a = Math.asin((0.078 + P.lift) / 0.41) - Math.asin(0.078 / 0.41); // hip to knee is 0.41 m
+    for (const t of tracks) if (t.name === "root.position") for (let i = 1; i < t.values.length; i += 3) t.values[i] += P.lift;
+    for (const side of ["left", "right"]) {
+      const leg = tracks.find((t) => t.name === `leg-${side}.quaternion`), shin = tracks.find((t) => t.name === `shin-${side}.quaternion`);
+      if (!leg || !shin) continue;
+      const before = new THREE.Quaternion().fromArray(leg.values, 0);
+      k.setFromAxisAngle(X, a);
+      turnTrack(leg, (v) => v.premultiply(k));
+      const after = new THREE.Quaternion().fromArray(leg.values, 0).invert().multiply(before);
+      turnTrack(shin, (v) => v.premultiply(after));
     }
-    return out;
-  };
-  const hb = new THREE.Box3().setFromPoints(local(headMesh, headBone));
-  const skinIdx = bodyMesh.geometry.attributes.skinIndex, skinW = bodyMesh.geometry.attributes.skinWeight;
-  const bones = bodyMesh.skeleton.bones;
-  const handOf = (arm) => {
-    const bi = bones.indexOf(arm);
-    const pts = local(bodyMesh, arm, (i) => skinIdx.getX(i) === bi && skinW.getX(i) > 0.5);
-    if (!pts.length) return new THREE.Vector3(0, -0.1, 0.02);
-    const minY = Math.min(...pts.map((p) => p.y)), maxY = Math.max(...pts.map((p) => p.y));
-    const low = pts.filter((p) => p.y < minY + (maxY - minY) * 0.25);
-    return low.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / low.length);
-  };
-  return (RIG[name] = { head: hb, handR: handOf(armR), handL: armL ? handOf(armL) : null });
-}
-const HAIR_HEX = { keep: 0x2a1d17, brown: 0x5b3a24, blonde: 0xd9b26a, ginger: 0xa4532d, gray: 0xa1a1aa };
-const ACC = { glass: std(0x111111, { roughness: 0.3 }), phone: std(0x111111), pin: new THREE.MeshBasicMaterial({ color: 0xffd60a }) };
-function accessories(body, name, L) {
-  const rig = rigOf(name, body);
-  if (!rig) return;
-  const headBone = body.getObjectByName("head");
-  const sz = rig.head.getSize(new THREE.Vector3()), c = rig.head.getCenter(new THREE.Vector3());
-  // Small plain parts collect per bone and become one mesh (few draw calls); parts with a picture stay on their own.
-  const bins = new Map();
-  const add = (bone, mesh) => {
-    if (Array.isArray(mesh.material) || mesh.name) { bone.add(mesh); mesh.castShadow = true; return mesh; }
-    mesh.updateMatrix();
-    if (!bins.has(bone)) bins.set(bone, []);
-    bins.get(bone).push({ geo: mesh.geometry, m: mesh.matrix, c: mesh.material.color });
-    return mesh;
-  };
-  // One accessory per person.
-  if (L.acc === "glasses") {
-    const gw = sz.x * 0.2, gh = sz.y * 0.11, z = rig.head.max.z + sz.z * 0.005, y = c.y + sz.y * 0.02;
-    for (const sx of [-1, 1]) { const lens = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, sz.z * 0.03), ACC.glass); lens.position.set(sx * sz.x * 0.19, y, z); add(headBone, lens); }
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.2, gh * 0.25, sz.z * 0.02), ACC.glass); bridge.position.set(0, y + gh * 0.2, z); add(headBone, bridge);
-  } else if (L.acc === "headphones") {
-    const col = std([0x0b1b3a, 0xf8fafc, 0x111827][L.h % 3], { roughness: 0.4 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(sz.x * 0.6, sz.x * 0.09, 6, 18, Math.PI), col);
-    band.position.set(0, c.y + sz.y * 0.05, c.z); add(headBone, band);
-    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(sz.y * 0.24, sz.y * 0.24, sz.x * 0.16, 12), col); cup.rotation.z = Math.PI / 2; cup.position.set(sx * sz.x * 0.6, c.y + sz.y * 0.02, c.z); add(headBone, cup); }
-  } else if (L.acc === "hat") {
-    const col = std([0x0b1b3a, 0xf8fafc, 0x475569][(L.h >>> 4) % 3], { roughness: 0.8 });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(sz.x * 0.54, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), col);
-    cap.scale.y = 0.55; cap.position.set(0, rig.head.max.y - sz.y * 0.22, c.z); add(headBone, cap);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.7, sz.y * 0.04, sz.z * 0.4), col);
-    brim.position.set(0, rig.head.max.y - sz.y * 0.2, rig.head.max.z + sz.z * 0.1); add(headBone, brim);
   }
-  // Hair shape: the silhouette mark (Design Studio sketches): top bun, side bun, low bun at the neck, bob, moustache.
-  const hm = std(HAIR_HEX[L.hair] ?? HAIR_HEX.keep, { roughness: 0.9 }), hr = sz.x * 0.22; // big enough to read from above
-  const ball = (x, y, z, r = hr) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), hm); m.position.set(x, y, z); add(headBone, m); };
-  const slab = (w, h2, d, x, y, z, mat = hm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h2, d), mat); m.position.set(x, y, z); add(headBone, m); };
-  if (L.hairShape === "topbun") ball(0, rig.head.max.y + hr * 0.45, c.z);
-  else if (L.hairShape === "sidebun") ball(sz.x * 0.46, rig.head.max.y - sz.y * 0.12, c.z - sz.z * 0.08);
-  else if (L.hairShape === "lowbun") ball(0, c.y - sz.y * 0.12, rig.head.min.z - hr * 0.35);
-  else if (L.hairShape === "bob") {
-    // Round hair: a cap on the top and a shell down the back and the sides.
-    const shell = (geo) => { const m = new THREE.Mesh(geo, hm); m.scale.set(sz.x * 0.67, sz.y * 0.66, sz.z * 0.7); m.position.set(0, c.y + sz.y * 0.02, c.z - sz.z * 0.04); add(headBone, m); };
-    shell(new THREE.SphereGeometry(1, 16, 5, 0, Math.PI * 2, 0, Math.PI * 0.36)); shell(new THREE.SphereGeometry(1, 12, 8, Math.PI * 0.97, Math.PI * 1.06, Math.PI * 0.3, Math.PI * 0.42));
-  } else if (L.hairShape === "moustache") slab(sz.x * 0.34, sz.y * 0.07, sz.z * 0.05, 0, c.y - sz.y * 0.16, rig.head.max.z + sz.z * 0.01, std(L.hair === "gray" ? 0x9ca3af : 0x2a1d17));
-  // Shoulder color: seen from above and behind, a calm per-person tone on both shoulders (Design Studio review).
-  const torsoB = body.getObjectByName("torso");
-  if (torsoB) {
-    const sc = std([0xf8fafc, 0x94a3b8, 0x7dd3fc, 0xd6c3a3, 0x9fbf9a, 0xe7b8c4][(L.h >>> 5) % 6], { roughness: 0.8 });
-    const top = torsoB.worldToLocal(headBone.getWorldPosition(new THREE.Vector3())).y;
-    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.2, sz.y * 0.07, sz.z * 0.36), sc); sh.position.set(sx * sz.x * 0.2, top - sz.y * 0.07, 0); add(torsoB, sh); }
+  if (P.arm || P.turn) for (const t of tracks) {
+    if (!/^arm-/.test(t.name)) continue;
+    k.setFromAxisAngle(X, P.arm || 0).premultiply(new THREE.Quaternion().setFromAxisAngle(Y, (P.turn || 0) * (/left/.test(t.name) ? -1 : 1)));
+    turnTrack(t, (v) => v.premultiply(k));
   }
-  // The one small yellow accent: a pin on the chest.
-  const torso = body.getObjectByName("torso");
-  if (torso) {
-    const pin = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.13, sz.x * 0.13, sz.x * 0.05), ACC.pin);
-    pin.position.set(sz.x * 0.16, -sz.y * 0.05, rig.head.max.z * 0.62); add(torso, pin);
-  }
-  // A tester holds a phone, a designer a tablet (that is their accessory).
-  const armR = body.getObjectByName("arm-right"), armL = body.getObjectByName("arm-left");
-  // Its picture is a small plane in front of the black body.
-  const gadget = (bone, w, h, d, at, rx, pic) => {
-    const body2 = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ACC.phone); body2.position.copy(at); body2.rotation.x = rx; add(bone, body2);
-    const face = new THREE.Mesh(SCREEN_GEO, pic); face.name = "screen"; face.scale.set(w * 0.9, h * 0.92, 1); face.rotation.x = rx;
-    face.position.set(0, 0, d * 0.55).applyEuler(face.rotation).add(at); add(bone, face);
-  };
-  if (L.acc === "phone" && armR) gadget(armR, sz.x * 0.16, sz.y * 0.3, sz.z * 0.03, rig.handR.clone().add(new THREE.Vector3(0, 0, sz.z * 0.12)), 0, SCREEN.idle);
-  if (L.acc === "tablet" && armL && rig.handL) gadget(armL, sz.x * 0.45, sz.y * 0.34, sz.z * 0.03, rig.handL.clone().add(new THREE.Vector3(0, sz.y * 0.05, sz.z * 0.14)), -0.4, SCREEN.design);
-  // A cup in the right hand, shown only at the coffee bar.
-  if (armR) {
-    const cup = new THREE.Mesh(bake([{ geo: new THREE.CylinderGeometry(sz.x * 0.09, sz.x * 0.08, sz.y * 0.2, 10), m: new THREE.Matrix4(), c: new THREE.Color(L.h % 2 ? 0xffffff : 0x0b1b3a) }]), FURN.leaf);
-    cup.position.copy(rig.handR).add(new THREE.Vector3(0, sz.y * 0.04, sz.z * 0.1)); cup.visible = false; cup.name = "cup"; add(armR, cup);
-  }
-  for (const [bone, list] of bins) { const m = new THREE.Mesh(bake(list), FURN.leaf); m.castShadow = true; bone.add(m); }
-}
-// Navy instead of the slate column of the shared atlas (style note: navy #0B1B3A as the base color).
-function navyAtlas(gltf) {
-  gltf.scene.traverse((m) => {
-    const map = m.material?.map;
-    if (!m.isMesh || !map?.image || map.userData.navy) return;
-    try {
-      const img = map.image, w = img.width, h = img.height;
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      const ctx = c.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
-      const x0 = Math.round((2 / 8) * w), x1 = Math.round((3 / 8) * w), y0 = Math.round(0.75 * h);
-      const d = ctx.getImageData(x0, y0, x1 - x0, h - y0), px = d.data;
-      let avg = 0; for (let i = 0; i < px.length; i += 4) avg += px[i] + px[i + 1] + px[i + 2]; avg /= px.length / 4 || 1;
-      for (let i = 0; i < px.length; i += 4) { const k = (px[i] + px[i + 1] + px[i + 2]) / (avg || 1); px[i] = Math.min(255, 22 * k); px[i + 1] = Math.min(255, 40 * k); px[i + 2] = Math.min(255, 84 * k); }
-      ctx.putImageData(d, x0, y0);
-      // An unused swatch of the atlas becomes brown hair (it used to borrow a skin tone, so brown hair looked bald).
-      const br = ctx.createLinearGradient(0, h * 0.25, 0, h * 0.5); br.addColorStop(0, "#6b452b"); br.addColorStop(1, "#4a2d1b");
-      ctx.fillStyle = br; ctx.fillRect(0, h * 0.25, w / 8, h * 0.25);
-      const tex = new THREE.CanvasTexture(c);
-      for (const k of ["flipY", "colorSpace", "wrapS", "wrapT", "magFilter", "minFilter", "generateMipmaps"]) tex[k] = map[k];
-      tex.userData.navy = true;
-      m.material.map = tex; m.material.needsUpdate = true;
-    } catch { /* keep the original colors */ }
+  // Hands on the foosball rods: both arms push and pull, not together.
+  if (P.swing) tracks = tracks.map((t) => {
+    if (!/^arm-/.test(t.name)) return t;
+    const times = Array.from({ length: 25 }, (_, i) => (i * low.duration) / 24), ph = /left/.test(t.name) ? 2 : 0;
+    return new t.constructor(t.name, times, times.flatMap((_, i) => { const w = (i / 24) * Math.PI * 2; return k.setFromAxisAngle(X, P.swing * (0.6 * Math.sin(w * 3 + ph) + 0.4 * Math.sin(w * 5 + ph * 2))).multiply(q.fromArray(t.values, 0)).toArray(); }));
   });
+  const clip = new THREE.AnimationClip(name, low.duration, tracks);
+  CLIP.set(name, clip);
+  return clip;
 }
+// Things in the hand: where they sit on the right forearm is worked out once from the holding clips.
+const HAND = {};
+function handThing(kind) {
+  if (HAND[kind]) return HAND[kind];
+  const poseName = { tablet: "tablet", pad: "game" }[kind] || "stand-phone";
+  const file = PEOPLE.find((n) => M[n]), body = cloneSkinned(M[file].scene), mx = new THREE.AnimationMixer(body);
+  mx.clipAction(clipOf(poseName)).play(); mx.update(0); body.updateMatrixWorld(true);
+  const palm = (side) => {
+    const c = new THREE.Vector3(), v = new THREE.Vector3(); let n = 0;
+    body.traverse((m) => {
+      if (!m.isSkinnedMesh || m.material.name !== "skin" || !/body/.test(m.parent.name + m.name)) return;
+      const b = m.skeleton.bones.findIndex((x) => x.name === "forearm-" + side), g = m.geometry.attributes;
+      for (let i = 0; i < g.position.count; i++) if (g.skinIndex.getX(i) === b && g.skinWeight.getX(i) > 0.5) { m.getVertexPosition(i, v); c.add(v.applyMatrix4(m.matrixWorld)); n++; }
+    });
+    return n ? c.multiplyScalar(1 / n) : null;
+  };
+  const R = palm("right") || new THREE.Vector3(-0.2, 1.19, 0.4), L = palm("left") || new THREE.Vector3(0.2, 1.19, 0.4), at = new THREE.Vector3();
+  let parts, n = new THREE.Vector3(0, 0, 1); // n: where the front of the thing looks, in the person's space
+  if (kind === "cup") { at.copy(R).add(new THREE.Vector3(0.042, 0.02, 0.03)); parts = [[0.076, 0.095, 0.076, 0xf4f1ea, 0, 0, 0, 0, 0, UNIT.cyl], [0.066, 0.004, 0.066, 0x3a2414, 0, 0.047, 0, 0, 0, UNIT.cyl]]; }
+  else if (kind === "phone") { at.copy(R).add(new THREE.Vector3(0.022, 0.05, 0.035)); n.set(0, 0.55, -0.83); parts = [[0.074, 0.152, 0.009, 0x15161a, 0, 0, 0], [0.066, 0.14, 0.002, 0x9fc4e6, 0, 0, 0.0055]]; }
+  else if (kind === "tablet") { at.copy(R).add(L).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.035, 0.03)); n.set(0, 0.7, -0.71); parts = [[0.285, 0.2, 0.009, 0x2a2c31, 0, 0, 0], [0.265, 0.18, 0.002, 0xe9eef4, 0, 0, 0.0055], [0.1, 0.12, 0.002, 0xf0c9a8, -0.06, 0, 0.0065], [0.1, 0.05, 0.002, 0x9fc4e6, 0.06, 0.035, 0.0065]]; }
+  else { at.copy(R).add(L).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.01, 0.03)); n.set(0, 0.8, -0.6); parts = [[Math.max(0.15, L.x - R.x - 0.05), 0.075, 0.03, 0x24262c, 0, 0, 0], [0.05, 0.03, 0.004, 0x9fc4e6, 0, 0.005, 0.016]]; }
+  n.normalize();
+  const x = new THREE.Vector3(kind === "cup" ? 1 : -1, 0, 0), y = n.clone().cross(x).normalize();
+  const m = new THREE.Matrix4().makeBasis(x, y, n).setPosition(at).premultiply(body.getObjectByName("forearm-right").matrixWorld.clone().invert());
+  mx.uncacheRoot(body);
+  return (HAND[kind] = { geo: kitGeo(parts), m });
+}
+function holdThing(p, kind) {
+  if ((p.thing?.kind || null) === (kind || null)) return;
+  if (p.thing) { p.thing.mesh.removeFromParent(); p.thing = null; }
+  if (!kind) return;
+  const T = handThing(kind), mesh = new THREE.Mesh(T.geo, FURN.flat);
+  mesh.matrixAutoUpdate = false; mesh.matrix.copy(T.m); mesh.castShadow = !SIMPLE;
+  p.body.getObjectByName("forearm-right")?.add(mesh);
+  p.thing = { kind, mesh };
+}
+
+// ---------- a person that moves ----------
+// setPose() only says what the person should do; stepPerson() blends to it in 0.25 s, turns the person smoothly and
+// glides over the last centimeters (from the aisle onto the chair), so nothing jumps.
+const FADE = 0.25, STRIDE = 2.15; // STRIDE: meters per second at which the walk clip's feet do not slide
+const BODY_SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.88, 0), 1.2);
+function makeActor(agent) {
+  const file = personName(agent);
+  if (!file) return null;
+  const L = look(agent), body = cloneSkinned(M[file].scene), all = [];
+  body.traverse((m) => { if (m.isSkinnedMesh) all.push(m); });
+  const mesh = all[0];
+  for (const m of all.slice(1)) m.removeFromParent();
+  mesh.geometry = personGeo(agent.id, file, L); mesh.material = personMaterial();
+  mesh.castShadow = mesh.receiveShadow = !SIMPLE;
+  mesh.boundingSphere = BODY_SPHERE.clone();
+  const p = { actor: new THREE.Group(), body, mesh, mx: new THREE.AnimationMixer(body), acts: new Map(), cur: null, pose: "idle", pace: 1, talk: 0, thing: null, hand: L.hand, acc: 0, yaw: 0, at: new THREE.Vector3(), glide: null, file, seed: (hash("adim:" + agent.id) % 1000) / 1000, moved: true };
+  // The bone matrices are worked out only when this person moved (three.js would do it for everybody, every frame).
+  const sk = mesh.skeleton, update = sk.update.bind(sk);
+  sk.update = () => { if (p.moved) { p.moved = false; update(); } };
+  p.actor.add(body);
+  return p;
+}
+function dropActor(p) {
+  p.mx.stopAllAction(); p.mx.uncacheRoot(p.body);
+  p.actor.removeFromParent(); p.mesh.skeleton.dispose();
+}
+function setPose(p, name, pace = 1) {
+  if (!clipOf(name)) name = "idle";
+  p.pose = name; p.pace = pace; p.acc = 0;
+  holdThing(p, POSE[name]?.item || null);
+}
+function setAt(p, x, z, glide = false) {
+  if (glide && !reduce) { const dx = p.actor.position.x - x, dz = p.actor.position.z - z; const d = Math.hypot(dx, dz); p.glide = d < 1.6 ? { x: dx, z: dz, k: 1, s: Math.max(0.3, d * 0.6) } : null; } else if (glide) p.glide = null;
+  p.at.set(x, 0, z);
+}
+function setYaw(p, a, now = false) { p.yaw = a; if (now || reduce) { p.actor.rotation.y = a; p.moved = true; } }
+function blend(p, dt) {
+  const want = p.talk > 0 ? TALKING[p.pose] || p.pose : p.pose;
+  if (want !== p.cur) {
+    let rec = p.acts.get(want);
+    if (!rec) { const ac = p.mx.clipAction(clipOf(want)); rec = { ac, w: 0 }; p.acts.set(want, rec); }
+    if (rec.w === 0) { rec.ac.reset(); if (want === "pick-up") { rec.ac.setLoop(THREE.LoopOnce); rec.ac.clampWhenFinished = true; } else rec.ac.time = p.seed * rec.ac.getClip().duration; rec.ac.play(); }
+    if (!p.cur || reduce) for (const r of p.acts.values()) r.w = r === rec ? 1 : 0;
+    p.cur = want;
+  }
+  let sum = 0;
+  for (const [k, r] of p.acts) { if (k === p.cur) r.w = Math.min(1, r.w + dt / FADE); else if (r.w > 0) r.w = Math.max(0, r.w - dt / FADE); sum += r.w; }
+  for (const [k, r] of p.acts) {
+    if (r.w > 0) { r.ac.setEffectiveWeight(r.w / sum); r.ac.setEffectiveTimeScale(k === "walk" || k === "walk-cup" || k === "pick-up" ? p.pace : p.pace * (0.88 + p.seed * 0.24)); } else if (r.ac.isRunning() || r.ac.enabled) r.ac.stop();
+  }
+  p.mx.update(dt);
+  p.moved = true;
+}
+const fading = (p) => p.cur !== (p.talk > 0 ? TALKING[p.pose] || p.pose : p.pose) || (p.acts.get(p.cur)?.w ?? 0) < 1;
+// How often a person's clip moves on: everybody who walks or changes pose every frame, the rest by size on the screen.
+function pace(p) {
+  if (p.walking || fading(p)) return 0;
+  const busy = p.talk > 0 || p.pose === "type" || !isSeated(p.pose);
+  let px;
+  if (walk.on) px = stage.clientHeight / (1.2 * Math.max(0.5, Math.hypot(p.actor.position.x - walk.x, p.actor.position.z - walk.z)));
+  else px = (stage.clientHeight * camera.zoom) / (camera.top - camera.bottom);
+  if ((SIMPLE || p.agent?.status === "stale") && !busy) return Infinity; // on a phone, or with old information, a person who only sits stays still
+  const hz = (busy ? 0.32 : 0.16) * px * (SIMPLE ? 0.5 : 1);
+  return 1 / Math.min(SIMPLE ? 15 : 60, Math.max(busy ? 9 : 5, hz));
+}
+const VIEW = new THREE.Frustum(), VM = new THREE.Matrix4(), VS = new THREE.Sphere(new THREE.Vector3(), 1.5);
+const lookAtView = () => VIEW.setFromProjectionMatrix(VM.multiplyMatrices(activeCam.projectionMatrix, activeCam.matrixWorldInverse));
+function stepPerson(p, dt) {
+  if (p.talk > 0) p.talk -= dt;
+  const a = p.actor, r = a.rotation.y;
+  let turn = ((p.yaw - r + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  if (Math.abs(turn) > 0.002) { a.rotation.y = r + turn * Math.min(1, dt * 10); p.moved = true; } else if (turn) { a.rotation.y = p.yaw; p.moved = true; }
+  let gx = 0, gz = 0;
+  if (p.glide) { p.glide.k = Math.max(0, p.glide.k - dt / p.glide.s); const k = p.glide.k * p.glide.k * (3 - 2 * p.glide.k); gx = p.glide.x * k; gz = p.glide.z * k; if (!p.glide.k) p.glide = null; }
+  if (Math.abs(a.position.x - p.at.x - gx) > 1e-5 || Math.abs(a.position.z - p.at.z - gz) > 1e-5) { a.position.set(p.at.x + gx, 0, p.at.z + gz); p.moved = true; }
+  if (p.chair && p.moved) rollChair(p.chair, a.position.x, a.position.z, a.rotation.y);
+  p.acc += dt;
+  if (p.acc < pace(p)) return;
+  // Outside the picture nothing has to move; the clip catches up when the person comes into view.
+  if (!fading(p)) { VS.center.copy(a.position); if (!VIEW.intersectsSphere(VS)) return; }
+  blend(p, Math.min(p.acc, 0.25)); p.acc = 0;
+}
+// In place and in the pose at once, without a walk or a blend (page open, a new house, reduced motion).
+function atOnce(p) {
+  p.glide = null; p.cur = null;
+  p.actor.position.copy(p.at); p.actor.rotation.y = p.yaw;
+  if (p.chair) rollChair(p.chair, p.at.x, p.at.z, p.yaw);
+  blend(p, 0);
+}
+// The office chair goes with the person: under them while they sit, pushed in when they are away.
+function rollChair(chair, x, z, yaw) {
+  if (!chair?.set) return;
+  chair.x = x + Math.sin(yaw) * CHAIR_IN; chair.rotY = yaw - Math.PI;
+  chair.set(z + Math.cos(yaw) * CHAIR_IN);
+}
+function leaveChair(p) { p.chair = null; tuckChair(p.slot); }
+function tuckChair(s) { if (s?.chair?.set) { s.chair.x = s.x; s.chair.rotY = 0; s.chair.set(s.z + 0.5); } }
 
 // ---------- life: idle people take breaks, chat and play (founder 2026-11-17) ----------
 // A person whose status is idle sits back at the desk and now and then walks out: to the coffee bar, a sofa, the
@@ -1633,9 +1816,10 @@ const CHAT = [
   ["Bir bakar mısın?", "Hemen geliyorum."], ["Mağaza notları hazır mı?", "Yarına hazır."], ["Hata çıktı mı?", "Bir tane, çözdüm."],
   ["Bu hafta video var mı?", "İki tane, pazar."], ["Harika iş!", "Teşekkürler!"], ["Toplantı kaçta?", "Saat üçte."],
 ];
-const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
-const DOING = { coffee: "Kahve makinesinde", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor" };
-const SPEED = 1.9; // meters per second
+const SAY = { coffee: ["Kahve molası", "Bir kahve daha"], stool: ["Kahve iyi geldi", "Kısa bir mola"], water: ["Su içiyorum"], sofa: ["Biraz dinleniyorum", "Mola"], foosball: ["Gol!", "Rövanş!", "Bir tane daha"], console: ["Son bölüm", "Bunu geçeceğim"] };
+const DOING = { coffee: "Kahve makinesinde", stool: "Mutfakta kahvesini içiyor", water: "Su sebilinde", sofa: "Kanepede dinleniyor", foosball: "Langırt oynuyor", console: "Oyun köşesinde", chat: "Sohbet ediyor" };
+const SPEED = 1.5; // meters per second, a calm walk (the clip runs at the matching speed)
+const HURRY = 1.6; // people hurry to the meeting room
 const STAND_X = 1.15; // someone standing beside a desk: clear of the desk and of the next one
 const outMax = () => (reduce ? 0 : stage.clientWidth < 600 ? 3 : 8);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -1643,35 +1827,32 @@ const outCount = () => people.filter((p) => p.life && p.life.state !== "desk" &&
 function pathTo(s, target) {
   // Villa 2: the way through the doors comes from the walk grid (A*), from the chair to the target.
   const [ex, ez] = target.slot ? target.end || [target.slot.x + STAND_X, target.slot.z + 0.6] : [target.x, target.z];
-  return navPath(s.x, s.z + SIT_Z, ex, ez).map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const way = target.via ? [...navPath(s.x, s.z + DESK_Z.rest, ...target.via), [ex, ez]] : navPath(s.x, s.z + DESK_Z.rest, ex, ez);
+  return way.map(([x, z]) => new THREE.Vector3(x, 0, z));
 }
 function lens(path) { const segs = []; let len = 0; for (let i = 1; i < path.length; i++) { const l = path[i].distanceTo(path[i - 1]); segs.push(l); len += l; } return { segs, len }; }
-function act(p, name, ts = 1, w = 1) { p.mx.stopAllAction(); return p.play(name, w, ts); }
-function cupVisible(p, on) { const c = p.body?.getObjectByName("cup"); if (c) c.visible = on; }
-// Sitting on an office chair, the same for the desks and the meeting table: posed once, then no cost per frame.
-function sitOn(p, x, z, rot, lean = 0) {
-  p.actor.position.set(x, SEAT.chair, z);
-  p.actor.rotation.y = rot;
-  act(p, "sit");
-  p.mx.update(0.5);
-  p.body.rotation.x = lean;
-  p.mixer = null;
-  cupVisible(p, false);
-  p.walking = false;
-}
-function sitAtDesk(p) {
-  const s = p.slot;
-  sitOn(p, s.x, s.z + SIT_Z, Math.PI, -0.22);
-  p.life.state = "desk";
-  p.life.t = 8 + Math.random() * 35;
-  p.life.doing = null;
+// The place of a person at the desk, by status; someone who waits for the owner stands beside it.
+function home(p, now = false) {
+  const s = p.slot, a = p.agent;
+  p.walking = false; p.meeting = null;
+  if (a.status === "waiting_owner") {
+    leaveChair(p);
+    setAt(p, s.x + STAND_X, s.z + 0.2, !now); setYaw(p, -0.6, now);
+    setPose(p, p.hand ? "stand-" + p.hand : "idle");
+  } else {
+    p.chair = s.chair;
+    setAt(p, s.x - 0.02, s.z + (a.status === "working" ? DESK_Z.work : DESK_Z.rest), !now); setYaw(p, Math.PI, now);
+    setPose(p, a.status === "working" ? "type" : a.status === "idle" && p.hand ? p.hand : "rest");
+  }
+  if (now) atOnce(p);
+  p.life = a.status === "idle" ? { state: "desk", t: 8 + Math.random() * 35 } : null;
 }
 function startOuting(p, budget = 1) {
   // Real office_messages replace the made up desk meetings (founder 2026-12-08); with no messages the old talks stay.
   if (!messages.length && Math.random() < 0.55 && startMeeting(p, budget)) return;
   const options = [];
   const free = (k) => SPOTS.filter((x) => x.kind === k && !x.used);
-  for (const k of ["coffee", "coffee", "water", "sofa", "sofa", "foosball", "console"]) if (free(k).length) options.push(k);
+  for (const k of ["coffee", "coffee", "stool", "water", "sofa", "sofa", "foosball", "console"]) if (free(k).length) options.push(k);
   const hosts = people.filter((q) => q !== p && q.life && q.life.state === "desk" && q.actor && !q.walking);
   if (hosts.length) options.push("chat", "chat", "chat");
   if (!options.length) return;
@@ -1694,11 +1875,12 @@ function goTo(p, target, kind) {
   const path = pathTo(p.slot, target);
   p.life = { ...p.life, state: "go", kind, target, path, ...lens(path), d: 0, t: 0 };
   if (kind === "meeting") p.meeting = target.meeting;
-  p.body.rotation.x = 0;
-  act(p, "walk", 1.3);
-  p.mixer = p.mx;
+  leaveChair(p);
+  setAt(p, path[0].x, path[0].z, true);
+  setPose(p, "walk", walkSpeed(p) / STRIDE);
   p.walking = true;
 }
+const walkSpeed = (p) => SPEED * (p.life?.kind === "mtg" ? HURRY : 1);
 function pointOn(L, d) {
   let rest = d;
   for (let i = 0; i < L.segs.length; i++) {
@@ -1710,49 +1892,52 @@ function pointOn(L, d) {
   }
   return { p: L.path.at(-1).clone(), dir: new THREE.Vector3(0, 0, 1) };
 }
+const FORWARD = { sofa: 0.04, console: 0.04, stool: -0.03, foosball: -0.24 }; // where on the seat the hips go, along the look direction
 function arrive(p) {
-  const L = p.life;
+  const L = p.life, t = L.target;
   L.state = "do"; L.t = 0;
   p.walking = false;
   if (L.kind === "mtg") {
-    sitOn(p, L.target.x, L.target.z, L.target.rot); // on a chair of the meeting table
-    tableArms(p, true);
+    setAt(p, t.x, t.z, true);
+    setYaw(p, t.rot); // face the table
+    setPose(p, "listen"); // on a chair of the meeting table
     L.dur = Infinity; // the meeting room ends it
     L.lines = [];
   } else if (L.kind === "meeting") {
-    p.actor.rotation.y = L.target.rot; // face the colleague at the desk
-    act(p, "idle");
+    setYaw(p, t.rot); // face the colleague at the desk
+    setPose(p, "idle");
     L.dur = Infinity; // the meeting ends it
     L.lines = [];
   } else if (L.kind === "chat") {
-    p.actor.rotation.y = -Math.PI / 2; // face the colleague
-    act(p, "idle");
+    setYaw(p, -Math.PI / 2); // face the colleague
+    setPose(p, "idle");
     L.dur = 7 + Math.random() * 3;
     const lines = pickOne(CHAT);
-    L.lines = [[p, lines[0], 0.3], [L.target.host, lines[1], 2.6], [p, pickOne(["Tamam!", "Süper.", "Görüşürüz."]), 5]];
-    const host = L.target.host;
-    if (host.actor) host.actor.rotation.y = Math.PI - 0.7; // the colleague turns a little
+    L.lines = [[p, lines[0], 0.3], [t.host, lines[1], 2.6], [p, pickOne(["Tamam!", "Süper.", "Görüşürüz."]), 5]];
+    if (t.host.actor) setYaw(t.host, Math.PI - 0.5); // the colleague turns a little, with the chair
   } else {
-    const t = L.target;
-    p.actor.position.set(t.x, t.y || 0, t.z);
-    p.actor.rotation.y = t.rot;
-    if (t.kind === "sofa") { act(p, "sit"); L.dur = 12 + Math.random() * 10; }
-    else if (t.kind === "console") { act(p, "sit"); p.play("holding-both", 0.7); L.dur = 12 + Math.random() * 8; }
-    else if (t.kind === "foosball") { act(p, "interact-right", 1.6); p.play("interact-left", 0.6, 1.3); L.dur = 10 + Math.random() * 8; }
-    else { act(p, "interact-right", 0.9); L.dur = 6 + Math.random() * 3; L.cupAt = 1.8; }
+    const f = FORWARD[t.kind] || 0;
+    setAt(p, t.x + Math.sin(t.rot) * f, t.z + Math.cos(t.rot) * f, true);
+    setYaw(p, t.rot);
+    if (t.kind === "sofa") { setPose(p, "sofa"); L.dur = 12 + Math.random() * 10; }
+    else if (t.kind === "console") { setPose(p, "game"); L.dur = 12 + Math.random() * 8; }
+    else if (t.kind === "stool") { setPose(p, "stool"); L.dur = 12 + Math.random() * 10; }
+    else if (t.kind === "foosball") { setPose(p, "foosball", 1.2); L.dur = 10 + Math.random() * 8; }
+    else { setPose(p, "interact-right", 0.9); L.dur = 6 + Math.random() * 3; L.cupAt = 1.8; }
     L.lines = Math.random() < 0.6 ? [[p, pickOne(SAY[t.kind] || ["Mola"]), 1 + Math.random() * 2]] : [];
   }
 }
 function leave(p) {
   const L = p.life;
+  // Someone who turns around on the way goes back only the part already walked.
+  if (L.state === "go") { const { p: at } = pointOn(L, Math.min(L.d, L.len)); let rest = L.d, k = 0; while (k < L.segs.length && rest > L.segs[k]) rest -= L.segs[k++]; L.path = [...L.path.slice(0, k + 1), at]; }
   if (L.kind === "meeting") p.meeting = null;
-  else if (L.kind === "chat") { const host = L.target.host; if (host.life?.state === "host") { host.life.state = "desk"; host.life.t = 10 + Math.random() * 30; if (host.actor) host.actor.rotation.y = Math.PI; } }
+  else if (L.kind === "chat") { const host = L.target.host; if (host.life?.state === "host") home(host); }
   else L.target.used = null;
   L.path = [...L.path].reverse();
   Object.assign(L, lens(L.path), { state: "back", d: 0, lines: [] });
-  p.body.rotation.x = 0;
-  act(p, "walk", 1.3);
-  if (L.kind === "coffee") { cupVisible(p, true); p.play("holding-right", 0.8); }
+  setAt(p, L.path[0].x, L.path[0].z, true);
+  setPose(p, L.kind === "coffee" ? "walk-cup" : "walk", walkSpeed(p) / STRIDE);
   p.walking = true;
 }
 const sayEls = new Set();
@@ -1761,6 +1946,7 @@ function say(p, text) {
   const e = el("div", { class: "of-say" }, text);
   tagsEl.append(e);
   const rec = { e, p, until: performance.now() + 2300 };
+  p.talk = 2.2; // the hands talk too
   sayEls.add(rec);
 }
 const sayHead = new THREE.Vector3();
@@ -1768,7 +1954,7 @@ function placeSay() {
   const now = performance.now();
   for (const r of sayEls) {
     if (now > r.until || !r.p.actor) { r.e.remove(); sayEls.delete(r); continue; }
-    sayHead.set(r.p.actor.position.x, r.p.actor.position.y + (r.p.actor.position.y > 0.2 ? 1.35 : 1.7), r.p.actor.position.z);
+    sayHead.set(r.p.actor.position.x, headY(r.p) + 0.06, r.p.actor.position.z);
     place(r.e, sayHead);
     if (!seen(sayHead)) r.e.style.display = "none";
   }
@@ -1786,16 +1972,16 @@ function stepLife(dt) {
     }
     if (L.state === "host") continue;
     if (L.state === "go" || L.state === "back") {
-      L.d += SPEED * dt * (L.kind === "mtg" ? 2.2 : 1); // people hurry to the meeting room
+      L.d += walkSpeed(p) * dt;
       const { p: at, dir } = pointOn(L, Math.min(L.d, L.len));
-      p.actor.position.copy(at);
-      if (dir.lengthSq() > 1e-6) p.actor.rotation.y = Math.atan2(dir.x, dir.z);
-      if (L.d >= L.len) { if (L.state === "go") arrive(p); else if (L.kind === "mtg") backFromMtg(p); else sitAtDesk(p); }
+      setAt(p, at.x, at.z, false);
+      if (dir.lengthSq() > 1e-6) setYaw(p, Math.atan2(dir.x, dir.z));
+      if (L.d >= L.len) { if (L.state === "go") arrive(p); else if (L.kind === "mtg") backFromMtg(p); else home(p); }
       continue;
     }
     // Doing the activity.
     L.t += dt;
-    if (L.cupAt && L.t > L.cupAt) { L.cupAt = 0; cupVisible(p, true); act(p, "holding-right"); }
+    if (L.cupAt && L.t > L.cupAt) { L.cupAt = 0; setPose(p, "cup"); }
     for (const line of L.lines) if (!line.done && L.t >= line[2]) { line.done = true; say(line[0], line[1]); }
     if (L.t >= L.dur) leave(p);
   }
@@ -1924,13 +2110,19 @@ function startMeeting(p, budget) {
   meetings.push(mt);
   return true;
 }
+function endTalk(mt, gone = null) {
+  for (const m of mt.members) if (m !== gone && (m.life?.state === "do" || m.life?.state === "go")) leave(m);
+  mt.host.meeting = null;
+  if (mt.host !== gone) { if (mt.host.life?.state === "host") home(mt.host); else if (mt.host.actor && !mt.host.life && mt.host.agent.status !== "waiting_owner") setYaw(mt.host, Math.PI); }
+  meetings = meetings.filter((x) => x !== mt);
+}
 function stepMeetings(dt) {
   for (const mt of [...meetings]) {
     mt.t += dt;
     const here = mt.members.every((m) => m.life?.state === "do");
     if (!mt.started && (here || mt.t > 40)) {
       mt.started = true; mt.t0 = mt.t;
-      if (mt.host.actor && mt.host.agent.status !== "working") mt.host.actor.rotation.y = Math.PI - 0.5;
+      if (mt.host.actor && mt.host.agent.status !== "working") setYaw(mt.host, Math.PI - 0.5);
       const names = [mt.host, ...mt.members].map((m) => personaOf(m.agent).name);
       for (const m of [mt.host, ...mt.members]) m.lastTopic = { text: mt.topic.text, with: names.filter((n) => n !== personaOf(m.agent).name), at: new Date().toISOString() };
     }
@@ -1938,11 +2130,7 @@ function stepMeetings(dt) {
     const k = Math.floor((mt.t - mt.t0) / 2.6);
     while ((mt.said || 0) <= k && (mt.said || 0) < mt.lines.length) { const [who, text] = mt.lines[mt.said || 0]; say(who, text); mt.said = (mt.said || 0) + 1; }
     if (mt.t - mt.t0 > mt.lines.length * 2.6 + 1.5) {
-      for (const m of mt.members) if (m.life?.state === "do" || m.life?.state === "go") leave(m);
-      mt.host.meeting = null;
-      if (mt.host.life?.state === "host") { mt.host.life.state = "desk"; mt.host.life.t = 15 + Math.random() * 30; }
-      if (mt.host.actor && mt.host.agent.status !== "waiting_owner") mt.host.actor.rotation.y = Math.PI;
-      meetings = meetings.filter((x) => x !== mt);
+      endTalk(mt);
       if (stage) stage.dataset.talks = String((Number(stage.dataset.talks) || 0) + 1);
     }
   }
@@ -1954,120 +2142,88 @@ let peopleGroup = null;
 // On the way to the meeting table, sitting there, or on the way back.
 const atTable = (p) => p?.life?.kind === "mtg" && p.life.state !== "desk";
 const roomNow = (p) => (atTable(p) ? meetRoom() : p.slot?.room || null);
-// The desk chair: out for the person, or pushed in while the desk is empty.
-const pushChair = (s, away) => s?.chair?.set?.(s.z + (away ? 0.55 : CHAIR_Z));
 const HALO_GEO = new THREE.PlaneGeometry(2.9, 2.9).rotateX(-Math.PI / 2);
 let haloM = null;
 const haloMat = () => (haloM ||= new THREE.MeshBasicMaterial({ color: 0xff3030, map: aoMaterial().map, transparent: true, opacity: 0.4, depthWrite: false }));
 let deptTags = [];
-// 1.9 was the founder's choice of 2026-12-09 ("karakterleri büyüt"), for the old low furniture. 1.6 since 2026-12-22 is a
-// proposal that waits for the founder's yes: next to real size furniture a 1.9 m chibi hides its chair completely.
-const CHAR_H = 1.6;
-const SHADOW_GEO = new THREE.PlaneGeometry(1.15, 0.95);
-let shadowM = null;
+const CHAR_H = 1.73, SIT_H = 1.45; // top of the head, standing and on an office chair
+const headY = (p) => (!isSeated(p.pose) ? CHAR_H : SIT_H + POSE[p.pose].lift - LIFT.chair) + 0.1;
+// The soft patch on the floor under everybody: one draw call for all.
+const SHADOW_GEO = new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2);
+let shadowM = null, blobs = null;
 const shadowMat = () => (shadowM ||= new THREE.MeshBasicMaterial({ color: 0x1d1a24, map: aoMaterial().map, transparent: true, opacity: SIMPLE ? 0.42 : 0.26, depthWrite: false }));
-const FITS = {}; // size and place per base model
-function makeActor(name, agent) {
-  const src = M[name];
-  if (!src) return null;
-  const body = cloneSkinned(src.scene);
-  body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
-  const L = agent ? look(agent) : null;
-  if (L) recolor(body, L);
-  // Measuring a character is slow (every corner goes through the bones), so each base model is measured once.
-  const actor = FITS[name] ? new THREE.Group().add(body) : fit(body, { h: CHAR_H });
-  if (FITS[name]) { body.scale.copy(FITS[name].scale); body.position.copy(FITS[name].position); } else FITS[name] = { scale: body.scale.clone(), position: body.position.clone(), balls: {} };
-  const { balls } = FITS[name];
-  body.traverse((m) => { if (!m.isSkinnedMesh) return; if (!balls[m.name]) { m.computeBoundingSphere(); balls[m.name] = m.boundingSphere; } m.boundingSphere = balls[m.name].clone(); m.boundingSphere.radius *= 1.3; });
-  if (L) { try { accessories(body, name, L); } catch { /* a missing bone only drops the extras */ } }
-  // A soft one tone shadow under every character (style note 9).
-  const sh = new THREE.Mesh(SHADOW_GEO, shadowMat()); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.renderOrder = 1; actor.add(sh); actor.userData.blob = sh;
-  const mixer = new THREE.AnimationMixer(body);
-  const play = (n, wgt = 1, ts = 1) => { const c = THREE.AnimationClip.findByName(src.animations, n); if (!c) return null; const ac = mixer.clipAction(c); ac.setEffectiveWeight(wgt); ac.timeScale = ts; ac.reset().play(); return ac; };
-  return { actor, body, mixer, play };
+function stepBlobs() {
+  if (!blobs) return;
+  let n = 0;
+  for (const p of current ? [...people, current.made] : people) if (p.actor?.visible && n < blobs.instanceMatrix.count) { const k = isSeated(p.pose) ? 0.2 : 0; blobs.setMatrixAt(n++, matrixAt(p.actor.position.x + Math.sin(p.yaw) * k, 0.026, p.actor.position.z + Math.cos(p.yaw) * k)); }
+  blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
 }
-// The model follows the persona (a woman or a man), the rest of the look comes from the id.
-const personName = (a) => { const b = personaOf(a)?.body; const list = b ? PEOPLE.filter((n) => n.includes(b === "f" ? "female" : "_male")) : PEOPLE; return list[hash(a.id) % list.length]; };
-
-// Hands on the keyboard: the "sit" clip rests the arms, so a working person's arms are turned toward the keyboard after
-// the clip, with a small typing move.
-const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion();
-function aimArms(p) { p.arms = armsTo(p, p.slot.x, DESK_Y + 0.06, p.slot.z + 0.15, Math.PI); }
-// Both hands to a place (x, y, z) in front of a person who looks toward rot.
-function armsTo(p, x, y, z, rot) {
-  const rig = RIG[personName(p.agent)];
-  if (!rig) return null;
-  p.actor.updateMatrixWorld(true);
-  return [["arm-right", rig.handR, 0.1], ["arm-left", rig.handL, -0.18]].map(([name, hand, dx]) => {
-    const b = p.body.getObjectByName(name);
-    if (!b || !hand) return null;
-    const tx = x - Math.cos(rot) * dx, tz = z + Math.sin(rot) * dx; // dx is to the person's right
-    // Aim from the shoulder to a point above the keyboard, in the space of the arm's parent.
-    const from = hand.clone().normalize().applyQuaternion(b.quaternion);
-    const inv = Q1.copy(b.parent.getWorldQuaternion(new THREE.Quaternion())).invert();
-    const to = V1.set(tx, y, tz).sub(b.getWorldPosition(V2)).applyQuaternion(inv).normalize();
-    const reach = hand.length() * b.getWorldScale(new THREE.Vector3()).y, need = Math.hypot(tx - V2.x, y - V2.y, tz - V2.z);
-    return { b, q: new THREE.Quaternion().setFromUnitVectors(from, to).multiply(b.quaternion), k: Math.min(1, need / reach), ph: hash(p.agent.id + name) % 7 };
-  }).filter(Boolean);
+const HIT_GEO = new THREE.BoxGeometry(1.7, 1.4, 1.9), HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
+const BULB_GEO = new THREE.SphereGeometry(0.09, 12, 8), BULB_MAT = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+// Ends every talk of a person and frees their place in the house; the others in the talk go back to their desks.
+function detach(p, all) {
+  for (const mt of [...meetings]) if (mt.host === p || mt.members.includes(p)) endTalk(mt, p);
+  for (const q of all) if (q !== p && q.life?.kind === "chat" && q.life.target.host === p && q.life.state !== "back") leave(q);
+  if (p.life?.kind === "chat" && p.life.state !== "back" && p.life.target.host.life?.state === "host") home(p.life.target.host);
+  for (const x of SPOTS) if (x.used === p.agent.id) x.used = null;
 }
-function typeArms(p, t) {
-  for (const a of p.arms) { a.b.quaternion.copy(a.q); a.b.scale.setScalar(1).y = a.k; if (!reduce) a.b.rotateX(Math.sin(t * 9 + a.ph) * 0.05); }
-}
+let peopleHouse = null; // the house the people were built for
+const deskParts = new Map(); // screens and chair of a desk, kept when only the people change
 function buildPeople() {
-  if (peopleGroup) {
-    scene.remove(peopleGroup);
-    peopleGroup.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); if (o.isSkinnedMesh) o.skeleton?.dispose?.(); }); // free the old people
+  const newHouse = peopleHouse !== officeGroup, before = new Map(people.map((p) => [p.agent.id, p]));
+  peopleHouse = officeGroup;
+  if (newHouse) {
+    deskParts.clear();
+    meetings = [];
   }
+  // The plan makes new desk objects; the screens and the chair belong to the same desk in the house.
+  for (const s of slots) { const k = s.x.toFixed(2) + ":" + s.z.toFixed(2); if (s.screens) deskParts.set(k, s); else { const o = deskParts.get(k); if (o) { s.screens = o.screens; s.chair = o.chair; s.lamp = o.lamp; } } }
+  const oldGroup = peopleGroup;
   peopleGroup = new THREE.Group();
   scene.add(peopleGroup);
   for (const p of people) p.bubble.remove();
-  for (const r of sayEls) r.e.remove();
-  sayEls.clear();
-  for (const x of SPOTS) x.used = null;
-  meetings = [];
-  const lastTopics = new Map(people.filter((p) => p.lastTopic).map((p) => [p.agent.id, p.lastTopic]));
   people = [];
   drawScreens();
   shadowDirty = true;
+  // Somebody got another desk (a session of the room went away, another came): end what they do, they start again there.
+  const moved = new Set();
   for (const s of slots) {
-    // Empty desks and offline desks: chair pushed in, screen off.
-    if (s.chair?.set) s.chair.set(s.z + (s.agent && s.agent.status !== "offline" ? CHAIR_Z : 0.55));
-    if (!s.agent) continue;
+    const p = s.agent && before.get(s.agent.id);
+    if (!p?.actor || Math.hypot(p.slot.x - s.x, p.slot.z - s.z) < 0.01) continue;
+    if (mtgSits(p)) p.life.path = null; else moved.add(p); // whoever sits in the meeting stays there and goes back to the new desk
+  }
+  for (const p of moved) detach(p, before.values());
+  for (const s of slots) {
     const a = s.agent;
-    // Offline: the desk stays empty (founder 2026-11-17), only the name and the click area remain.
-    const made = a.status === "offline" ? null : makeActor(personName(a), a);
-    let rec = { agent: a, slot: s, actor: null, mixer: null };
-    if (made) {
-      const { actor, body, mixer, play } = made;
-      if (a.status === "waiting_owner") {
-        actor.position.set(s.x + STAND_X, 0, s.z + 0.2);
-        actor.rotation.y = -0.6;
-        play("idle");
-      } else {
-        actor.position.set(s.x, SEAT.chair, s.z + SIT_Z);
-        actor.rotation.y = Math.PI;
-        play("sit");
-        if (a.status === "idle") body.rotation.x = -0.22;
-        if (a.status === "blocked") play("interact-left", 0.25, 0.4);
-      }
-      actor.userData.agentId = a.id;
-      body.userData.agentId = a.id;
-      peopleGroup.add(actor);
-      // Performance with 52 people (founder 2026-11-13): only working, waiting and blocked people keep a running
-      // animation; idle people are posed once and cost nothing per frame until they get up.
-      const moving = !reduce && (a.status === "working" || a.status === "waiting_owner" || a.status === "blocked");
-      mixer.update(0.5);
-      rec = { ...rec, actor, body, mx: mixer, play, mixer: moving ? mixer : null };
-      if (a.status === "working") { try { aimArms(rec); typeArms(rec, 0); } catch { rec.arms = null; } }
-      if (a.status === "idle") rec.life = { state: "desk", t: 2 + Math.random() * 25 };
+    if (!a || a.status === "offline") tuckChair(s); // chair pushed in, screen off
+    if (!a) continue;
+    // Offline: the desk stays empty (founder 2026-11-17), only the name and the click area remain. Everybody who was
+    // here before keeps the same body, pose and way, so new data never makes people jump. Someone who went offline
+    // at the meeting table stays there until the meeting sends them away (see backFromMtg).
+    const prev = before.get(a.id);
+    const stays = a.status !== "offline" || (atTable(prev) && !newHouse && !moved.has(prev));
+    const rec = !stays ? { actor: null } : prev?.actor ? prev : makeActor(a) || { actor: null };
+    const same = rec === prev && !newHouse && !moved.has(rec), was = prev?.agent?.status;
+    rec.agent = a; rec.slot = s;
+    if (!same) rec.lastTopic = prev?.lastTopic || null;
+    if (mtgSits(rec)) tuckChair(s);
+    if (rec.actor) {
+      rec.mesh.geometry = personGeo(a.id, rec.file, look(a)); rec.small = null; // the same geometry, unless the look changed
+      rec.actor.userData.agentId = a.id;
+      peopleGroup.add(rec.actor);
+      if (!same) { home(rec, true); if (rec.life) rec.life.t = 2 + Math.random() * 25; } else if (was !== a.status) {
+        const L = rec.life;
+        if (!L || L.state === "desk") home(rec, reduce); // a new pose at the same desk
+        else if (L.kind !== "mtg" && (L.state === "go" || L.state === "do")) leave(rec); // back to the desk, then the new pose
+      } else if (rec.chair) rec.chair = s.chair;
       if (a.status === "blocked") {
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
+        const bulb = new THREE.Mesh(BULB_GEO, BULB_MAT);
         bulb.position.set(s.x - 0.55, 0.85, s.z); peopleGroup.add(bulb);
         const halo = new THREE.Mesh(HALO_GEO, haloMat()); halo.position.set(s.x, 0.035, s.z + 0.35); peopleGroup.add(halo); // red light on the floor
       }
     }
     // Hit box over the desk and chair, so a tap anywhere there opens the panel.
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.4, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
+    const hit = new THREE.Mesh(HIT_GEO, HIT_MAT);
     hit.position.set(s.x, 0.7, s.z + 0.3); hit.userData.agentId = a.id;
     peopleGroup.add(hit);
     const ss = st(a.status);
@@ -2079,10 +2235,22 @@ function buildPeople() {
     bubble.addEventListener("click", () => { openPanel(a.id); flyToPerson(a.id); });
     tagsEl.append(bubble);
     rec.bubble = bubble;
-    rec.lastTopic = lastTopics.get(a.id) || null;
     rec.rank = quiet ? (a.status === "offline" ? 2 : 1) : 0;
     people.push(rec);
   }
+  // Whoever left the office (or went offline): end their talks, free their places, give the memory back.
+  for (const p of before.values()) if (p.actor && !people.includes(p)) {
+    detach(p, people);
+    dropActor(p);
+  }
+  for (const [id, l] of LOOKS) if (!people.some((p) => p.actor && p.agent.id === id)) { freeGeo(l.geo); LOOKS.delete(id); }
+  for (const r of sayEls) if (!people.includes(r.p)) { r.e.remove(); sayEls.delete(r); }
+  oldGroup?.removeFromParent();
+  blobs?.dispose();
+  blobs = new THREE.InstancedMesh(SHADOW_GEO, shadowMat(), people.length + 1);
+  blobs.renderOrder = 1; blobs.frustumCulled = false; blobs.raycast = () => {};
+  peopleGroup.add(blobs);
+  stepBlobs();
   // Department labels: rebuilt with the people, because DİĞER and the empty rooms change names.
   for (const t of deptTags) t.el.remove();
   deptTags = ROOMS.map((r) => {
@@ -2100,9 +2268,11 @@ function buildPeople() {
   });
   syncBubbles();
   tagsKey = "";
-  mtgMove(true); // who is in the meeting keeps the same chair, nobody walks in again
+  mtgMove(newHouse || reduce); // when the page opens the people of the meeting already sit there
   // Check for the tests: nobody stands or sits inside a wall.
   if (stage && NAV.wall) stage.dataset.badSpots = String(people.filter((p) => p.actor && !freeAt(p.actor.position.x, p.actor.position.z, NAV.wall)).length);
+  // And everybody who is not out sits or stands at their own desk (with reduced motion also in the right pose at once).
+  if (stage) stage.dataset.offDesk = String(people.filter((p) => p.actor && !p.walking && !["go", "do", "back"].includes(p.life?.state) && (Math.hypot(p.at.x - p.slot.x, p.at.z - p.slot.z) > 1.3 || (reduce && p.cur !== p.pose))).length);
 }
 // "HAULING EMPIRE · 11 · 2 takıldı": the head count and the one status that matters most in the room.
 function roomState(r) {
@@ -2192,7 +2362,7 @@ let tagsKey = "";
 const head = new THREE.Vector3();
 function placeTags() {
   const W0 = stage.clientWidth, H0 = stage.clientHeight;
-  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + (p.life ? p.life.state + (p.life.kind || "") : "")), selected, ...Object.values(MTG.rect || {})].join("|");
+  const key = [W0, H0, activeCam.zoom, walk.on, ...activeCam.position.toArray().map((v) => v.toFixed(3)), ...activeCam.quaternion.toArray().map((v) => v.toFixed(3)), ...people.map((p) => (p.walking ? 1 : 0) + p.pose + (p.life ? p.life.state + (p.life.kind || "") : "")), selected, ...Object.values(MTG.rect || {})].join("|");
   if (key === tagsKey) return;
   tagsKey = key;
   const visible = ([x, y]) => x > -60 && x < W0 + 60 && y > -40 && y < H0 + 40;
@@ -2206,9 +2376,8 @@ function placeTags() {
   for (const p of people) {
     p.bubble.classList.toggle("walk", !!p.walking);
     if (p.walking) { p.bubble.style.display = "none"; continue; }
-    const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + SIT_Z);
-    const standing = !atTable(p) && (p.agent.status === "waiting_owner" || (p.life && p.life.state === "do" && p.life.kind !== "sofa" && p.life.kind !== "console"));
-    head.set(base.x, (standing ? 1.7 : 1.32) + (p.actor ? base.y : SEAT.chair), base.z);
+    const base = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + DESK_Z.rest);
+    head.set(base.x, p.actor ? headY(p) : SIT_H + 0.1, base.z);
     const xy = project(head), far = !(walk.on || camera.zoom >= 1.7);
     // From far away idle and offline people have no dot at all (Design Studio review), unless selected.
     const ok = visible(xy) && seen(head) && !(far && p.rank > 0 && p.agent.id !== selected);
@@ -2217,9 +2386,9 @@ function placeTags() {
     const badge = p.agent.status === "blocked" || p.agent.status === "waiting_owner";
     names.push({ elm: p.bubble, x: xy[0], y: xy[1], kind: "name", p, badge, rank: p.agent.id === selected ? -1 : badge ? 0 : p.rank + 1 });
     if (p.actor) {
-      // The head on screen: from just under the anchor down about half a meter.
-      head.y -= 0.46;
-      const lo = project(head), hh = Math.max(6, lo[1] - xy[1]), hw = hh * 0.55;
+      // The head on screen: from just under the anchor down to the chin.
+      head.y -= 0.38;
+      const lo = project(head), hh = Math.max(6, lo[1] - xy[1]), hw = hh * 0.42;
       heads.push({ l: xy[0] - hw, r: xy[0] + hw, t: xy[1] + 4, b: xy[1] + hh, head: true });
     }
   }
@@ -2275,7 +2444,7 @@ function enqueueMail(rows) {
 }
 function route(from, to) {
   // From the sender's chair, through the doors, to the far side of the receiver's desk.
-  return navPath(from.x, from.z + SIT_Z, to.x, to.z - 0.95).map(([x, z]) => new THREE.Vector3(x, 0, z));
+  return navPath(from.x, from.z + DESK_Z.rest, to.x, to.z - 0.95).map(([x, z]) => new THREE.Vector3(x, 0, z));
 }
 function envelopeSprite(label) {
   const tex = canvasTex(320, 220, (ctx) => {
@@ -2309,16 +2478,18 @@ function startNextMail() {
   const fromRec = people.find((p) => p.agent.id === m.from_id);
   // Someone in the meeting does not get up for a letter: it is simply on the other desk.
   if (atTable(fromRec)) { popAt(to.x, to.z, "Yeni posta: " + String(m.label || "")); return startNextMail(); }
-  const made = makeActor(personName(fromRec?.agent || { id: m.from_id }), fromRec?.agent || null);
+  const made = makeActor(fromRec?.agent || agents.find((a) => a.id === m.from_id) || { id: m.from_id, role: "" });
   if (!made) return startNextMail();
   const path = route(from, to);
   const segs = [];
   let len = 0;
   for (let i = 1; i < path.length; i++) { const l = path[i].distanceTo(path[i - 1]); segs.push(l); len += l; }
-  // One way takes about 2.2 to 2.8 s, so the whole trip with the drop is about 5 to 6 s.
-  const oneWay = Math.min(2.8, Math.max(2.2, len / 9));
-  made.play("walk", 1, 1.6);
-  made.actor.position.copy(path[0]);
+  // A quick walk of about 3 m/s; one way takes 2.2 to 6.5 s, the drop a second.
+  const oneWay = Math.min(6.5, Math.max(2.2, len / 3));
+  made.walking = true;
+  setAt(made, path[0].x, path[0].z); made.actor.position.copy(made.at);
+  if (path[1]) setYaw(made, Math.atan2(path[1].x - path[0].x, path[1].z - path[0].z), true);
+  setPose(made, "walk", Math.min(2.2, len / oneWay / STRIDE));
   peopleGroup.add(made.actor);
   const env = envelopeSprite(String(m.label || ""));
   peopleGroup.add(env);
@@ -2341,7 +2512,7 @@ function pointAt(c, d) {
 }
 function stepMail(dt) {
   if (!current) return;
-  const c = current, pause = 0.7, total = c.oneWay * 2 + pause;
+  const c = current, pause = 1.1, total = c.oneWay * 2 + pause;
   c.t += dt;
   let d, back = false;
   if (c.t < c.oneWay) d = (c.t / c.oneWay) * c.len;
@@ -2349,28 +2520,28 @@ function stepMail(dt) {
     d = c.len;
     if (!c.dropped) {
       c.dropped = true;
-      c.made.mixer.stopAllAction(); c.made.play("pick-up", 1, 1.4);
+      setPose(c.made, "pick-up", 1.25);
       c.env.position.set(c.to.x + 0.35, 0.95, c.to.z + 0.15);
       c.env.scale.set(0.6, 0.41, 1);
       popAt(c.to.x, c.to.z, "Yeni posta: " + c.label);
       c.envDropAt = c.t;
     }
   } else {
-    if (!c.walkingBack) { c.walkingBack = true; c.made.mixer.stopAllAction(); c.made.play("walk", 1, 1.6); }
+    if (!c.walkingBack) { c.walkingBack = true; setPose(c.made, "walk", Math.min(2.2, c.len / c.oneWay / STRIDE)); }
     back = true;
     d = Math.max(0, c.len - ((c.t - c.oneWay - pause) / c.oneWay) * c.len);
   }
   const { p, dir } = pointAt(c, d);
-  c.made.actor.position.copy(p);
-  if (dir.lengthSq() > 1e-6 && !(c.dropped && !back)) c.made.actor.rotation.y = Math.atan2(back ? -dir.x : dir.x, back ? -dir.z : dir.z);
-  if (!c.dropped) c.env.position.set(p.x, 1.5, p.z);
+  setAt(c.made, p.x, p.z);
+  if (dir.lengthSq() > 1e-6 && !(c.dropped && !back)) setYaw(c.made, Math.atan2(back ? -dir.x : dir.x, back ? -dir.z : dir.z));
+  if (!c.dropped) c.env.position.set(p.x, CHAR_H + 0.38, p.z); // over the head
   if (c.dropped && c.t - c.envDropAt > 2.2) c.env.material.opacity = Math.max(0, 1 - (c.t - c.envDropAt - 2.2) / 0.6);
-  c.made.mixer.update(dt);
+  stepPerson(c.made, dt);
   if (c.t >= total) {
-    peopleGroup.remove(c.made.actor); peopleGroup.remove(c.env);
+    dropActor(c.made); peopleGroup.remove(c.env);
     c.env.material.map.dispose(); c.env.material.dispose();
     if (c.fromRec?.actor) c.fromRec.actor.visible = true;
-    if (c.fromRec) c.fromRec.walking = false;
+    if (c.fromRec) { c.fromRec.walking = false; c.fromRec.moved = true; }
     current = null;
     if (pendingRebuild) { const fn = pendingRebuild; pendingRebuild = false; fn(); }
     startNextMail();
@@ -2648,7 +2819,7 @@ function flyToPerson(id) {
   const p = people.find((q) => q.agent.id === id);
   if (!p) return;
   focusRoom = roomNow(p); tagsKey = "";
-  const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + SIT_Z);
+  const pos = p.actor ? p.actor.position : new THREE.Vector3(p.slot.x, 0, p.slot.z + DESK_Z.rest);
   if (walk.on && p.actor) {
     // Stand in front of the person, so the face shows.
     const ry = p.actor.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry);
@@ -2742,12 +2913,16 @@ function animate() {
   requestAnimationFrame(animate);
   if (document.hidden) return;
   const raw = clock.getDelta(), dt = Math.min(0.05, raw);
-  if (!reduce) for (const p of people) {
-    p.mixer?.update(dt);
-    if (p.arms) { if (p.actor.position.y > 0.2 && !p.life) typeArms(p, clock.elapsedTime); else if (!atTable(p)) for (const a of p.arms) a.b.scale.setScalar(1); }
-    if (p.react > 0 && p.actor) { p.react = Math.max(0, p.react - dt); const s = 1 + 0.08 * Math.sin(Math.PI * (1 - p.react / 0.3)); p.actor.scale.set(1, s, 1); }
+  // People: poses, turns and the last steps to a chair (with reduced motion they stay as they were placed).
+  lookAtView();
+  if (!reduce) {
+    for (const p of people) {
+      if (!p.actor) continue;
+      stepPerson(p, Math.min(0.1, raw));
+      if (p.react > 0) { p.react = Math.max(0, p.react - dt); p.actor.scale.y = 1 + 0.04 * Math.sin(Math.PI * (1 - p.react / 0.3)); p.moved = true; }
+    }
   }
-  for (const p of people) if (p.actor) p.actor.userData.blob.position.y = 0.026 - p.actor.position.y; // the soft shadow stays on the floor
+  stepBlobs();
   stepMail(Math.min(0.25, raw)); // real time, so a mail takes 5 to 6 s even on a slow device
   stepLife(Math.min(0.25, raw)); // real time too, so breaks last as long on a slow device
   window.__stepMtg?.(Math.min(0.25, raw)); // the meeting room plays real office_messages
@@ -2757,6 +2932,7 @@ function animate() {
     const blink = Math.sin(performance.now() / 260) > 0;
     MAT.led.color.setHex(blink ? 0x4ade80 : 0x14532d); MAT.led2.color.setHex(blink ? 0x0c4a6e : 0x38bdf8);
   }
+  stepDetail();
   stepWalk(Math.min(0.1, raw), Math.min(0.25, raw));
   if (walk.on) updatePcam();
   else { controls?.update(); if (camera.position.y < 2) camera.position.y = 2; }
@@ -2959,8 +3135,6 @@ async function start() {
   const loader = new GLTFLoader();
   await Promise.all(MODEL_FILES.map((n) => loader.loadAsync(`/office/models/${fileOf(n)}.glb`).then((g) => { M[n] = g; }).catch(() => { /* a missing model only drops that item */ })));
   if (!M.ofis_masa_bos || !PEOPLE.some((p) => M[p])) throw new Error("models");
-  for (const n of PEOPLE) if (M[n]) navyAtlas(M[n]);
-  if (SIMPLE) for (const n of PEOPLE) M[n]?.scene.traverse((m) => { if (m.isMesh) m.material = new THREE.MeshLambertMaterial({ map: m.material.map, color: m.material.color }); });
   try { const r = await fetch(PERSONA_URL, { cache: "no-store" }); if (r.ok) Object.assign(PERSONAS, (await r.json()).personas || {}); } catch { /* the page makes personas from the role */ }
   DESK_Y = new THREE.Box3().setFromObject(M.ofis_masa_bos.scene).max.y;
   makeScreens();
@@ -3069,7 +3243,7 @@ let mtgSeen = null; // ids of the messages that were already here
 let mtgLines = []; // new messages that wait for their bubble
 const mtgGuests = new Set(), mtgListen = new Set(); // readers who came for a message, and listeners of one to everybody
 let mtgCur = null, mtgB = null; // the message in the bubble, and its element (its place on the screen: MTG.rect)
-let mtgT = 0, mtgWait = 0, mtgTick = 0, mtgTalker = null;
+let mtgT = 0, mtgWait = 0, mtgTick = 0;
 function maskText(t) { return String(t || "").replace(/\S+@\S+|https?:\/\/\S+|\b[A-Za-z0-9_-]{28,}\b|\d{7,}/g, "…"); }
 function shortText(t) { const s = maskText(t).replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 120).trimEnd() + "..." : s; }
 const personOf = (id) => people.find((q) => q.agent.id === id);
@@ -3126,69 +3300,31 @@ function mtgMove(now = reduce) {
       continue;
     }
     if (!seat || !mtgIdle(p) || (!p.actor && !mtgBody(p))) continue; // busy: as soon as they are free
-    pushChair(p.slot, true);
-    if (now) { p.life = { ...p.life, state: "go", kind: "mtg", target: seat, path: null }; arrive(p); } else { goTo(p, seat, "mtg"); react(p); }
+    if (now) { leaveChair(p); p.life = { ...p.life, state: "go", kind: "mtg", target: seat, path: null }; arrive(p); atOnce(p); } else { goTo(p, seat, "mtg"); react(p); }
   }
 }
 // Someone whose session is closed but who wrote in the last hour was in the meeting, so they get a body for it.
 function mtgBody(p) {
   if (p.agent.status !== "offline") return false;
-  const made = makeActor(personName(p.agent), p.agent);
+  const made = makeActor(p.agent);
   if (!made) return false;
-  Object.assign(p, { actor: made.actor, body: made.body, mx: made.mixer, play: made.play });
+  Object.assign(p, made);
   p.actor.userData.agentId = p.agent.id;
-  p.actor.position.set(p.slot.x, 0, p.slot.z + SIT_Z);
+  p.actor.position.set(p.slot.x, 0, p.slot.z + DESK_Z.rest);
   peopleGroup.add(p.actor);
   return true;
 }
-// Hands on the table: the sitting clip lets the arms hang out to the sides, into the next chair.
-function tableArms(p, on) {
-  if (!on) { for (const n of ["arm-right", "arm-left"]) p.body.getObjectByName(n)?.scale.setScalar(1); return; }
-  const t = p.life.target;
-  try { for (const a of armsTo(p, t.x + Math.sin(t.rot) * 0.5, 0.82, t.z + Math.cos(t.rot) * 0.5, t.rot) || []) { a.b.quaternion.copy(a.q); a.b.scale.setScalar(1).y = a.k; } } catch { /* another model: the clip's own arms */ }
-}
 function mtgLeave(p) {
   const L = p.life;
-  tableArms(p, false);
   if (reduce) { backFromMtg(p); return; }
-  if (!L.path) { L.path = pathTo(p.slot, L.target); Object.assign(L, lens(L.path)); }
-  const done = L.state === "go" ? Math.max(0, L.len - L.d) : 0; // turned around on the way
+  if (!L.path) { L.path = pathTo(p.slot, L.target); Object.assign(L, lens(L.path)); } // already sat here when the page opened
   leave(p);
-  p.life.d = done;
 }
-// Back at the desk after a meeting: the pose of the person's own status (an idle person sits back, as after a break).
+// Back at the desk after a meeting; someone whose session is closed goes away again.
 function backFromMtg(p) {
-  const a = p.agent, s = p.slot;
-  if (a.status === "offline") {
-    peopleGroup.remove(p.actor);
-    p.actor.traverse((o) => { if (o.isMesh && o.geometry !== SHADOW_GEO && o.geometry !== SCREEN_GEO) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
-    Object.assign(p, { actor: null, body: null, mx: null, mixer: null, life: null, walking: false });
-    return;
-  }
-  pushChair(s, false);
-  if (a.status === "idle") { sitAtDesk(p); return; }
-  if (a.status === "waiting_owner") { p.actor.position.set(s.x + STAND_X, 0, s.z + 0.2); p.actor.rotation.y = -0.6; p.walking = false; p.body.rotation.x = 0; act(p, "idle"); }
-  else {
-    sitOn(p, s.x, s.z + SIT_Z, Math.PI);
-    if (a.status === "blocked") p.play("interact-left", 0.25, 0.4);
-  }
-  p.life = null;
-  p.mixer = reduce || a.status === "stale" ? null : p.mx; // old information: sits still
-}
-// The speaker's hands and head move a little, with short pauses. Only bones, no clip, so it works for every model whose
-// bones have these names; a model with a talking clip can play it here instead.
-function setTalk(p, on) {
-  if (!p?.body) return;
-  if (p.gesture) for (const t of p.gesture) t.b.quaternion.copy(t.q);
-  p.gesture = on ? ["arm-right", "arm-left", "head"].map((n) => p.body.getObjectByName(n)).map((b) => b && { b, q: b.quaternion.clone() }).filter(Boolean) : null;
-}
-function stepTalk(p, t) {
-  const k = Math.min(1, Math.max(0, Math.sin(t * 0.9) * 2 + 1.2)); // talks, stops, talks
-  for (const { b, q } of p.gesture || []) {
-    b.quaternion.copy(q);
-    if (b.name === "head") { b.rotateX(Math.sin(t * 4.2) * 0.06 * k); b.rotateY(Math.sin(t * 1.3) * 0.16 * k); }
-    else { const r = b.name === "arm-right"; b.rotateX(-(r ? 0.75 : 0.3) * k + Math.sin(t * (r ? 5.2 : 3.7)) * (r ? 0.28 : 0.14) * k); }
-  }
+  if (p.agent.status !== "offline") { home(p, reduce); return; }
+  dropActor(p);
+  Object.assign(p, { actor: null, life: null, walking: false });
 }
 // The bubble of one message.
 function mtgSay(m) {
@@ -3227,9 +3363,9 @@ function stepMtg(dt) {
     if (mtgGuests.size || mtgListen.size) { mtgGuests.clear(); mtgListen.clear(); mtgSync(); }
     if (mtgCur !== MTG.top && mtgCur?.id !== MTG.top?.id) mtgSay(MTG.top); // for example after a message of the owner
   }
-  const sp = !reduce && mtgCur ? personOf(mtgCur.from_id) : null, talker = sp && mtgSits(sp) ? sp : null;
-  if (talker !== mtgTalker) { setTalk(mtgTalker, false); mtgTalker = talker; setTalk(talker, true); }
-  if (talker) stepTalk(talker, performance.now() / 1000);
+  // The writer of the message in the bubble talks with the hands, with short pauses.
+  const sp = !reduce && mtgCur ? personOf(mtgCur.from_id) : null;
+  if (sp && mtgSits(sp) && mtgT % 7 < 5.5) sp.talk = 0.3;
 }
 const mtgV = new THREE.Vector3();
 window.__placeMeet = () => {
@@ -3237,7 +3373,7 @@ window.__placeMeet = () => {
   if (!mtgB || MEET.x === null) return;
   const W0 = stage.clientWidth, H0 = stage.clientHeight, p = personOf(mtgCur.from_id), seat = MEET.seats[MTG.seat.get(mtgCur.from_id)];
   // Over the speaker's name, or over their chair until they sit; a message of the owner stands over the table.
-  if (p && mtgSits(p)) mtgV.set(p.actor.position.x, p.actor.position.y + 1.32, p.actor.position.z); else mtgV.set(seat?.x ?? MEET.x, 1.8, seat?.z ?? MEET.z);
+  if (p && mtgSits(p)) mtgV.set(p.actor.position.x, headY(p), p.actor.position.z); else mtgV.set(seat?.x ?? MEET.x, 1.8, seat?.z ?? MEET.z);
   const ok = seen(mtgV);
   mtgV.project(activeCam);
   let x = ((mtgV.x + 1) / 2) * W0, y = ((1 - mtgV.y) / 2) * H0;

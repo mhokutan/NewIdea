@@ -1400,7 +1400,7 @@ ${full ? "" : '<div class="of-3d-spot" id="of-3d-spot"><p id="of-3d-text">3D ofi
 <div class="of-legend" aria-hidden="true"><span style="--c:#22c55e">Çalışıyor</span><span style="--c:#9ca3af">Boşta</span><span style="--c:#facc15">Senden evet bekliyor</span><span style="--c:#ef4444">Takıldı</span><span style="--c:#d4d4d8">Kapalı</span></div>
 ${full ? peopleBox : "</div>"}
 <script type="application/json" id="of-data">${JSON.stringify({ ok: r.ok, agents: r.agents, mail: r.mail, tasks: r.tasks, notes: r.notes, skill_use: r.skillUse, messages: r.messages, done_today: r.done_today, unknown_senders: r.unknown_senders }).replace(/</g, "\\u003c")}</script>
-<script type="module" src="/admin-office.js?v=5"></script>`;
+<script type="module" src="/admin-office.js?v=6"></script>`;
 }
 
 // Small Dropolis summary for the status page (dropolis-db through DROPOLIS_DB, online count through DROPOLIS).
