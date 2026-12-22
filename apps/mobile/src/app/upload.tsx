@@ -85,7 +85,9 @@ export default function UploadScreen() {
   // A saved main button without a matching profile link falls back to no button.
   const ctaPick = cta && ctaChoices.includes(cta) ? cta : null;
 
-  const player = useVideoPlayer(video?.uri ?? null, (p) => { p.loop = true; p.muted = true; p.play(); });
+  const player = useVideoPlayer(video?.uri ?? null, (p) => { p.loop = true; p.muted = true; });
+  // expo-video 58 keeps the player when the video changes and does not run the setup again.
+  useEffect(() => { if (video) player.play(); }, [video, player]);
 
   const pick = async () => {
     setErr(''); setVideoErr('');

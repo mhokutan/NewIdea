@@ -36,10 +36,10 @@ export default function CreatorPlayer() {
     return () => { alive = false; };
   }, [handle, start]);
 
-  const { moving, list: keep } = useKeepPage(listRef, height, active);
+  const { moving, list: keep } = useKeepPage(listRef, height, active, setActive);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
-    if (first?.index != null && !moving()) setActive(first.index);
+    if (first?.index != null && !moving(first.index)) setActive(first.index);
   }, [moving]);
   const onSeen = useCallback(() => {}, []);
 
@@ -53,7 +53,7 @@ export default function CreatorPlayer() {
           data={promos}
           keyExtractor={(p) => p.id}
           extraData={height}
-          renderItem={({ item, index }) => <PromoReel promo={item} active={index === active} height={height} muted={muted} onSeen={onSeen} topInset={insets.top + 54} bottomInset={insets.bottom}
+          renderItem={({ item, index }) => <PromoReel promo={item} active={index === active} far={Math.abs(index - active) > 1} folding={!!keep} height={height} muted={muted} onSeen={onSeen} topInset={insets.top + 54} bottomInset={insets.bottom}
             onNext={index + 1 < promos.length ? () => listRef.current?.scrollToIndex({ index: index + 1, animated: true }) : undefined} />}
           pagingEnabled
           snapToInterval={height}

@@ -143,10 +143,10 @@ export default function Feed() {
 
   // Folding or unfolding the phone changes the height of every page: the same promo stays in view.
   const listRef = useRef<FlatList<Item>>(null);
-  const { moving, list: keep } = useKeepPage(listRef, height, active);
+  const { moving, list: keep } = useKeepPage(listRef, height, active, setActive);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
-    if (first?.index != null && !moving()) setActive(first.index);
+    if (first?.index != null && !moving(first.index)) setActive(first.index);
   }, [moving]);
 
   // Keep watching: add the next fair round and glide to its first promo (the end card stays behind it).
@@ -269,7 +269,7 @@ export default function Feed() {
             <EndCard active={focused && index === active} height={height} day={dropDay} guest={!me && !waiting} drop={shownItems.slice(0, index).map((i) => i.promo?.id || '')}
               top={fontScale >= 1.3 ? headH : insets.top + WEB_MENU + 68} bottom={bottomInset + 16} onMore={keepWatchingNow} onExplore={() => router.navigate('/explore')} />
           ) : (
-            <PromoReel promo={item.promo} active={focused && index === active} height={height} muted={muted} onSeen={onSeen} topInset={headH} bottomInset={bottomInset} banner={banner(index)} onNext={() => next(index)} />
+            <PromoReel promo={item.promo} active={focused && index === active} far={Math.abs(index - active) > 1} folding={!!keep} height={height} muted={muted} onSeen={onSeen} topInset={headH} bottomInset={bottomInset} banner={banner(index)} onNext={() => next(index)} />
           )}
           pagingEnabled
           snapToInterval={height}

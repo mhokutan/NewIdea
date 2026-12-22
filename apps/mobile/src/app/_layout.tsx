@@ -20,6 +20,10 @@ import { platformEvent, screenEvent } from '@/lib/app-events';
 
 SplashScreen.preventAutoHideAsync();
 
+// With the app open a notification stays quiet, as before: expo-notifications 58 would show a banner with sound, so
+// "Today's Drop is ready" would slide over the drop someone is watching.
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }) });
+
 
 export default function RootLayout() {
   // The app font, before the splash hides (a chain screen opened cold from a link draws

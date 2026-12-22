@@ -27,7 +27,7 @@ test("a fold keeps the promo in view", () => {
   assert.equal(keepOffset(678, 678, 3), null);
   assert.equal(keepOffset(678, 951, 3), 2853);
   assert.equal(keepOffset(951, 669, 0), 0);
-  for (const f of ["app/(tabs)/index.tsx", "app/play/[handle].tsx"]) assert.match(src(f), /useKeepPage\(listRef, height, active\)[\s\S]*!moving\(\)\) setActive/, f);
+  for (const f of ["app/(tabs)/index.tsx", "app/play/[handle].tsx"]) assert.match(src(f), /useKeepPage\(listRef, height, active, setActive\)[\s\S]*!moving\(first\.index\)\) setActive/, f);
 });
 
 // The list's own window function, compiled from the installed library, so an update that changes it shows up here.

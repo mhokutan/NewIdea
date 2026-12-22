@@ -99,7 +99,7 @@ test("a tall video loses at most 20 percent of its height, or it shows whole and
 });
 
 test("the size of the video does not change when a call tears the ticket off", () => {
-  assert.match(src("ui/PromoReel.tsx"), /if \(\(!torn \|\| beside\) && [^\n]*setRest\(\{ h, page: height \}\);/);
+  assert.match(src("ui/PromoReel.tsx"), /if \(\(!torn \|\| beside\) && [^\n]*setRest\(\{ h, page: height, beside \}\);/);
   assert.match(src("ui/PromoReel.tsx"), /videoBox\(vidW, restH \|\|/);
 });
 
@@ -177,7 +177,7 @@ test("'Right call' without its number reads right in all 6 languages", () => {
 // ---- rules
 test("duel: the whole half is the choice and says so, sound is its own button, nobody is told they lost", () => {
   const d = src("ui/DuelView.tsx");
-  assert.match(d, /onPress=\{onPick\}[\s\S]{0,300}accessibilityLabel=\{`\$\{t\('d_pick'\)\}: \$\{promo\.creator\.name\}\. \$\{promo\.title\}`\}/);
+  assert.match(d, /onPress=\{onPick\}[\s\S]{0,300}accessibilityLabel=\{`\$\{t\('d_pick'\)\}: \$\{promo\.creator\.name\}\. \$\{founder \? `\$\{founder\}\. ` : ''\}\$\{promo\.title\}`\}/);
   assert.match(d, /onPress=\{onSound\}[\s\S]{0,200}t\('sound_off'\) : t\('sound_on'\)/);
   assert.match(d, /sound: \{[^}]*width: 48, height: 48/);
   assert.equal((d.match(/styles\.pickMain/g) || []).length, 1, "one button for both halves, so they are equal");
@@ -259,4 +259,14 @@ test("links on the video: the touch area fits inside the ScrollView around them 
   const slop = p.match(/LINK_SLOP = \{ top: (\d+), bottom: (\d+)/), pad = p.match(/infoPad: \{ paddingTop: (\d+), paddingBottom: (\d+)/), high = p.match(/ link: \{[^}]*minHeight: (\d+)/);
   assert.ok(+slop[1] <= +pad[1] && +slop[2] <= +pad[2]);
   assert.ok(+high[1] + +slop[1] + +slop[2] >= 44);
+});
+
+test("duel: the founder's own promos say so in both halves, and the line never steps back", () => {
+  const d = src("ui/DuelView.tsx");
+  assert.match(d, /founder = promo\.creator\.founderOwned \? t\('founder_made'\) : ''/);
+  assert.match(d, /\{founder \? <Text style=\{styles\.founder\}/);
+  const line = d.match(/\{founder \? <Text[^\n]*/)[0];
+  assert.doesNotMatch(line, /numberOfLines|fit\./);
+  assert.equal(duelText({ free: 150, button: 62, fontScale: 1 }).who, true);
+  assert.equal(duelText({ free: 150, button: 62, fontScale: 1, note: 30 }).lines, 1, "the disclosure takes its room first");
 });

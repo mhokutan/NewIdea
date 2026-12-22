@@ -105,10 +105,11 @@ export function headerHeight(p: { inset: number; width: number; fontScale: numbe
 export const PICK_TEXT = 1.4;
 /** The text in one half of the duel: `free` is the height without the space kept at its bottom, `button` the height of the
  * button with the space over it. Two title lines come first; on the smallest screens with the largest text the creator's
- * name steps back (it stays in the label a screen reader says). Line heights are the ones of ui/DuelView. */
-export function duelText(p: { free: number; button: number; fontScale: number }): { lines: 1 | 2; who: boolean; big: boolean } {
+ * name steps back (it stays in the label a screen reader says). `note` is the height of the founder disclosure: it always
+ * shows, so its room is taken first. Line heights are the ones of ui/DuelView. */
+export function duelText(p: { free: number; button: number; fontScale: number; note?: number }): { lines: 1 | 2; who: boolean; big: boolean } {
   const scale = Math.min(MAX_TEXT, p.fontScale > 0 ? p.fontScale : 1), big = scale >= 1.3;
-  const line = (big ? 24 : 30) * scale, room = p.free - p.button;
+  const line = (big ? 24 : 30) * scale, room = p.free - p.button - (p.note ?? 0);
   const lines = room >= 2 * line ? 2 : 1;
   return { lines, who: room >= lines * line + 19 * scale, big };
 }

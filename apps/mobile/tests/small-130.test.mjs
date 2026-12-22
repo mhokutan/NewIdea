@@ -37,3 +37,19 @@ test("sign up sends the day where the person is", () => {
   assert.equal(localDay(new Date(2026, 11, 31, 23, 50)), "2026-12-31");
   assert.match(src("ui/Onboarding.tsx"), /today: localDay\(new Date\(\)\)/);
 });
+
+test("a promo mounted only while the phone folds loads no video", () => {
+  const p = src("ui/PromoReel.tsx");
+  assert.match(p, /useState\(folding && far\);\s*if \(poster && !far\) setPoster\(false\);\s*const player = useVideoPlayer\(source && !poster \?/);
+  for (const f of ["app/(tabs)/index.tsx", "app/play/[handle].tsx"]) assert.match(src(f), /far=\{Math\.abs\(index - active\) > 1\} folding=\{!!keep\}/, f);
+});
+
+test("with the app open a notification is quiet", () => {
+  assert.doesNotMatch(src("app/_layout.tsx").match(/setNotificationHandler\([^\n]*/)[0], /true/);
+});
+
+test("opened details leave room for the row of icons over them", () => {
+  const p = src("ui/PromoReel.tsx");
+  assert.match(p, /infoMax = Math\.max\(80, art\.h - 16 - \(railRow \? 52 : 0\)\)/);
+  assert.match(p, /maxHeight=\{infoMax\}/);
+});

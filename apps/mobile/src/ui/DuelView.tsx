@@ -180,7 +180,10 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
   const whole = videoBox(width, half, shape);
   const video = beside ? { position: 'absolute' as const, left: '50%' as const, marginLeft: -Math.round(whole.width / 2), top: shape < 1 ? 0 : whole.top, width: whole.width, height: whole.height }
     : { position: 'absolute' as const, left: 0, top: 0, width, height: videoH };
-  const fit = duelText({ free: half - bottom - 10, button: buttonH + 10, fontScale });
+  // The same disclosure as on the reel (CEO 2026-12-22): it wraps instead of being cut and never steps back.
+  const founder = promo.creator.founderOwned ? t('founder_made') : '';
+  const [noteH, setNoteH] = useState(15);
+  const fit = duelText({ free: half - bottom - 10, button: buttonH + 10, fontScale, note: founder ? noteH : 0 });
   const open = state === 'open';
   return (
     <>
@@ -192,11 +195,12 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
         <VideoView player={player} style={video} contentFit="cover" nativeControls={false} surfaceType="textureView" />
         <Fade {...infoShade({ up: 44, icons: textH + 20, text: textH })} style={[styles.shade, { height: textH + 64 }]} />
         <Pressable onPress={onPick} disabled={!open} style={({ pressed }) => [StyleSheet.absoluteFill, styles.tap, { paddingBottom: bottom }, pressed && styles.pressed]}
-          accessibilityRole="button" accessibilityState={{ selected: state === 'picked', disabled: !open }} accessibilityLabel={`${t('d_pick')}: ${promo.creator.name}. ${promo.title}`}>
+          accessibilityRole="button" accessibilityState={{ selected: state === 'picked', disabled: !open }} accessibilityLabel={`${t('d_pick')}: ${promo.creator.name}. ${founder ? `${founder}. ` : ''}${promo.title}`}>
           {({ pressed }) => (
           <View onLayout={(e) => setTextH(Math.round(e.nativeEvent.layout.height) + bottom)}>
           {fit.who ? <Text style={styles.who} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{promo.creator.name}</Text> : null}
           <Text style={[styles.name, (fit.big || fit.lines === 1 || half < 260) && styles.nameSmall]} numberOfLines={fit.lines} maxFontSizeMultiplier={MAX_TEXT}>{promo.title}</Text>
+          {founder ? <Text style={styles.founder} maxFontSizeMultiplier={MAX_TEXT} onLayout={(e) => setNoteH(Math.round(e.nativeEvent.layout.height))}>{founder}</Text> : null}
           {/* The same button in both halves. A tap anywhere in the half presses it. */}
           <View style={[styles.pick, !open && { opacity: 0 }, pressed && styles.pickDown]} onLayout={(e) => setButtonH(Math.round(e.nativeEvent.layout.height))}>
             <Paper down torn="right" radius={12} color={pressed ? '#E0B800' : D.lime} dash="#6B5900"
@@ -258,6 +262,7 @@ const styles = StyleSheet.create({
   who: { color: D.text2, fontWeight: '600', fontSize: 15, lineHeight: 19 },
   name: { color: '#fff', ...F.display, letterSpacing: -0.6, fontSize: 26, lineHeight: 30, marginTop: 1 },
   nameSmall: { fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
+  founder: { color: D.text2, fontSize: 12, lineHeight: 15, marginTop: 2 },
   // The right side of the row belongs to the sound button.
   pick: { marginTop: 10, marginRight: 48 },
   pickDown: { transform: [{ scale: 0.96 }] },

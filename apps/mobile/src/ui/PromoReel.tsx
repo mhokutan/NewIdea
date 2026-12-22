@@ -55,8 +55,12 @@ function whenText(call: Call, date = longDate) {
 }
 const pctText = (n: number) => { try { return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(n / 100); } catch { return `${n}%`; } };
 
-export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, bottomInset = 0, banner: line, onNext }: {
-  promo: Promo; active: boolean; height: number; muted: boolean; onSeen: (id: string) => void;
+export function PromoReel({ promo, active, far = false, folding = false, height, muted, onSeen, topInset = 0, bottomInset = 0, banner: line, onNext }: {
+  promo: Promo; active: boolean;
+  /** Not next to the promo on screen / the phone folds: a promo mounted only for that moment loads no video, or a dozen
+   * would start at once (lib/window-shape foldWindow). */
+  far?: boolean; folding?: boolean;
+  height: number; muted: boolean; onSeen: (id: string) => void;
   /** Height of the screen's own header, which the video starts under, and of a tab bar that floats over the reel. */
   topInset?: number; bottomInset?: number;
   /** The one extra line (score, note, chain strip) between the header and the video. */
@@ -72,7 +76,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const saveCount = Math.max(0, (promo.saves || 0) + saveDelta);
   const { me } = useMe();
   const source = Platform.OS === 'web' ? promo.video.webm || promo.video.mp4 : promo.video.hls || promo.video.mp4;
-  const player = useVideoPlayer(source ? { uri: source } : null, (p) => {
+  const [poster, setPoster] = useState(folding && far);
+  if (poster && !far) setPoster(false);
+  const player = useVideoPlayer(source && !poster ? { uri: source } : null, (p) => {
     p.loop = true; p.muted = true;
     p.timeUpdateEventInterval = 0.5; // timeUpdate never fires without this, and views would not be counted
   });
@@ -94,8 +100,8 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   const [art, setArt] = useState({ w: 0, h: 0 });
   // Its height without the torn off ticket: a call never changes the size of the video.
   // The video area without a ticket, and the page height it was measured at: a fold while the ticket shows moves both.
-  const [rest, setRest] = useState({ h: 0, page: 0 });
-  const restH = rest.h > 0 ? Math.max(0, rest.h + height - rest.page) : 0;
+  const [rest, setRest] = useState({ h: 0, page: 0, beside: false });
+  const restH = rest.h > 0 && rest.beside === beside ? Math.max(0, rest.h + height - rest.page) : 0;
   const [infoH, setInfoH] = useState(0);
   const [aspect, setAspect] = useState(9 / 16);
   const [keyH, setKeyH] = useState({ no: 0, yes: 0 });
@@ -265,7 +271,9 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
   // Save, share and more stand next to the creator lines, on the same scrim; a row above them when the height is short.
   const railRow = L.railRow || (art.h > 0 && art.h - (torn ? 26 : 0) < 190);
   // Opened details scroll inside the video area: the icons follow the part that shows, so they never leave the frame.
-  const infoShown = open ? Math.min(infoH, Math.max(80, art.h - 16)) : infoH;
+  // A row of icons over the text needs its own room there (Report and Block are in it).
+  const infoMax = Math.max(80, art.h - 16 - (railRow ? 52 : 0));
+  const infoShown = open ? Math.min(infoH, infoMax) : infoH;
   const railBottom = (torn ? 26 : 8) + (rail === 'more' ? Math.max(0, infoShown - 48) : railRow ? infoShown + 4 : 0);
   // Notify me at launch = follow the creator (followers hear about the launch). Tapping again does nothing.
   const following = vs.following.includes(c.handle);
@@ -340,7 +348,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
       {banner ? <View style={styles.banner} pointerEvents="box-none">{banner}</View> : null}
       <View style={beside ? styles.bodyRow : styles.body}>
       <View style={[styles.art, { minHeight: torn && !beside ? artMinHeight({ info: infoH, short: L.short }) : 0 }]}
-        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if ((!torn || beside) && (h !== rest.h || height !== rest.page)) setRest({ h, page: height }); }}>
+        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - art.w) > 1 || Math.abs(h - art.h) > 1) setArt({ w, h }); if ((!torn || beside) && (h !== rest.h || height !== rest.page || beside !== rest.beside)) setRest({ h, page: height, beside }); }}>
       {/* The video starts at the top of its frame, under the header, edge to edge or whole (lib/reel-layout videoBox), so a
           promo's own title is never under ours. Spare space shows its own blurred colors (ui/VideoSides). */}
       {promo.video.poster ? (
@@ -391,7 +399,7 @@ export function PromoReel({ promo, active, height, muted, onSeen, topInset = 0, 
         </View>
       ) : null}
 
-      <InfoBox scroll={open} maxHeight={Math.max(80, art.h - 16)} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
+      <InfoBox scroll={open} maxHeight={infoMax} style={[styles.info, torn && styles.infoTorn, !railRow && rail === 'all' && styles.infoRail]} onHeight={setInfoH}>
         {/* Normal text: title and creator next to the logo, so our lines cover as little of the video as they can. */}
         {compactInfo ? (
           <View style={styles.block}>
