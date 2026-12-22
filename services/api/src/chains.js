@@ -230,7 +230,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
   app.get("/v1/invites/:code", async (c) => {
     const r = await c.env.DB.prepare(
       `select i.code, i.chain_id, i.expires_at, i.used_by, i.revoked_at, c.name as chain, p.display_name as inviter, p.handle as inviter_handle
-       from chain_invites i join chains c on c.id = i.chain_id join profiles p on p.id = i.inviter_profile_id where i.code = ?`,
+       from chain_invites i join chains c on c.id = i.chain_id join profiles p on p.id = i.inviter_profile_id and p.status = 'active' where i.code = ?`,
     ).bind(String(c.req.param("code") || "").toUpperCase()).first();
     if (!r) return fail(c, 404, "not_found", "Invite not found.");
     const open = !r.used_by && !r.revoked_at && r.expires_at > iso(Date.now());
@@ -248,7 +248,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const db = c.env.DB;
     if (await memberOf(db, v.profile.id)) return fail(c, 409, "already_in_chain", "You are already in a chain.");
     const t = iso(Date.now());
-    const inv = await db.prepare("select * from chain_invites where code = ? and used_by is null and revoked_at is null and expires_at > ?").bind(String(c.req.param("code") || "").toUpperCase(), t).first();
+    const inv = await db.prepare("select i.* from chain_invites i join profiles p on p.id = i.inviter_profile_id and p.status = 'active' where i.code = ? and i.used_by is null and i.revoked_at is null and i.expires_at > ?").bind(String(c.req.param("code") || "").toUpperCase(), t).first();
     if (!inv) return fail(c, 410, "invite_closed", "This invite was used, taken back or ran out.");
     if (inv.inviter_profile_id === v.profile.id) return fail(c, 400, "own_invite", "You cannot use your own invite.");
     const parent = await memberOf(db, inv.inviter_profile_id);
@@ -328,7 +328,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
         where live > (select coalesce(sum(status = 'counted' and live = 1), 0) from chain_members where chain_id = ?)`).bind(m.chain_id).first(),
     ]);
     const requests = m.owner_profile_id === v.profile.id
-      ? (await db.prepare("select r.id, p.handle, p.display_name, r.created_at from chain_requests r join profiles p on p.id = r.profile_id where r.chain_id = ? and r.status = 'pending' order by r.created_at limit 20").bind(m.chain_id).all()).results
+      ? (await db.prepare("select r.id, p.handle, p.display_name, r.created_at from chain_requests r join profiles p on p.id = r.profile_id and p.status = 'active' where r.chain_id = ? and r.status = 'pending' order by r.created_at limit 20").bind(m.chain_id).all()).results
       : [];
     const live = totals?.live || 0;
     const [order, nearQ, lately, board] = await db.batch([
@@ -456,7 +456,7 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
   app.get("/v1/chains/leaderboard", async (c) => {
     const { results } = await c.env.DB.prepare(
       `select c.id, c.name, fp.handle as flag, count(m.profile_id) as members, coalesce(sum(m.status = 'counted' and m.live = 1), 0) as live
-       from chains c left join chain_members m on m.chain_id = c.id left join profiles fp on fp.id = c.flag_profile_id
+       from chains c left join chain_members m on m.chain_id = c.id left join profiles fp on fp.id = c.flag_profile_id and fp.status = 'active'
        where c.status = 'active' and c.is_test = 0 group by c.id order by live desc, members desc, c.created_at limit 50`,
     ).all();
     c.header("Cache-Control", "public, max-age=60");
@@ -534,11 +534,13 @@ export async function countChains(env, nowMs = Date.now()) {
       `update chains set owner_profile_id = (select profile_id from chain_members m where m.chain_id = chains.id
          order by m.member_no is null, m.member_no, m.joined_at limit 1) where owner_profile_id is null`,
     ),
-    // Numbered founder badge: order of counting inside the chain, given once.
+    // Numbered founder badge: order of counting inside the chain, given once, after the highest number in the chain
+    // (a count of the people who are left would give a number again after someone leaves).
     db.prepare(
-      `update chain_members set member_no = (select count(*) from chain_members x where x.chain_id = chain_members.chain_id and x.counted_at is not null
-         and (x.counted_at < chain_members.counted_at or (x.counted_at = chain_members.counted_at and x.profile_id <= chain_members.profile_id)))
-       where counted_at is not null and member_no is null`,
+      `update chain_members set member_no = j.no from (select x.profile_id as pid,
+           (select coalesce(max(y.member_no), 0) from chain_members y where y.chain_id = x.chain_id) + row_number() over (partition by x.chain_id order by x.counted_at, x.profile_id) as no
+         from chain_members x where x.counted_at is not null and x.member_no is null) j
+       where chain_members.profile_id = j.pid`,
     ),
     db.prepare(
       `insert into chain_daily (chain_id, day, members, counted, live)
