@@ -4,7 +4,7 @@
 
 İçinde: inceleme bayraklarına yönetici kararı (`POST /v1/admin/chains/flags/:id`), hediye stok sayımı, kurucu tanıtım yükleme sınırı, eski taslak temizliği, silinen hesaptan sonra takipçi sayısı, dosya temizliğinin yeniden denenmesi, ofis toplantı odası mesajlarının geri gelmesi (17 Aralık yayınından beri canlıda kapalı).
 
-1. `cd services/api && npm ci && npm test` (118/118).
+1. `cd services/api && npm ci && npm test` (121/121).
 2. `npx wrangler deployments list`: canlı kod 5e95fc7b olmalı (üstünde "Secret Change" olabilir). En üstteki sürümü geri alma için not et. Başka kod varsa DUR.
 3. `npx wrangler deploy --message "feat/api-1222: small fixes"`
 4. `/health` ok, `/v1/app/flags` cevabı öncekiyle aynı.
