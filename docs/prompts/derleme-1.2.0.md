@@ -21,7 +21,7 @@ Rapor: iki işin sonucu, iOS derleme numarası, Android sürüm kodu.
 
 ## 3. Gerçek Google girişi, Android (GÖNDERME ŞARTI)
 Neden kapalı testten: Google girişi uygulamanın imzasına bakar. Mağaza imzası yalnız Play'den kurulan sürümde vardır. Elle kurulan APK bu denemeyi kanıtlamaz.
-Hazırlık: Google Play olan telefon ya da emülatör imajı. Kapalı test listesinde olan ve PromoVote'ta hesabı OLMAYAN bir Google hesabı. Hesabı telefona **sahip kendisi** ekler. Uygulama önce kaldırılır, sonra Play'deki test bağlantısından kurulur; sürüm 1.2.0 ve kurulum kaynağı Play olmalı.
+Hazırlık: Google Play olan telefon ya da emülatör imajı. Kapalı test listesinde olan ve PromoVote'ta hesabı OLMAYAN bir Google hesabı. Hesabı cihaza **sahip kendisi** ekler. Sahipten hesap, ancak geri kalan her şey tam hazır olunca CEO tarafından tek seferde istenir. Telefon yerine masaüstündeki Play yüklü emülatör kullanılıp kullanılamayacağı masaüstüne soruldu. Uygulama önce kaldırılır, sonra Play'deki test bağlantısından kurulur; sürüm 1.2.0 ve kurulum kaynağı Play olmalı.
 
 | Adım | Beklenen |
 |---|---|
@@ -33,11 +33,26 @@ Hazırlık: Google Play olan telefon ya da emülatör imajı. Kapalı test liste
 | 6. Uygulamayı tamamen kapat, yeniden aç | Giriş duruyor, tahminler duruyor |
 | 7. Çıkış yap, yeniden Google ile gir | Aynı hesap ve profil gelir |
 
-Not: bu deneme canlı sunucuda olur. 3 tahmin gerçek sayılır, başka tahmin yapmayın. Hesabı silmeyin; geliştirici ve CEO nasıl ayıklanacağına karar verir.
+Not: bu deneme canlı sunucuda olur. 3 tahmin gerçek sayılır, başka tahmin yapmayın. Hesabı silmeyin; aşağıdaki ayıklama uygulanır.
 **2, 3, 5 ya da 6 kalırsa gönderme DURUR.** Ekrandaki yazıyı aynen CEO'ya ve geliştiriciye yazın. "DEVELOPER_ERROR" ya da kod 10 çoğunlukla imza parmak izi eksiktir: Play Console, App signing içindeki SHA-1'in Google Cloud'daki Android istemcisinde olup olmadığına bakın, değeri kendiniz değiştirmeyin.
 
+### Deneme hesabını sayılardan ayıklama (canlı yazma; önce CEO görür, sonra sahip onaylar)
+Yalnız denemede açılan TEK hesap, kimliğiyle. Silme yok. promovote-db.
+1. Bul (yalnız okuma). Deneme saat aralığında açılan ve 3 tahmini olan profil sayısı **tam 1** olmalı, değilse DUR:
+   `select u.id, u.createdAt, (select count(*) from calls c where c.scout_profile_id = p.id) as tahmin from "user" u join profiles p on p.owner_user_id = u.id where u.createdAt between '<başlangıç>' and '<bitiş>'`
+   E-posta ve ad okunmaz, rapora yazılmaz.
+2. Yaz (üçü tek seferde, `<KIMLIK>` 1. adımdaki id):
+   `update "user" set is_test = 1 where id = '<KIMLIK>' and is_test = 0;`
+   `update app_events set is_test = 1 where viewer_key in (select 'p:' || id from profiles where owner_user_id = '<KIMLIK>');`
+   `update calls set is_valid = 0, score_eligible = 0 where scout_profile_id in (select id from profiles where owner_user_id = '<KIMLIK>');`
+   Beklenen: 1 hesap, 3 tahmin.
+3. Etkisi: hesap "gerçek kullanıcı" sayısından çıkar; 3 tahmin tanıtım sayılarına, çoğunluğun kararına ve puanlamaya girmez. Hesabın kendi ekranında tahminler "bekliyor" kalır, sonuç gelmez.
+4. Geri alma: aynı satırlar `is_test = 0`, `is_valid = 1` ile.
+Yerelde boş veritabanında denendi: yalnız hedef hesap değişti, öteki hesap aynı kaldı.
+Bilinen küçük fark: "son 7 günde tahmin yapan kaşif" sayısı bu hesabı 7 gün daha 1 kişi sayar.
+
 ## 4. iPhone girişi (TestFlight)
-Simülatör işi istenmez. Sahip kendi iPhone'unda bakarsa iki satır yazılır, bakmazsa "denenmedi" kalır.
+Simülatör işi istenmez. CEO 2026-12-22: ikisi de "denenmedi" diye açıkça kalır.
 | Giriş | 1.2.0'da durum |
 |---|---|
 | Apple ile giriş | DENENMEDİ |
