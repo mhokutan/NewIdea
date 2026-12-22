@@ -9,3 +9,11 @@ To do before the next Hauling render: change the layout in build.py for Hauling 
 
 ## Dovelet (CEO, 2026-12-22, new videos only)
 The weather and city source lines ("MET Norway", "GeoNames") sit in the TOP half of the video, at a readable size.
+
+## All promo videos (CEO, 2026-12-22, permanent, 1080x1920)
+Source: branch feat/ui-modern, docs/tasarim/video-guvenli-alan.md.
+No important text, logo, button or price in the top 300 px or bottom 450 px. Background continues to the edges.
+Map and data source lines inside the safe area and readable. Full width video, no blurred side strips.
+Old videos are not rebuilt. Not a permission to publish.
+Applied in build.py (SAFE_TOP, SAFE_BOTTOM, IMG_TOP, ATTRIB). Sample frames with the lines: videos/daily/safe-area/.
+The "To do" note above is done.

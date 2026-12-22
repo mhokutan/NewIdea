@@ -35,21 +35,44 @@ APPS = {
    name="PromoVote", store="Now on the App Store", hz=52),
 }
 
+# Safe area (CEO rule 2026-12-22): nothing important in the top 300 or bottom 450 px of 1080x1920.
+SAFE_TOP, SAFE_BOTTOM = 300, 450
+IMG_TOP = 300  # screenshot headline lands below the attribution line
+ATTRIB = {"hauling-empire": "Map data © OpenStreetMap contributors · © OpenMapTiles",
+          "dovelet": "Weather: MET Norway · City data: GeoNames"}
+
+def full_width(a, s):
+    """Screenshot at full 1080 width; the top band repeats its first rows so there is no empty strip."""
+    im = Image.open(a/f"{s}.jpg").convert("RGB")
+    im = im.resize((1080, round(im.height * 1080 / im.width)), Image.LANCZOS)
+    canvas = Image.new("RGB", (1080, 1920), im.getpixel((5, im.height - 5)))
+    canvas.paste(im.crop((0, 0, 1080, 4)).resize((1080, IMG_TOP)), (0, 0))
+    canvas.paste(im, (0, IMG_TOP))
+    canvas.save(a/f"{s}_f.jpg", quality=92)
+
+for _k, _v in APPS.items():
+    _v["app"] = _k  # copies keep the app id (attribution line)
+
 def build(proj, key):
     c = APPS[key]; p = pathlib.Path(proj); a = p/"assets"
     slides = c["slides"]; n = len(slides)
     t_int = 2.2; per = 2.6; t_note = 3.8; t_end = 3.4
     t_img0 = t_int; t_note0 = t_img0 + per*n; t_end0 = t_note0 + t_note; total = round(t_end0 + t_end, 2)
+    if c["mode"] == "full":
+        for s in slides:
+            full_width(a, s)
     if c["mode"] == "card":
         for s in slides:
             im = Image.open(a/f"{s}.jpg").convert("RGB"); w,h = im.size; x0,y0,x1,y1 = c["crop"]
             im.crop((int(w*x0),int(h*y0),int(w*x1),int(h*y1))).save(a/f"{s}_c.jpg", quality=92)
     intro = "".join(f'<span class="line"><span{" class=o" if i==c["intro_acc"] else ""}>{t}</span></span>' for i,t in enumerate(c["intro"]))
     imgs = ""
+    credit = ATTRIB.get(c.get("app", ""), "")
+    if credit: credit = f'<div class="credit"><span>{credit}</span></div>'
     for i,s in enumerate(slides):
         st = round(t_img0+per*i,2)
         if c["mode"] == "full":
-            imgs += f'<div id="i{i}" class="clip" data-start="{st}" data-duration="{per}" data-track-index="2"><img class="bgb" src="assets/{s}.jpg" alt=""><img class="fg" src="assets/{s}.jpg" alt=""></div>\n'
+            imgs += f'<div id="i{i}" class="clip" data-start="{st}" data-duration="{per}" data-track-index="2"><img class="fg" src="assets/{s}_f.jpg" alt="">{credit}</div>\n'
         else:
             imgs += f'<div id="i{i}" class="clip" data-start="{st}" data-duration="{per}" data-track-index="2"><div class="cap">{c["caps"][i]}</div><img class="card" src="assets/{s}_c.jpg" alt=""></div>\n'
     items = "".join(f'<div class="item">{t}<i>{d}</i></div>' for t,d in c["notes"])
@@ -63,15 +86,17 @@ def build(proj, key):
 html, body {{ width:1080px; height:1920px; overflow:hidden; background:var(--ground); }}
 #root {{ position:relative; width:1080px; height:1920px; font-family:"Geist",sans-serif; color:var(--ink); background:var(--ground); }}
 .clip {{ position:absolute; inset:0; overflow:hidden; }}
-.center {{ padding:0 90px 160px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
+.center {{ padding:300px 90px 450px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
 .big {{ font-size:160px; font-weight:760; letter-spacing:-0.045em; line-height:1; }}
 .mid {{ font-size:84px; font-weight:720; letter-spacing:-0.04em; line-height:1.05; }}
 .small {{ font-size:42px; font-weight:500; color:var(--muted); }}
 .o {{ color:var(--acc); }}
 .line {{ display:block; overflow:hidden; padding-bottom:0.08em; }} .line > span {{ display:inline-block; }}
 .bgb {{ position:absolute; left:-200px; top:-200px; width:1480px; height:2320px; object-fit:cover; filter:blur(50px) brightness(0.55); }}
-.fg {{ position:absolute; left:0; top:0; width:1080px; height:1920px; object-fit:contain; }}
-.cap {{ position:absolute; left:60px; right:60px; top:190px; text-align:center; font-size:92px; font-weight:740; letter-spacing:-0.04em; line-height:1.05; color:var(--acc); }}
+.fg {{ position:absolute; left:0; top:0; width:1080px; height:1920px; transform-origin:50% 22%; }}
+.credit {{ position:absolute; left:0; right:0; top:{SAFE_TOP+6}px; text-align:center; }}
+.credit span {{ display:inline-block; padding:8px 22px; border-radius:999px; background:rgba(0,0,0,0.72); color:#fff; font-size:30px; font-weight:600; }}
+.cap {{ position:absolute; left:60px; right:60px; top:320px; text-align:center; font-size:92px; font-weight:740; letter-spacing:-0.04em; line-height:1.05; color:var(--acc); }}
 .card {{ position:absolute; left:160px; top:470px; width:760px; height:1500px; object-fit:cover; object-position:top; border-radius:56px 56px 0 0; }}
 .list {{ display:flex; flex-direction:column; gap:48px; text-align:left; align-items:flex-start; }}
 .item {{ font-size:70px; font-weight:720; letter-spacing:-0.035em; line-height:1.08; }}
