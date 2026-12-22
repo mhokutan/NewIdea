@@ -351,7 +351,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle} numberOfLines={1}>{o.promo.title}</Text>
               <Text style={styles.small} numberOfLines={1}>{o.promo.creator.name}</Text>
-              <Text style={[styles.small, { color: o.choice === 'will_blow_up' ? C.lime : C.text2 }]}>{t(o.choice)}  ·  {outcomeText('pending', 0, o.resolvesAt, o.finalBy) || `${t('result_on')} ${shortDate(o.resolvesAt)}`}</Text>
+              <Text style={[styles.small, { color: o.choice === 'will_blow_up' ? C.accent : C.text2 }]}>{t(o.choice)}  ·  {outcomeText('pending', 0, o.resolvesAt, o.finalBy) || `${t('result_on')} ${shortDate(o.resolvesAt)}`}</Text>
             </View>
           </Pressable>
         )) : data.results.length ? null : <Empty text={t('no_open_calls')} />}

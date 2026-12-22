@@ -63,3 +63,7 @@ test("a count of one never breaks the grammar: neutral wording or a singular for
 test("the last day counts: 'by' a date is not 'before' it", () => {
   assert.doesNotMatch(val("es", "outcome_wait"), /antes del/); assert.doesNotMatch(val("fr", "outcome_wait"), /avant le/);
 });
+
+test("yellow is never a text color: it cannot be read on the light theme (C.accent turns navy there)", () => {
+  for (const f of tsx()) assert.doesNotMatch(read(f), /[^a-zA-Z]color: [^,}]*C\.lime/, f);
+});

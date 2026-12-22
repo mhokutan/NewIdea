@@ -203,7 +203,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Field label={t('handle')}>
             <TextInput ref={handleRef} returnKeyType="done" submitBehavior="blurAndSubmit" value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
               autoCapitalize="none" autoCorrect={false} placeholder="yourname" placeholderTextColor={C.muted} accessibilityLabel={t('handle')} />
-            <Text style={{ color: handleState === 'ok' ? C.lime : handleState === 'bad' || handleState === 'format' ? C.danger : C.muted }}>
+            <Text style={{ color: handleState === 'ok' ? C.accent : handleState === 'bad' || handleState === 'format' ? C.danger : C.muted }}>
               {handleState === 'bad' ? t('handle_taken') : handleState === 'format' ? t('handle_format') : handleState === 'checking' ? t('handle_checking')
                 : handleState === 'error' || handleState === 'stopped' ? t('net_err_p') : `${t('handle_hint')}${handle || 'yourname'}`}
             </Text>
@@ -260,7 +260,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Field label={t('onb_bio_creator')}>
             <TextInput value={bio} onChangeText={setBio} maxLength={300} multiline style={[styles.input, { minHeight: 110, textAlignVertical: 'top' }]}
               placeholder={t('onb_bio_creator_ph')} placeholderTextColor={C.muted} accessibilityLabel={t('onb_bio_creator')} />
-            <Text style={[styles.small, { alignSelf: 'flex-end', color: bio.trim().length < 20 ? C.muted : C.lime }]}>{bio.trim().length < 20 ? fmt(t('onb_bio_min'), { n: 20 - bio.trim().length }) : `${bio.length} / 300`}</Text>
+            <Text style={[styles.small, { alignSelf: 'flex-end', color: bio.trim().length < 20 ? C.muted : C.accent }]}>{bio.trim().length < 20 ? fmt(t('onb_bio_min'), { n: 20 - bio.trim().length }) : `${bio.length} / 300`}</Text>
           </Field>
           <Pressable onPress={() => setSoon(!soon)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: soon }}>
             <View style={[styles.box, soon && styles.boxOn]}>{soon ? <Text style={styles.tick}>✓</Text> : null}</View>
