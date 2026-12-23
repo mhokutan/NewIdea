@@ -7,6 +7,7 @@ import { liveConfig } from "./config.js";
 import { CORS } from "./cors.js";
 import { weeklyPlayers, eventsSayTest, fromApple } from "./players.js";
 import { revokeApple } from "./appleRevoke.js";
+import { formatOf, isTooOld } from "./saveFormat.js";
 import { sendFeedback, listFeedback, seenFeedback, isAdmin, adminList, adminReply, adminClose } from "./feedback.js";
 // Auth: every player starts as a guest (bearer token). Apple (iOS) and Google (Android) sign in verify the ID token
 // against the providers' public keys and link it to the guest account, so progress is never lost. No secrets needed:
@@ -374,24 +375,33 @@ async function route(req, env, url) {
   }
 
   // Cloud save: one per player. version must match the server's, so two phones never overwrite each other silently.
+  // A game too old for the cloud's city gets 403 and leaves it alone (saveFormat.js).
+  const tooOld = () => fail(403, "update_needed", "This city needs a newer version of the game.");
   if (p === "/v1/save" && m === "GET") {
     const s = await db.prepare("select data, version, updated_at from saves where user_id = ?").bind(me.id).first();
-    return json(s ? { data: JSON.parse(s.data), version: s.version, updatedAt: s.updated_at } : { data: null, version: 0, updatedAt: null });
+    if (!s) return json({ data: null, version: 0, updatedAt: null });
+    const data = JSON.parse(s.data);
+    return (await isTooOld(env, url, me.id, data)) ? tooOld() : json({ data, version: s.version, updatedAt: s.updated_at });
   }
   if (p === "/v1/save" && m === "PUT") {
     const b = await body(req);
     const data = JSON.stringify(b.data ?? null);
     if (b.data == null) return fail(400, "no_data", "data is required.");
     if (data.length > MAX_SAVE) return fail(413, "too_large", "Save is larger than 128 KB.");
-    const cur = await db.prepare("select data, version, updated_at from saves where user_id = ?").bind(me.id).first();
-    const curVersion = cur ? cur.version : 0;
-    if (Number(b.version) !== curVersion && !b.force) {
-      return json({ error: { code: "version_conflict", message: "The server has a newer save." }, server: cur ? { data: JSON.parse(cur.data), version: cur.version, updatedAt: cur.updated_at } : null }, 409);
+    // The write names the version it replaces: when another phone saved in between, look again.
+    for (let n = 0; n < 4; n++) {
+      const cur = await db.prepare("select data, version, updated_at from saves where user_id = ?").bind(me.id).first();
+      const curVersion = cur ? cur.version : 0;
+      if (cur && formatOf(url) < 2 && await isTooOld(env, url, me.id, JSON.parse(cur.data))) return tooOld();
+      if (Number(b.version) !== curVersion && !b.force) {
+        return json({ error: { code: "version_conflict", message: "The server has a newer save." }, server: cur ? { data: JSON.parse(cur.data), version: cur.version, updatedAt: cur.updated_at } : null }, 409);
+      }
+      const next = curVersion + 1, t = now();
+      const done = await db.prepare("insert into saves (user_id, data, version, updated_at) values (?, ?, ?, ?) on conflict (user_id) do update set data = excluded.data, version = excluded.version, updated_at = excluded.updated_at where saves.version = ?")
+        .bind(me.id, data, next, t, curVersion).run();
+      if (done.meta.changes) return json({ version: next, updatedAt: t });
     }
-    const next = curVersion + 1, t = now();
-    await db.prepare("insert into saves (user_id, data, version, updated_at) values (?, ?, ?, ?) on conflict (user_id) do update set data = excluded.data, version = excluded.version, updated_at = excluded.updated_at")
-      .bind(me.id, data, next, t).run();
-    return json({ version: next, updatedAt: t });
+    return fail(503, "busy", "Another phone is saving, try again.");
   }
 
   // Scores: the best value is kept for all time and for the current week.
@@ -539,7 +549,7 @@ async function route(req, env, url) {
 
   // ---------- in-game feedback (Dropolis 1.1, see feedback.js) ----------
   if (p === "/v1/feedback" && m === "POST") return sendFeedback(req, env, me, { json, fail, readBody: body });
-  if (p === "/v1/feedback" && m === "GET") return listFeedback(env, me, { json });
+  if (p === "/v1/feedback" && m === "GET") return listFeedback(env, me, { json }, formatOf(url) >= 2);
   let fs;
   if ((fs = /^\/v1\/feedback\/([0-9a-f-]{36})\/seen$/.exec(p)) && m === "POST") return seenFeedback(env, me, fs[1], { json, fail });
 

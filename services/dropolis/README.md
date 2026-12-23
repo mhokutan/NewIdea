@@ -41,6 +41,12 @@ Google's public keys; audiences are the public vars `APPLE_AUDIENCES` (`com.prom
 | GET | `/v1/save` | | `{ data, version, updatedAt }` (`data: null, version: 0` when empty) |
 | PUT | `/v1/save` | `{ data, version, force? }` | `{ version, updatedAt }`; 409 `version_conflict` with `server` copy when `version` is not the server's |
 
+Both take `?format=2` (Dropolis 1.3 and later). A freely built city carries `world.needs: 2`; a game without the
+parameter then gets 403 `update_needed` on GET and PUT (`force` too), the cloud city stays as it is, and the player gets
+one note a week as a feedback reply (`src/saveFormat.js`). Var `SAVE_FORMAT: "off"` stops the check. Deploy this before
+any 1.3 build reaches a player; games already out never send the parameter and no saved city has the mark yet, so
+nothing changes for them.
+
 Send the `version` you last got. On 409 show "use cloud or this phone?" and resend with the chosen data and
 `force: true`.
 

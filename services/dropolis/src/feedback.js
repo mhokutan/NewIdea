@@ -45,7 +45,7 @@ export async function sendFeedback(req, env, me, { json, fail, readBody }) {
   if (!text) return fail(400, "empty_text", "text is required.");
   if (text.length > MAX_TEXT) return fail(400, "text_too_long", `text is at most ${MAX_TEXT} characters.`);
 
-  const recent = await db.prepare("select sum(created_at > ?) as minute, count(*) as day from feedback where user_id = ? and created_at > ?")
+  const recent = await db.prepare("select sum(created_at > ?) as minute, count(*) as day from feedback where user_id = ? and created_at > ? and coalesce(reply_by, '') <> 'save-format'")
     .bind(isoMinus(60e3), me.id, isoMinus(864e5)).first();
   if ((recent?.minute || 0) >= PER_MINUTE) return fail(429, "too_fast", "One message a minute, please.");
   if ((recent?.day || 0) >= PER_DAY) return fail(429, "daily_limit", "Five messages a day, please try again tomorrow.");
@@ -70,10 +70,11 @@ export async function sendFeedback(req, env, me, { json, fail, readBody }) {
   return json({ id, createdAt: t, status: "new" }, 201);
 }
 
-// The player's own messages with replies, newest first, at most 20.
-export async function listFeedback(env, me, { json }) {
+// The player's own messages with replies, newest first, at most 20. The note to update the game (saveFormat.js) is for the
+// phone with the older game only: a new one neither shows it nor marks it as seen.
+export async function listFeedback(env, me, { json }, upToDate = false) {
   const { results } = await env.DB.prepare(`select id, category, text, created_at, status, reply, reply_lang, replied_at, reply_seen_at
-    from feedback where user_id = ? order by created_at desc limit 20`).bind(me.id).all();
+    from feedback where user_id = ? ${upToDate ? "and coalesce(reply_by, '') <> 'save-format'" : ""} order by created_at desc limit 20`).bind(me.id).all();
   return json({ items: results });
 }
 
