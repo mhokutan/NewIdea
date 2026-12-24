@@ -1,3 +1,5 @@
+> **ESKİ, KULLANMA.** Güncel masaüstü kutusunu CEO verir.
+
 # Masaüstü kutusu: PromoVote 1.3.0 son tur (promovote-dev, 2026-12-23)
 
 Amaç: `docs/release/1.3.0/TAM-HAZIR.md` içindeki açık satırları kapatmak. **Mağaza derlemesi, yükleme, canlı sunucu, canlı veri YOK.** Commit mesajında derleme işareti yok.
