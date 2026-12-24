@@ -5,7 +5,7 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | # | Madde | Durum (2026-12-23 gece) |
 |---|---|---|
 | 1 | Kapsam donduruldu (`KAPSAM.md`) | Geçti |
-| 2 | Otomatik testler, tip ve kural kontrolü | Geçti, son uçta tekrarlandı (cf91ba5d): uygulama 383, tip temiz, kural 0 hata; sunucu 160 |
+| 2 | Otomatik testler, tip ve kural kontrolü | Geçti (787cd71a): uygulama 391, tip temiz, kural 0 hata; sunucu 160. Ortak dalla birleşimde de geçti |
 | 3 | Bağımsız kod okuması, yüksek ve orta bulgu kalmadı | Dört okuma yapıldı (son: b6f01e3 ve sunucu), uygulamada yüksek ve orta yok, bulgular kapandı. Cihaz turunda değişen kod yeniden okunacak |
 | 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | Sürüyor (iOS 27.0, iPhone 17e simülatörü, 90cc9e3). GEÇTİ: açılış, üst boşluk, saat rengi, kaydırma, sola çekme, misafir tahmini, düello ve bileti, davet bağlantısı, klavye açıkken kapatma (19 kez, çökme 0), sonuç penceresi bir kez, geri alma, hediye hatası, bildirim izni, uygulama açıkken bant yok, büyük yazıda menü. Etkinlik ekranı, video değiştirme, üretici kaydı 4 adım. Kapak ve logo ezilmeden kaydediliyor (8 dosya ölçüldü). KISMEN: 6. satıra bak. DENENMEDİ: Keşfet'in altı, yüklenen resmin uygulamada görünmesi, Apple ve Google ile giriş, 18:00 hatırlatması, ses |
 | 5 | Android gerçek derleme, emülatör turu | Derlendi ve açıldı, 6 ekranın resmi var (5b9c2290, `gorsel/1.3.0-gercek`). Mac'in özeti: "Android geçti". Satır satır dökümü henüz yok; o gelene ya da `docs/prompts/mac-son-tur-1.3.0.md` koşulana kadar tek tek satırlar BİLİNMİYOR |
@@ -25,3 +25,4 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 * **Resim ve tanıtım yükleme, ekrandan (web derlemesi):** logo 512x512, kapak 1500x500, bozuk dosyada anlaşılır yazı, eski dosyanın silinmesi, kaydet, herkese açık sayfa, tanıtım yükleme, inceleme, onay, yayında görünme: 20/20, hem bugünkü sunucu koduyla hem `feat/api-1.3` ile. Videodan kapak resmi çıkarma web'de çalışmaz, telefonda bakılacak.
 * **Birleştirme provası:** gönderim kutusundaki sırayla tek satır çakışma, sonuç birebir beklenen kod, testler geçti.
 * **cf91ba5d:** kapak resmi olmayan tanıtım listelerde boş kutu değil, simge ve başlık gösterir; tanıtımı olmayan üretici yükleme düğmesine yönlendirilir (6 dil). Web'de görüldü, telefonda DENENMEDİ.
+* **2026-12-24, sahip kararı:** 1.3.0 PromoVote adıyla çıkar. Gönderme kapısı `docs/prompts/magaza-gonderim-1.3.0.md` bölüm 7.

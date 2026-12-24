@@ -1,15 +1,12 @@
 # PromoVote 1.3.0: yüklemeden önceki son nokta (promovote-dev, 2026-12-23)
 
-> **DUR.** `docs/release/1.3.0/TAM-HAZIR.md` dolmadan ve sahip AYNI GÜN söz vermeden bu kutudaki hiçbir adım yapılmaz. Sunucu, derleme ve gönderme ayrı ayrı sorulur.
+> **DUR.** Sahip kararı (2026-12-24, CEO iletti, aynen): "PromoVote 1.3.0'ı bugünkü adıyla derle ve iki mağazaya gönder, iOS elle yayın. İkisinde de kutu hazır olmadan, kontroller geçmeden ve gereken onaylar tamamlanmadan başlama. Ücret çıkarsa dur."
+> 1. **Derleme ve test kanalına yükleme:** sahip derleme cümlesini geliştirici penceresine kendisi yazınca.
+> 2. **İncelemeye gönderme:** gerçek Google ve Apple girişi ile 1.1.1 üstüne güncelleme geçince, resimler hazır olunca.
+> 3. **Ücret çıkaran her adımda DUR.**
 
-## 1. Sunucu: YAYINDA (808bb7f, sürüm bdeec36a, 2026-12-23)
-Aşağısı kayıt içindir, yeniden yayın gerekmez.
-* **Kod:** `feat/api-1.3`, 808bb7f. Yalnız `services/api`: `src/gift-words.js` (yeni), `src/age.js` (yeni), `src/index.js` (9 satır), `test/api-1.3.test.mjs` (yeni).
-* **Ne değişir:** hediye yazısı kontrolü uygulamanın 6 dilinde çalışır; 18 yaş, kişinin kendi gününe göre sayılır.
-* **Değişmeyen:** veritabanı (göç yok), ayarlar, anahtarlar, site. Mağazadaki 1.1.1 çalışmaya devam eder. Uygulama 1.3.0 eski sunucuyla da çalışır.
-* **Yayın:** `npx wrangler deployments list` ile o anki sürümü yaz, sonra 808bb7f içindeki `services/api` klasöründen `npx wrangler deploy`. `/health` ok, akış ve giriş bakılır.
-* **Geri dönüş:** `npx wrangler rollback <yazdığın sürüm>`. Sürüm numarası günlük video işiyle her gün değişir, eskisini kullanma.
-* **Sahibe tek cümle:** "PromoVote sunucusunun küçük güncellemesini (hediye yazısı kontrolü 6 dilde, 18 yaş kendi gününe göre; veritabanı değişmez, geri dönüşü var) canlıya alalım mı?"
+## 1. Sunucu: YAYINDA, iş yok
+808bb7f, 2026-12-23. Veritabanı değişmedi. Geri dönüş gerekirse `npx wrangler deployments list`, sonra bir önceki kod sürümüne `npx wrangler rollback`.
 
 ## 2. Birleştirme (denendi 2026-12-23)
 `claude/gracious-pasteur-nu8ssc` üzerinde: `git merge --no-ff origin/feat/1.3.0` (sunucu kodu ortak dalda zaten var).
@@ -22,13 +19,14 @@ Sahibin sözüyle, tek commit'te iki işaret. iOS `xcode-27` makinesinde (ücret
 Sonra kapalı testten kurulan Android'de ve TestFlight'ta gerçek Google ve Apple girişi. Bunlar geçmeden gönderme yok.
 
 ## 4. Mağaza metni (iki mağaza, 6 dil)
-Kaynak: `mhokutan/nakliye-patronu`, dal `claude/pazarlama-birimi-1207`.
+Uygulamanın adı PromoVote, değişmez.
 | Ne | Yer | Durum |
 |---|---|---|
 | Yenilikler | Aşağıda, 6 dil | Hazır |
-| Ad, kısa ve tam açıklama | Mağazada bugün duran | DEĞİŞTİRİLMEZ; sürümle çelişen cümle var mı, yüklemeden önce bak |
-| Ekran resimleri | Yeni çekim, 5 ekran, 6 dil, iki mağaza | YOK. Eldeki 1.1.0 seti eski menüyü gösteriyor, önerilmez |
-| Özellik grafiği (Play) | `PROMOVOTE-1.2.0-OZELLIK-GRAFIGI` | Yeni görünümle yeniden bakılacak |
+| Ad | Mağazada bugün duran | DEĞİŞMEZ |
+| Kısa ve tam açıklama | store-aso, PromoVote adıyla | BEKLENİYOR, commit buraya yazılır. Gelmezse mağazadaki metin kalır |
+| Ekran resimleri | Ham: dal `store/1.3.0-ekran`. Yerleşimi CEO yapar | BEKLENİYOR, 5 ekran, 6 dil, önce Android. Yarım set yüklenmez, eski 1.1.0 seti kullanılmaz |
+| Özellik grafiği (Play) | Mağazada bugün duran | Değişmez |
 
 ### Yenilikler, 6 dil
 
@@ -80,4 +78,20 @@ Os vídeos promo agora aparecem inteiros, sem cortes. Seu acerto aparece como um
 PromoVote is a social video app built around a call game: viewers watch short promos and call which ones will blow up. New in 1.3.0: promos show in full, a right call comes back as a card with the points, the bottom menu is Feed, Explore, Chain and Profile, and Duel is a link at the top of the feed. The Chain tab holds the chain race (Your chain, Invites, Race); its rules are in the app and at https://promovote.com/zincir-kurallar. Apple and Google are not sponsors of the race. Points have no cash value and there are no prizes. Invites are shared as a promovote.com/z/<code> link; the code can also be typed in the Chain tab. Account deletion: Profile, Settings, Delete account; signing in again within 30 days cancels it. The review account is the same as before.
 
 ## 7. Gönderme
-Sahibin "gönder" sözüyle. Yayın türü ve Android yüzdesi o gün sorulur. Yayından sonra: site AASA'ya `/zincir`.
+| | iOS (6819894584) | Android (com.miapera.promovote) |
+|---|---|---|
+| Sürüm | 1.3.0, en yüksek numaralı derleme | Kapalı testteki 1.3.0, Üretime yükselt |
+| Yayın | **Elle:** "Manually release this version" | **Yüzde 20 ile başlar.** Artırma sahibin sözüyle |
+| Yenilikler | Bölüm 4, 6 dil | Bölüm 4, 6 dil. İş akışının koyduğu İngilizce not 6 dille değişir |
+| Resim, metin | Bölüm 4 | Bölüm 4 |
+| Gizlilik | Bölüm 5 | Bölüm 5 |
+| İnceleme notu | Bölüm 6, inceleme hesabı aynı | Aynı hesap |
+
+Gönderme kapısı, hepsi "geçti" olmalı:
+- [ ] Android'de kapalı testten kurulan 1.3.0 ile gerçek Google girişi
+- [ ] iPhone'da TestFlight 1.3.0 ile Apple ve Google girişi
+- [ ] 1.1.1 üstüne güncelleme, iki platform: giriş, tahmin, kayıt durur
+- [ ] Mac kutusunun (`mac-son-tur-1.3.0.md`) bölüm 2 ile 5'i, orta ya da yüksek hata yok
+- [ ] Resimler ve metin iki mağazada, 6 dil
+
+Yayından sonra: site AASA'ya `/zincir`. Site yayını ayrı söz ister.
