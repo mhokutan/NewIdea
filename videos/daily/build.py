@@ -80,6 +80,7 @@ def build(proj, key):
     # long single words (German) must not leave the frame
     longest = max(len(w) for t in c["intro"] for w in t.split())
     big_px = 160 if longest <= 11 else int(160 * 11 / longest)
+    url_pill = "" if c.get("nourl") else '<div class="url">promovote.com</div>'
     imgs = ""
     base_credit = ATTRIB.get(c.get("app", ""), "")
     for i,s in enumerate(slides):
@@ -126,7 +127,7 @@ html, body {{ width:1080px; height:1920px; overflow:hidden; background:var(--gro
 <div id="s7" class="clip center" data-start="{t_note0}" data-duration="{t_note}" data-track-index="1"><div class="list">{items}</div></div>
 <div id="s8" class="clip center" data-start="{round(t_end0,2)}" data-duration="{t_end}" data-track-index="1">
 <img class="icon" src="assets/icon.jpg" alt="" /><div class="mid" style="margin-top:44px"><span class="line"><span>{c["name"]}</span></span></div>
-<div class="small" style="margin-top:8px">{c["store"]}</div><div class="url">promovote.com</div></div>
+<div class="small" style="margin-top:8px">{c["store"]}</div>{url_pill}</div>
 </div>
 <script>
 const tl = gsap.timeline({{ paused:true }}); const E = "power4.out";
