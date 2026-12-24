@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useSegments } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { api } from '@/lib/api';
+import { pendingInvite } from '@/lib/chain-intro';
 import { reportInstallSource } from '@/lib/install-source';
 import { keepReminder } from '@/lib/reminder';
 import { GateHost } from '@/lib/gate';
@@ -33,7 +34,10 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ ...APP_FONTS });
   const ready = fontGate(fontsLoaded, fontError);
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
-  useEffect(() => { api.event('app_open'); const pe = platformEvent(Platform.OS); if (pe) api.event(pe); reportInstallSource(); keepReminder(); }, []);
+  const fromStore = useRef<Promise<string | null> | null>(null);
+  useEffect(() => { api.event('app_open'); const pe = platformEvent(Platform.OS); if (pe) api.event(pe); fromStore.current = reportInstallSource(); keepReminder(); }, []);
+  // Installed from an invite page: that invite opens by itself. Not when a link already opened one.
+  useEffect(() => { if (ready) fromStore.current?.then((code) => { if (code && !pendingInvite.code) setTimeout(() => router.push({ pathname: '/z/[code]', params: { code } }), 50); }); }, [ready]);
   // Tabs and the invite screen seen (lib/app-events): one request per name and app run, the server keeps one a day.
   const path = usePathname();
   const sentScreens = useRef(new Set<string>());
