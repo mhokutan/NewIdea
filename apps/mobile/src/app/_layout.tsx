@@ -14,6 +14,7 @@ import { keepReminder } from '@/lib/reminder';
 import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
 import { ChainIntroHost } from '@/ui/chain/ChainIntro';
+import { NameCard } from '@/ui/NameCard';
 import { APP_FONTS } from '@/ui/app-fonts';
 import { clockColor } from '@/lib/clock-color';
 import { fontGate } from '@/lib/font-gate';
@@ -97,6 +98,7 @@ export default function RootLayout() {
       </Stack>
       <GateHost />
       <ChainIntroHost />
+      <NameCard />
     </ThemeProvider>
     </GestureHandlerRootView>
   );

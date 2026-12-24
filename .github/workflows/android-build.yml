@@ -88,5 +88,5 @@ jobs:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}
           # "on": a person saw managed publishing on in Play Console on 2026-12-24. Set to "off" if that ever changes (see play-upload.mjs).
           MANAGED_PUBLISHING: "on"
-          RELEASE_NOTES: "Promos now show in full, with nothing cut off. Each right call comes back as a card with your points. A new look: Feed, Explore, Chain and Profile in the bottom menu, and Duel one tap away at the top of the feed. Grow a chain with friends and race other chains this season. Got an invite on the web? Type its code in the Chain tab and take your seat after you sign in. Clearer sign-up and smaller fixes."
+          RELEASE_NOTES: "PromoVote is now WillHype. Promos now show in full, with nothing cut off. Each right call comes back as a card with your points. A new look: Feed, Explore, Chain and Profile in the bottom menu, and Duel one tap away at the top of the feed. Grow a chain with friends and race other chains this season. Got an invite on the web? Type its code in the Chain tab and take your seat after you sign in. Clearer sign-up and smaller fixes."
         run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" internal
