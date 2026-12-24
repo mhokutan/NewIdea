@@ -192,7 +192,7 @@ const styles = themed(() => ({
   h2: { color: C.text, fontSize: 19, lineHeight: 24, ...F.display, marginTop: 28, marginBottom: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
   tile: { overflow: 'hidden', backgroundColor: C.surface },
-  stats: { flexDirection: 'row', gap: 32, marginTop: 18 },
+  stats: { flexDirection: 'row', gap: 20, marginTop: 18 },
   pin: { position: 'absolute', top: 6, left: 6, color: C.ink, fontSize: 10, fontWeight: '800', backgroundColor: C.lime, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2, overflow: 'hidden' },
   aiTile: { color: '#fff', backgroundColor: 'rgba(10,10,10,0.7)' },
   views: { position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(10,10,10,0.7)', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },

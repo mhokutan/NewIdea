@@ -171,7 +171,7 @@ test("the score counts from before the new points to exactly the score, never pa
 
 test("'Right call' without its number reads right in all 6 languages", () => {
   const all = [...src("lib/i18n.ts").matchAll(/outcome_right: "([^"]+)"/g)].map((m) => rightWord(m[1]));
-  assert.deepEqual(all, ["Right call", "Acertaste", "Doğru tahmin", "Palpite certo", "Richtiger Tipp", "Bien vu !"]);
+  assert.deepEqual(all, ["Right call", "Acertaste", "Doğru tahmin", "Previsão certa", "Richtig!", "Bien vu !"]);
 });
 
 // ---- rules
@@ -276,4 +276,11 @@ test("the newest result is a plain card, and no ticket icon greets a new person"
   const r = src("ui/ScoutResults.tsx");
   assert.doesNotMatch(r, /<Paper|torn=/); assert.match(r, /styles\.card, \{ backgroundColor: win \? C\.lime : C\.surface \}/);
   for (const f of ["app/sign-in.tsx", "ui/Onboarding.tsx"]) assert.doesNotMatch(src(f), /['"]ticket['"]/, f);
+});
+
+test("Portuguese and German name a call without the words sports betting uses", () => {
+  const s = src("lib/i18n.ts"), dict = (l) => { const a = s.search(new RegExp(`^const ${l}\\b`, "m")); return s.slice(a, s.indexOf("\n};", a)); };
+  assert.doesNotMatch(dict("pt"), /palpit|apost/i);
+  // "tippe auf" and "Tippe" are the German words for touching the screen.
+  assert.doesNotMatch(dict("de").replace(/\btippe (auf|bei)\b/gi, ""), /tipp|\bwett(e|en)\b/i);
 });

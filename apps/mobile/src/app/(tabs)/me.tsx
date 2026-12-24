@@ -489,7 +489,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
         // Same totals scouts see on the public page: followers, saves and calls (never the Will blow up split).
         <View style={styles.totals}>
           {([[data.profile.followers, 'stat_followers'], [data.stats.saves, 'stat_saves'], [data.calls.total, 'stat_calls']] as const).map(([n, k]) => (
-            <View key={k} style={{ flexShrink: 1 }} accessible accessibilityLabel={`${n} ${t(k)}`}>
+            <View key={k} style={{ flexShrink: k === 'stat_followers' ? 1 : 0 }} accessible accessibilityLabel={`${n} ${t(k)}`}>
               <Text style={styles.totalN} maxFontSizeMultiplier={1.3}>{compact(n)}</Text>
               <Text style={styles.statL} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t(k)}</Text>
               {k === 'stat_followers' && data.stats.d7.follows ? <Text style={styles.delta}>{t('this_week_plus').replace('{n}', String(data.stats.d7.follows))}</Text> : null}
@@ -643,7 +643,7 @@ const styles = themed(() => ({
   barFill: { height: 4, borderRadius: 2, backgroundColor: C.accent },
   bellDot: { position: 'absolute', top: 9, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: C.pink, borderWidth: 1.5, borderColor: C.bg },
   delta: { color: C.accent, fontSize: 13, lineHeight: 17, fontWeight: '700' },
-  totals: { flexDirection: 'row', gap: 32, marginTop: 4 },
+  totals: { flexDirection: 'row', gap: 20, marginTop: 4 },
   totalN: { color: C.text, fontSize: 24, lineHeight: 29, ...F.display, fontVariant: ['tabular-nums' as const] },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
   stat: { width: '33.3%', paddingRight: 10 },
