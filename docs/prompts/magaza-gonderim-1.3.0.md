@@ -101,7 +101,7 @@ Gönderme kapısı, hepsi "geçti" olmalı:
 - [ ] **Yeni 5 ekran olmadan gönderim YOK** (CEO, 2026-12-24): 6 dil, iki mağaza. App Store'da bugün duran 1.1.1 resimleri (en-US'de 6 tane) eski görünümü gösteriyor; yeni set girince hepsi kaldırılır. Öbür diller ve Google Play'de ne durduğuna yüklemeden önce bakılır
 - [ ] Metin iki mağazada, 6 dil
 - [ ] **Apple yaş anketi girilmeden gönderme:** Contests Frequent; Guns or Other Weapons, Horror/Fear Themes, Profanity or Crude Humor, Mature or Suggestive Themes Infrequent. Öbür cevaplar ve elle 18+ kalır. Sahibin gönderim cümlesinde olmalı
-- [ ] Gizlilik formlarının yeni satırları girildi: App Store ayrı, Google Play bu gönderimle birlikte. Liste özel depoda, bölüm 5'teki "değişmez" satırlarının yerine geçer
-- [ ] Kore oyun derecelendirme uyarısı: engel mi, yalnız uyarı mı, cevabı yazıldı. Numara uydurulmaz
+- [ ] Gizlilik formlarının yeni satırları: App Store yayında (24 Aralık), Google Play taslakta ve bu gönderimle birlikte gider. Liste özel depoda, bölüm 5'teki "değişmez" satırlarının yerine geçer
+- [ ] Kore: bugünkü ve yeni anket cevaplarıyla oyun derecelendirme numarası gerekmiyor görünüyor (Apple, App information sayfası: numara yalnız Kore'den KR-19 alan, Casino 17+ olan ya da kumar benzeri, cinsellik, alkol, gerçekçi şiddet satırlarından biri Frequent olan uygulamada isteniyor). Anket kaydedilmeden önce Kore satırına bakılır: numara zorunlu olursa ya da 19+ görünürse dur, sor. Numara uydurulmaz, alan boş kalır
 
 Yayından sonra: site AASA'ya `/zincir`. Site yayını ayrı söz ister.
