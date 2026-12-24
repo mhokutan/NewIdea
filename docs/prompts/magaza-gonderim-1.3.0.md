@@ -100,5 +100,8 @@ Gönderme kapısı, hepsi "geçti" olmalı:
 - [ ] Mac kutusunun (`mac-son-tur-1.3.0.md`) bölüm 2 ile 5'i, orta ya da yüksek hata yok
 - [ ] **Yeni 5 ekran olmadan gönderim YOK** (CEO, 2026-12-24): 6 dil, iki mağaza. App Store'da bugün duran 1.1.1 resimleri (en-US'de 6 tane) eski görünümü gösteriyor; yeni set girince hepsi kaldırılır. Öbür diller ve Google Play'de ne durduğuna yüklemeden önce bakılır
 - [ ] Metin iki mağazada, 6 dil
+- [ ] **Apple yaş anketi girilmeden gönderme:** Contests Frequent; Guns or Other Weapons, Horror/Fear Themes, Profanity or Crude Humor, Mature or Suggestive Themes Infrequent. Öbür cevaplar ve elle 18+ kalır. Sahibin gönderim cümlesinde olmalı
+- [ ] Gizlilik formlarının yeni satırları girildi: App Store ayrı, Google Play bu gönderimle birlikte. Liste özel depoda, bölüm 5'teki "değişmez" satırlarının yerine geçer
+- [ ] Kore oyun derecelendirme uyarısı: engel mi, yalnız uyarı mı, cevabı yazıldı. Numara uydurulmaz
 
 Yayından sonra: site AASA'ya `/zincir`. Site yayını ayrı söz ister.
