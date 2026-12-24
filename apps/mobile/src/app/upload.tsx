@@ -181,7 +181,7 @@ export default function UploadScreen() {
 
         {video ? (
           <View style={styles.preview}>
-            <VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit="cover" nativeControls={false} />
+            <VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit="cover" nativeControls={false} allowsVideoFrameAnalysis={false} />
           </View>
         ) : null}
         <Button label={video ? t('up_change') : t('up_pick')} ghost={!!video} onPress={pick} disabled={busy || noQuota} />
