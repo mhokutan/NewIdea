@@ -86,5 +86,5 @@ jobs:
       - name: Upload to Google Play (closed testing, alpha)
         env:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}
-          RELEASE_NOTES: "1.2: a new look with four tabs, a three part chain screen, a navy dark theme and one clean font; clearer call and end of drop cards; a calmer first visit; clearer errors with Try again; and fixes."
+          RELEASE_NOTES: "Promos now show in full, with nothing cut off. Your right call comes back as a ticket with your points. A new look: Feed, Explore, Chain and Profile in the bottom menu, and Duel one tap away at the top of the feed. Grow a chain with friends and race other chains this season. Got an invite on the web? Type its code in the Chain tab and take your seat after you sign in. Clearer sign-up and smaller fixes."
         run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" alpha
