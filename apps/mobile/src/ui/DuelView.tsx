@@ -1,17 +1,29 @@
 // Duel (founder request 2026-10-16): a home tab with two promos at once, stacked; the viewer picks the one
-// that blows up first. 7 duels a session. Picks are just for fun: they never change calls, points, charts or
+// that blows up first. The whole half is the choice, with a button that
+// says so; sound is its own button. Each video starts at its own top, under the header, so its title shows. 7 duels a session. Picks are just for fun: they never change calls, points, charts or
 // Hit Score, and nobody is ever shown that their promo "lost".
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Svg, { Line } from 'react-native-svg';
+import { Text } from '@/ui/Text';
 
 import { api, type Promo } from '@/lib/api';
-import { upper } from '@/lib/chain-text';
-import { lang, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
+import { duelText, infoShade, MAX_TEXT, PICK_TEXT, SMALL_WIDTH, videoBox } from '@/lib/reel-layout';
 import { D, F } from '@/lib/theme';
+import { useRoom } from '@/lib/use-room';
+import { duelBeside } from '@/lib/window-shape';
+import { ErrorView } from './ErrorView';
+import { Fade } from './Fade';
 import { Icon } from './Icon';
 import { Button } from './Pill';
+import { DuelSkeleton } from './Skeleton';
+import { Chevrons, Paper } from './Ticket';
 
 const ROUNDS = 7;
 const tap = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -43,11 +55,15 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
+  // A failed request shows the error view with "Try again" (bumps attempt); "nothing" only for a real empty answer.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api.explore({}).then((r) => { setAll(r.promos); setPairs(makePairs(r.promos, blocked)); }).catch(() => setError(true));
+    let alive = true;
+    api.explore({}).then((r) => { if (alive) { setAll(r.promos); setPairs(makePairs(r.promos, blocked)); } }).catch(() => { if (alive) setError(true); });
+    return () => { alive = false; };
     // Pairs are made once per visit to the tab; a block made elsewhere applies from the next session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   const pair = pairs[round];
   const pick = (p: Promo) => {
@@ -63,90 +79,201 @@ export function DuelView({ active, topInset, bottomInset, blocked }: { active: b
   };
   const again = () => { if (all) setPairs(makePairs(all, blocked)); setRound(0); setPicked(null); setSound(null); setDone(false); };
 
+  const { width, height } = useRoom();
+  // Next to each other where the window is wide enough for it; then both videos show whole.
+  const beside = duelBeside(width, height);
+  const [box, setBox] = useState(0);
+  const [seamH, setSeamH] = useState(48);
   const pad = { paddingTop: topInset, paddingBottom: bottomInset + 10 };
-  if (error) return <View style={[styles.root, styles.center, pad]}><Text style={styles.endB}>{t('error')}</Text></View>;
-  if (!all) return <View style={[styles.root, styles.center, pad]}><ActivityIndicator color={D.lime} /></View>;
+  if (error) return <View style={[styles.root, styles.center, pad]}><ErrorView onDark onRetry={() => { setError(false); setAll(null); setAttempt((n) => n + 1); }} /></View>;
+  if (!all) return <View style={styles.root}><DuelSkeleton top={topInset + HEADER} bottom={bottomInset} /></View>;
   if (done || !pair) {
     return (
       <View style={[styles.root, styles.center, pad]}>
-        <Icon name="chevrons" size={44} color={D.lime} />
-        <Text style={styles.endT} accessibilityRole="header">{pair ? t('d_done_t') : t('nothing')}</Text>
+        {pair ? <Chevrons size={72} color={D.lime} /> : null}
+        <Text style={styles.endT} accessibilityRole="header" maxFontSizeMultiplier={1.6}>{pair ? t('d_done_t') : t('nothing')}</Text>
         {pair ? <Text style={styles.endB}>{t('d_done_b')}</Text> : null}
-        {pair ? <View style={{ alignSelf: 'stretch', maxWidth: 320, width: '100%', marginTop: 8 }}><Button onDark label={t('d_again')} onPress={again} /></View> : null}
+        <View style={{ maxWidth: 320, width: '100%', marginTop: 12 }}>
+          {pair ? <Button onDark label={t('d_again')} onPress={again} /> : <Button onDark label={t('drop_end_discover')} onPress={() => router.navigate('/explore')} />}
+        </View>
       </View>
     );
   }
+  const halves = Math.max(0, box - topInset - HEADER - seamH);
+  const seam = (
+    <View style={styles.seam} onLayout={(e) => setSeamH(Math.round(e.nativeEvent.layout.height))}>
+      <Dashes /><Text style={styles.ask} accessibilityRole="header" maxFontSizeMultiplier={1.6}>{t('d_sub')}</Text><Dashes />
+    </View>
+  );
+  const at = picked ? pair.findIndex((p) => p.id === picked) : -1;
   return (
-    <View style={[styles.root, pad]}>
-      <View style={styles.head}>
-        <Text style={styles.title} numberOfLines={1}>{t('d_sub')}</Text>
-        <Text style={styles.progress}>{t('d_progress').replace('{n}', String(round + 1)).replace('{total}', String(pairs.length))}</Text>
-      </View>
-      {pair.map((p, i) => (
-        <View key={`${round}-${p.id}`} style={{ flex: 1 }}>
-          <Side promo={p} active={active} sound={sound === p.id} state={picked ? (picked === p.id ? 'picked' : 'other') : 'open'}
-            onSound={() => setSound(sound === p.id ? null : p.id)} onPick={() => pick(p)} />
-          {i === 0 ? <View style={styles.vsWrap} pointerEvents="none"><Text style={styles.vs}>{upper(t('d_vs'), lang)}</Text></View> : null}
+    <View key="duel" style={styles.root} onLayout={(e) => setBox(Math.round(e.nativeEvent.layout.height))}>
+      <Animated.View key={round} entering={round ? FadeIn.duration(220) : undefined} style={{ flex: 1, paddingTop: topInset + HEADER }}>
+        {beside ? seam : null}
+        <View style={beside ? styles.pairRow : styles.pair}>
+        {pair.map((p, i) => (
+          <Half key={p.id} beside={beside} promo={p} top={i === 0} active={active} halves={halves} bottom={i === 0 && !beside ? 14 : bottomInset + 14}
+            sound={sound === p.id} state={at < 0 ? 'open' : at === i ? 'picked' : 'other'}
+            onSound={() => setSound(sound === p.id ? null : p.id)} onPick={() => pick(p)}>
+            {i === 0 || beside ? null : seam}
+          </Half>
+        ))}
         </View>
-      ))}
-      <View style={styles.foot}>
-        <Text style={styles.hint}>{picked ? ' ' : t('d_sound')}</Text>
+      </Animated.View>
+      <View style={[styles.bars, { top: topInset }]} accessible accessibilityLabel={t('d_progress').replace('{n}', String(round + 1)).replace('{total}', String(pairs.length))}>
+        {pairs.map((_, i) => <View key={i} style={[styles.bar, i < round && styles.barDone, i === round && styles.barNow]} />)}
       </View>
     </View>
   );
 }
 
-function Side({ promo, active, sound, state, onSound, onPick }: {
-  promo: Promo; active: boolean; sound: boolean; state: 'open' | 'picked' | 'other'; onSound: () => void; onPick: () => void;
+/** Under this width the button has no chevrons: "explodiert" would break inside the word (closed iPhone Duo, German). */
+const PICK_MARK_MIN = 260;
+/** One half of the tear line, on each side of the question. */
+function Dashes() {
+  return (
+    <View style={{ flex: 1, minWidth: 12 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height={2}><Line x1="0" y1="1" x2="100%" y2="1" stroke="rgba(255,255,255,0.45)" strokeWidth={2} strokeDasharray="8 6" /></Svg>
+    </View>
+  );
+}
+
+/** The screen's header over the halves: the segments here, back and title from app/duel. */
+const HEADER = 54;
+const GROW = { duration: 300, easing: Easing.out(Easing.cubic) };
+/** Share of the height the picked half takes; the other one keeps the rest and dims. Nobody is told that a promo lost. */
+const PICKED = 1.36, OTHER = 0.64;
+const PAIR_GAP = 3;
+
+function Half({ promo, beside, top, active, halves, bottom, sound, state, onSound, onPick, children }: {
+  promo: Promo; top: boolean; active: boolean;
+  /** Both videos next to each other. */
+  beside: boolean;
+  /** Height of both halves together. */
+  halves: number;
+  /** Space to keep free at the bottom. */
+  bottom: number;
+  sound: boolean; state: 'open' | 'picked' | 'other'; onSound: () => void; onPick: () => void;
+  /** The seam, above the lower half. */
+  children?: ReactNode;
 }) {
+  const { width: roomW, fontScale } = useRoom();
+  const width = beside ? Math.floor((roomW - PAIR_GAP) / 2) : roomW, half = beside ? halves : halves / 2;
   const source = Platform.OS === 'web' ? promo.video.webm || promo.video.mp4 : promo.video.hls || promo.video.mp4;
   const player = useVideoPlayer(source ? { uri: source } : null, (p) => { p.loop = true; p.muted = true; });
   // expo-video players are configured by setting properties (see expo-video docs).
   // eslint-disable-next-line react-hooks/immutability
   useEffect(() => { player.muted = !sound; }, [sound, player]);
   useEffect(() => { if (active) player.play(); else player.pause(); }, [active, player]);
+
+  // 0 open, 1 picked, -1 the other one. The video keeps its size and only the window over it moves, so nothing jumps.
+  const p = useSharedValue(0);
+  useEffect(() => { p.set(withTiming(state === 'picked' ? 1 : state === 'other' ? -1 : 0, GROW)); }, [p, state]);
+  const grow = useAnimatedStyle(() => ({ flexGrow: interpolate(p.get(), [-1, 0, 1], [OTHER, 1, PICKED]) }));
+  const dim = useAnimatedStyle(() => ({ opacity: interpolate(p.get(), [-1, 0], [0.72, 0], 'clamp') }));
+  // Height of the text with the space under it, for the scrim behind it.
+  const [textH, setTextH] = useState(112 + bottom);
+  const [buttonH, setButtonH] = useState(52);
+  const [shape, setShape] = useState(9 / 16);
+  const videoH = Math.round(Math.max(width / shape, half * PICKED));
+  // Next to each other: edge to edge or whole, as in the feed, and always in the middle while its window grows.
+  const whole = videoBox(width, half, shape);
+  const video = beside ? { position: 'absolute' as const, left: '50%' as const, marginLeft: -Math.round(whole.width / 2), top: shape < 1 ? 0 : whole.top, width: whole.width, height: whole.height }
+    : { position: 'absolute' as const, left: 0, top: 0, width, height: videoH };
+  // The same disclosure as on the reel (CEO 2026-12-22): it wraps instead of being cut and never steps back.
+  const founder = promo.creator.founderOwned ? t('founder_made') : '';
+  const [noteH, setNoteH] = useState(15);
+  const fit = duelText({ free: half - bottom - 10, button: buttonH + 10, fontScale, note: founder ? noteH : 0 });
+  const open = state === 'open';
   return (
-    <View style={[styles.card, state === 'picked' && { borderColor: D.lime }, state === 'other' && { opacity: 0.45 }]}>
-      <Pressable onPress={onSound} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={`${promo.title}. ${t('d_sound')}`}>
-        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView" />
-      </Pressable>
-      <View style={styles.mute} pointerEvents="none"><Icon name={sound ? 'sound' : 'mute'} size={18} color="#fff" /></View>
-      {state === 'picked' ? <View style={styles.badge}><Text style={styles.badgeT}>{t('d_called')}</Text></View> : null}
-      <View style={styles.info} pointerEvents="box-none">
-        <View style={{ flex: 1 }} pointerEvents="none">
-          <Text style={styles.who} numberOfLines={1}>{promo.creator.name}</Text>
-          <Text style={styles.name} numberOfLines={1}>{promo.title}</Text>
-        </View>
-        <Pressable onPress={onPick} disabled={state !== 'open'} accessibilityRole="button" accessibilityLabel={`${t('d_pick')}: ${promo.title}`}
-          style={({ pressed }) => [styles.pick, state === 'picked' && styles.pickOn, pressed && { transform: [{ scale: 0.97 }] }]}>
-          <Icon name="chevrons" size={18} color={state === 'picked' ? D.ink : D.lime} />
-          <Text style={[styles.pickT, state === 'picked' && { color: D.ink }]}>{t('d_pick')}</Text>
+    <>
+      {children}
+      <Animated.View style={[styles.half, grow]}>
+        {beside && promo.video.poster ? <Image source={{ uri: promo.video.poster }} style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} contentFit="cover" blurRadius={40} /> : null}
+        {promo.video.poster ? <Image source={{ uri: promo.video.poster }} style={video} contentFit="cover"
+          onLoad={(e) => { const { width: w, height: h } = e.source; if (w > 0 && h > 0 && Math.abs(w / h - shape) > 0.02) setShape(w / h); }} /> : null}
+        <VideoView player={player} style={video} contentFit="cover" nativeControls={false} surfaceType="textureView" />
+        <Fade {...infoShade({ up: 44, icons: textH + 20, text: textH })} style={[styles.shade, { height: textH + 64 }]} />
+        <Pressable onPress={onPick} disabled={!open} style={({ pressed }) => [StyleSheet.absoluteFill, styles.tap, { paddingBottom: bottom }, pressed && styles.pressed]}
+          accessibilityRole="button" accessibilityState={{ selected: state === 'picked', disabled: !open }} accessibilityLabel={`${t('d_pick')}: ${promo.creator.name}. ${founder ? `${founder}. ` : ''}${promo.title}`}>
+          {({ pressed }) => (
+          <View onLayout={(e) => setTextH(Math.round(e.nativeEvent.layout.height) + bottom)}>
+          {fit.who ? <Text style={styles.who} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{promo.creator.name}</Text> : null}
+          {fit.lines ? <Text style={[styles.name, (fit.big || fit.lines === 1 || half < 260) && styles.nameSmall]} numberOfLines={fit.lines} maxFontSizeMultiplier={MAX_TEXT}>{promo.title}</Text> : null}
+          {founder ? <Text style={styles.founder} maxFontSizeMultiplier={1.5} onLayout={(e) => setNoteH(Math.round(e.nativeEvent.layout.height))}>{founder}</Text> : null}
+          {/* The same button in both halves. A tap anywhere in the half presses it. */}
+          <View style={[styles.pick, !open && { opacity: 0 }, pressed && styles.pickDown]} onLayout={(e) => setButtonH(Math.round(e.nativeEvent.layout.height))}>
+            <Paper down torn="right" radius={12} color={pressed ? '#E0B800' : D.lime} dash="#6B5900"
+              head={<View style={styles.pickMain}><Text style={[styles.pickT, width < SMALL_WIDTH && styles.pickSmall]} maxFontSizeMultiplier={PICK_TEXT}>{t('d_pick')}</Text></View>}>
+              {width >= PICK_MARK_MIN ? <View style={styles.pickMark}><Chevrons size={24} /></View> : null}
+            </Paper>
+          </View>
+          </View>
+          )}
         </Pressable>
-      </View>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: D.bg }, dim]} pointerEvents="none" />
+        {open ? (
+          <Pressable onPress={onSound} style={[styles.sound, { bottom: bottom + Math.round((buttonH - 48) / 2) }]} accessibilityRole="button" accessibilityLabel={`${sound ? t('sound_off') : t('sound_on')}: ${promo.title}`}>
+            <Icon name={sound ? 'sound' : 'mute'} size={24} />
+          </Pressable>
+        ) : null}
+        {state === 'picked' ? <Stamp tilt={top ? -7 : 6} bottom={textH} /> : null}
+      </Animated.View>
+    </>
+  );
+}
+
+/** A torn piece of yellow ticket that lands on the picked half. */
+function Stamp({ tilt, bottom }: { tilt: number; bottom: number }) {
+  const still = useReducedMotion();
+  const p = useSharedValue(still ? 1 : 0);
+  useEffect(() => { if (!still) p.set(withDelay(90, withSpring(1, { damping: 14, stiffness: 260, mass: 0.7 }))); }, [p, still]);
+  const land = useAnimatedStyle(() => ({
+    opacity: interpolate(p.get(), [0, 0.35], [0, 1], 'clamp'),
+    transform: [{ scale: interpolate(p.get(), [0, 1], [1.9, 1]) }, { rotate: `${interpolate(p.get(), [0, 1], [tilt * 2.4, tilt])}deg` }],
+  }));
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.stampBox, { paddingBottom: bottom }]} pointerEvents="none">
+      <Animated.View style={[{ maxWidth: '86%' }, land]}>
+        <Paper down hug torn="right" radius={10} color={D.lime} dash="#6B5900" head={<View style={styles.stampMark}><Chevrons size={34} /></View>}>
+          <Text style={styles.stampT} maxFontSizeMultiplier={1.5}>{t('d_called')}</Text>
+        </Paper>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: D.bg, paddingHorizontal: 12, gap: 8 },
+  root: { flex: 1, backgroundColor: D.bg },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 },
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  title: { flex: 1, color: D.text, fontSize: 15, ...F.display },
-  progress: { color: D.accent, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  card: { flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: D.surface, borderWidth: 2, borderColor: D.line, justifyContent: 'flex-end' },
-  mute: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,10,10,0.55)' },
-  badge: { position: 'absolute', top: 10, left: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 8, backgroundColor: D.lime },
-  badgeT: { color: D.ink, fontWeight: '800', fontSize: 13 },
-  info: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: 'rgba(10,10,10,0.6)' },
-  who: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  name: { color: D.text2, fontSize: 13, marginTop: 1 },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: D.lime, backgroundColor: 'rgba(10,10,10,0.5)' },
-  pickOn: { backgroundColor: D.lime },
-  pickT: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  vsWrap: { position: 'absolute', left: 0, right: 0, bottom: -17, alignItems: 'center', zIndex: 2 },
-  vs: { color: D.ink, backgroundColor: D.lime, fontWeight: '900', fontSize: 13, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 10, overflow: 'hidden' },
-  foot: { minHeight: 28, justifyContent: 'center' },
-  hint: { color: D.muted, textAlign: 'center', fontSize: 13 },
-  endT: { color: D.text, fontSize: 26, textAlign: 'center', ...F.display },
-  endB: { color: D.text2, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 320 },
+  pair: { flex: 1 },
+  pairRow: { flex: 1, flexDirection: 'row', gap: PAIR_GAP },
+  half: { flexShrink: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden', backgroundColor: D.surface },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // The same thin segments as the feed.
+  bars: { position: 'absolute', left: 16, right: 16, height: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  bar: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.38)' },
+  barDone: { backgroundColor: D.lime },
+  barNow: { height: 5, borderRadius: 2.5, backgroundColor: '#fff' },
+  seam: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  ask: { color: '#fff', ...F.display, letterSpacing: -0.4, fontSize: 20, lineHeight: 25, textAlign: 'center', flexShrink: 1, maxWidth: '86%' },
+  tap: { justifyContent: 'flex-end', paddingHorizontal: 16 },
+  pressed: { backgroundColor: 'rgba(255,214,10,0.14)' },
+  who: { color: D.text2, fontWeight: '600', fontSize: 15, lineHeight: 19 },
+  name: { color: '#fff', ...F.display, letterSpacing: -0.6, fontSize: 26, lineHeight: 30, marginTop: 1 },
+  nameSmall: { fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
+  founder: { color: D.text2, fontSize: 12, lineHeight: 15, marginTop: 2 },
+  // The right side of the row belongs to the sound button.
+  pick: { marginTop: 10, marginRight: 48 },
+  pickDown: { transform: [{ scale: 0.96 }] },
+  pickMain: { flexGrow: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', paddingVertical: 8, paddingLeft: 12, paddingRight: 4 },
+  pickT: { color: D.ink, ...F.display, letterSpacing: -0.4, fontSize: 20, lineHeight: 24, textAlign: 'center' },
+  pickSmall: { fontSize: 17, lineHeight: 21, letterSpacing: -0.3 },
+  pickMark: { justifyContent: 'center', paddingLeft: 6, paddingRight: 16 },
+  sound: { position: 'absolute', right: 8, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  stampBox: { alignItems: 'center', justifyContent: 'center' },
+  stampMark: { paddingLeft: 18, paddingRight: 8, paddingVertical: 14, justifyContent: 'center' },
+  stampT: { color: D.ink, ...F.display, letterSpacing: -0.8, fontSize: 30, lineHeight: 36, paddingLeft: 8, paddingRight: 22, paddingVertical: 14, flexShrink: 1 },
+  endT: { color: D.text, fontSize: 32, lineHeight: 36, textAlign: 'center', ...F.display },
+  endB: { color: D.text2, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
 });

@@ -1,13 +1,15 @@
 // Offer a gift (modal, creators only): a code, a discount or a beta invite for scouts.
 // One active gift per creator; starting a new one ends the old one. Gifts can never ask for votes or follows.
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/lib/api';
+import { errorKey } from '@/lib/error-text';
 import { t } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, field, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
 
@@ -26,22 +28,25 @@ export default function PerkScreen() {
   const [err, setErr] = useState('');
   const ready = title.trim().length >= 3 && code.trim().length >= 2;
 
+  // Cancelled while saving: the answer must not close the screen underneath.
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const submit = async () => {
     setBusy(true); setErr('');
     try {
       await api.createPerk({ kind, title: title.trim(), code: code.trim(), redeemUrl: link.trim() || undefined, days, stock: stock ? +stock : undefined });
-      router.back();
+      if (open.current) router.back();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('error'));
+      setErr(t(errorKey(e instanceof ApiError ? e : null)));
     } finally { setBusy(false); }
   };
 
   return (
     <KeyboardSafeScroll sheet style={styles.root} contentContainerStyle={{ padding: 16, paddingTop: Platform.OS === 'ios' ? 20 : insets.top + 16, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={styles.top}>
-          <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.cancel}>{t('cancel')}</Text></Pressable>
+          <Pressable onPress={() => router.back()} style={styles.cancelBox} accessibilityRole="button"><Text style={styles.cancel} numberOfLines={1} maxFontSizeMultiplier={1.4}>{t('cancel')}</Text></Pressable>
           <Text style={styles.title} accessibilityRole="header">{t('perk_t')}</Text>
-          <View style={{ width: 60 }} />
+          <View style={{ width: 84 }} />
         </View>
         <Text style={styles.text}>{t('perk_p')}</Text>
         <View style={styles.wrap}>{KINDS.map(([id, key]) => <Pill key={id} label={t(key)} active={kind === id} onPress={() => setKind(id)} />)}</View>
@@ -64,11 +69,12 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const styles = themed(() => ({
   root: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cancel: { color: C.text2, fontSize: 15, width: 60 },
-  title: { color: C.text, fontSize: 16, ...F.display },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
-  small: { color: C.muted, fontSize: 12 },
+  cancelBox: { minHeight: 44, minWidth: 84, justifyContent: 'center' },
+  cancel: { color: C.text2, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  title: { color: C.text, fontSize: 18, lineHeight: 23, flexShrink: 1, textAlign: 'center', ...F.display },
+  label: { color: C.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  input: { ...field(), paddingVertical: 14 },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 }));

@@ -6,17 +6,20 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { createVideoPlayer, useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError, fileSize, type Link, type UploadQuota, uploadErrorKey } from '@/lib/api';
 import { openExternal } from '@/lib/links';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
+import { errorKey } from '@/lib/error-text';
 import { lang as appLang, t } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, field, themed } from '@/lib/theme';
 import { Button, Pill } from '@/ui/Pill';
 import { KeyboardSafeScroll } from '@/ui/KeyboardSafe';
+import { useFormOpen } from '@/ui/chain/nav';
 
 const MIN_MS = 10000, MAX_MS = 30500, MAX_BYTES = 50 * 1024 * 1024;
 const LANGS = [['en', 'English'], ['es', 'Español'], ['tr', 'Türkçe'], ['pt', 'Português'], ['de', 'Deutsch'], ['fr', 'Français']] as const;
@@ -42,6 +45,7 @@ function waitReady(p: ReturnType<typeof createVideoPlayer>, ms: number): Promise
 }
 
 export default function UploadScreen() {
+  useFormOpen(); // third audit G5: chain links and notifications never close this form
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ fix?: string }>();
   const fixId = typeof params.fix === 'string' ? params.fix : null;
@@ -49,6 +53,10 @@ export default function UploadScreen() {
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [cta, setCta] = useState<string | null>(null);
+  // Changed by hand: only then an existing promo gets a new button or language. A stored button can be one this phone
+  // cannot offer (a Steam link is kept as "website", Google Play is hidden on iPhone), so it is never cleared by itself.
+  const [ctaTouched, setCtaTouched] = useState(false);
+  const [langTouched, setLangTouched] = useState(false);
   const [vlang, setVlang] = useState<string>(LANGS.some(([l]) => l === appLang) ? appLang : 'en');
   const [ai, setAi] = useState<boolean | null>(null);
   const [rights, setRights] = useState(false);
@@ -57,12 +65,15 @@ export default function UploadScreen() {
   const [busy, setBusy] = useState(false);
   const [posterMissing, setPosterMissing] = useState(false);
   const [err, setErr] = useState('');
+  // About the picked video: shown right under its button, where the creator is looking, not at the end of the page.
+  const [videoErr, setVideoErr] = useState('');
+  const badVideo = (msg: string) => { setVideoErr(msg); AccessibilityInfo.announceForAccessibility(msg); };
   const [done, setDone] = useState(false);
   // Draft made by an earlier try that failed during the video upload; reused so retries do not pile up drafts.
   const [draftId, setDraftId] = useState<string | null>(null);
 
   useEffect(() => {
-    api.studio().then((s) => { setLinks(s.links); if (s.profile.primaryCta) setCta(s.profile.primaryCta); }).catch(() => {});
+    api.studio().then((s) => { setLinks(s.links); if (!fixId && s.profile.primaryCta) setCta(s.profile.primaryCta); }).catch(() => {});
     api.myPromos().then((r) => {
       setQuota(r.quota);
       const f = fixId ? r.promos.find((p) => p.id === fixId) : null;
@@ -74,10 +85,12 @@ export default function UploadScreen() {
   // A saved main button without a matching profile link falls back to no button.
   const ctaPick = cta && ctaChoices.includes(cta) ? cta : null;
 
-  const player = useVideoPlayer(video?.uri ?? null, (p) => { p.loop = true; p.muted = true; p.play(); });
+  const player = useVideoPlayer(video?.uri ?? null, (p) => { p.loop = true; p.muted = true; });
+  // expo-video 58 keeps the player when the video changes and does not run the setup again.
+  useEffect(() => { if (video) player.play(); }, [video, player]);
 
   const pick = async () => {
-    setErr('');
+    setErr(''); setVideoErr('');
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['videos'], allowsEditing: true, videoMaxDuration: 30, quality: 1,
       videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
@@ -86,10 +99,10 @@ export default function UploadScreen() {
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
     const ms = a.duration ?? 0;
-    if (!ms || ms < MIN_MS) return setErr(t('up_short'));
-    if (ms > MAX_MS) return setErr(t('up_long'));
+    if (!ms || ms < MIN_MS) return badVideo(t('up_short'));
+    if (ms > MAX_MS) return badVideo(t('up_long'));
     const bytes = a.fileSize ?? (await fileSize(a.uri));
-    if (bytes && bytes > MAX_BYTES) return setErr(t('up_big'));
+    if (bytes && bytes > MAX_BYTES) return badVideo(t('up_big'));
     setVideo({ uri: a.uri, durationMs: ms, width: a.width, height: a.height });
   };
 
@@ -114,12 +127,16 @@ export default function UploadScreen() {
   const noQuota = !fixId && quota !== null && quota.left <= 0;
   const ready = !!video && title.trim().length >= 3 && ai !== null && rights && !busy && !noQuota;
 
+  // What the last submit carried: when its answer is lost and the next try says "already sent", only the very same
+  // content counts as done. Changed since: the creator hears that the changes did not go.
+  const submitted = useRef<string | null>(null);
   const send = async () => {
     if (!video || ai === null) return;
     setBusy(true); setErr('');
+    const now = JSON.stringify([title.trim(), desc.trim(), ai, video.uri, ctaPick, vlang]);
     try {
       let id = fixId || draftId;
-      if (id) await api.updatePromo(id, { title: title.trim(), description: desc.trim() || null, aiGenerated: ai });
+      if (id) await api.updatePromo(id, { title: title.trim(), description: desc.trim() || null, aiGenerated: ai, ...(ctaTouched ? { ctaKind: ctaPick } : {}), ...(langTouched ? { lang: vlang } : {}) });
       if (!id) { id = (await api.createPromo({ title: title.trim(), description: desc.trim() || undefined, lang: vlang, ctaKind: ctaPick, aiGenerated: ai, rightsConfirmed: true })).id; setDraftId(id); }
       await api.uploadPromoVideo(id, video.uri, video.durationMs, video.width, video.height);
       // The poster is optional: a failure never blocks the promo, but it is counted (no content, only the step name)
@@ -128,12 +145,15 @@ export default function UploadScreen() {
       let posterOk = false;
       if (poster.uri) posterOk = await api.uploadPromoPoster(id, poster.uri).then(() => true, () => false);
       if (!posterOk) { api.event(poster.uri ? 'poster_upload_failed' : 'poster_make_failed'); setPosterMissing(true); }
+      submitted.current = now;
       await api.submitPromo(id);
       setDone(true);
     } catch (e) {
       const key = uploadErrorKey(e, 'video');
-      // Known upload problems get a translated text; other server answers (quota, review rules) keep their own message.
-      setErr(key !== 'up_failed' || !(e instanceof ApiError) || e.status === 0 ? t(key) : e.message);
+      // Known upload problems get a translated text; other server answers (quota, review rules) come from lib/error-text.
+      // The earlier send reached the server but its answer was lost: the promo is already in review.
+      if (e instanceof ApiError && e.code === 'not_editable' && draftId && !fixId && submitted.current === now) { setDone(true); return; }
+      setErr(t(key === 'up_failed' && e instanceof ApiError && e.status !== 0 ? errorKey(e) : key));
     } finally { setBusy(false); }
   };
 
@@ -152,9 +172,9 @@ export default function UploadScreen() {
   return (
     <KeyboardSafeScroll sheet style={styles.root} contentContainerStyle={{ padding: 16, paddingTop: top, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={styles.top}>
-          <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.cancel}>{t('cancel')}</Text></Pressable>
+          <Pressable onPress={() => router.back()} style={styles.cancelBox} accessibilityRole="button"><Text style={styles.cancel} numberOfLines={1} maxFontSizeMultiplier={1.4}>{t('cancel')}</Text></Pressable>
           <Text style={styles.title} accessibilityRole="header">{t('up_t')}</Text>
-          <View style={{ width: 60 }} />
+          <View style={{ width: 84 }} />
         </View>
 
         {quota ? <Text style={styles.small}>{noQuota ? fmt(t('up_none_left'), { limit: quota.limit }) : fmt(t('up_left'), { n: quota.left, limit: quota.limit })}</Text> : null}
@@ -165,21 +185,23 @@ export default function UploadScreen() {
           </View>
         ) : null}
         <Button label={video ? t('up_change') : t('up_pick')} ghost={!!video} onPress={pick} disabled={busy || noQuota} />
+        {videoErr ? <Text style={{ color: C.danger }}>{videoErr}</Text> : null}
         <Text style={styles.small}>{t('up_rules')}</Text>
+        <Text style={styles.small}>{t('up_safe')}</Text>
 
         <Field label={t('up_title')}><TextInput value={title} onChangeText={setTitle} maxLength={60} style={styles.input} accessibilityLabel={t('up_title')} /></Field>
         <Field label={t('up_desc')}><TextInput value={desc} onChangeText={setDesc} maxLength={280} multiline style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]} accessibilityLabel={t('up_desc')} /></Field>
 
         <Field label={t('up_cta')}>
           <View style={styles.wrap}>
-            <Pill label={t('up_cta_none')} active={ctaPick === null} onPress={() => setCta(null)} />
-            {ctaChoices.map((k) => <Pill key={k} label={t(ctaLabel(k))} active={ctaPick === k} onPress={() => setCta(k)} />)}
+            <Pill label={t('up_cta_none')} active={ctaPick === null && !(fixId && cta && !ctaTouched)} onPress={() => { setCta(null); setCtaTouched(true); }} />
+            {ctaChoices.map((k) => <Pill key={k} label={t(ctaLabel(k))} active={ctaPick === k} onPress={() => { setCta(k); setCtaTouched(true); }} />)}
           </View>
           <Text style={styles.small}>{t('up_cta_hint')}</Text>
         </Field>
 
         <Field label={t('up_lang')}>
-          <View style={styles.wrap}>{LANGS.map(([id, name]) => <Pill key={id} label={name} active={vlang === id} onPress={() => setVlang(id)} />)}</View>
+          <View style={styles.wrap}>{LANGS.map(([id, name]) => <Pill key={id} label={name} active={vlang === id} onPress={() => { setVlang(id); setLangTouched(true); }} />)}</View>
         </Field>
 
         <Field label={t('up_ai')}>
@@ -211,12 +233,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const styles = themed(() => ({
   root: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cancel: { color: C.text2, fontSize: 15, width: 60 },
-  title: { color: C.text, fontSize: 16, ...F.display },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
-  small: { color: C.muted, fontSize: 12 },
+  cancelBox: { minHeight: 44, minWidth: 84, justifyContent: 'center' },
+  cancel: { color: C.text2, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  title: { color: C.text, fontSize: 18, lineHeight: 23, flexShrink: 1, textAlign: 'center', ...F.display },
+  label: { color: C.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  input: { ...field(), paddingVertical: 14 },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   preview: { alignSelf: 'center', width: 200, height: 356, borderRadius: 18, overflow: 'hidden', backgroundColor: C.surface },
   check: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 },

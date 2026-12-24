@@ -62,7 +62,7 @@ test("the poster waits for the player before taking the first frame, and a missi
   assert.match(up, /api\.event\(poster\.uri \? 'poster_upload_failed' : 'poster_make_failed'\)/);
   assert.match(up, /posterMissing \? <Text[^>]*>\{t\('up_poster_missing'\)\}/);
   const server = readFileSync(new URL("../../../services/api/src/index.js", import.meta.url), "utf8");
-  assert.match(server, /"poster_make_failed", "poster_upload_failed"\]/);
+  assert.match(server, /"poster_make_failed", "poster_upload_failed"[,\]]/);
 });
 
 test("photo errors show at the top of Edit profile, next to the photos", () => {
@@ -76,8 +76,9 @@ test("Android opens promovote.com/z/<code> invites in the app (autoVerify) and t
   const app = JSON.parse(readFileSync(new URL("../app.json", import.meta.url), "utf8")).expo;
   const f = app.android.intentFilters?.[0];
   assert.equal(f?.autoVerify, true);
-  assert.deepEqual(f.data, [{ scheme: "https", host: "promovote.com", pathPrefix: "/z/" }]);
+  assert.deepEqual(f.data, [{ scheme: "https", host: "promovote.com", pathPrefix: "/z/" }, { scheme: "https", host: "promovote.com", path: "/zincir" }]);
+  assert.match(src("app/zincir.tsx"), /toChainTab\(\{ fromLinkScreen: true \}\)/);
   assert.deepEqual(f.category, ["BROWSABLE", "DEFAULT"]);
-  assert.match(src("app/chain.tsx"), /const RULES_URL = `https:\/\/promovote\.com\/zincir-kurallar\?lang=\$\{lang\}`/);
-  assert.doesNotMatch(src("app/chain.tsx"), /openBrowserAsync\('https:\/\/promovote\.com\/zincir-kurallar'\)/);
+  assert.match(src("app/(tabs)/chain.tsx"), /const RULES_URL = `https:\/\/promovote\.com\/zincir-kurallar\?lang=\$\{lang\}`/);
+  assert.doesNotMatch(src("app/(tabs)/chain.tsx"), /openBrowserAsync\('https:\/\/promovote\.com\/zincir-kurallar'\)/);
 });

@@ -1,14 +1,10 @@
-// Chain race fonts (Big Shoulders Display and Instrument Sans). Loaded by the root layout together with the brand
-// font, before the splash screen goes away, so every chain screen (also one opened cold from a link) draws its text in
-// these fonts from the first frame. Mac mini test 2 (2026-12-10, bug 2): loaded later inside the chain screen, Android
-// kept the system font on the bottom tabs that were not touched (SEATS, BRANCH).
-export const FONT = { d7: 'BigShoulders-700', d8: 'BigShoulders-800', d9: 'BigShoulders-900', b4: 'InstrumentSans-400', b6: 'InstrumentSans-600', b7: 'InstrumentSans-700' };
+// Chain race fonts. Since UI 1.2 (owner decision 2026-12-14) the chain screens use the app's one family, Instrument
+// Sans; the display names (d7, d8, d9) used Big Shoulders Display before and now point to the 700 weight. Loaded by the
+// root layout before the splash hides (Mac mini test 2, bug 2: loaded later, Android kept the system font).
+import { FONT_400, FONT_600, FONT_700 } from '@/lib/fonts';
+import { APP_FONTS } from '@/ui/app-fonts';
 
-export const CHAIN_FONTS = {
-  [FONT.d7]: require('@expo-google-fonts/big-shoulders-display/BigShouldersDisplay_700Bold.ttf'),
-  [FONT.d8]: require('@expo-google-fonts/big-shoulders-display/BigShouldersDisplay_800ExtraBold.ttf'),
-  [FONT.d9]: require('@expo-google-fonts/big-shoulders-display/BigShouldersDisplay_900Black.ttf'),
-  [FONT.b4]: require('@expo-google-fonts/instrument-sans/400Regular/InstrumentSans_400Regular.ttf'),
-  [FONT.b6]: require('@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf'),
-  [FONT.b7]: require('@expo-google-fonts/instrument-sans/700Bold/InstrumentSans_700Bold.ttf'),
-};
+export const FONT = { d7: FONT_700, d8: FONT_700, d9: FONT_700, b4: FONT_400, b6: FONT_600, b7: FONT_700 };
+
+/** The same files as the root layout (a chain screen opened cold gates on them). */
+export const CHAIN_FONTS = APP_FONTS;

@@ -17,13 +17,14 @@
 //   the keyboard. Positions are taken relative to the scroll view, so a sheet offset cancels out; `sheet` marks a screen
 //   shown as an iOS page sheet, whose bottom is the screen bottom. A tap outside a field closes the keyboard
 //   (keyboardShouldPersistTaps "handled"), dragging closes it too.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  Dimensions, Keyboard, LayoutAnimation, Platform, ScrollView, StyleSheet, TextInput, View,
+  Dimensions, Keyboard, Platform, ScrollView, StyleSheet, TextInput, View,
   type KeyboardEvent, type KeyboardEventName, type ScrollViewProps, type ViewProps,
 } from 'react-native';
 
 import { groupFor, keyboardTop, revealPlan, type Rect } from '@/lib/keyboard-inset';
+import { PAGE } from '@/lib/window-shape';
 import { RevealSeq, type KbEvent } from '@/lib/keyboard-seq';
 
 type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void; measureLayout?: (rel: unknown, ok: () => void, fail: () => void) => void };
@@ -36,21 +37,37 @@ const windowH = () => Dimensions.get('window').height;
 const win = (v: Measurable) => new Promise<Rect>((res) => v.measureInWindow((x, y, width, height) => res({ x, y, width, height })));
 // Fabric calls the failure callback when `rel` is not an ancestor: a field in another screen or modal is not ours.
 const inside = (v: Measurable, rel: unknown) => new Promise<boolean>((res) => (v.measureLayout ? v.measureLayout(rel, () => res(true), () => res(false)) : res(true)));
-const focused = () => TextInput.State.currentlyFocusedInput() as unknown as Measurable | null;
+// react-native-web's TextInput.State has no currentlyFocusedInput (it threw every 300 ms from the focus poll in the web
+// build). The browser moves the page for its own keyboard, so on web there is nothing to measure.
+const focused = () => (Platform.OS === 'web' ? null : TextInput.State.currentlyFocusedInput() as unknown as Measurable | null);
 // iOS sends will and did events for show, hide and frame changes; Android only the did events.
 const EVENTS: KbEvent[] = IOS ? ['willShow', 'didShow', 'willChangeFrame', 'didChangeFrame', 'willHide', 'didHide'] : ['didShow', 'didHide'];
 const rnName = (e: KbEvent) => `keyboard${e[0].toUpperCase()}${e.slice(1)}` as KeyboardEventName;
 
-export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = false, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & {
+export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = false, wide = false, topKey, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & {
+  /** Steps inside one scroll view: when this value changes the view starts at its top again (Mac test 1.2.0, Android
+   * sign up: the last step opened in its middle, with its title and most choices above the screen). */
+  topKey?: string;
   /** The screen is presented as an iOS page sheet (presentation: 'modal'). */
   sheet?: boolean;
+  /** Content from edge to edge (Explore); the others stay in a readable column in the middle of a wide window. */
+  wide?: boolean;
 }) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const field = useRef<Measurable | null>(null);
   const groups = useRef(new Set<Measurable>());
   const isSheet = useRef(sheet);
   useEffect(() => { isSheet.current = sheet; }, [sheet]);
   const [pad, setPad] = useState(0);
+  const lastTop = useRef(topKey);
+  useEffect(() => {
+    if (lastTop.current === topKey) return;
+    lastTop.current = topKey;
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    // Once more when the new step is laid out (Android keeps the old offset while the content height changes).
+    const id = setTimeout(() => scroll.current?.scrollTo({ y: 0, animated: false }), 60);
+    return () => clearTimeout(id);
+  }, [topKey]);
 
   const seqRef = useRef<RevealSeq | null>(null);
   // Made on first use, from an event handler or effect (never during render).
@@ -58,8 +75,9 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
     schedule: (fn, ms) => setTimeout(fn, ms),
     cancel: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     scrollTo: (y) => scroll.current?.scrollTo({ y, animated: true }),
-    // iOS: the padding moves the layout (a centered form re-centers); animate it with the keyboard instead of a jump.
-    setPad: (p) => { if (IOS) LayoutAnimation.configureNext(LayoutAnimation.create(250, 'easeInEaseOut', 'opacity')); setPad(p); },
+    // Never with React Native's LayoutAnimation: it keeps removed views alive for its fade, and Reanimated 4.7 then gets
+    // an update for a view it has already dropped and the app dies (Mac test 1.3.0: closing sign in with the keyboard up).
+    setPad,
     measure: async (kb) => {
       const f = focused();
       field.current = f; // the focus poll asks again only when the focus moves
@@ -86,7 +104,8 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
     // The focus moved (next field, code step, or the JS side learned it after the keyboard events): check again.
     const poll = setInterval(() => { const f = focused(); if (seq.top !== null && f && f !== field.current) { field.current = f; seq.changed(16); } }, 300);
     // Mounted while the keyboard is already up (a step change, a new screen): start from the current frame.
-    const m = Keyboard.metrics(), t0 = m ? keyboardTop(m, ANDROID ? screenH() : windowH(), IOS) : null;
+    // react-native-web has no Keyboard.metrics (it threw here and blanked the web build).
+    const m = Platform.OS === 'web' ? null : Keyboard.metrics(), t0 = m ? keyboardTop(m, ANDROID ? screenH() : windowH(), IOS) : null;
     if (t0 !== null) seq.frame(t0);
     return () => { subs.forEach((x) => x.remove()); clearInterval(poll); seq.hide(); };
   }, []);
@@ -96,7 +115,7 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
     changed: () => getSeq().changed(60),
   }), []);
 
-  const base = StyleSheet.flatten(contentContainerStyle) || {};
+  const base = { ...(wide ? null : PAGE), ...StyleSheet.flatten(contentContainerStyle) };
   const own = [base.paddingBottom, base.paddingVertical, base.padding].find((v) => typeof v === 'number') as number | undefined;
   const padded = pad ? [base, { paddingBottom: (own ?? 0) + pad }] : base;
 
@@ -122,7 +141,7 @@ export function KeyboardSafeScroll({ children, contentContainerStyle, sheet = fa
 /** A field and the button that sends it: kept above the keyboard together while the field has focus. */
 export function KeyboardGroup({ children, onLayout, ...rest }: ViewProps) {
   const ctx = useContext(GroupCtx);
-  const ref = useRef<View>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const v = ref.current as unknown as Measurable | null;
     if (!ctx || !v) return;

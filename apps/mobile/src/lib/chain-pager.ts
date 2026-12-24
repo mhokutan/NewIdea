@@ -30,3 +30,28 @@ export function heroHeight(view: number, foot: number, max = 420, min = 250): nu
   if (!(view > 0) || !(foot > 0)) return max;
   return Math.round(Math.min(max, Math.max(min, view - foot)));
 }
+
+/** The chain screen's segments since UI 1.2 (owner decision 2026-12-14): My chain, Invites, Race. Branch and Climb
+ * open from rows inside My chain. */
+export const CHAIN_SEGMENTS = ['z_seg_mine', 'z_seg_invites', 'z_seg_race'] as const;
+export type ChainDetail = 'branch' | 'climb' | null;
+
+/** Where a link opens: `v` is the old page number of the five tab screen (0 chain, 1 seats, 2 branch, 3 race, 4 climb)
+ * or a name (mine, invites, race, branch, climb). Anything else opens My chain. */
+export function startTarget(v: unknown): { page: number; detail: ChainDetail } {
+  const k = typeof v === 'string' ? v.toLowerCase() : String(v);
+  switch (k) {
+    case '1': case 'invites': case 'seats': return { page: 1, detail: null };
+    case '2': case 'branch': return { page: 0, detail: 'branch' };
+    case '3': case 'race': return { page: 2, detail: null };
+    case '4': case 'climb': return { page: 0, detail: 'climb' };
+    default: return { page: 0, detail: null };
+  }
+}
+
+/** Width of a race bar, 0 to 1, scaled to the leader (the largest value). Never NaN; a leader with 0 gives 0. */
+export function barShare(value: number, values: number[]): number {
+  const top = Math.max(0, ...values.filter((x) => Number.isFinite(x)));
+  if (!(top > 0) || !Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(1, value / top);
+}

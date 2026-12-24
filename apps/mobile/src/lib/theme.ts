@@ -4,8 +4,14 @@
 // monochrome, color comes from the videos. Yellow (`lime`, kept as the key name) only on the call button, story ring,
 // picks, progress and the logo. Generic buttons and selected states are black or white. No purple, no neon.
 // The video feed and the creator player always use the dark palette (D), because text sits on video.
+// UI 1.2 (owner decision 2026-12-14): the app keeps the device setting (system, light, dark); DARK is the navy palette of
+// the design hand-off (bg #0B1B3A, section #132A55, secondary action #1A3566, divider #284777, text #FFFFFF, #DCE3EF,
+// #B6C2D9, yellow #FFD60A with #0B1B3A on it, error #FF8A80). Every text pair stays at 4.5:1 or more
+// (tests/ui-12-theme.test.mjs).
 import * as SecureStore from 'expo-secure-store';
-import { Appearance, Platform, StyleSheet } from 'react-native';
+import { Appearance, Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
+
+import { FONT_600, FONT_700 } from './fonts';
 
 export type Scheme = 'light' | 'dark';
 export type SchemePref = 'system' | Scheme;
@@ -84,7 +90,8 @@ Appearance.addChangeListener(() => { if (theme.pref === 'system') apply(); });
  * Styles that follow the theme. Use like StyleSheet.create: `const styles = themed(() => ({ ... }))`, then
  * `styles.box` as usual. The sheet is built from the current palette, once per scheme.
  */
-export function themed<T extends StyleSheet.NamedStyles<T>>(make: () => T): T {
+type AnyStyle = ViewStyle | TextStyle | ImageStyle;
+export function themed<const T extends Record<string, AnyStyle>>(make: () => T): T {
   const cache: Partial<Record<Scheme, T>> = {};
   return new Proxy({} as T, {
     get: (_, key) => {
@@ -94,11 +101,23 @@ export function themed<T extends StyleSheet.NamedStyles<T>>(make: () => T): T {
   });
 }
 
+/** A text field: a filled place without a frame. Call it inside `themed`. */
+export const field = () => ({ backgroundColor: C.surface, color: C.text, fontSize: 16, borderRadius: 16, paddingHorizontal: 16, minHeight: 52 });
+
 export const R = { sm: 10, md: 14, lg: 22 };
 
-// Brand display font (Geist by Vercel, SIL OFL, assets/fonts). Loaded in app/_layout.tsx. Body text stays the system font.
-// fontWeight stays normal: the weight is in the file, and Android falls back to the system font otherwise.
+// One font family (owner decision 2026-12-14, UI 1.2): Instrument Sans 400, 600 and 700 everywhere (lib/fonts,
+// ui/Text). Titles use the 700 file, smaller bold labels the 600 file. fontWeight stays normal: the weight is in the file,
+// and Android would fake a bolder one on top otherwise.
 export const F = {
-  display: { fontFamily: 'Geist-Bold', fontWeight: 'normal' as const, letterSpacing: -0.6 },
-  displayBold: { fontFamily: 'Geist-SemiBold', fontWeight: 'normal' as const, letterSpacing: -0.3 },
+  display: { fontFamily: FONT_700, fontWeight: 'normal' as const, letterSpacing: -0.4 },
+  displayBold: { fontFamily: FONT_600, fontWeight: 'normal' as const, letterSpacing: -0.2 },
+};
+
+// The narrow title comes from lib/window-shape titleSize(width) at render: the window can change while the app runs.
+// Type sizes from the design (UI 1.2, TASARIM.md): page title 32/36, 26/29 on a narrow phone (under 360 points); body
+// 15/21, 14/19 small. Text still scales with the system setting (no fixed heights around it).
+export const TYPE = {
+  title: { fontSize: 32, lineHeight: 36 },
+  body: { fontSize: 15, lineHeight: 21 },
 };

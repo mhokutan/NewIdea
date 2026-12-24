@@ -8,3 +8,6 @@ export function testHeaders(dev: boolean, flag: string | undefined): Record<stri
 
 declare const __DEV__: boolean | undefined;
 export const TEST_HEADERS: Record<string, string> = testHeaders(typeof __DEV__ !== 'undefined' && !!__DEV__, process.env.EXPO_PUBLIC_TEST_DEVICE);
+
+/** Test builds only (same rule as the header): test hooks such as app/dev-notify are inert in store builds. */
+export const IS_TEST_BUILD = Object.keys(TEST_HEADERS).length > 0;

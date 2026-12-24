@@ -1,6 +1,8 @@
 // Small typed client for https://api.promovote.com (services/api).
 import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
+import { requireOptionalNativeModule } from 'expo';
+import * as Device from 'expo-device';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -31,7 +33,7 @@ export type Profile = {
 export type Me = {
   user: { id: string; email: string; name?: string | null };
   account: { type: 'scout' | 'creator'; language: string } | null;
-  profile: { handle: string; name: string; type: 'scout' | 'creator'; status: string; interests?: string[] } | null;
+  profile: { handle: string; name: string; type: 'scout' | 'creator'; status: string; interests?: string[]; avatar?: string | null } | null;
   needsOnboarding: boolean;
 };
 
@@ -39,6 +41,8 @@ export type Call = {
   choice: 'will_blow_up' | 'not_for_me'; rank: number | null; resolvesAt: string;
   outcome?: 'pending' | 'correct' | 'incorrect' | 'void'; split?: { total: number; blowUpPct: number };
   points?: number; finalBy?: string;
+  /** PV-3: valid calls on this promo made after mine (missing on older API answers: unknown). */
+  after?: number;
 };
 export type ViewerState = { calls: Record<string, Call>; saves: string[]; following: string[]; blocked: string[] };
 
@@ -77,16 +81,44 @@ export class ApiError extends Error {
  * body, null, an HTML error page or wrong types never reach a screen; Mac mini test 6 crashed on Explore). An answer
  * that is unusable as a whole becomes ApiError 502 "bad_response", like a server failure.
  */
+// Mac retest R9 (iOS, privacy): when the server ended the session (any 401), the Profile tab kept the previous
+// account's header, score and calls until another sign in. A 401 on a request that carried a session now tells
+// lib/use-me, which reads the account again; its 401 answer clears the account and the screens go back to guest.
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized = fn; }
+
+// An emulator or simulator is never a real user (CEO 2026-12-16): its requests carry the same test mark as test builds,
+// so the admin counts only real phones (services/api/src/real-users.js isTestRequest).
+// Google's test phones (Play's pre-launch check) are real devices, so they need their own sign (modules/test-lab).
+const TEST_LAB = Platform.OS === 'android' && requireOptionalNativeModule<{ isTestLab?: boolean }>('TestLab')?.isTestLab === true;
+const EMULATOR_HEADERS: Record<string, string> = Platform.OS !== 'web' && (Device.isDevice === false || TEST_LAB) ? { 'X-PromoVote-Test': '1' } : {};
+
+/** No API call waits longer than this (audit 2026-12-17 F1). Uploads use their own path and limits. */
+export const CALL_TIMEOUT_MS = 10_000;
+
 export async function call<T>(path: string, init: RequestInit = {}, parse?: (body: unknown) => T): Promise<T> {
   // Native apps send the stored session cookie; the web build relies on the browser's own cookies.
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
-    credentials: Platform.OS === 'web' ? 'include' : 'omit',
-  });
-  const body = readJson(await res.text().catch(() => ''));
-  if (!res.ok) { const e = errorOf(body); throw new ApiError(res.status, e.code, e.message, body); }
+  // Audit 2026-12-17 F1: React Native's fetch (OkHttp on Android) has no time limit, so a captive portal or a lost
+  // packet left a request (the username check) waiting forever. Every call gives up after CALL_TIMEOUT_MS; the
+  // caller sees the same failure as no network.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CALL_TIMEOUT_MS);
+  let res: Response, text: string;
+  try {
+    res = await fetch(API_URL + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...TEST_HEADERS, ...EMULATOR_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...(init.headers || {}) },
+      credentials: Platform.OS === 'web' ? 'include' : 'omit',
+      signal: init.signal ?? ctrl.signal,
+    });
+    text = await res.text().catch(() => '');
+  } finally { clearTimeout(timer); }
+  const body = readJson(text);
+  if (!res.ok) {
+    if (res.status === 401 && cookie) { try { onUnauthorized?.(); } catch { /* never breaks the request */ } }
+    const e = errorOf(body); throw new ApiError(res.status, e.code, e.message, body);
+  }
   if (!parse) return body as T;
   // Any parser failure (BadResponse, or a slip in a parser) is a failed request, never a crash. The message may reach
   // the screen (some show ApiError messages), so it is the plain failure text.
@@ -106,7 +138,7 @@ export type MyChain = {
   branch?: { members: number; live: number };
   drawing?: { members: number; near: { state: ChainLinkState; me?: boolean }[]; you: { index: number }; body: { count: number; live: number; wait: number; fade: number }; live: number; nextMark: number | null };
   lately?: { handle: string; name: string; kind: 'joined' | 'counted'; at: string; via: string | null }[];
-  race?: { ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null; chains: number };
+  race?: { ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null; chains: number; total?: number };
   season?: { id: string; days: number; target: number; startsAt?: string | null; endsAt?: string | null };
   requests?: { id: string; handle: string; display_name: string; created_at: string }[];
 };
@@ -167,7 +199,7 @@ export const api = {
   uploadPromoVideo: (id: string, uri: string, durationMs: number, width?: number, height?: number) =>
     uploadFile(`/v1/me/promos/${id}/video?duration_ms=${Math.round(durationMs)}${width ? `&width=${Math.round(width)}` : ''}${height ? `&height=${Math.round(height)}` : ''}`, uri, 'video/mp4'),
   uploadPromoPoster: (id: string, uri: string) => uploadFile(`/v1/me/promos/${id}/poster`, uri, 'image/jpeg'),
-  updatePromo: (id: string, b: { title: string; description?: string | null; aiGenerated: boolean }) => call(`/v1/me/promos/${id}`, { method: 'PATCH', body: JSON.stringify(b) }, P.parseOk),
+  updatePromo: (id: string, b: { title: string; description?: string | null; aiGenerated: boolean; lang?: string; ctaKind?: string | null }) => call(`/v1/me/promos/${id}`, { method: 'PATCH', body: JSON.stringify(b) }, P.parseOk),
   submitPromo: (id: string) => call(`/v1/me/promos/${id}/submit`, { method: 'POST' }, P.parseSubmit),
   deletePromo: (id: string) => call(`/v1/me/promos/${id}`, { method: 'DELETE' }, P.parseOk),
 };
@@ -197,7 +229,7 @@ export const FILE_UNREADABLE = 'file_unreadable';
 // in JS memory); the web build reads it into a Blob, and a failed read stops here instead of sending the wrong bytes.
 async function sendFile(method: 'POST' | 'PUT', path: string, uri: string, type: string): Promise<{ status: number; text: string }> {
   const cookie = Platform.OS === 'web' ? '' : await authClient.getCookie().catch(() => '');
-  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
+  const headers: Record<string, string> = { 'Content-Type': type, ...TEST_HEADERS, ...EMULATOR_HEADERS, ...(cookie ? { Cookie: cookie } : {}) };
   if (Platform.OS === 'web') {
     const src = await fetch(uri).catch(() => null);
     const blob = src && src.ok ? await src.blob().catch(() => null) : null;
@@ -258,12 +290,18 @@ export async function fileSize(uri: string): Promise<number | null> {
   return info && info.exists && typeof info.size === 'number' ? info.size : null;
 }
 
-// Random id for guest view counting. Not linked to the person, reset by reinstalling.
-let cachedDevice: string | null = null;
-async function deviceId() {
-  if (cachedDevice) return cachedDevice;
-  if (Platform.OS === 'web') return (cachedDevice = Crypto.randomUUID());
+// Random id for guest view counting. Not linked to the person. Android: a reinstall makes a new one. iOS: the id lives
+// in the Keychain (SecureStore), which usually survives a reinstall, so it stays (audit 2026-12-17).
+// CEO 2026-12-16 (99 guest devices for about 6 installs): the first requests of a fresh install all ran at once, each
+// found no stored id and made its own, so one phone counted as several devices. Now one read and one id per run.
+let devicePromise: Promise<string> | null = null;
+function deviceId(): Promise<string> {
+  if (!devicePromise) devicePromise = readDeviceId().catch((e) => { devicePromise = null; throw e; });
+  return devicePromise;
+}
+async function readDeviceId(): Promise<string> {
+  if (Platform.OS === 'web') return Crypto.randomUUID();
   let id = await SecureStore.getItemAsync('pv_device');
   if (!id) { id = Crypto.randomUUID(); await SecureStore.setItemAsync('pv_device', id); }
-  return (cachedDevice = id);
+  return id;
 }

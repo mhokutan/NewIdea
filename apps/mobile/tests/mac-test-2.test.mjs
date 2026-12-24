@@ -26,14 +26,17 @@ test("bug 4: plural rule matches CLDR (Intl.PluralRules) for the six languages",
   for (const l of LANGS) {
     const pr = new Intl.PluralRules(l);
     for (let n = 0; n <= 1200; n++) {
-      const want = pr.select(n) === "one" ? "one" : "other";
+      // One chosen exception: Brazilian Portuguese plural for 0 ("0 elos ativos"), CEO 2026-12-15; CLDR pt says one.
+      const want = l === "pt" && n === 0 ? "other" : pr.select(n) === "one" ? "one" : "other";
       assert.equal(pluralCat(n, l), want, `${l} ${n}`);
     }
     assert.equal(pluralCat(1000000, l), "other", l);
   }
   assert.equal(pluralCat(1, "en"), "one");
   assert.equal(pluralCat(0, "fr"), "one");
-  assert.equal(pluralCat(0, "pt"), "one");
+  assert.equal(pluralCat(0, "pt"), "other", "Brazilian: 0 elos ativos (2026-12-15)");
+  assert.equal(pluralCat(1, "pt"), "one");
+  assert.equal(pluralCat(0, "fr"), "one", "French: 0 maillon actif");
   assert.equal(pluralCat(0, "en"), "other");
   assert.equal(pluralCat(1.5, "en"), "other");
 });
@@ -63,9 +66,9 @@ test("bug 4: every count text has a singular in en, es, pt, de, fr with the same
   // The texts the report saw.
   assert.equal(val(b.en, "z_live_links_one"), "live link, ");
   assert.equal(val(b.de, "z_live_links_one"), "aktives Glied, ");
-  assert.equal(val(b.fr, "z_live_links_one"), "lien actif, ");
-  assert.equal(val(b.es, "z_live_links_one"), "enlace activo, ");
-  assert.equal(val(b.pt, "z_live_links_one"), "link ativo, ");
+  assert.equal(val(b.fr, "z_live_links_one"), "maillon actif, ");
+  assert.equal(val(b.es, "z_live_links_one"), "eslabón activo, ");
+  assert.equal(val(b.pt, "z_live_links_one"), "elo ativo, ");
   // No em or en dashes.
   for (const l of LANGS) assert.ok(!/[\u2013\u2014]/.test(b[l]), l);
 });
@@ -99,7 +102,8 @@ test("bug 3: only the server's 401 means signed out, and it forgets the copy", (
 });
 test("bug 3: no stored session or no copy is a guest; another 4xx is no account", () => {
   assert.deepEqual(decideMe({ ok: false }, ME, false), { me: null, offline: false, store: "keep" });
-  assert.deepEqual(decideMe({ ok: false }, null, true), { me: null, offline: false, store: "keep" });
+  // Review 2026-12-21: a session with no saved account (just signed in) is not shown as an account, but is read again.
+  assert.deepEqual(decideMe({ ok: false }, null, true), { me: null, offline: false, store: "keep", retry: true });
   assert.deepEqual(decideMe({ ok: false, status: 403 }, ME, true), { me: null, offline: false, store: "keep" });
 });
 test("bug 3: a good answer is saved for the next offline start, without the email", () => {
@@ -124,7 +128,7 @@ test("bug 3: use-me keeps the copy, clears it on sign out, and the profile shows
   const m = src("app/(tabs)/me.tsx");
   assert.match(m, /else if \(offline\) body =/);
   assert.ok(m.indexOf("else if (offline)") < m.indexOf("else if (me.needsOnboarding)"));
-  assert.match(src("lib/gate.tsx"), /\[handle, loading, offline\]/);
+  assert.match(src("lib/gate.tsx"), /\[handle, loading, offline, uid, waiting\]/);
 });
 
 /* ---- bug 2: chain fonts on a cold start from a link ---- */
@@ -136,17 +140,18 @@ test("bug 2: font gate waits for load or failure", () => {
 });
 test("bug 2: the root layout loads the chain fonts before the splash hides; chain routes gate on them", () => {
   const l = src("app/_layout.tsx");
-  assert.match(l, /\.\.\.CHAIN_FONTS/);
+  // UI 1.2: one family; the chain screens gate on the same files (CHAIN_FONTS = APP_FONTS).
+  assert.match(l, /useFonts\(\{ \.\.\.APP_FONTS \}\)/);
   assert.match(l, /const ready = fontGate\(fontsLoaded, fontError\)/);
   assert.match(l, /if \(ready\) SplashScreen\.hideAsync\(\)/);
-  for (const f of ["app/chain.tsx", "app/z/[code].tsx"]) {
+  for (const f of ["app/(tabs)/chain.tsx", "app/z/[code].tsx"]) {
     const s = src(f);
     assert.match(s, /if \(!fontGate\(fontsOk, fontErr\)\) return <View style=\{s\.root\} \/>;/, f);
   }
-  // Every bottom tab label uses one style (one font family).
-  const c = src("app/chain.tsx");
-  assert.match(c, /<Text style=\{\[s\.tabText, cur === i && \{ color: Z\.white \}\]\}/);
-  assert.match(c, /tabText: \{ fontFamily: FONT\.d7/);
+  // Every segment label uses one style (one font family). UI 1.2: the segments sit at the top, not in a bottom bar.
+  const c = src("app/(tabs)/chain.tsx");
+  assert.match(c, /<Text style=\{\[s\.tabText, cur === i && s\.tabTextOn\]\}/);
+  assert.match(c, /tabText: \{ fontFamily: FONT\.b6/);
 });
 
 /* ---- bug 1: TalkBack focus on the intro title ---- */

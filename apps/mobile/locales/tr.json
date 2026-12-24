@@ -1,5 +1,5 @@
 {
   "ios": {
-    "NSPhotoLibraryUsageDescription": "PromoVote, fotoğraflarını ve videolarını yalnızca profil fotoğrafı, kapak görseli ya da yüklenecek bir tanıtım videosu seçtiğinde kullanır."
+    "NSPhotoLibraryUsageDescription": "{app}, fotoğraflarını ve videolarını yalnızca profil fotoğrafı, kapak görseli ya da yüklenecek bir tanıtım videosu seçtiğinde kullanır."
   }
 }

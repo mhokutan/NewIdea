@@ -3,6 +3,8 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import { withAppDelegate, WarningAggregator, type ConfigPlugin } from 'expo/config-plugins';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const { withName } = require('./src/lib/brand.js') as { withName: (s: string) => string };
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { addWindowBackground } = require('./plugins/window-background.js') as { addWindowBackground: (s: string) => string | null };
 
 // Server push ships in 1.1.0 (race news, opt in; founder 2026-12-09). The earlier plugin that removed the iOS push
@@ -39,7 +41,13 @@ const withWindowBackground: ConfigPlugin = (config) => withAppDelegate(config, (
   return c;
 });
 
-export default ({ config }: ConfigContext): ExpoConfig => {
+export default (ctx: ConfigContext): ExpoConfig => {
+  // The app's name comes from one place, src/lib/brand.js: app.json writes {app}.
+  const config = JSON.parse(withName(JSON.stringify(ctx.config))) as ConfigContext['config'];
+  // The iPhone's permission texts per language: the files are read here so {app} is filled in them too.
+  config.locales = Object.fromEntries(Object.entries(config.locales || {}).map(([l, file]) =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    [l, JSON.parse(withName(JSON.stringify(require(String(file)))))]));
   const plugins = [...(config.plugins || [])];
   const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
   if (iosUrlScheme) plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme }]);

@@ -34,7 +34,7 @@ const SHAPES = {
   parseMyPerks: (r) => Array.isArray(r.wallet) && Array.isArray(r.own),
   parseMyPromos: (r) => Array.isArray(r.promos) && typeof r.quota.left === "number",
   parseActivity: (r) => Array.isArray(r.items),
-  parseMyChain: (r) => r.chain === null,
+  parseMyChain: (r) => r.chain === null || typeof r.chain.id === "string",
   parseChainTree: (r) => r.root === null && Array.isArray(r.nodes) && Array.isArray(r.edges),
   parseChainBoard: (r) => Array.isArray(r.chains) && typeof r.finish === "number",
   parseFollow: (r) => typeof r.following === "boolean",
@@ -53,6 +53,10 @@ const SHAPES = {
   parseClaimPerk: "strict", parseUploaded: "strict",
 };
 
+// List answers (UI review 1.1.2, PV-16): without their list the answer is broken, not empty, so BadResponse (the
+// screen's error view) is allowed too; a real answer still always has the shape.
+const MAY_REFUSE = new Set(["parseFeed", "parseExplore", "parseDrop", "parseHome", "parseHashtags", "parseCreators", "parseMyChain"]);
+
 test("every parser survives empty, null, {}, wrong types and an HTML page", () => {
   for (const [name, shape] of Object.entries(SHAPES)) {
     const f = P[name];
@@ -60,7 +64,7 @@ test("every parser survives empty, null, {}, wrong types and an HTML page", () =
     for (const b of BROKEN) {
       let r;
       try { r = f(b); } catch (e) {
-        assert.ok(shape === "strict" && e instanceof P.BadResponse, `${name}(${JSON.stringify(b)}) threw ${e}`);
+        assert.ok((shape === "strict" || MAY_REFUSE.has(name)) && e instanceof P.BadResponse, `${name}(${JSON.stringify(b)}) threw ${e}`);
         continue;
       }
       if (shape !== "strict") assert.ok(shape(r), `${name}(${JSON.stringify(b)}) gave ${JSON.stringify(r)}`);
@@ -146,4 +150,33 @@ test("every API call in the app goes through a parser (except fire and forget ca
   }
   // The answer is read as text: an empty body or an HTML page is never res.json()'d into a throw.
   assert.doesNotMatch(api, /res\.json\(\)/);
+});
+
+test("PV-16: a broken list answer is an error, a real empty list is empty", () => {
+  const BAD = [undefined, null, {}, "", { promos: "x", hashtags: { tag: 1 }, creators: 5, chain: "c" }];
+  for (const b of BAD) {
+    for (const f of [P.parseFeed, P.parseExplore, P.parseDrop, P.parseHome, P.parseHashtags, P.parseCreators, P.parseMyChain]) {
+      assert.throws(() => f(b), P.BadResponse, `${f.name}(${JSON.stringify(b)})`);
+    }
+  }
+  assert.deepEqual(P.parseFeed({ promos: [] }), { promos: [] });
+  assert.deepEqual(P.parseExplore({ promos: [] }).promos, []);
+  assert.deepEqual(P.parseDrop({ day: "2026-12-14", size: 7, promos: [] }), { day: "2026-12-14", size: 7, promos: [] });
+  assert.deepEqual(P.parseHome({ tab: "new", promos: [] }).promos, []);
+  assert.deepEqual(P.parseHashtags({ hashtags: [] }), { hashtags: [] });
+  assert.deepEqual(P.parseCreators({ creators: [] }), { creators: [] });
+  // The server's "no chain" answer stays "no chain".
+  assert.equal(P.parseMyChain({ chain: null, seats: { total: 5 } }).chain, null);
+  assert.equal(P.parseMyChain({ chain: { id: "c1", name: "Fox" } }).chain.id, "c1");
+});
+
+// Mac test 1.2.0, Y1: the scout's own avatar comes from /v1/me and must reach the Profile tab.
+test("parseMe keeps the profile avatar (null when missing)", async () => {
+  const { parseMe } = await import("../src/lib/api-parse.ts");
+  const base = { user: { id: "u1", email: "a@b.test" }, profile: { handle: "scouty", name: "Scouty", type: "scout", status: "active" } };
+  assert.equal(parseMe({ ...base, profile: { ...base.profile, avatar: "https://api.promovote.com/media/profiles/p/avatar-x.jpg" } }).profile.avatar, "https://api.promovote.com/media/profiles/p/avatar-x.jpg");
+  assert.ok(!parseMe(base).profile.avatar);
+  const src = (await import("node:fs")).readFileSync(new URL("../src/app/(tabs)/me.tsx", import.meta.url), "utf8");
+  assert.match(src, /<Header name=\{p\.name\} handle=\{p\.handle\} avatar=\{p\.avatar \?\? null\} sub=\{t\('scout'\)\}/);
+  assert.match((await import("node:fs")).readFileSync(new URL("../src/app/edit-profile.tsx", import.meta.url), "utf8"), /setBanner\(up\.url\);\n\s*\/\/[^\n]*\n\s*refreshMe\(\)\.catch/);
 });

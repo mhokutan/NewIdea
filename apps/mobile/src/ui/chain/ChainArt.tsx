@@ -6,7 +6,7 @@ import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'rea
 
 import { at, chainPath, layout, sample, type Avoid, type Drawing, type LinkState, type PlacedNode } from '@/lib/chain-draw';
 
-export const Z = { page: '#0B1B3A', white: '#FFFFFF', muted: '#B6C2D9', dim: '#3A527F', fadeText: '#8FA0C2', accent: '#FFD60A', line: '#1D3566' };
+export const Z = { page: '#0B1B3A', section: '#132A55', white: '#FFFFFF', muted: '#B6C2D9', dim: '#3A527F', fadeText: '#8FA0C2', accent: '#FFD60A', line: '#1D3566', bar: '#284777' };
 
 // One link: face on (long) and side on (thin) links alternate. live = solid, wait = left half filled, fade = dim.
 export function Link({ x, y, ang, i, state, me, scale = 1, id }: { x: number; y: number; ang: number; i: number; state: LinkState; me?: boolean; scale?: number; id: string }) {
@@ -25,10 +25,31 @@ export function Link({ x, y, ang, i, state, me, scale = 1, id }: { x: number; y:
   );
 }
 
+// A short chain on a gentle wave: live links, two waiting, and the viewer's own (yellow) link at the end. Used by the
+// intro popup and the guest view of the chain screen. Decoration only: hidden from screen readers.
+const WAVE = ['live', 'live', 'live', 'live', 'live', 'live', 'wait', 'live', 'wait', 'live'] as const;
+export function WaveChain({ width, idPrefix = 'in' }: { width: number; idPrefix?: string }) {
+  const step = 21, n = Math.max(6, Math.min(WAVE.length + 1, Math.floor((width - 30) / step))), h = 64;
+  const x0 = (width - (n - 1) * step) / 2;
+  const pts = Array.from({ length: n }, (_, i) => {
+    const x = x0 + i * step, a = (i / (n - 1)) * Math.PI * 1.4;
+    return { x, y: h / 2 + Math.sin(a) * 14, ang: (Math.atan(Math.cos(a) * 14 * ((Math.PI * 1.4) / ((n - 1) * step))) * 180) / Math.PI };
+  });
+  if (width < 60) return null;
+  return (
+    <Svg width={width} height={h} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {/* Links alternate face on and side on; the viewer's own (last) link is always a face on one. */}
+      {pts.map((p, i) => <Link key={i} id={`${idPrefix}${i}`} x={p.x} y={p.y} ang={p.ang} i={i + ((n - 1) % 2)} state={i === n - 1 ? 'live' : WAVE[i % WAVE.length]} me={i === n - 1} />)}
+    </Svg>
+  );
+}
+
 export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height, youLabel, avoid }: { drawing: Drawing; width: number; height: number; youLabel: string; avoid?: Avoid | null }) {
   if (width < 10 || height < 10) return null;
   const L = layout(drawing, width, height, avoid);
   const edge = L.me ? L.me.x > width - 50 : false;
+  // Where the chain runs down to the left, the label goes to the right of the link, off the next links.
+  const back = L.me ? Math.cos((L.me.ang * Math.PI) / 180) < -0.2 : false;
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {L.links.map((p, k) => <Link key={k} id={`w${k}`} x={p.x} y={p.y} ang={p.ang} i={p.i} state={p.state} me={p.me} scale={p.small ? 0.44 : 1} />)}
@@ -38,7 +59,7 @@ export const ChainDrawing = memo(function ChainDrawing({ drawing, width, height,
         </G>
       ))}
       {L.me ? (
-        <SvgText x={edge ? L.me.x - 20 : L.me.x - 24} y={edge ? L.me.y + 4 : L.me.y + 30} textAnchor={edge ? 'end' : 'start'} fill={Z.accent} fontSize={12} fontWeight="700" fontFamily="InstrumentSans-700">{youLabel}</SvgText>
+        <SvgText x={edge ? L.me.x - 20 : L.me.x + (back ? 14 : -24)} y={edge ? L.me.y + 4 : L.me.y + 30} textAnchor={edge ? 'end' : 'start'} fill={Z.accent} fontSize={12} fontWeight="700" fontFamily="InstrumentSans-700">{youLabel}</SvgText>
       ) : null}
     </Svg>
   );

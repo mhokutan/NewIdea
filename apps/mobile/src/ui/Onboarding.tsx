@@ -2,24 +2,26 @@
 // empty profile. Scouts: basics, then what they like to discover. Creators: basics, about the business, then links
 // and the main button. One request creates the whole profile (POST /v1/onboarding).
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/ui/Text';
 
 import { api, ApiError } from '@/lib/api';
-import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent } from '@/lib/date-pick';
+import { DATE_PICK_START, datePickNext, dialogStart, type DatePickEvent, localDay } from '@/lib/date-pick';
 import { CATEGORIES, CTA_OPTIONS, ctaVisible } from '@/lib/categories';
+import { errorKey } from '@/lib/error-text';
 import { lang, t } from '@/lib/i18n';
-import { C, F, themed } from '@/lib/theme';
+import { C, F, field, theme, themed } from '@/lib/theme';
 import { useMe } from '@/lib/use-me';
 import { Icon } from './Icon';
 import { Button, Pill } from './Pill';
+import { onbStepEvent } from '@/lib/app-events';
+import { handleAnswer, handleFrom, handleLetsNext, handleRetryDelay, handleStatus, handleTakenAtCreate, handleTooShort, onboardingDoneAnyway, type HandleResult } from '@/lib/handle-check';
 
 type Kind = 'scout' | 'creator';
 type Step = 'type' | 'basics' | 'about' | 'links' | 'interests';
 const STEPS: Record<Kind, Step[]> = { scout: ['type', 'basics', 'interests'], creator: ['type', 'basics', 'about', 'links'] };
 const fmt = (s: string, vars: Record<string, string | number>) => Object.entries(vars).reduce((a, [k, v]) => a.replace(`{${k}}`, String(v)), s);
-// Handles start with a letter (server rule), so leading digits and symbols are dropped.
-const handleFrom = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').replace(/^[^a-z]+/, '').slice(0, 20);
 // Suggest the main button from the first link the creator adds.
 const ctaFor = (url: string) => {
   const h = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
@@ -34,7 +36,7 @@ const ctaFor = (url: string) => {
 const MIN_BIRTH = new Date(1920, 0, 1);
 const fixUrl = (v: string) => { const s = v.trim(); return s && !/^https?:\/\//i.test(s) ? `https://${s}` : s; };
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (step: string) => void }) {
   const { me } = useMe();
   // Apple and Google give the name on first sign in; it is only a suggestion.
   const given = (me?.user.name || '').trim().slice(0, 80);
@@ -42,7 +44,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>('type');
   const [name, setName] = useState(given);
   const [handle, setHandle] = useState(() => handleFrom(given));
-  const [handleState, setHandleState] = useState<'idle' | 'ok' | 'bad'>('idle');
+  // Mac test 1.2.0 note (iPhone SE): the keyboard covered Next. Return on the name goes to the handle, return on the
+  // handle closes the keyboard so Next and the birth date are in view.
+  const handleRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [handleResult, setHandleResult] = useState<HandleResult | null>(null);
+  const [handleTry, setHandleTry] = useState(0);
   const [handleEdited, setHandleEdited] = useState(false);
   const [dob, setDob] = useState<Date | null>(null);
   // Android date dialog: opened only by a tap on the date button, closed by every answer (lib/date-pick).
@@ -73,19 +79,36 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // Handle check: the clean name first, then a short number if it is taken.
   const base = useRef(handleFrom(given));
   const tries = useRef(0);
+  // Audit 2026-12-17 F2, F4 (lib/handle-check): an answer only counts for the username it was asked for; failed checks
+  // try again after 3, 6, 12 and 30 seconds (one timer, cleared on every change), then a Retry button.
+  const fails = useRef(0);
+  // Audit 2026-12-17 L5: a new username starts with a clean failure count (its own 3, 6, 12, 30 seconds).
+  const failsFor = useRef(handle);
   useEffect(() => {
+    if (failsFor.current !== handle) { failsFor.current = handle; fails.current = 0; }
     if (handle.length < 3) return;
+    let alive = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const id = setTimeout(() => api.handle(handle).then((r) => {
-      if (!r.available && !handleEdited && base.current.length >= 3 && tries.current < 4) {
+      if (!alive) return;
+      if (!r.available && r.reason !== 'format' && !handleEdited && base.current.length >= 3 && tries.current < 4) {
         tries.current += 1;
         setHandle(`${base.current.slice(0, 20)}${10 + Math.floor(Math.random() * 90)}`);
         return;
       }
-      setHandleState(r.available ? 'ok' : 'bad');
-    }).catch(() => {}), 300);
-    return () => clearTimeout(id);
-  }, [handle, handleEdited]);
-  const handleStatus = handle.length < 3 ? 'idle' : handleState;
+      fails.current = 0;
+      setHandleResult({ for: handle, state: handleAnswer(r) });
+    }).catch(() => {
+      if (!alive) return;
+      fails.current += 1;
+      const wait = handleRetryDelay(fails.current);
+      setHandleResult({ for: handle, state: wait === null ? 'stopped' : 'error' });
+      if (wait !== null) again = setTimeout(() => setHandleTry((n) => n + 1), wait);
+    }), 300);
+    return () => { alive = false; clearTimeout(id); if (again) clearTimeout(again); };
+  }, [handle, handleEdited, handleTry]);
+  const handleState = handleStatus(handle, handleResult);
+  const tooShort = handleTooShort(handle, name);
   const onName = (v: string) => {
     setName(v);
     if (handleEdited) return;
@@ -105,19 +128,28 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const last = index === steps.length - 1;
   const ready: Record<Step, boolean> = {
     type: !!kind,
-    basics: !!name.trim() && handleStatus === 'ok' && birthOk,
+    basics: !!name.trim() && handleLetsNext(handleState) && birthOk,
     about: !!category && bio.trim().length >= 20,
     links: cleanLinks.length > 0 && cleanLinks.every(linkOk),
     interests: interests.length > 0,
   };
+  // Funnel (lib/app-events, CEO 2026-12-16: 11 of 11 Google accounts never finished): where people stop.
+  useEffect(() => { api.event('onb_view'); }, []);
+  useEffect(() => { const n = onbStepEvent(step); if (n) api.event(n); }, [step]);
+  // The page this form sits in starts at its top on every step.
+  useEffect(() => { onStep?.(step); }, [step, onStep]);
   const go = (to: number) => { setErr(''); setStep(steps[to]); };
   const toggle = (list: string[], id: string, max: number) => (list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list);
 
+  // One Create at a time: a double tap never sends the profile twice.
+  const sending = useRef(false);
   const submit = async () => {
+    if (sending.current) return; sending.current = true;
     setBusy(true); setErr('');
+    api.event('onb_submit');
     try {
       await api.onboarding({
-        accountType: kind, handle, displayName: name.trim(), birthDay: birth!.day, birthMonth: birth!.month, birthYear: birth!.year,
+        accountType: kind, handle, displayName: name.trim(), birthDay: birth!.day, birthMonth: birth!.month, birthYear: birth!.year, today: localDay(new Date()),
         acceptTerms: terms, language: lang, bio: bio.trim(),
         ...(kind === 'creator'
           ? { category, secondaryCategories: secondary, releaseStatus: soon ? 'soon' : 'live', links: cleanLinks.map((url) => ({ url })), primaryCta: cta }
@@ -126,15 +158,28 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       api.event('onboarding_done');
       onDone();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('error'));
-    } finally { setBusy(false); }
+      // Audit 2026-12-17 F3: the profile was made but the answer was lost; the next Create gets 409 already_onboarded.
+      // That is a success. A network failure keeps the form as it is (audit 2026-12-17 M1: reading the account offline
+      // switched the Profile tab to the offline card and the form was lost); Create again lands on the 409 path.
+      if (onboardingDoneAnyway(e instanceof ApiError ? { status: e.status, code: e.code } : null)) { api.event('onboarding_done'); onDone(); return; }
+      // The name is taken after all (the check could not run, or someone took it meanwhile): back to the username step
+      // with everything typed kept, and the field says "taken" in the viewer's language.
+      if (handleTakenAtCreate(e instanceof ApiError ? { status: e.status, code: e.code } : null)) {
+        api.event('onb_fail');
+        setHandleResult({ for: handle, state: 'bad' });
+        setStep('basics');
+        return;
+      }
+      api.event('onb_fail');
+      setErr(t(errorKey(e instanceof ApiError ? e : null)));
+    } finally { setBusy(false); sending.current = false; }
   };
 
   const header = (title: string, sub?: string) => (
     <View style={{ gap: 6 }}>
       <Text style={styles.small}>{fmt(t('onb_step'), { n: index + 1, total: steps.length })}</Text>
       <View style={styles.progress}>{steps.map((s, i) => <View key={s} style={[styles.seg, i <= index && styles.segOn]} />)}</View>
-      <Text style={styles.h1} accessibilityRole="header">{title}</Text>
+      <Text style={styles.h1} accessibilityRole="header" maxFontSizeMultiplier={1.35}>{title}</Text>
       {sub ? <Text style={styles.text}>{sub}</Text> : null}
     </View>
   );
@@ -143,7 +188,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <View style={{ gap: 14 }}>
       {header(t('onb_type_t'))}
       <TypeCard title={t('scout')} text={t('scout_p')} icon="chevrons" onPress={() => { setKind('scout'); setStep('basics'); }} />
-      <TypeCard title={t('creator')} text={t('creator_p')} icon="ticket" onPress={() => { setKind('creator'); setStep('basics'); }} />
+      <TypeCard title={t('creator')} text={t('creator_p')} icon="star" onPress={() => { setKind('creator'); setStep('basics'); }} />
     </View>
   );
 
@@ -155,14 +200,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {header(kind === 'creator' ? t('onb_basics_creator_t') : t('onb_basics_t'), kind === 'creator' ? t('onb_basics_creator_p') : t('onb_basics_p'))}
           <Field label={kind === 'creator' ? t('onb_business_name') : t('name')}>
             <TextInput value={name} onChangeText={onName} style={styles.input} maxLength={80} accessibilityLabel={t('name')}
+              returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => handleRef.current?.focus()}
               placeholder={kind === 'creator' ? t('onb_business_ph') : t('onb_name_ph')} placeholderTextColor={C.muted} />
           </Field>
           <Field label={t('handle')}>
-            <TextInput value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
+            <TextInput ref={handleRef} returnKeyType="done" submitBehavior="blurAndSubmit" value={handle} onChangeText={(v) => { setHandleEdited(true); setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)); }} style={styles.input}
               autoCapitalize="none" autoCorrect={false} placeholder="yourname" placeholderTextColor={C.muted} accessibilityLabel={t('handle')} />
-            <Text style={{ color: handleStatus === 'ok' ? C.lime : handleStatus === 'bad' ? C.danger : C.muted }}>
-              {handleStatus === 'bad' ? t('handle_taken') : `${t('handle_hint')}${handle || 'yourname'}`}
+            <Text style={{ color: handleState === 'ok' ? C.accent : handleState === 'bad' || handleState === 'format' || tooShort ? C.danger : C.muted }}>
+              {handleState === 'bad' ? t('handle_taken') : handleState === 'format' || tooShort ? t('handle_format') : handleState === 'checking' ? t('handle_checking')
+                : handleState === 'error' || handleState === 'stopped' ? t('net_err_p') : `${t('handle_hint')}${handle || 'yourname'}`}
             </Text>
+            {handleState === 'stopped' ? <Button label={t('retry')} ghost onPress={() => { fails.current = 0; setHandleTry((n) => n + 1); }} /> : null}
           </Field>
           <Field label={kind === 'creator' ? t('onb_owner_birth') : t('birth')}>
             {web ? (
@@ -191,8 +239,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 </Pressable>
               ) : (
                 <View style={styles.dateBox}>
+                  {/* The compact iOS picker always shows a date, so an unpicked one looked filled in while Next stayed off
+                      (review 2026-12-22): it is dimmed with "Choose a date" next to it until a date is really picked. */}
+                  {dob ? null : <Text style={{ color: C.accent, fontWeight: '700', fontSize: 15 }}>{t('birth_pick')}</Text>}
                   <DateTimePicker value={dialogStart(dob, maxDate)} maximumDate={maxDate} minimumDate={MIN_BIRTH} mode="date"
-                    display="compact" themeVariant="dark" onValueChange={(_, v) => { onPick({ type: 'set', date: v }); }} accessibilityLabel={t('birth')} />
+                    display="compact" themeVariant={theme.scheme} style={dob ? undefined : { opacity: 0.45 }} onValueChange={(_, v) => { onPick({ type: 'set', date: v }); }} accessibilityLabel={t('birth')} />
                 </View>
               )
             )}
@@ -215,7 +266,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Field label={t('onb_bio_creator')}>
             <TextInput value={bio} onChangeText={setBio} maxLength={300} multiline style={[styles.input, { minHeight: 110, textAlignVertical: 'top' }]}
               placeholder={t('onb_bio_creator_ph')} placeholderTextColor={C.muted} accessibilityLabel={t('onb_bio_creator')} />
-            <Text style={[styles.small, { alignSelf: 'flex-end', color: bio.trim().length < 20 ? C.muted : C.lime }]}>{bio.trim().length < 20 ? fmt(t('onb_bio_min'), { n: 20 - bio.trim().length }) : `${bio.length} / 300`}</Text>
+            <Text style={[styles.small, { alignSelf: 'flex-end', color: bio.trim().length < 20 ? C.muted : C.accent }]}>{bio.trim().length < 20 ? fmt(t('onb_bio_min'), { n: 20 - bio.trim().length }) : `${bio.length} / 300`}</Text>
           </Field>
           <Pressable onPress={() => setSoon(!soon)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: soon }}>
             <View style={[styles.box, soon && styles.boxOn]}>{soon ? <Text style={styles.tick}>✓</Text> : null}</View>
@@ -279,15 +330,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   );
 }
 
-function TypeCard({ title, text, icon, onPress }: { title: string; text: string; icon: 'chevrons' | 'ticket'; onPress: () => void }) {
+function TypeCard({ title, text, icon, onPress }: { title: string; text: string; icon: 'chevrons' | 'star'; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-      <View style={styles.typeIcon}><Icon name={icon} size={22} color={C.accent} /></View>
+      <Icon name={icon} size={34} color={C.accent} />
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={styles.h2}>{title}</Text>
+        <Text style={styles.h2} maxFontSizeMultiplier={1.4}>{title}</Text>
         <Text style={styles.text}>{text}</Text>
       </View>
-      <Text style={{ color: C.muted, fontSize: 20 }}>›</Text>
+      <Icon name="next" size={20} color={C.muted} />
     </Pressable>
   );
 }
@@ -297,22 +348,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const styles = themed(() => ({
-  h1: { color: C.text, fontSize: 24, ...F.display },
-  h2: { color: C.text, fontSize: 16, ...F.display },
-  text: { color: C.text2, fontSize: 14, lineHeight: 21 },
-  small: { color: C.muted, fontSize: 13 },
-  label: { color: C.text2, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.surface, color: C.text, fontSize: 15, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
+  h1: { color: C.text, fontSize: 28, lineHeight: 33, marginTop: 6, ...F.display },
+  h2: { color: C.text, fontSize: 22, lineHeight: 27, ...F.display },
+  text: { color: C.text2, fontSize: 15, lineHeight: 21 },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
+  label: { color: C.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  input: { ...field(), paddingVertical: 14 },
   dateField: { flex: 1, minWidth: 0, width: 0, textAlign: 'center' },
-  dateBox: { alignSelf: 'flex-start' },
-  dateButton: { justifyContent: 'center', minHeight: 48 },
+  dateBox: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, minHeight: 44 },
+  dateButton: { justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   progress: { flexDirection: 'row', gap: 4 },
-  seg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: C.surface2 },
+  seg: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: C.line },
   segOn: { backgroundColor: C.text },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: C.line },
-  typeIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,214,10,0.12)', alignItems: 'center', justifyContent: 'center' },
-  check: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 24 },
+  check: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44, paddingVertical: 4 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: C.text, borderColor: C.text },
   tick: { color: C.bg, fontWeight: '800' },

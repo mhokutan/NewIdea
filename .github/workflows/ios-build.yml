@@ -24,7 +24,9 @@ jobs:
       group: ios-build
       cancel-in-progress: false
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build ios]')
-    runs-on: macos-26
+    # Expo 58 needs the iOS 27 SDK, which macos-26 does not have. xcode-27 is a standard runner, free for public
+    # repositories (GitHub docs, checked 2026-12-22). Never use xcode-27-xlarge: that one is billed.
+    runs-on: xcode-27
     timeout-minutes: 120
     defaults:
       run:
@@ -38,8 +40,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
 
-      - name: Xcode version (the runner default, Xcode 26; previews are never picked)
-        run: xcodebuild -version
+      - name: Xcode version (the runner default; previews are never picked)
+        run: |
+          xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27\.' || { echo "::error::Xcode 27 is needed."; exit 1; }
 
       - name: Install
         run: npm ci

@@ -38,12 +38,25 @@ export async function signInWithApple(): Promise<Result> {
 
 export const googleAvailable = () => Platform.OS !== 'web' && !!GOOGLE_WEB_CLIENT_ID;
 
+/** Ends the Google session kept on the phone (never throws). Without it the next Google sign in could reuse the last
+ * Google account with no choice shown. */
+export async function googleSignOut(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+    GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, iosClientId: GOOGLE_IOS_CLIENT_ID || undefined });
+    await GoogleSignin.signOut();
+  } catch { /* no Google session, or Google not set up in this build */ }
+}
+
 export async function signInWithGoogle(): Promise<Result> {
   try {
     // Loaded lazily so builds without the Google config still start.
     const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
     GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, iosClientId: GOOGLE_IOS_CLIENT_ID || undefined });
     if (Platform.OS === 'android') await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    // Start from a clean Google session: the person picks the account every time.
+    await googleSignOut();
     const res = await GoogleSignin.signIn();
     if (res.type !== 'success') return { ok: false, cancelled: true };
     if (!res.data.idToken) return { ok: false, message: 'No token from Google' };

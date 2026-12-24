@@ -87,19 +87,27 @@ const link = (v: unknown): Link | null => {
 };
 
 /* ---- feed, drop, home, explore ---- */
-export const parseFeed = (b: unknown): { promos: Promo[] } => ({ promos: promos(obj(b).promos) });
+/** The list an answer is about. The server always sends it (an empty list when there is nothing); an answer without
+ * it is broken, not empty, so the screen shows its error view with "Try again" and never "Nothing matches yet."
+ * (UI review 1.1.2, PV-16). Items inside are still read one by one (a bad item is left out). */
+function needList(o: O, key: string): unknown[] {
+  const v = o[key];
+  if (!Array.isArray(v)) throw new BadResponse(key);
+  return v;
+}
+export const parseFeed = (b: unknown): { promos: Promo[] } => ({ promos: promos(needList(obj(b), 'promos')) });
 export function parseDrop(b: unknown): { day: string; size: number; promos: Promo[] } {
   const o = obj(b);
-  return { day: str(o.day), size: Math.max(0, Math.round(num(o.size))), promos: promos(o.promos) };
+  return { day: str(o.day), size: Math.max(0, Math.round(num(o.size))), promos: promos(needList(o, 'promos')) };
 }
 export function parseHome(b: unknown): { promos: Promo[]; progress?: { scouts: number; goal: number } } {
   const o = obj(b), p = isObj(o.progress) ? { scouts: num(o.progress.scouts), goal: num(o.progress.goal) } : undefined;
-  return clean({ promos: promos(o.promos), progress: p });
+  return clean({ promos: promos(needList(o, 'promos')), progress: p });
 }
 export const parseExplore = parseFeed;
 export const parseHashtags = (b: unknown): { hashtags: { tag: string; count: number }[] } =>
-  ({ hashtags: list(obj(b).hashtags, (x) => { const o = obj(x); return typeof o.tag === 'string' && o.tag ? { tag: o.tag, count: num(o.count) } : null; }) });
-export const parseCreators = (b: unknown): { creators: Creator[] } => ({ creators: list(obj(b).creators, creator) });
+  ({ hashtags: list(needList(obj(b), 'hashtags'), (x) => { const o = obj(x); return typeof o.tag === 'string' && o.tag ? { tag: o.tag, count: num(o.count) } : null; }) });
+export const parseCreators = (b: unknown): { creators: Creator[] } => ({ creators: list(needList(obj(b), 'creators'), creator) });
 
 /* ---- profile, me, scout, state ---- */
 export function parseProfile(b: unknown): { profile: Profile } {
@@ -129,7 +137,7 @@ export function parseMe(b: unknown): Me {
   const a = isObj(o.account) ? { type: oneOf(o.account.type, ['scout', 'creator'] as const, 'scout'), language: str(o.account.language, 'en') } : null;
   const p = isObj(o.profile) && typeof o.profile.handle === 'string' && o.profile.handle
     ? clean({ handle: o.profile.handle, name: str(o.profile.name, o.profile.handle), type: oneOf(o.profile.type, ['scout', 'creator'] as const, 'scout'),
-      status: str(o.profile.status, 'active'), interests: Array.isArray(o.profile.interests) ? strs(o.profile.interests) : undefined })
+      status: str(o.profile.status, 'active'), interests: Array.isArray(o.profile.interests) ? strs(o.profile.interests) : undefined, avatar: strN(o.profile.avatar) })
     : null;
   return { user: { id, email: str(u.email), name: strN(u.name) }, account: a, profile: p, needsOnboarding: bool(o.needsOnboarding) };
 }
@@ -142,6 +150,8 @@ export function call(v: unknown): Call | null {
     outcome: oneOfN(o.outcome, ['pending', 'correct', 'incorrect', 'void'] as const) ?? undefined,
     split: isObj(o.split) ? { total: num(o.split.total), blowUpPct: num(o.split.blowUpPct) } : undefined,
     points: numU(o.points), finalBy: strU(o.finalBy),
+    // PV-3: valid calls on the same promo made after this one. Older API answers have none: unknown, nothing shown.
+    after: typeof o.after === 'number' && Number.isInteger(o.after) && o.after >= 0 ? o.after : undefined,
   });
 }
 
@@ -257,6 +267,9 @@ const gap = (v: unknown) => (isObj(v) && typeof v.name === 'string' ? { name: v.
  */
 export function parseMyChain(b: unknown): MyChain {
   const o = obj(b), c = obj(o.chain);
+  // "No chain" is the server saying chain: null. Anything else without a chain id is a broken answer: the error view,
+  // never the "start a chain" field (UI review 1.1.2, PV-16).
+  if (o.chain !== null && !str(c.id)) throw new BadResponse('chain');
   const requests = list(o.requests, (x) => { const e = obj(x), id = str(e.id); return id ? { id, handle: str(e.handle), display_name: str(e.display_name), created_at: str(e.created_at) } : null; });
   const season = isObj(o.season) && typeof o.season.id === 'string'
     ? clean({ id: o.season.id, days: num(o.season.days), target: num(o.season.target), startsAt: o.season.startsAt === null ? null : strU(o.season.startsAt), endsAt: o.season.endsAt === null ? null : strU(o.season.endsAt) })
@@ -285,7 +298,7 @@ export function parseMyChain(b: unknown): MyChain {
       const e = obj(x), h = str(e.handle), kind = oneOfN(e.kind, ['joined', 'counted'] as const);
       return h && kind ? { handle: h, name: str(e.name, h), kind, at: str(e.at), via: strN(e.via) } : null;
     }),
-    race: isObj(o.race) ? { ahead: gap(race.ahead), behind: gap(race.behind), chains: num(race.chains) } : undefined,
+    race: isObj(o.race) ? { ahead: gap(race.ahead), behind: gap(race.behind), chains: num(race.chains), total: num(race.total) } : undefined,
     season, requests: Array.isArray(o.requests) ? requests : undefined,
   });
 }
