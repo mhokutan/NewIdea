@@ -5,13 +5,13 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | # | Madde | Durum (2026-12-23 gece) |
 |---|---|---|
 | 1 | Kapsam donduruldu (`KAPSAM.md`) | Geçti |
-| 2 | Otomatik testler, tip ve kural kontrolü | Geçti (787cd71a): uygulama 391, tip temiz, kural 0 hata; sunucu 160. Ortak dalla birleşimde de geçti |
+| 2 | Otomatik testler, tip ve kural kontrolü | Geçti (53bd9379): uygulama 392, tip temiz, kural 0 hata; sunucu 160 |
 | 3 | Bağımsız kod okuması, yüksek ve orta bulgu kalmadı | Dört okuma yapıldı (son: b6f01e3 ve sunucu), uygulamada yüksek ve orta yok, bulgular kapandı. Cihaz turunda değişen kod yeniden okunacak |
 | 4 | iOS gerçek derleme (Xcode 27.1), simülatör turu | Sürüyor (iOS 27.0, iPhone 17e simülatörü, 90cc9e3). GEÇTİ: açılış, üst boşluk, saat rengi, kaydırma, sola çekme, misafir tahmini, düello ve bileti, davet bağlantısı, klavye açıkken kapatma (19 kez, çökme 0), sonuç penceresi bir kez, geri alma, hediye hatası, bildirim izni, uygulama açıkken bant yok, büyük yazıda menü. Etkinlik ekranı, video değiştirme, üretici kaydı 4 adım. Kapak ve logo ezilmeden kaydediliyor (8 dosya ölçüldü). KISMEN: 6. satıra bak. DENENMEDİ: Keşfet'in altı, yüklenen resmin uygulamada görünmesi, Apple ve Google ile giriş, 18:00 hatırlatması, ses |
-| 5 | Android gerçek derleme, emülatör turu | Derlendi ve açıldı, 6 ekranın resmi var (5b9c2290, `gorsel/1.3.0-gercek`). Mac'in özeti: "Android geçti". Satır satır dökümü henüz yok; o gelene ya da `docs/prompts/mac-son-tur-1.3.0.md` koşulana kadar tek tek satırlar BİLİNMİYOR |
+| 5 | Android gerçek derleme, emülatör turu | Geçti (787cd71a, Mac 2026-12-24): e-posta girişi, resim ve tanıtım yükleme, 1.1.1 üstüne güncelleme, 6 dil. K3 (kapalı bildirim izni sessizdi) 53bd9379 ile düzeltildi, yeniden bakılacak. Gerçek Google girişi DENENMEDİ |
 | 6 | iPhone Duo: katlama, yan tutuş | GEÇTİ (885fa62): katlayınca tanıtım yerinde, video baştan başlamıyor, bilet duruyor, açık ekran dik ve yatay. DÜZELTİLDİ, yeniden bakılacak: başlığa dokununca akış 1. tanıtıma dönüyordu. DENENMEDİ: "..." menüsü, kapalı ekran yan |
-| 7 | Mağazadaki 1.1.1'in üstüne güncelleme (Android ve iOS) | DENENMEDİ |
-| 8 | 6 dil, yazı boyu 1.0 ve 1.15, Android'de kesik kelime yok | DENENMEDİ |
+| 7 | Mağazadaki 1.1.1'in üstüne güncelleme (Android ve iOS) | Android geçti (787cd71a). iOS DENENMEDİ |
+| 8 | 6 dil, yazı boyu 1.0 ve 1.15, Android'de kesik kelime yok | Android geçti (787cd71a). iOS DENENMEDİ |
 | 9 | Google Test Lab işareti (`modules/test-lab`, yalnız Android) | Android derlemesi oldu, uygulama açılıyor. İşaretin Google Test Lab telefonunda çalıştığı DENENMEDİ |
 | 10 | Sunucu `feat/api-1.3` yayında | Geçti: 808bb7f yayında (sürüm bdeec36a, 2026-12-23 gece New York, sahibin sözüyle). Geri dönüş d0b20144. Ortak dala alındı |
 | 11 | Mağaza resimleri (CEO, 2026-12-22): 5 ekran, bu sırayla: akış, doğru tahmin bileti (+30), düello, Kaşif Puanı (profil), Zincirini büyüt (davet biletleri). Sürüm donup denendikten sonra GERÇEK ekrandan: iOS simülatöründen 6 dil, Google Play için Android'den 6 dil (60 ekran). Seri, Yarış, zincir ve tarihli bilet (2b) resmi yok; Dovelet görünmez. Android akışında "Google Play'de aç" kalır; düelloda "Bu patlar" düğmeleri görünür | Bekliyor |

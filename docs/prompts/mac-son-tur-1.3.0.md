@@ -1,12 +1,13 @@
 # Masaüstü kutusu: PromoVote 1.3.0 son tur (promovote-dev, 2026-12-23)
 
 Amaç: `docs/release/1.3.0/TAM-HAZIR.md` içindeki açık satırları kapatmak. **Mağaza derlemesi, yükleme, canlı sunucu, canlı veri YOK.** Commit mesajında derleme işareti yok.
-**Uygulama: 787cd71a** (feat/1.3.0, kapsam donduruldu). 5b9c2290 turunun satır dökümü bulunamadığı için bütün satırlar yeniden koşulur.
+**Uygulama: 53bd9379** (feat/1.3.0, kapsam donduruldu). 5b9c2290 turunun satır dökümü bulunamadığı için bütün satırlar yeniden koşulur.
+**Android turu 787cd71a'da geçti** (2026-12-24, Mac): güncelleme, e-posta girişi, yükleme, 6 dil. Android'de yalnız K3 yeniden koşulur; iOS'un tamamı DENENMEDİ.
 **Ad:** PromoVote, değişmez. **Sıra:** önce Android, sonra iOS. Her platformda bölüm 2 ile 5 (sahip gerekmez), sonra 6 mağaza çekimi, en son 7 (sahip elle girer). Şifre, kod, e-posta ve anahtar rapora yazılmaz. Ücret isteyen adımda DUR.
 
 ## 1. Kurulum
 ```
-git fetch origin && git checkout --detach 787cd71a
+git fetch origin && git checkout --detach 53bd9379
 cd services/api && npm ci
 npx wrangler d1 migrations apply promovote-db --local
 npx wrangler dev --local --port 8788 --var DEV_LOG_OTP:1 --var API_URL:http://localhost:8788 --var CHAINS_ON:1 --var CHAIN_SEASON_START:2026-12-14 --var BETTER_AUTH_SECRET:yerel-deneme-anahtari-0123456789abcdef --var ADMIN_API_TOKEN:yerel-deneme-yonetici-0123456789ab
@@ -55,7 +56,7 @@ R8 (kimlik: `npx wrangler d1 execute promovote-db --local --command "select id f
 |---|---|---|
 | K1 | iPhone Duo: 4. tanıtımdayken üst başlığa dokun | 4. tanıtımda kalır |
 | K2 | iPhone Duo açık: "..." menüsü; kapalı ekran yan | Kesik ve üst üste yazı yok |
-| K3 | Etkinlik ekranında "Hatırlat" aç, kapat, aç; sonra izni telefon ayarından kapat | Anahtar son dokunuşta kalır, izin yoksa yazı çıkar |
+| K3 | Bildirim izni telefon ayarından kapalı: Ayarlar, "Günlük hatırlatmayı aç"; aynı şey drop sonu kartındaki "hatırlat" düğmesinde | "Bildirimler kapalı" yazısı ve "Telefon ayarlarını aç" düğmesi; düğme uygulamanın ayar sayfasını açar. İzin açılıp yeniden denenince "Tamam. Saat 18:00..." yazısı çıkar. İki platform, 6 dil |
 | K4 | Saati 17:59 yap, bekle | 18:00 bildirimi bir kez gelir, dokununca akış açılır |
 | K5 | Akış ve düelloda ses düğmesi | Ses gelir, öteki ekrana geçince susar |
 | K6 | Önce 1.1.1 (commit 8243c12, aynı ortam) kur, giriş yap, 2 tahmin, 1 kayıt; üstüne yeni ucu kur | Giriş, tahmin, kayıt durur. 1.1.1 Xcode 27 ile derlenmezse iOS "DENENMEDİ" |
