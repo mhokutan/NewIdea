@@ -15,6 +15,7 @@ import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from 
 import { createAuth } from "./auth.js";
 import { markTestUser, isTestRequest, isRobotEmail, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
 import { officeActivity } from "./office-activity.js";
+import { cleanVideo } from "./mp4.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -1094,6 +1095,7 @@ app.put("/v1/me/promos/:id/video", async (c) => {
   if (!body.byteLength || body.byteLength > UPLOAD_MAX_BYTES) return fail(c, 413, "too_large", "That video is too large (50 MB max).");
   // MP4 and MOV both start with a box whose type at bytes 4 to 8 is "ftyp".
   if (String.fromCharCode(...new Uint8Array(body.slice(4, 8))) !== "ftyp") return fail(c, 400, "bad_type", "Use an MP4 or MOV video.");
+  if (!cleanVideo(new Uint8Array(body))) return fail(c, 400, "bad_type", "Use an MP4 or MOV video.");
   const key = `promos/${v.profile.id}/${pr.id}/${uuid()}.mp4`;
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "video/mp4", cacheControl: "public, max-age=31536000, immutable" } });
   const url = mediaBase(c) + key;

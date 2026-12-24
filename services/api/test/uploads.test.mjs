@@ -35,7 +35,9 @@ function world() {
   const cron = async (h, m, cron) => { let job; await worker.scheduled({ cron, scheduledTime: Date.UTC(2026, 11, 21, h, m) }, env, { waitUntil(p) { job = p; } }); await job; };
   return { q, rows, env, files, hook, call, draft, cron };
 }
-const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 1, 2, 3, 4, 5, 6, 7, 8]);
+// The smallest file that reads as a video: a type box and a movie with one picture track.
+const box = (type, ...parts) => { const body = Buffer.concat(parts.map((p) => Buffer.from(p, "latin1"))), size = Buffer.alloc(4); size.writeUInt32BE(body.length + 8); return Buffer.concat([size, Buffer.from(type, "latin1"), body]); };
+const mp4 = new Uint8Array(Buffer.concat([box("ftyp", "isom"), box("moov", box("trak", box("mdia", box("hdlr", "\0\0\0\0\0\0\0\0vide"))))]));
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 test("an upload still on its way when the promo is sent for review never changes it", async () => {
