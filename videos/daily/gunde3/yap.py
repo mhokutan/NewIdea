@@ -16,7 +16,7 @@ const css=`<style>@font-face{font-family:G;src:url(data:font/woff2;base64,${b('g
 .e{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:460px}.e img{width:320px;border-radius:72px}.e b{margin-top:56px;font-size:118px;letter-spacing:-.04em}
 .r{position:absolute;border:14px solid #d92b2f;border-radius:50%;box-sizing:border-box}</style>`;
 (async()=>{const br=await chromium.launch();const p=await br.newPage({viewport:{width:1080,height:1920}});
-for(const x of J){let h=x.text?`<div class="t"><span>${x.text}</span></div>`:`<div class="e" style="background:${x.bg};color:${x.fg}"><img src="data:image/jpeg;base64,${b(x.icon)}"><b>${x.name}</b></div>`;
+for(const x of J){let h=x.text!==undefined?(x.text?`<div class="t"><span>${x.text}</span></div>`:""):`<div class="e" style="background:${x.bg};color:${x.fg}"><img src="data:image/jpeg;base64,${b(x.icon)}"><b>${x.name}</b></div>`;
 await p.setContent(css+h);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:x.out,omitBackground:true});}
 await br.close();})();"""
 
@@ -27,14 +27,33 @@ def frames(d, start, n, crop="", zoom=0.0):
     flt += f",zoompan=z='1+{zoom}*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30"
     return f, flt, n/30
 
-def still(app, shot, sec, z0, z1, cx, cy, bg="0xfbf1e6", shake=False):
+def still(app, shot, sec, z0, z1, cx, cy, bg="0xfbf1e6", shake=False, top=0.20):
     """A push in (or out) on a live store screen, below its printed headline."""
     n = int(sec*30)
     sh_x = "+22*sin(on*2.6)*(between(on,6,18)+between(on,24,36))" if shake else ""
     f = ["-loop","1","-framerate","30","-t",str(sec),"-i",str(ST/app/"assets"/f"{shot}.jpg")]
-    flt = (f"crop=iw:ih*0.80:0:ih*0.20,scale=2160:-2:flags=lanczos,pad=2160:4700:0:900:{bg},crop=2160:3840:0:0,"
+    pad = f"pad=2160:4700:0:900:{bg},crop=2160:3840:0:0," if top else f"pad=2160:5200:0:1000:{bg},crop=2160:3840:0:0,"
+    flt = (f"crop=iw:ih*{1-top}:0:ih*{top},scale=2160:-2:flags=lanczos,{pad}"
            f"zoompan=z='{z0}+({z1}-{z0})*on/{n}':x='max(0,min(iw-iw/zoom,iw*{cx}-iw/zoom/2{sh_x}))':y='max(0,min(ih-ih/zoom,ih*{cy}-ih/zoom/2))':d=1:s=1080x1920:fps=30")
     return f, flt, sec
+
+def card(app, sec, big):
+    """A plain colour opening card with one short line."""
+    name, bg, fg = APPS[app]
+    c = "0x" + bg[1:]
+    return ["-f","lavfi","-t",str(sec),"-i",f"color=c={c}:s=1080x1920:r=30"], "null", sec
+
+def split(d1, s1, d2, s2, n):
+    """Two recorded scenes at once, top and bottom."""
+    f = ["-framerate","30","-start_number",str(s1),"-i",str(DR/d1/"%04d.jpg"),"-framerate","30","-start_number",str(s2),"-i",str(DR/d2/"%04d.jpg")]
+    return f, f"SPLIT{n}", n/30
+
+def pull(d, start, n, z0, z1, cx=0.5, cy=0.55):
+    """Recorded frames with a camera that pulls from z0 to z1."""
+    f = ["-framerate","30","-start_number",str(start),"-i",str(DR/d/"%04d.jpg")]
+    flt = (f"trim=end_frame={n},setpts=PTS-STARTPTS,scale=2160:3840:flags=lanczos,"
+           f"zoompan=z='{z0}+({z1}-{z0})*on/{n}':x='max(0,min(iw-iw/zoom,iw*{cx}-iw/zoom/2))':y='max(0,min(ih-ih/zoom,ih*{cy}-ih/zoom/2))':d=1:s=1080x1920:fps=30")
+    return f, flt, n/30
 
 C = "crop=780:1387:150:30"  # drops the marker at the bottom of the depot view
 # id: app, [(cut, english, turkish)], beat hz, sound events (seconds), english post, turkish post, tags
@@ -58,6 +77,62 @@ V = {
     62, [0.25, 0.5, 3.6, 7.2], "One tap and their phone buzzes. Small things, every day.", "Tek dokunuşla telefonu titriyor. Küçük şeyler, her gün.",
     ["Dovelet","CouplesApp","LongDistance"]),
 }
+
+V.update({
+ "dropolis-grow": ("dropolis", [
+    (pull("s_grow",0,150,1.0,1.25), "Watch a town grow.", "Bir kasabanın büyüyüşü."),
+    (frames("s_city",35,115,"",0.25), "Then deliver to it.", "Sonra ona teslimat yap.")],
+    60, [0.2, 5.0], "From empty plots to a busy town. Build it your way.", "Boş arsalardan hareketli bir kasabaya. Kendi yolunla kur.", ["Dropolis","CityBuilder","MobileGame"]),
+ "dropolis-upgrade": ("dropolis", [
+    (pull("s_upgrade",0,105,2.4,2.0,0.51,0.62), "Upgrade one house.", "Bir evi yükselt."),
+    (pull("s_upgrade",105,45,1.5,1.0,0.5,0.6), "Then the whole street.", "Sonra bütün sokağı."),
+    (frames("s_city",0,120,"",0.12), "Every order counts.", "Her sipariş değerli.")],
+    72, [0.2, 3.5, 5.0], "One upgrade at a time, the whole street changes.", "Her yükseltmede sokak biraz daha değişiyor.", ["Dropolis","CityBuilder","TycoonGame"]),
+ "dropolis-zoomout": ("dropolis", [
+    (pull("s_zoomout",0,150,3.0,1.0,0.5,0.6), "One front door.", "Tek bir kapı."),
+    (pull("s_grow",30,120,1.6,1.0,0.5,0.45), "A whole city behind it.", "Arkasında koca bir şehir.")],
+    50, [0.15, 5.0], "It looks like one delivery. Then you zoom out.", "Tek bir teslimat gibi görünüyor. Sonra uzaklaşınca her şey ortaya çıkıyor.", ["Dropolis","CozyGames","CityBuilder"]),
+ "dropolis-mars": ("dropolis", [
+    (frames("f",90,90,"crop=880:1564:200:260",0.45), "This is not Earth.", "Burası Dünya değil."),
+    (frames("f",0,90), "Send more colonists.", "Yeni kolonici gönder."),
+    (frames("s_city",60,90,"",0.0), "Orders still wait at home.", "Evde siparişler bekliyor.")],
+    46, [0.1, 3.0, 6.0], "A delivery game where the last stop is Mars.", "Son durağı Mars olan bir teslimat oyunu.", ["Dropolis","Mars","MobileGame"]),
+ "dropolis-split": ("dropolis", [
+    (split("s_inside",0,"s_city",0,120), "Robots or couriers?", "Robot mu kurye mi?"),
+    (frames("s_city",60,90,"",0.3), "You need both.", "İkisi de lazım."),
+    (frames("s_inside",40,75,C,0.2), "Pack faster.", "Daha hızlı paketle.")],
+    76, [0.2, 4.0, 7.0], "Robots inside, couriers outside. Which one do you upgrade first?", "İçeride robotlar, dışarıda kuryeler. Önce hangisini yükseltirdin?", ["Dropolis","TycoonGame","Robots"]),
+ "dropolis-steps": ("dropolis", [
+    (frames("s_inside",0,66,C,0.1), "1. Pack.", "1. Paketle."),
+    (frames("s_city",30,66,"",0.2), "2. Deliver.", "2. Teslim et."),
+    (pull("s_upgrade",20,66,2.3,2.0,0.51,0.62), "3. Build.", "3. İnşa et."),
+    (frames("f",10,80), "4. Fly.", "4. Uç.")],
+    82, [0.1, 2.2, 4.4, 6.6], "Four steps, from a parcel to a rocket.", "Dört adımda paketten rokete.", ["Dropolis","MobileGame","CityBuilder"]),
+ "dovelet-question": ("dovelet", [
+    (card("dovelet",1.8,""), "What do you love doing with them?", "Onunla en çok neyi seversin?"),
+    (still("dovelet","s3",4.6,1.3,1.1,0.5,0.40), "A question a day, for two.", "İkinize günde bir soru."),
+    (still("dovelet","s4",3.4,1.0,1.12,0.5,0.45), "Then keep talking.", "Sonra konuşmaya devam.")],
+    57, [0.15, 1.8, 6.4], "A small question a day can start a long talk.", "Günde küçük bir soru uzun bir sohbet açabilir.", ["Dovelet","CouplesApp","Couples"]),
+ "dovelet-flower": ("dovelet", [
+    (still("dovelet","s5",5.0,1.3,1.1,0.5,0.43), "Grow it together.", "Birlikte büyüttüğünüz bir şey."),
+    (still("dovelet","s1",3.8,1.0,1.2,0.45,0.42), "It sits on your home screen.", "Ana ekranınızda durur.")],
+    65, [0.2, 5.0], "A heart flower for two, right on the home screen.", "İkiniz için bir kalp çiçeği, ana ekranda.", ["Dovelet","CouplesApp","LongDistance"]),
+ "dovelet-faraway": ("dovelet", [
+    (card("dovelet",1.6,""), "Far apart?", "Uzakta mısınız?"),
+    (still("dovelet","s1",4.0,1.3,1.05,0.45,0.42), "Their words stay close.", "Sözleri yakınında."),
+    (still("dovelet","s2",4.0,1.1,1.35,0.5,0.45,shake=True), "One touch reaches them.", "Bir dokunuş ona ulaşır.")],
+    53, [0.15, 1.6, 5.8, 6.1], "Far apart does not have to feel far.", "Uzakta olmak uzak hissettirmek zorunda değil.", ["Dovelet","LongDistance","CouplesApp"]),
+ "dovelet-private": ("dovelet", [
+    (card("dovelet",1.8,""), "Who can see where you are?", "Nerede olduğunu kim görüyor?"),
+    (still("dovelet","s6",5.0,1.0,1.08,0.5,0.48,top=0), "", ""),
+    (still("dovelet","s1",3.0,1.15,1.0,0.45,0.42), "Small things, close by.", "Küçük şeyler, yakınında.")],
+    59, [0.15, 1.8, 6.8], "No live location. Only your city, and only if you both turn it on.", "Canlı konum yok. Yalnız şehir, o da ikiniz açarsanız.", ["Dovelet","Privacy","CouplesApp"]),
+ "dovelet-countdown": ("dovelet", [
+    (still("dovelet","s3",4.2,1.0,1.15,0.5,0.46,shake=True), "Counting the days?", "Günleri mi sayıyorsun?"),
+    (still("dovelet","s3",3.4,1.1,1.2,0.5,0.62), "Reminders ring for them.", "Onda çalan hatırlatıcılar."),
+    (still("dovelet","s4",3.2,1.2,1.0,0.5,0.45), "Until you meet, say it.", "Buluşana kadar yaz.")],
+    69, [0.3, 0.6, 4.2, 7.6], "A countdown, a reminder, a doodle. The days go by together.", "Bir geri sayım, bir hatırlatma, bir çizim. Günler birlikte geçiyor.", ["Dovelet","LongDistance","Couples"]),
+})
 (W/"ov.js").write_text(OV)
 for vid in sys.argv[2:]:
     app, cuts, hz, ev, post, post_tr, tags = V[vid]
@@ -68,7 +143,7 @@ for vid in sys.argv[2:]:
         (W/"ov.json").write_text(json.dumps(ov)); sh("node","ov.js")
         parts, total = [], 0.0
         for i,((inp, flt, sec), _, _) in enumerate(cuts):
-            sh("ffmpeg","-loglevel","error","-y",*inp,"-i",f"t{i}.png","-filter_complex",f"[0]{flt},setsar=1[v];[v][1]overlay=0:0:shortest=0","-t",f"{sec:.3f}",*ENC,f"p{i}.mp4")
+            sh("ffmpeg","-loglevel","error","-y",*inp,"-i",f"t{i}.png","-filter_complex",(f"[0]scale=1080:1920,crop=1080:960:0:420,trim=end_frame={flt[5:]},setpts=PTS-STARTPTS[a];[1]scale=1080:1920,crop=1080:960:0:520,trim=end_frame={flt[5:]},setpts=PTS-STARTPTS[b];[a][b]vstack,setsar=1[v];[v][2]overlay=0:0" if flt.startswith("SPLIT") else (f"[0]{flt},setsar=1[v];[v][1]overlay=0:'if(lt(t,0.35),440+(0.35-t)*1400,440-22*(t-0.35))':eval=frame" if flt=="null" else f"[0]{flt},setsar=1[v];[v][1]overlay=0:0:shortest=0")),"-t",f"{sec:.3f}",*ENC,f"p{i}.mp4")
             parts.append(f"p{i}.mp4"); total += sec
         sh("ffmpeg","-loglevel","error","-y","-loop","1","-t","1.2","-i","end.png",*ENC,"pe.mp4")
         (W/"l.txt").write_text("".join(f"file {p}\n" for p in parts+["pe.mp4"]))
