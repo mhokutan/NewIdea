@@ -94,6 +94,7 @@ Gönderme kapısı, hepsi "geçti" olmalı:
 - [ ] iPhone'da TestFlight 1.3.0 ile Apple ve Google girişi
 - [ ] 1.1.1 üstüne güncelleme, iki platform: giriş, tahmin, kayıt durur
 - [ ] Mac kutusunun (`mac-son-tur-1.3.0.md`) bölüm 2 ile 5'i, orta ya da yüksek hata yok
-- [ ] Resimler ve metin iki mağazada, 6 dil
+- [ ] **Yeni 5 ekran olmadan gönderim YOK** (CEO, 2026-12-24): 6 dil, iki mağaza. App Store'da bugün duran 1.1.1 resimleri (en-US'de 6 tane) eski görünümü gösteriyor; yeni set girince hepsi kaldırılır. Öbür diller ve Google Play'de ne durduğuna yüklemeden önce bakılır
+- [ ] Metin iki mağazada, 6 dil
 
 Yayından sonra: site AASA'ya `/zincir`. Site yayını ayrı söz ister.
