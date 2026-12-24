@@ -2,6 +2,7 @@
 # Start with a commit message on the work branch:
 #   [play status]                 lists every track and release (see the run's annotations)
 #   [play release 10 alpha]       puts versionCode 10 on the alpha (closed testing) track
+# Releases are off for PromoVote (play-admin.mjs stops): they are made by hand in Play Console. Status still works.
 name: Google Play admin
 
 on:

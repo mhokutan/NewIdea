@@ -1,6 +1,6 @@
 # Android build on GitHub Actions (founder decision 2026-10-07: builds run on GitHub, the desktop only does setup).
 # Builds the .aab on a GitHub Linux runner with `eas build --local` (no EAS build minutes; free on this public repo)
-# and uploads it to the Google Play closed testing track (alpha) with the Play Developer API.
+# and uploads it to the Google Play internal testing track with the Play Developer API.
 #
 # Start: push a commit to the work branch whose message contains [build android].
 # Repository secrets (never in the repo):
@@ -83,8 +83,10 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx -y eas-cli@24.12.1 build --platform android --profile production --local --non-interactive --output "$RUNNER_TEMP/promovote.aab"
 
-      - name: Upload to Google Play (closed testing, alpha)
+      - name: Upload to Google Play (internal testing only)
         env:
           GOOGLE_PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SA_JSON }}
+          # "on" only after a person has seen managed publishing on in Play Console (see play-upload.mjs).
+          MANAGED_PUBLISHING: "off"
           RELEASE_NOTES: "Promos now show in full, with nothing cut off. Each right call comes back as a card with your points. A new look: Feed, Explore, Chain and Profile in the bottom menu, and Duel one tap away at the top of the feed. Grow a chain with friends and race other chains this season. Got an invite on the web? Type its code in the Chain tab and take your seat after you sign in. Clearer sign-up and smaller fixes."
-        run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" alpha
+        run: node ../../.github/scripts/play-upload.mjs "$RUNNER_TEMP/promovote.aab" internal

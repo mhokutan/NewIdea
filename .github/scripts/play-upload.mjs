@@ -2,10 +2,13 @@
 // Usage: node play-upload.mjs <file.aab> <track> ; env GOOGLE_PLAY_SA_JSON = service account JSON, PACKAGE = app id.
 // While the app has never been reviewed, Play accepts only draft releases from the API: then the release is saved as
 // a draft and has to be sent for review in Play Console.
+// Nothing here may send the app's other waiting changes (store texts, pictures) to review: a plain commit sends all of
+// them. So the commit asks Play to hold everything and stops if a review is running. Some apps cannot hold ("must not be
+// set"); then nothing is saved, unless MANAGED_PUBLISHING=on says that a person has checked that managed publishing is on.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-const [file, track = 'alpha'] = process.argv.slice(2);
+const [file, track = 'internal'] = process.argv.slice(2);
 const pkg = process.env.PACKAGE || 'com.miapera.promovote';
 const sa = JSON.parse(process.env.GOOGLE_PLAY_SA_JSON || '{}');
 if (!file || !sa.client_email || !sa.private_key) throw new Error('Need the .aab path and GOOGLE_PLAY_SA_JSON.');
@@ -32,6 +35,19 @@ async function call(url, init = {}) {
   return j;
 }
 
+async function commit(id) {
+  const url = `${base}/edits/${id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`;
+  try {
+    await call(`${url}&changesNotSentForReview=true`, { method: 'POST' });
+    console.log('Saved, not sent for review.');
+  } catch (e) {
+    if (!/changesNotSentForReview/i.test(e.msg)) throw e;
+    if (process.env.MANAGED_PUBLISHING !== 'on') throw new Error('Play cannot hold the changes for this app, so nothing was saved. Turn managed publishing on in Play Console first.');
+    await call(url, { method: 'POST' });
+    console.log('Saved; managed publishing holds the other changes.');
+  }
+}
+
 async function release(status) {
   const edit = await call(`${base}/edits`, { method: 'POST' });
   const bundle = await call(`https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${pkg}/edits/${edit.id}/bundles?uploadType=media`,
@@ -40,7 +56,7 @@ async function release(status) {
   await call(`${base}/edits/${edit.id}/tracks/${track}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ track, releases: [{ versionCodes: [String(bundle.versionCode)], status,
       releaseNotes: [{ language: 'en-US', text: process.env.RELEASE_NOTES || 'Bug fixes and improvements.' }] }] }) });
-  await call(`${base}/edits/${edit.id}:commit`, { method: 'POST' });
+  await commit(edit.id);
   console.log(`Release on track "${track}" saved as ${status}.`);
 }
 
