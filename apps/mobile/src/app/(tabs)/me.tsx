@@ -25,6 +25,7 @@ import { newestTicket } from '@/lib/result-hero';
 import { inviteAfterProfile } from '@/lib/seat-after-sign-in';
 import { useFlags } from '@/lib/flags';
 import { onGuestSync } from '@/lib/guest-calls';
+import { sayNotificationsOff, sayReminder } from '@/lib/notif-off';
 import { pushReady, raceNewsOn, turnOffRaceNews, turnOnRaceNews } from '@/lib/push';
 import { cameBack, RECONNECT_RETRY_MS, rereadChainCard } from '@/lib/reconnect';
 import { reminderOn, turnOffReminder, turnOnReminder } from '@/lib/reminder';
@@ -66,7 +67,8 @@ export default function MeScreen() {
   const [onbStep, setOnbStep] = useState('type');
   const startNews = () => turnOnRaceNews(myId).then((r) => {
     if (r === 'on') setRaceNews(true);
-    else Alert.alert(t('race_news'), r === 'denied' ? t('remind_denied') : t('error'));
+    else if (r === 'denied') sayNotificationsOff(t('race_news'));
+    else Alert.alert(t('race_news'), t('error'));
   });
   const stopNews = () => turnOffRaceNews().then((ok) => { if (ok) setRaceNews(false); else Alert.alert(t('race_news'), t('error')); });
   const openSettings = () => { reminderOn().then(setReminder).catch(() => {}); raceNewsOn(me?.user?.id).then(setRaceNews).catch(() => {}); setSettings(true); };
@@ -142,7 +144,7 @@ export default function MeScreen() {
       <Sheet visible={settings} title={t('settings')} onClose={() => closeSettings()}
         onDismissed={() => { const n = next.current; next.current = null; n?.(); }} actions={[
         { label: t('edit_profile'), tone: 'primary', onPress: () => closeSettings(() => router.push('/edit-profile')) },
-        ...(Platform.OS !== 'web' ? [{ label: reminder ? t('reminder_off') : t('reminder_turn_on'), onPress: () => closeSettings(() => { (reminder ? turnOffReminder() : turnOnReminder()).catch(() => {}); }) }] : []),
+        ...(Platform.OS !== 'web' ? [{ label: reminder ? t('reminder_off') : t('reminder_turn_on'), onPress: () => closeSettings(() => { if (reminder) turnOffReminder().catch(() => {}); else turnOnReminder().then(sayReminder); }) }] : []),
         ...(showNews ? [{ label: raceNews ? t('race_news_label_on') : t('race_news_label_off'), onPress: () => closeSettings(() => (raceNews ? stopNews() : setNewsCard(true))) }] : []),
         { label: `${t('appearance')}: ${t(theme.pref === 'light' ? 'theme_light' : theme.pref === 'dark' ? 'theme_dark' : 'theme_system')}`, onPress: () => closeSettings(() => setThemeSheet(true)) },
         { label: t('sign_out'), onPress: () => closeSettings(async () => { await signOut(); refresh(); }) },

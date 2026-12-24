@@ -94,6 +94,25 @@ test("reminder: on, off and the check at start run one after the other", async (
   await r.turnOffReminder(); assert.equal(listed, false, "off is not held up by an open question");
 });
 
+test("reminder: the answer says what happened, and every answer but `later` is told to the person", async () => {
+  const { stripTypeScriptTypes } = await import("node:module");
+  const js = stripTypeScriptTypes(src("lib/reminder.ts").replace(/^import .*$/gm, "")).replace(/^export /gm, "");
+  const make = (N) => new Function("Notifications", "Platform", "t", js + "; return { turnOnReminder, turnOffReminder };")({ getPermissionsAsync: async () => ({ status: "granted" }), scheduleNotificationAsync: async () => {}, cancelScheduledNotificationAsync: async () => {}, SchedulableTriggerInputTypes: {}, ...N }, { OS: "ios" }, (k) => k);
+  assert.equal(await make({}).turnOnReminder(), "on");
+  const no = async () => ({ status: "denied" }), blocked = make({ getPermissionsAsync: no, requestPermissionsAsync: no });
+  assert.equal(await blocked.turnOnReminder(), "denied");
+  assert.equal(await make({ scheduleNotificationAsync: async () => { throw new Error("x"); } }).turnOnReminder(), "failed");
+  const [first] = await Promise.all([blocked.turnOnReminder(), blocked.turnOffReminder()]); assert.equal(first, "later", "a later tap: no message about this one");
+  const m = stripTypeScriptTypes(src("lib/notif-off.ts").replace(/^import .*$/gm, "")).replace(/^export /gm, "");
+  const said = []; let opened = 0; const o = new Function("Alert", "Linking", "t", m + "; return { sayReminder };")({ alert: (...a) => said.push(a) }, { openSettings: async () => { opened++; } }, (k) => k);
+  o.sayReminder("denied"); assert.equal(said[0][1], "remind_denied"); const go = said[0][2].find((b) => b.text === "phone_settings"); go.onPress(); assert.equal(opened, 1, "the button opens the phone settings");
+  o.sayReminder("failed"); o.sayReminder("on"); assert.deepEqual(said.slice(1).map((a) => a[1]), ["error", "remind_on"]);
+  o.sayReminder("later"); assert.equal(said.length, 3);
+  assert.match(src("app/(tabs)/me.tsx"), /else turnOnReminder\(\)\.then\(sayReminder\)/);
+  assert.match(src("app/(tabs)/index.tsx"), /remind === 'denied' \? <>[\s\S]{0,160}onPress=\{openPhoneSettings\}/);
+  assert.equal((src("lib/i18n.ts").match(/phone_settings: "/g) || []).length, 6);
+});
+
 test("no React Native LayoutAnimation anywhere: with Reanimated 4.7 it crashes the app when a screen closes", () => {
   const files = readdirSync(new URL("../src/", import.meta.url), { recursive: true }).filter((f) => /\.tsx?$/.test(f));
   assert.ok(files.length > 50);

@@ -24,6 +24,7 @@ import { useFlags } from '@/lib/flags';
 import { getLocal, setLocal } from '@/lib/store';
 import { lang, t, tn } from '@/lib/i18n';
 import { D, F } from '@/lib/theme';
+import { openPhoneSettings, sayReminder } from '@/lib/notif-off';
 import { reminderOn, turnOnReminder } from '@/lib/reminder';
 import { goSignIn } from '@/lib/gate';
 import { guestCallCount } from '@/lib/guest-calls';
@@ -390,9 +391,9 @@ function EndCard({ active, height, day, guest, drop, top, bottom, onMore, onExpl
         <View style={{ gap: 10 }}>
           <Button onDark label={t('drop_end_discover')} onPress={onExplore} />
           {guest ? <Button onDark ghost label={t('sign_in')} onPress={goSignIn} /> : null}
-          {remind === 'offer' ? <Button onDark ghost label={t('remind_me')} onPress={() => turnOnReminder().then((ok) => { setRemind(ok ? 'on' : 'denied'); if (ok) api.event('reminder_on'); })} /> : null}
+          {remind === 'offer' ? <Button onDark ghost label={t('remind_me')} onPress={() => turnOnReminder().then((r) => { if (r === 'on' || r === 'denied') setRemind(r); if (r === 'on') api.event('reminder_on'); if (r === 'failed') sayReminder(r); })} /> : null}
           {remind === 'on' ? <Text style={styles.endNote}>{t('remind_on')}</Text> : null}
-          {remind === 'denied' ? <Text style={styles.endNote}>{t('remind_denied')}</Text> : null}
+          {remind === 'denied' ? <><Text style={styles.endNote}>{t('remind_denied')}</Text><Button onDark ghost label={t('phone_settings')} onPress={openPhoneSettings} /></> : null}
           <Button onDark ghost label={t('keep_watching')} onPress={onMore} />
           {card.chain ? <ChainLine /> : null}
         </View>

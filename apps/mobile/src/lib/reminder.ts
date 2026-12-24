@@ -45,17 +45,21 @@ async function keep(): Promise<void> {
   } catch { /* the next start tries again */ }
 }
 
-/** Asks permission and schedules the daily reminder. Returns false if the user said no. */
-export async function turnOnReminder(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+/** `later`: another tap came meanwhile and that one counts, so there is nothing to say about this one. */
+export type ReminderResult = 'on' | 'denied' | 'later' | 'failed';
+
+/** Asks permission and schedules the daily reminder. The answer says what happened, so the screen can tell the person. */
+export async function turnOnReminder(): Promise<ReminderResult> {
+  if (Platform.OS === 'web') return 'failed';
   const mine = ++line.tap;
   try {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
-    if (status !== 'granted') return false;
+    if (mine !== line.tap) return 'later';
+    if (status !== 'granted') return 'denied';
     // The question is asked outside the line: Android may never answer it (screen gone meanwhile), and "off" must still work.
-    return await inLine(async () => { if (mine !== line.tap) return false; await schedule(); return true; });
-  } catch { return false; }
+    return await inLine(async () => { if (mine !== line.tap) return 'later'; await schedule(); return 'on'; });
+  } catch { return 'failed'; }
 }
 
 export const turnOffReminder = () => { line.tap++; return inLine(turnOff); };
