@@ -24,17 +24,17 @@ function fakeApi(answer = () => ({ status: 200, body: { ok: true } })) {
 }
 const ID = "11111111-2222-3333-4444-555555555555";
 
-test("needs the admin login; nav has the page in Durum and in PromoVote", async () => {
+test("needs the admin login; nav has the page in Diğer and in PromoVote", async () => {
   const anon = await worker.fetch(new Request("https://promovote.com/admin/geri-bildirim"), ENV, { waitUntil() {}, passThroughOnException() {} });
   assert.equal(anon.status, 401);
   const r = await go("/admin/geri-bildirim?p=promovote");
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert.match(html, /class="grp on" aria-current="true"><b>PromoVote/, "PromoVote group lit");
-  assert.match(html, /href="\/admin\/geri-bildirim\?p=promovote" class="tab on" aria-current="page">Geri bildirim/, "lit inside the PromoVote group");
+  assert.match(html, /<nav class="pages" aria-label="PromoVote sayfaları">/, "PromoVote group lit");
+  assert.match(html, /href="\/admin\/geri-bildirim\?p=promovote" class="on" aria-current="page">Geri bildirim/, "lit inside the PromoVote group");
   const durum = await (await go("/admin/geri-bildirim")).text();
-  assert.match(durum, /class="grp on" aria-current="true"><b>Durum/, "without ?p the Durum group is lit");
-  assert.match(durum, /href="\/admin\/geri-bildirim" class="tab on" aria-current="page">Geri bildirim/, "Durum group entry");
+  assert.match(durum, /class="on" aria-current="(true|page)">(?:(?!<\/a>).)*Diğer/s, "without ?p it belongs to Diğer");
+  assert.match(durum, /<div class="crumb"><a href="\/admin\/diger">/, "the way back is Diğer");
   assert.match(html, /<script src="\/admin-feedback\.js\?v=2" defer><\/script>/);
   for (const n of ["PromoVote", "Hauling Empire", "Poleris", "Dovelet", "Dropolis"]) assert.match(html, new RegExp(`>${n}`), n);
   assert.equal((html.match(/\(bağlanmadı\)/g) || []).length, 3, "PromoVote and Dropolis are connected");
@@ -120,8 +120,8 @@ const ROW = { id: DID, user_id: "player-secret-id", category: "bug", text: "<b>T
 
 test("dropolis: page is connected, lit in the Dropolis group, with its own status list", async () => {
   const html = await (await go("/admin/geri-bildirim?p=dropolis")).text();
-  assert.match(html, /class="grp on" aria-current="true"><b>Dropolis/);
-  assert.match(html, /href="\/admin\/geri-bildirim\?p=dropolis" class="tab on" aria-current="page">Geri bildirim/);
+  assert.match(html, /<nav class="pages" aria-label="Dropolis sayfaları">/);
+  assert.match(html, /href="\/admin\/geri-bildirim\?p=dropolis" class="on" aria-current="page">Geri bildirim/);
   assert.match(html, /data-product="dropolis"/);
   assert.match(html, /<input type="hidden" name="p" value="dropolis">/);
   assert.doesNotMatch(html, /value="read"/, "dropolis-api has no read status");

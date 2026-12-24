@@ -493,9 +493,15 @@ test("a spam warning stays after reconnect, Pause and disconnect; only Start cle
   await press("start"); assert.equal(settings().note, null);
 });
 
-test("cron text is the one in wrangler.jsonc, the TikTok cron stays, the table is the same in all three places", async () => {
+test("the one trigger also runs the daily TikTok job, once a day at 21:15 UTC", async () => {
+  await ready(0);
+  const at = async (iso) => { db.exec("DROP TABLE IF EXISTS tiktok_auth"); const w = []; await worker.scheduled({ cron: INSTAGRAM_CRON, scheduledTime: Date.parse(iso) }, env, { waitUntil: (x) => w.push(x) }); await Promise.all(w); return !!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'tiktok_auth'").get(); };
+  let runs = 0; for (let m = 0; m < 1440; m += 5) if (await at(new Date(Date.UTC(2026, 11, 24, 0, m)).toISOString())) runs++;
+  assert.equal(runs, 1); assert.equal(await at("2026-12-24T21:15:00Z"), true);
+});
+test("cron text is the one in wrangler.jsonc, one trigger for both jobs, the table is the same in all three places", async () => {
   const wr = await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8");
-  assert.ok(wr.includes(`"crons": ["17 21 * * *", "${INSTAGRAM_CRON}"]`));
+  assert.ok(wr.includes(`"crons": ["${INSTAGRAM_CRON}"]`), "one trigger: the account has no room for another");
   await ready(0);
   const a = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'instagram_queue'").get().sql.replace(/\s+/g, " ");
   const b = new DatabaseSync(":memory:"); b.exec(await readFile(new URL("../schema.sql", import.meta.url), "utf8"));

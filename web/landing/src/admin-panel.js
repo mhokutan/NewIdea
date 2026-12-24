@@ -1,0 +1,400 @@
+// Admin panel, version 2: home (/admin), waiting list (/admin/bekleyen), app list and one common app page
+// (/admin/uygulama, /admin/uygulama/<id>), other pages (/admin/diger) and the stream that fills them
+// (/admin/ozet.ndjson). The page skeleton is sent at once; ONE request then brings every block as its source answers,
+// so a slow source only holds its own block (never one request per app: /admin allows 20 requests a minute per IP).
+// Blocks are HTML made here and escaped here; the browser file public/admin-home.js only puts them in their place.
+import { APPS, OTHER, appHref, appOf, appPages, liveApps, nameOf } from "./admin-apps.js";
+import { FEW, SAME, addDays, agoText, lightOf, num, nyClock, nyTime, partSum, pctText, shortDay, sumOf, timeOf, trendOf, who, windowOf, yesterday } from "./admin-calc.js";
+import { hoursSince, savedSummary, saveSummary, sources } from "./admin-data.js";
+import { dropolisApi } from "./feedback-admin.js";
+
+export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const int = (v) => Math.round(v).toLocaleString("tr-TR");
+const usd = (v) => "$" + (Math.round(v * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const small = (t) => `<span class="p-none">${esc(t)}</span>`;
+const ICON = {
+  home: '<path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/>', list: '<path d="M4.5 6.5 6 8l3-3M4.5 13 6 14.5l3-3M4.5 19.5 6 21l3-3M12.5 7H20M12.5 13.5H20M12.5 20H20"/>',
+  apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>', go: '<path d="m9 6 6 6-6 6"/>', out: '<path d="M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5"/>', turn: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.5M20 4.5v5h-5"/>',
+};
+export const icon = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+const GO = icon("go");
+const lamp = (lv, label) => `<i class="lamp lamp-${lv}" role="img" aria-label="${esc(label)}" title="${esc(label)}"></i>`;
+
+// ---------- small charts (one series, one color, words next to it) ----------
+export function spark(line, label) {
+  const vals = line.map((x) => x.v).filter((v) => v !== null);
+  if (vals.length < 2) return '<span class="spark"></span>';
+  // The line shows the shape, not the size: at least 40% of the highest value fits in the height, so noise stays flat.
+  const W = 76, H = 26, max = Math.max(...vals, 1), min = Math.min(...vals), mid = (max + min) / 2, span = Math.max(max - min, max * 0.4), x = (i) => 3 + (i * (W - 6)) / (line.length - 1), y = (v) => H / 2 - ((v - mid) / span) * (H - 8);
+  let d = "", pen = false;
+  line.forEach((p, i) => { if (p.v === null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`; pen = true; });
+  const li = line.findLastIndex((p) => p.v !== null);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><path d="${d}"/><circle cx="${x(li).toFixed(1)}" cy="${y(line[li].v).toFixed(1)}" r="3"/></svg>`;
+}
+// Bars; a day that was not measured is a hatched gap, never a 0 bar. Touching a bar writes its day and value above.
+export function bars(win, { title, fmt = int, unit = "" } = {}) {
+  const ok = win.filter((x) => x.v !== null);
+  if (!ok.length) return `<p class="p-empty">${esc(title)}: bu aralıkta ölçüm yok.</p>`;
+  const max = Math.max(...ok.map((x) => x.v), 1e-9), last = ok.at(-1), say = (x) => `${shortDay(x.d)}: ${x.v === null ? "ölçülmedi" : fmt(x.v) + (unit ? " " + unit : "")}`;
+  const top = ok.reduce((a, x) => (x.v > a.v ? x : a), ok[0]);
+  return `<figure class="bars" data-bars><figcaption><span>${esc(title)}</span><b data-say aria-live="polite">${esc(say(last))}</b></figcaption>
+<div class="bars-p" role="img" aria-label="${esc(`${title}. ${ok.length} gün ölçüldü, en yüksek ${say(top)}, son ${say(last)}`)}">${win.map((x) => `<i data-t="${esc(say(x))}"${x.v === null ? ' class="gap"' : ""}><u style="height:${x.v === null ? 100 : x.v > 0 ? Math.max(2, Math.round((100 * x.v) / max)) : 0}%"></u></i>`).join("")}</div>
+<div class="bars-x"><span>${shortDay(win[0].d)}</span><span>${win.length > 8 ? shortDay(win[Math.floor(win.length / 2)].d) : ""}</span><span>${shortDay(win.at(-1).d)}</span></div></figure>`;
+}
+const ARROW = { up: "▲", down: "▼", same: "=" };
+const trendChip = (t, app) => `<span class="tr tr-${t.kind}"${t.now !== null && t.before !== null ? ` title="${esc(`${who(app)} toplamı, son 7 gün ${int(t.now)}, önceki 7 gün ${int(t.before)}`)}"` : ""}>${ARROW[t.kind] ? `<span aria-hidden="true">${ARROW[t.kind]}</span> ` : ""}${esc(t.text)}</span>`;
+const stat = (v, label, note = "") => `<div class="stat"><b>${v}</b><span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ""}</div>`;
+const rowLink = (href, lv, text, sub = "") => `<a class="p-row" href="${esc(href)}">${lamp(lv, lv === "r" ? "Bozuk" : "Bekliyor")}<span>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${GO}</a>`;
+const kv = (k, v, note = "") => `<div class="kv"><span>${esc(k)}</span><b>${v}${note ? `<small>${esc(note)}</small>` : ""}</b></div>`;
+
+// The value of one finished day. Not there yet: says so and gives the last day that came.
+export function dayValue(days, key, end, fmt = int) {
+  const r = days.find((x) => x.d === end);
+  if (r && !r.partial && num(r[key]) !== null) return { html: `${r.approx && key === "usd" ? "≈ " : ""}${fmt(r[key])}`, late: "" };
+  const measured = days.filter((x) => !x.partial && x.d < end && num(x[key]) !== null).at(-1);
+  if (!measured) return { html: null, late: "" };
+  return { html: null, late: `${shortDay(end)} henüz gelmedi, son gün ${shortDay(measured.d)}: ${fmt(measured[key])}` };
+}
+const STORE_LABEL = { apple: "App Store", google: "Google Play" };
+const dlText = (dl) => (dl === null ? "Mağaza raporu okunamadı" : Object.entries(dl).map(([k, r]) => `${k === "apple" ? "App Store" : "Google"} ${r ? `${int(r.v)} (${shortDay(r.d)})` : "rapor yok"}`).join(", "));
+
+// ---------- blocks ----------
+async function appState(S, app) {
+  const s = await S.stats(app), trend = trendOf(s.days, S.yest);
+  return { s, trend, light: lightOf(app, s, trend) };
+}
+export async function appRow(S, app) {
+  const [{ s, trend, light }, dl] = await Promise.all([appState(S, app), S.downloads(app)]);
+  // Number and word on one line, so all apps fit on the first screens and the columns can be compared.
+  const none = (label, wait) => `<div class="none">${label} ${wait ? "bekleniyor" : "ölçülmüyor"}</div>`;
+  const late = [], cell = (key, label, fmt) => { const r = dayValue(s.days, key, S.yest, fmt); if (r.late) late.push(`${label}: ${r.late}`); return r.html === null ? none(label, r.late) : `<div><b>${r.html}</b> <span>${label}</span></div>`; };
+  const money = s.days.some((d) => num(d.usd) !== null), units = !money && s.days.some((d) => num(d.units) !== null);
+  // Sales counts of PromoVote come from the store report, some days late, so they are not "yesterday" on this row.
+  const saleCell = money ? cell("usd", "satış", usd) : units && app.stats.type === "ops" ? cell("units", "satış") : '<div class="none">satış ölçülmüyor</div>';
+  const why = light.lv === "g" || light.lv === "n" ? "" : `<p class="app-why w-${light.lv}">${esc(light.why.slice(0, 2).map((w) => w[1]).join(". "))}</p>`;
+  const body = !s.ok ? "" : `<div class="app-n">${cell("fresh", "yeni")}${cell("active", who(app).toLowerCase())}${saleCell}</div>`;
+  return `<a class="app" href="${appHref(app.id)}"><div class="app-h">${lamp(light.lv, light.label)}<b>${esc(app.name)}</b>${s.ok ? spark(trend.line, `Son 7 gün ${who(app).toLowerCase()}: ${trend.line.map((x) => x.v ?? "ölçülmedi").join(", ")}`) + trendChip(trend, app) : `<span class="tr tr-none">${esc(light.label)}</span>`}</div>${body}${why}${late.length ? `<p class="app-why">${esc(late[0])}</p>` : ""}<p class="app-d">İndirme: ${esc(dlText(dl))}</p></a>`;
+}
+
+// Waits for the named sources. While some are still out, "onPart" gets what came so far, at most every PART.waitMs, so one
+// slow source never holds the answers of the others. A source that breaks counts as "could not be read".
+export const PART = { waitMs: 400 };
+async function follow(jobs, onPart) {
+  const got = {}; let timer = null, done = false;
+  const tick = () => { timer = null; if (!done) try { onPart(got); } catch (e) { console.error("panel_part", e?.message); } };
+  await Promise.all(Object.entries(jobs).map(([k, p]) => Promise.resolve(p).catch((e) => { console.error("panel_job", k, e?.message); return { ok: false, broken: true }; }).then((v) => { got[k] = v; if (onPart && !timer) timer = setTimeout(tick, PART.waitMs); })));
+  done = true; clearTimeout(timer);
+  return got;
+}
+const stateJobs = (S, apps) => Object.fromEntries(apps.map((a) => ["app:" + a.id, appState(S, a)]));
+const comingNote = (names) => (names.length ? `<p class="p-note">Bekleniyor: ${esc(names.join(", "))}.</p>` : "");
+
+// Everything that waits for the owner, as sources (jobs) and the list made from the ones that came. A source that could
+// not be read is named, so "nothing" is never claimed wrongly. Which source feeds which kind of row: KINDS.
+const KINDS = { bozuk: ["app"], evet: ["office"], video: ["videos"], sikayet: ["reports", "app"], yorum: ["reviews"], mesaj: ["messages"], diger: ["chains", "x", "jobs"] };
+const LABEL = { office: "Ofis", videos: "Video onayı", reports: "Şikayetler", reviews: "Mağaza yorumları", messages: "Geri bildirim", chains: "Zincir", x: "X sırası", jobs: "Mağaza raporu" };
+function waitPlan(S, only = null) {
+  const apps = liveApps(S.apps).filter((a) => !only || a.id === only.id), all = !only, pv = all || only.id === "promovote";
+  const jobs = { ...stateJobs(S, apps), ...(all ? { office: S.office(), jobs: S.jobs() } : {}), ...(pv ? { videos: S.videos(), reports: S.reports(), chains: S.chains(), x: S.x() } : {}), reviews: S.reviews(), ...(apps.some((a) => a.feedback) ? { messages: S.messages() } : {}) };
+  const build = ({ office, videos, reports, reviews, messages, chains, x, jobs: runs, ...rest }) => {
+    const items = [], unread = [];
+    const add = (kind, order, lv, text, href, sub = "") => items.push({ kind, order, lv, text, href, sub });
+    for (const a of apps) {
+      const st = rest["app:" + a.id];
+      if (!st) continue;
+      if (st.broken) { unread.push(a.name); continue; }
+      const { light, s } = st, page = a.detail?.[0] || appHref(a.id);
+      if (light.lv === "r") add("bozuk", 0, "r", light.why[0][1].startsWith(a.name) ? light.why[0][1] : `${a.name}: ${light.why[0][1]}`, appHref(a.id));
+      if (s.reportsOpen) add("sikayet", 3, "y", `${s.reportsOpen} oyuncu şikayeti, ${a.name}`, page);
+      if (s.cheatOpen) add("sikayet", 3, "y", `${s.cheatOpen} hile işareti, ${a.name}`, page);
+    }
+    if (office) { if (!office.ok) unread.push(LABEL.office); else if (office.projects.length) add("evet", 1, "y", `${office.projects.length} onay kartı: ${[...new Set(office.projects)].slice(0, 2).join(", ")}`, "/admin/office"); }
+    if (videos) { if (!videos.ok) unread.push(LABEL.videos); else if (videos.n) add("video", 2, "y", `${videos.n} video onay bekliyor`, "/admin/onay"); }
+    if (reports) { if (!reports.ok) unread.push(LABEL.reports); else if (reports.n) add("sikayet", 3, "y", `${reports.n} kullanıcı şikayeti, PromoVote`, "/admin/bekleyen#sikayet"); }
+    if (reviews) { if (!reviews.ok) unread.push(LABEL.reviews); else for (const a of apps) { const n = reviews.rows.filter((q) => q.p === a.id).reduce((t, q) => t + q.n, 0); if (n) add("yorum", 4, "y", `${n} yorum cevap bekliyor, ${a.name}`, `/admin/yorumlar?p=${a.id}&w=1`); } }
+    if (messages) {
+      const by = messages.ok ? messages.by : messages.partial || {};
+      if (!messages.ok) unread.push(`${LABEL.messages}${messages.bad?.length ? ` (${messages.bad.join(", ")})` : ""}`);
+      for (const a of apps) if (by[a.id]) add("mesaj", 4, "y", `${by[a.id]} yeni mesaj, ${a.name}`, `/admin/geri-bildirim?p=${a.id}&status=new`);
+    }
+    if (chains) { if (!chains.ok) unread.push(LABEL.chains); else if (chains.n) add("diger", 5, "y", `${chains.n} zincir bayrağı açık`, "/admin/zincir"); }
+    if (x) {
+      if (!x.ok) unread.push(LABEL.x);
+      else {
+        const left = x.until ? Math.floor((timeOf(x.until) - S.now) / 864e5) : null;
+        if (!x.queued) add("diger", 5, "y", "X sırası boş, yeni post çıkmıyor", "/admin/x"); else if (left !== null && left < 3) add("diger", 5, "y", left < 1 ? "X sırası bugün bitiyor" : `X sırası ${left} gün içinde bitiyor`, "/admin/x");
+        if (x.failed) add("diger", 5, "y", `${x.failed} X postu gönderilemedi (3 gün)`, "/admin/x");
+      }
+    }
+    if (runs) { const h = runs.ok ? hoursSince(runs.by.store_stats, S.now) : null; if (!runs.ok) unread.push(LABEL.jobs); else if (h === null || h > 26) add("diger", 5, "y", h === null ? "Mağaza raporu hiç okunmadı" : `Mağaza raporu ${Math.round(h)} saattir okunmadı`, "/admin/durum"); }
+    items.sort((p, q) => p.order - q.order);
+    return { items, unread };
+  };
+  const coming = (got, want = jobs) => Object.keys(want).filter((k) => !(k in got)).map((k) => (k.startsWith("app:") ? nameOf(k.slice(4), S.apps) : LABEL[k]));
+  const only4 = (kind) => Object.fromEntries(Object.entries(jobs).filter(([k]) => KINDS[kind].includes(k.split(":")[0])));
+  return { jobs, build, coming, only4 };
+}
+const unreadNote = (u) => (u.length ? `<p class="p-warn">${u.length} kaynak okunamadı, liste eksik olabilir: ${esc(u.join(", "))}.</p>` : "");
+// The rows that do not fit are named in the last row, so a waiting review or message is never out of sight.
+function waitBlock({ items, unread }, { max = 4, app = null, coming = [] } = {}) {
+  if (app) items = items.map((i) => ({ ...i, text: i.text.replace(`, ${app.name}`, "").replace(`${app.name}: `, "") }));
+  if (!items.length) return coming.length ? comingNote(coming) + unreadNote(unread) : unread.length ? unreadNote(unread) : '<p class="p-ok">Senden beklenen bir şey yok.</p>';
+  return `<div class="p-card p-list">${items.slice(0, max).map((i) => rowLink(i.href, i.lv, i.text, i.sub)).join("")}${items.length > max ? `<a class="p-row all" href="/admin/bekleyen"><span>Hepsini gör (${items.length} konu)<small>${esc(items.slice(max).map((i) => i.text).join(". "))}</small></span>${GO}</a>` : ""}</div>${comingNote(coming)}${unreadNote(unread)}`;
+}
+const topics = (n) => (n ? `${n} konu` : "");
+async function waitingBlock(S, app, emit) {
+  const w = waitPlan(S, app), max = app ? 20 : 4;
+  const r = w.build(await follow(w.jobs, emit && ((got) => emit({ bekleyen: waitBlock(w.build(got), { max, app, coming: w.coming(got) }) }))));
+  return { bekleyen: waitBlock(r, { max, app }), "bekleyen-n": topics(r.items.length), ...(app ? {} : { badge: badge(r.items.length) }) };
+}
+
+const cellSum = (p, fmt = usd) => (p.v === null ? small("yok") : `${fmt(p.v)}${p.missing ? "*" : ""}`);
+export async function moneyBlock(S, emit) {
+  const apps = liveApps(S.apps).filter((a) => a.stats), jobs = { ...Object.fromEntries(apps.map((a) => ["app:" + a.id, S.stats(a)])), ads: S.ads() };
+  const make = (got) => moneyHtml(S, apps.filter((a) => got["app:" + a.id]).map((a) => [a, got["app:" + a.id]]), got.ads || null, apps.filter((a) => !got["app:" + a.id]));
+  return make(await follow(jobs, emit && ((got) => emit({ para: make(got) }))));
+}
+// "out": apps that did not answer yet. Their money is missing from the sum, so the row says so and there is no total.
+function moneyHtml(S, stats, ads, out) {
+  stats = stats.map(([a, s]) => [a, { ...s, days: s.days || [] }]);
+  const paid = (a) => a.stats.money === "usd" || a.stats.type === "dropolis", less = out.some(paid);
+  const bad = stats.filter(([a, s]) => !s.ok && paid(a)).map(([a]) => a.name);
+  const have = stats.filter(([, s]) => s.days.some((d) => num(d.usd) !== null)), none = stats.filter(([a, s]) => s.ok && !have.some(([b]) => b.id === a.id)).map(([a]) => a.name);
+  const cols = (days, key) => { const w = windowOf(days, key, S.yest, 14); return [partSum(w.slice(13)), partSum(w.slice(7)), partSum(w.slice(0, 7))]; };
+  const add = (l) => [0, 1, 2].map((i) => l.reduce((a, c) => ({ v: c[i].v === null ? a.v : (a.v || 0) + c[i].v, missing: a.missing + c[i].missing }), { v: null, missing: 0 }));
+  const sale = add(have.map(([, s]) => cols(s.days, "usd"))), adv = ads?.ok ? cols(ads.days, "usd") : null;
+  const row = (l, c, cls = "") => `<tr${cls}><th scope="row">${l}</th>${c.map((p) => `<td>${cellSum(p)}</td>`).join("")}</tr>`;
+  const tot = adv && !bad.length && !less ? row("Toplam", add([sale, adv]), ' class="sum"') : "";
+  const gaps = [...sale, ...(adv || [])].some((p) => p.missing && p.v !== null), approx = have.some(([, s]) => s.days.some((d) => d.approx && d.d > addDays(S.yest, -14)));
+  const notes = [out.length || !ads ? `Bekleniyor: ${[...out.map((a) => a.name), ...(ads ? [] : ["reklam geliri"])].join(", ")}.` : "", bad.length ? `Okunamadı, toplama girmedi: ${bad.join(", ")}.` : "", ads && !ads.ok ? "Reklam geliri okunamadı." : "", none.length ? `Tutar gelmiyor: ${none.join(", ")}.` : "", gaps ? "* bazı günler eksik." : "", approx ? "Bazı satışlarda yerel fiyat gelmedi, ABD liste fiyatı kullanıldı." : "", "Satış, alıcının ödediği tutardır (mağaza payı düşülmedi)."].filter(Boolean);
+  return `<div class="p-card"><table class="money"><thead><tr><th scope="col"><span class="sr">Tür</span></th><th scope="col">Dün</th><th scope="col">Son 7 gün</th><th scope="col">Önceki 7 gün</th></tr></thead><tbody>${less && !have.length ? "" : row(less ? "Satış<small>şu ana kadar gelenler</small>" : "Satış", sale)}${adv ? row(`Reklam<small>${esc(ads.src)}, HE</small>`, adv) : ""}${tot}</tbody></table><p class="p-note">${esc(notes.join(" "))}</p></div>`;
+}
+export async function systemBlock(S, emit) {
+  const ops = liveApps(S.apps).filter((a) => a.stats), make = (got) => systemHtml(S, ops, got);
+  return make(await follow({ ...stateJobs(S, ops), jobs: S.jobs(), x: S.x(), site: S.site() }, emit && ((got) => emit({ sistem: make(got) }))));
+}
+function systemHtml(S, ops, got) {
+  const states = ops.filter((a) => got["app:" + a.id]).map((a) => ({ a, ...(got["app:" + a.id].broken ? { s: { ok: false } } : got["app:" + a.id]) })), out = ops.filter((a) => !got["app:" + a.id]).map((a) => a.name);
+  const jobs = got.jobs || { ok: false, wait: 1 }, x = got.x || { ok: false, wait: 1 }, site = got.site || { ok: false, wait: 1 }, no = (o) => (o.wait ? "bekleniyor" : "okunamadı");
+  const bad = states.filter((x) => !x.s.ok), old = states.filter((x) => x.s.staleMin !== null && x.s.staleMin !== undefined);
+  const h = jobs.ok ? hoursSince(jobs.by.store_stats, S.now) : null, left = x.ok && x.until ? Math.max(0, Math.floor((timeOf(x.until) - S.now) / 864e5)) : null;
+  const crash = states.filter(({ a }) => a.crash === "ops").map(({ a, s }) => { const v = num(s.health?.crash_free_sessions_7d); return `${a.name} ${v === null ? "bilinmiyor" : pctText(v)}`; });
+  const ln = (lv, k, v, note = "") => `<div class="kv">${lamp(lv, lv === "g" ? "İyi" : lv === "n" ? "Bilgi" : "Dikkat")}<span>${esc(k)}</span><b>${esc(v)}${note ? `<small>${esc(note)}</small>` : ""}</b></div>`;
+  return `<div class="p-card">${ln(bad.length ? "r" : out.length ? "n" : old.length ? "y" : "g", "Veri gelen uygulama", `${states.length - bad.length} / ${ops.length}`, out.length ? `Bekleniyor: ${out.join(", ")}` : bad.length ? `Gelmiyor: ${bad.map((b) => b.a.name).join(", ")}` : old.length ? `Eski veri: ${old.map((b) => b.a.name).join(", ")}` : "")}
+${ln(jobs.wait ? "n" : !jobs.ok || h === null || h > 26 ? "y" : "g", "Mağaza raporu", !jobs.ok ? no(jobs) : nyTime(jobs.by.store_stats) || "hiç okunmadı")}
+${ln("n", "Çökmesiz oturum, 7 gün", crash.join(", ") || (out.length ? "bekleniyor" : "ölçülmüyor"), "Öteki uygulamalarda ölçülmüyor")}
+${ln(x.wait ? "n" : !x.ok || !x.queued || left < 3 ? "y" : "g", "X sırası", !x.ok ? no(x) : `${x.queued} post${left !== null ? `, ${left} gün yeter` : ""}`)}
+${ln("n", "PromoVote sitesi, dün", site.ok ? `${int(site.v || 0)} ziyaretçi` : no(site), site.ok ? `Bekleme listesi ${int(site.w || 0)} kişi` : "")}</div>`;
+}
+
+// ---------- pages as lists of blocks: [block name, promise of { place: html }] ----------
+const homeBlocks = (S, emit) => [
+  ...liveApps(S.apps).map((a) => ["app-" + a.id, appRow(S, a).then((h) => ({ ["app-" + a.id]: h }))]),
+  ["bekleyen", waitingBlock(S, null, emit)],
+  ["para", moneyBlock(S, emit).then((h) => ({ para: h }))],
+  ["sistem", systemBlock(S, emit).then((h) => ({ sistem: h }))],
+];
+export const badge = (n) => (n ? `<em aria-label="${n} konu bekliyor">${n > 99 ? "99+" : n}</em>` : "");
+
+const REASON = { impersonation: "Taklit hesap", spam_or_scam: "Spam ya da dolandırıcılık", malicious_link: "Zararlı link", nudity_or_sexual: "Cinsel içerik", hate_or_harassment: "Nefret ya da taciz", violence: "Şiddet", copyright: "Telif hakkı", trademark: "Marka hakkı", minor: "Çocuk güvenliği", misleading_perk: "Yanıltıcı ödül" };
+const TARGET = { profile: "Profil", avatar: "Profil resmi", banner: "Kapak resmi", display_name: "Görünen ad", bio: "Tanıtım yazısı", link: "Link", promo: "Tanıtım", perk: "Ödül", hashtag: "Etiket" };
+const list = (l) => (l.length ? `<div class="p-card p-list">${l.map((i) => rowLink(i.href, i.lv, i.text, i.sub)).join("")}</div>` : "");
+function waitBlocks(S, emit) {
+  const w = waitPlan(S);
+  // Every part waits only for its own sources; a part with several says what is still out.
+  const group = async (k, empty, { keep = () => true, extra = "" } = {}) => {
+    const need = w.only4(k), rows = (got) => list(w.build(got).items.filter((i) => i.kind === k && keep(i)));
+    const got = await follow(need, emit && ((g) => emit({ [k]: rows(g) + extra + comingNote(w.coming(g, need)) })));
+    return (rows(got) || (w.build(got).unread.length ? unreadNote(w.build(got).unread) : empty ? `<p class="p-ok">${esc(empty)}</p>` : "")) + extra;
+  };
+  const complaints = async () => {
+    const [r, l] = await Promise.all([S.reports(), S.env.APPDB ? S.env.APPDB.prepare("SELECT reason, target_type, priority, status, created_at FROM reports WHERE status IN ('open', 'in_review') ORDER BY priority, created_at LIMIT 50").all().catch(() => null) : null]);
+    const own = !r.ok || !l ? '<p class="p-warn">PromoVote şikayetleri okunamadı.</p>' : !l.results.length ? '<p class="p-ok">PromoVote için açık şikayet yok.</p>' : `<div class="p-card"><h3>PromoVote: ${int(r.n)} açık şikayet</h3>${l.results.map((x) => `<div class="kv"><span>${esc(REASON[x.reason] || x.reason)}<small>${esc(TARGET[x.target_type] || x.target_type)}${x.priority <= 1 ? ", acil" : ""}${x.status === "in_review" ? ", bakılıyor" : ""}</small></span><b>${esc(nyTime(x.created_at))}</b></div>`).join("")}<p class="p-note">Bu sayfa yalnız gösterir. Şikayeti buradan kapatabilmek için PromoVote sunucusuna küçük bir ek gerekir; o iş senin evetini bekliyor.</p></div>`;
+    // Player reports and cheat flags of the games stand above the PromoVote list.
+    return group("sikayet", "", { keep: (i) => !i.text.endsWith(", PromoVote"), extra: own });
+  };
+  return [
+    ["liste", follow(w.jobs).then((g) => w.build(g)).then(({ items, unread }) => ({ unread: unreadNote(unread), "bekleyen-n": topics(items.length), badge: badge(items.length) }))],
+    ["bozuk", group("bozuk", "Bozuk bir şey yok.").then((h) => ({ bozuk: h }))],
+    ["evet", S.officeItems().then((r) => ({ evet: !r.ok ? '<p class="p-warn">Ofis okunamadı.</p>' : r.items.length ? `<div class="p-card p-list">${r.items.slice(0, 20).map((t) => rowLink("/admin/office", "y", t.title, [nameOfProject(t.project), nyTime(t.at)].filter(Boolean).join(", "))).join("")}</div>` : '<p class="p-ok">Evetini bekleyen kart yok.</p>' }))],
+    ["video", group("video", "Onay bekleyen video yok.").then((h) => ({ video: h }))],
+    ["sikayet", complaints().then((h) => ({ sikayet: h }))],
+    ["yorum", group("yorum", "Cevap bekleyen yorum yok.").then((h) => ({ yorum: h + '<p class="p-note">Yalnız yazısı olan yorumlar sayılır. Cevabı mağaza panelinde yazarsın; buraya düşmesi saatler, Google\'da birkaç gün sürebilir.</p>' }))],
+    ["mesaj", group("mesaj", "Yeni mesaj yok.").then((h) => ({ mesaj: h }))],
+    ["diger", group("diger", "Başka bekleyen yok.").then((h) => ({ diger: h }))],
+  ];
+}
+const nameOfProject = (p) => { const x = String(p || ""); return x ? (appOf(x.toLowerCase())?.name || (/^hauling/i.test(x) ? "Hauling Empire" : /^dovelet/i.test(x) ? "Dovelet" : x)) : ""; };
+
+function appBlocks(S, app, range, emit) {
+  const st = S.stats(app, 30), long = range > 30 ? S.stats(app, range) : st, state = appState(S, app);
+  const per = who(app).toLowerCase(), win = (s, k) => windowOf(s.days, k, S.yest, range);
+  const out = [
+    ["ozet", Promise.all([state, S.downloads(app)]).then(([{ s, trend, light }, dl]) => {
+      const c = (key, label, fmt) => { const r = dayValue(s.days, key, S.yest, fmt); return stat(r.html ?? small("ölçülmüyor"), label, r.late); };
+      const money = s.days.some((d) => num(d.usd) !== null), units = s.days.some((d) => num(d.units) !== null) && app.stats?.type === "ops";
+      const notMeasured = [app.crash ? "" : "Çökme", s.days.some((d) => num(d.active) !== null) ? "" : `Günlük ${per}`].filter(Boolean);
+      return { ozet: `<div class="p-card"><div class="light">${lamp(light.lv, light.label)}<div><b>${esc(light.label)}</b>${light.why.length ? `<ul>${light.why.map((w) => `<li>${esc(w[1])}</li>`).join("")}</ul>` : '<p>Beklenen veriler geldi, bilinen bir sorun yok.</p>'}${notMeasured.length ? `<p class="p-dim">Bu uygulamada ölçülmüyor: ${esc(notMeasured.join(", "))}</p>` : ""}</div></div></div>
+${s.ok ? `<div class="stats">${c("fresh", "dün yeni")}${c("active", `dün ${per}`)}${stat(s.now === null || s.now === undefined ? small("ölçülmüyor") : int(s.now), "şu an içeride")}${money ? c("usd", "dün satış", usd) : units ? c("units", "dün satış adedi") : ""}</div>
+<div class="p-card trendline"><div>${trendChip(trend, app)}<p>${trend.now !== null && trend.before !== null ? `Son 7 gün ${int(trend.now)}, önceki 7 gün ${int(trend.before)} (günlük ${per} toplamı)` : trend.kind === "gap" ? "14 günün bazıları ölçülmedi, karşılaştırma yapılmadı" : `Günlük ${per} sayısı yok`}</p></div>${spark(trend.line, "Son 7 gün")}</div>` : ""}
+<p class="p-note">Son mağaza indirmesi: ${esc(dlText(dl))}.${s.at ? ` Son veri: ${esc(nyTime(s.at))}.` : ""}</p>` };
+    })],
+    ["bekleyen", waitingBlock(S, app, emit)],
+    ["oyuncu", long.then((s) => {
+      if (!s.ok) return { oyuncu: `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`, "oyuncu-s": "okunamadı" };
+      const a = partSum(win(s, "active")), n = win(s, "active").filter((x) => x.v !== null).length, f = partSum(win(s, "fresh")), ses = win(s, "session").filter((x) => x.v !== null);
+      return { "oyuncu-s": a.v === null ? "ölçülmüyor" : `günde ${int(a.v / n)}`,
+        oyuncu: `${bars(win(s, "active"), { title: `Günlük ${per}` })}${s.days.some((d) => num(d.fresh) !== null) ? bars(win(s, "fresh"), { title: "Günlük yeni" }) : '<p class="p-note">Günlük yeni sayısı bu uygulamada ölçülmüyor. 7 ve 30 günlük sayı aşağıdaki kartta.</p>'}
+${!s.days.some((d) => num(d.fresh) !== null) ? "" : kv(`${range} günde yeni`, f.v === null ? small("ölçülmüyor") : int(f.v), f.v !== null && f.missing ? `${f.missing} gün eksik` : "")}${kv("Ortalama oturum", ses.length ? (ses.reduce((x, y) => x + y.v, 0) / ses.length).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " dk" : small("ölçülmüyor"))}
+${app.stats.type === "promovote" ? `<p class="p-note">Hesap ya da cihaz sayılır, bizimkiler dahil olabilir. Sürümler: ${esc(S.env.RELEASED_VERSIONS || "hepsi")}.${s.version ? ` <b>${esc(s.version.v)} sürümünü 7 günde ${int(s.version.n)} hesap ya da cihaz kullandı ama bu sürüm yayındaki sürümler listesinde yok, sayılmadı.</b> Mağazada yayındaysa Claude'a "${esc(s.version.v)} sürümünü panelin listesine ekle" de.` : ""}</p>` : ""}` };
+    })],
+    ["gercek", S.deps.realUsersBlock(S.env, app.id).then((h) => ({ gercek: h }))],
+    ["magaza", Promise.all([S.store(), S.downloads(app), S.ratings()]).then(([r, dl, rt]) => {
+      if (!r.ok) return { magaza: '<p class="p-warn">Mağaza raporu okunamadı.</p>', "magaza-s": "okunamadı" };
+      const parts = Object.keys(dl).map((k) => {
+        const src = k === "apple" ? "app_store" : "google_play", m = k === "apple" ? "downloads" : "installs";
+        const days = r.rows.filter((x) => x.product_id === app.id && x.source === src && x.metric === m).map((x) => ({ d: x.date, v: x.value })), end = dl[k]?.d;
+        const w = end ? windowOf(days, "v", end, range) : [], sum = partSum(w), rate = rt.ok ? rt.rows.find((x) => x.p === app.id && x.s === src) : null;
+        return { k, sum, html: `<div class="store"><h3>${STORE_LABEL[k]}</h3>${end ? bars(w, { title: "İndirme" }) : '<p class="p-empty">Henüz rapor yok. Mağaza ilk indirmeden sonra rapor yapar.</p>'}${kv(`${range} günde indirme`, sum.v === null ? small("yok") : int(sum.v), end ? `son gün ${shortDay(end)}` : "")}${kv("Yazılı yorum puanı", rate?.n ? `${Number(rate.avg).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ★` : small("yok"), rate?.n ? `${rate.n} yorum` : "")}<a class="p-more" href="/admin/${k === "apple" ? "app-store" : "google-play"}?p=${app.id}">Ayrıntı: kaynaklar, günlük tablo ${GO}</a><a class="p-more" href="${k === "apple" ? `https://appstoreconnect.apple.com/apps/${esc(app.stores.apple)}` : "https://play.google.com/console/"}" target="_blank" rel="noopener noreferrer">${k === "apple" ? "App Store Connect" : "Play Console"} ${icon("out")}</a></div>` };
+      });
+      return { magaza: `<div class="stores">${parts.map((p) => p.html).join("")}</div><p class="p-note">Mağaza raporu 1 ile 5 gün geriden gelir. İnceleme durumunu ve yayın yüzdesini panel okuyamıyor, mağaza panelinden bak.</p>`, "magaza-s": parts.map((p) => `${p.k === "apple" ? "App Store" : "Google"} ${p.sum.v === null ? "yok" : int(p.sum.v)}`).join(", ") };
+    })],
+    ["para", Promise.all([long, app.ads ? S.ads(range) : null]).then(([s, ads]) => {
+      if (!s.ok) return { para: `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`, "para-s": "okunamadı" };
+      const money = s.days.some((d) => num(d.usd) !== null), u = win(s, "units"), un = partSum(u), m = partSum(win(s, "usd")), ref = partSum(win(s, "refunds")), ad = ads?.ok ? partSum(windowOf(ads.days, "usd", S.yest, range)) : null;
+      const head = money ? (m.v === null ? "satış ölçülmüyor" : usd(m.v) + " satış") : un.v !== null ? `${int(un.v)} satış` : "ölçülmüyor";
+      return { "para-s": head + (ad?.v != null ? `, ${usd(ad.v)} reklam` : ""), para: `${money ? bars(win(s, "usd"), { title: "Günlük satış", fmt: usd }) : un.v !== null ? bars(u, { title: "Günlük satış adedi" }) + '<p class="p-note">Bu uygulamada satış tutarı gelmiyor, yalnız adet.</p>' : '<p class="p-empty">Satış bu uygulamada ölçülmüyor.</p>'}${money || un.v !== null ? kv(`${range} günde satış`, un.v === null ? small("ölçülmüyor") : `${int(un.v)} adet`) : ""}${app.stats.type === "promovote" ? '<p class="p-note">Yalnız Apple raporundan. Google satış adedi gelmiyor.</p>' : ""}${money ? kv("İade", ref.v === null ? small("ölçülmüyor") : usd(ref.v)) : ""}${num(s.subs) !== null && s.subs !== undefined ? kv("Etkin abonelik", int(s.subs)) : ""}
+${s.products?.length ? `<h3>En çok satanlar, 30 gün</h3>${s.products.slice().sort((a, b) => (num(b.count) || 0) - (num(a.count) || 0)).slice(0, 5).map((p) => kv(p.product_id ?? "?", `${num(p.count) ?? "?"} adet`, { apple: "Apple", google: "Google" }[p.store] || "")).join("")}` : ""}
+${!app.ads ? '<p class="p-note">Bu uygulamada reklam geliri ölçülmüyor.</p>' : !ads.ok ? '<p class="p-warn">Reklam geliri okunamadı.</p>' : bars(windowOf(ads.days, "usd", S.yest, range), { title: `Günlük reklam geliri (${ads.src})`, fmt: usd })}${app.ads ? `<a class="p-more" href="/admin/unity-ads">Reklam ayrıntısı ${GO}</a>` : ""}${app.detail ? `<a class="p-more" href="${app.detail[0]}">Satış ayrıntısı ${GO}</a>` : ""}` };
+    })],
+    ["saglik", Promise.all([st, S.store()]).then(([s, r]) => {
+      if (!s.ok) return { saglik: `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`, "saglik-s": "okunamadı" };
+      const h = s.health || {}, cf = app.crash === "ops" ? num(h.crash_free_sessions_7d) : null, err = Array.isArray(h.top_errors_7d) ? h.top_errors_7d.filter((e) => e && typeof e === "object") : null, cron = Array.isArray(h.cron_failures_24h) ? h.cron_failures_24h : null;
+      const cr = r.ok ? r.rows.filter((x) => x.product_id === app.id && x.metric === "crashes" && x.date >= addDays(S.today, -30)) : [], val = (v, f = int) => (num(v) === null ? small("ölçülmüyor") : f(num(v)));
+      return { "saglik-s": cf !== null ? `${pctText(cf)} çökmesiz` : "çökme ölçülmüyor",
+        saglik: `${kv("Çökmesiz oturum, 7 gün", cf === null ? small("ölçülmüyor") : pctText(cf))}${app.stores.google ? kv("Google Play çökme raporu", cr.length ? `${int(cr.reduce((a, x) => a + x.value, 0))} çökme` : small("rapor yok"), cr.length ? "son 30 gün" : "") : ""}${kv("Açık olay", val(h.incidents_open))}${kv("Gönderilmemiş uyarı", val(h.alerts_unsent))}${kv("Hatalı zamanlanmış iş, 24 saat", cron ? int(cron.length) : small("ölçülmüyor"))}${kv("Veritabanı", val(h.db_size_mb, (v) => int(v) + " MB"))}
+${err?.length ? `<h3>En sık hatalar, 7 gün</h3>${err.slice(0, 5).map((e) => kv(e.group ?? "?", val(e.count))).join("")}` : ""}${app.detail ? `<a class="p-more" href="${app.detail[0]}">Bütün ayrıntılar ${GO}</a>` : ""}` };
+    })],
+    ["yorum", Promise.all([S.reviews(), S.env.APPDB ? S.env.APPDB.prepare("SELECT store, rating, title, body, reviewed_at, reply FROM store_reviews WHERE product_id = ? ORDER BY reviewed_at DESC LIMIT 3").bind(app.id).all().catch(() => null) : null, app.feedback ? S.messages() : null]).then(([w, l, m]) => {
+      const n = w.ok ? w.rows.filter((x) => x.p === app.id).reduce((a, x) => a + x.n, 0) : null, mn = m ? (m.ok ? m.by : m.partial || {})[app.id] ?? null : null;
+      return { "yorum-s": n === null ? "okunamadı" : n ? `${n} cevap bekliyor` : "bekleyen yok",
+        yorum: `${!l ? '<p class="p-warn">Yorumlar okunamadı.</p>' : l.results.length ? l.results.map((r) => `<article class="rev"><p class="rev-h"><b aria-label="${r.rating} yıldız">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></b><span>${r.store === "app_store" ? "App Store" : "Google Play"}, ${esc(nyTime(r.reviewed_at))}</span></p>${r.title ? `<p><b>${esc(r.title)}</b></p>` : ""}<p>${r.body ? esc(String(r.body).slice(0, 240)) + (r.body.length > 240 ? "..." : "") : small("Yazı yok, yalnız puan")}</p><p class="p-dim">${r.reply ? "Cevaplandı" : r.body ? "Cevap bekliyor" : ""}</p></article>`).join("") : '<p class="p-empty">Henüz yorum yok.</p>'}<a class="p-more" href="/admin/yorumlar?p=${app.id}">Bütün yorumlar ${GO}</a>${app.feedback ? `<a class="p-more" href="/admin/geri-bildirim?p=${app.id}">Uygulama içi mesajlar${mn === null ? "" : ` (${int(mn)} yeni)`} ${GO}</a>` : '<p class="p-note">Uygulama içi mesajlar bu panele bağlı değil.</p>'}` };
+    })],
+  ];
+  return out;
+}
+
+// ---------- the stream ----------
+// "emit" takes unfinished blocks: the page shows them only where nothing older stands.
+export function blocksOf(S, view, app, range, emit = null) {
+  const list = view === "app" ? appBlocks(S, app, range, emit) : view === "bekleyen" ? waitBlocks(S, emit) : homeBlocks(S, emit);
+  // A block that breaks says so in its own place; the others go on.
+  return list.map(([k, p]) => p.catch((e) => { console.error("panel_block", k, e?.message); return { [k]: '<p class="p-warn">Bu bölüm okunamadı. Biraz sonra yenile.</p>' }; }).then((h) => h));
+}
+function makeSources(env, deps, { apps = APPS, range = 7, now = Date.now(), fresh = false } = {}) {
+  const S = sources(env, deps, { now, apps, storeDays: Math.max(20, range + 8, 38), fresh });
+  return S;
+}
+function viewOf(url, apps) {
+  const v = url.searchParams.get("v"), app = v === "app" ? appOf(url.searchParams.get("a"), apps) : null, r = Number(url.searchParams.get("range"));
+  return { view: v === "bekleyen" ? "bekleyen" : v === "app" ? "app" : "home", app, range: [7, 30, 90].includes(r) ? r : 30 };
+}
+export function stream(env, url, deps, headers, { apps = APPS } = {}) {
+  const { view, app, range } = viewOf(url, apps);
+  if (view === "app" && !app?.live) return Response.json({ ok: false }, { status: 404, headers });
+  const S = makeSources(env, deps, { apps, range, fresh: view === "bekleyen" }), enc = new TextEncoder();
+  let gone = false;
+  const body = new ReadableStream({
+    async start(c) {
+      const send = (o) => { if (!gone) try { c.enqueue(enc.encode(JSON.stringify(o) + "\n")); } catch { gone = true; } };
+      // The day comes first: numbers of another day are taken off the page before new ones arrive.
+      const all = { gun: dayText(S.yest) };
+      send({ start: 1, day: S.yest, h: { gun: all.gun } });
+      await Promise.all(blocksOf(S, view, app, range, (p) => send({ p })).map((p) => p.then((h) => { Object.assign(all, h); send({ h }); })));
+      const at = Date.now();
+      if (view === "home") await saveSummary({ at, day: S.yest, h: all });
+      send({ end: 1, at: nyClock(at), full: nyTime(at) });
+      if (!gone) try { c.close(); } catch { /* closed by the browser */ }
+    },
+    cancel() { gone = true; },
+  });
+  return new Response(body, { headers: { ...headers, "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform" } });
+}
+
+// ---------- page skeletons ----------
+const dayText = (d) => `Dün, ${shortDay(d)}`;
+const WAITBAR = '<span class="sk" aria-hidden="true"></span>';
+const hold = (k, old, sk = WAITBAR, tag = "div") => `<${tag} data-k="${k}"${old?.[k] === undefined ? ' aria-busy="true"' : ""}>${old?.[k] ?? sk}</${tag}>`;
+// "old": { day, saved, age } of the numbers already on the page (day also on the app page: whose "Dün" stands there).
+const head = (title, note, stream, full, old = {}) => `<div class="p-head"><h1>${title}</h1>${full ? `<p class="p-at">${esc(full)}</p>` : `<p class="p-at" id="p-at" role="status">${esc(note)}</p><button type="button" class="p-re" id="p-re" aria-label="Yenile">${icon("turn")}</button>`}</div>${full ? "" : `<div id="panel" data-src="${esc(stream)}"${old.day ? ` data-day="${old.day}"` : ""}${old.saved ? ` data-saved="${esc(old.saved)}" data-age="${old.age}"` : ""}></div><noscript><p class="p-warn">Bu tarayıcıda JavaScript kapalı. <a href="?tam=1">Sayfayı tek seferde aç</a></p></noscript><script src="/admin-home.js?v=2" defer></script>`}`;
+const sect = (title, inner, extra = "", id = "") => `<section class="p-sec"${id ? ` id="${id}"` : ""}><h2>${title}${extra}</h2>${inner}</section>`;
+const rowSk = '<div class="app sk-app" aria-hidden="true"><span class="sk w40"></span><span class="sk"></span><span class="sk w70"></span></div>';
+
+// Opened again within a minute: the saved numbers are enough, the page asks nothing (data-age, public/admin-home.js).
+const FRESH_MS = 60000;
+export function homeBody(S, old, full, savedAt) {
+  const live = liveApps(S.apps), soon = S.apps.filter((a) => !a.live);
+  const age = savedAt ? Math.max(0, S.now - savedAt) : 0, note = savedAt ? (age < FRESH_MS ? nyClock(savedAt) : `${nyClock(savedAt)} verisi, yenileniyor`) : "Yükleniyor";
+  return `${head("Panel", note, "/admin/ozet.ndjson", full, { day: S.yest, ...(savedAt ? { saved: nyTime(savedAt), age } : {}) })}<div class="p-home"><div>
+${sect(`Senden beklenen ${hold("bekleyen-n", old, "", "span")}`, hold("bekleyen", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
+${sect("Uygulamalar", `<div class="apps">${live.map((a) => hold("app-" + a.id, old, `<a href="${appHref(a.id)}" class="app sk-app"><span class="app-h"><i class="lamp lamp-n"></i><b>${esc(a.name)}</b></span><span class="sk"></span><span class="sk w70"></span></a>`)).join("")}
+${soon.length ? `<a class="app soon" href="/admin/uygulama"><span class="app-h">${lamp("n", "Henüz çıkmadı")}<b>${esc(soon.map((a) => a.name).join(", "))}</b><span class="tr tr-none">Henüz çıkmadı</span></span></a>` : ""}</div>
+<p class="p-note">Çizgi son 7 biten günün ${"oyuncu ya da kullanıcı"} sayısı. Yüzde, son 7 günü önceki 7 günle karşılaştırır; %${SAME} altı "aynı", 7 günde ${FEW} altı "az veri".</p>`, `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
+</div><div>
+${sect("Para", hold("para", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span></div>'))}
+${sect("Sistem", hold("sistem", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
+${sect("Mağaza durumu", `<div class="p-card"><p class="p-note" style="margin:0 0 6px">İnceleme durumunu ve yayın yüzdesini panel okuyamıyor. Mağazadan bak:</p><a class="p-more" href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener noreferrer">App Store Connect ${icon("out")}</a><a class="p-more" href="https://play.google.com/console/" target="_blank" rel="noopener noreferrer">Play Console ${icon("out")}</a></div>`)}
+</div></div>`;
+}
+const waitBody = (old, full) => `${head("Bekleyen", "Yükleniyor", "/admin/ozet.ndjson?v=bekleyen", full)}<p class="p-lead">Senden beklenen her şey, türüne göre ${hold("bekleyen-n", old, "", "span")}</p>${hold("unread", old, "")}<div class="p-two">
+${[["Bozuk", "bozuk"], ["Evetini bekleyen", "evet"], ["Video onayı", "video"], ["Şikayet", "sikayet"], ["Mağaza yorumu", "yorum"], ["Uygulama içi mesaj", "mesaj"], ["Diğer", "diger"]].map(([t, k]) => sect(t, hold(k, old, '<div class="p-card"><span class="sk"></span></div>'), "", k)).join("")}</div>`;
+function appBody(S, app, range, old, full) {
+  const box = (k, title, more = "") => `<details class="p-box" id="${k}"><summary><b>${title}</b>${hold(k + "-s", old, "", "span")}</summary><div class="p-in">${hold(k, old, '<span class="sk"></span><span class="sk w70"></span>')}${more}</div></details>`;
+  const src = `/admin/ozet.ndjson?v=app&a=${app.id}&range=${range}`;
+  const pages = appPages(app);
+  return `${head(esc(app.name), "Yükleniyor", src, full, { day: S.yest })}
+<nav class="jump" aria-label="Bölümler">${[["ozet", "Özet"], ["bekleyen", "Bekleyen"], ["oyuncu", who(app) + "lar"], ["magaza", "Mağaza"], ["para", "Para"], ["saglik", "Sağlık"], ["yorum", "Yorum"], ["ozel", "Sayfalar"]].map(([k, l]) => `<a href="#${k}">${l === "Kullanıcılar" ? l : l === "Oyuncular" ? l : l}</a>`).join("")}</nav>
+<div class="p-app"><div><section class="p-sec" id="ozet"><h2>Özet<span class="p-day" data-k="gun">${dayText(S.yest)}</span></h2>${hold("ozet", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>')}</section>
+${sect(`Bekleyen ${hold("bekleyen-n", old, "", "span")}`, hold("bekleyen", old), "", "bekleyen")}</div>
+<div><div class="p-range"><span>Grafikler</span>${[7, 30, 90].map((r) => `<a href="?range=${r}"${r === range ? ' class="on" aria-current="true"' : ""}>${r} gün</a>`).join("")}</div>
+${box("oyuncu", who(app) + "lar", hold("gercek", old))}${box("magaza", "Mağaza")}${box("para", "Para")}${box("saglik", "Sağlık")}${box("yorum", "Yorum ve mesaj")}
+<section class="p-sec" id="ozel"><h2>Bütün sayfaları</h2><div class="p-card p-list">${pages.map(([h, l]) => `<a class="p-row" href="${h}"><span>${esc(l)}</span>${GO}</a>`).join("")}</div></section></div></div>`;
+}
+function soonBody(app) {
+  return `<div class="p-head"><h1>${esc(app.name)}</h1></div><div class="p-card"><div class="light">${lamp("n", "Henüz çıkmadı")}<div><b>Henüz çıkmadı</b><p>Çıkınca burada öteki uygulamalarla aynı sayfa açılır: özet, bekleyen, ${who(app).toLowerCase()}lar, mağaza, para, sağlık, yorum.</p><p class="p-dim">Gereken: uygulama listesinde mağaza numaraları, sayıları yollayan bağlantı.</p></div></div></div>`;
+}
+const appsBody = (apps, old) => `<div class="p-head"><h1>Uygulamalar</h1></div><div class="p-two">${apps.map((a) => (a.live ? `<section class="p-card acard"><a class="p-row big" href="${appHref(a.id)}"><span>${esc(a.name)}<small>${a.kind === "oyun" ? "Oyun" : "Uygulama"}, ${Object.keys(a.stores).map((k) => STORE_LABEL[k]).join(" ve ")}</small></span>${GO}</a><div class="p-chips">${appPages(a).map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join("")}</div></section>` : `<section class="p-card acard"><a class="p-row big" href="${appHref(a.id)}"><span>${esc(a.name)}<small>Henüz çıkmadı</small></span>${GO}</a></section>`)).join("")}</div>`;
+export const otherBody = (extra) => `<div class="p-head"><h1>Diğer</h1></div><div class="p-two">${OTHER.map(([t, items]) => sect(t, `<div class="p-card p-list">${items.map(([h, l, s]) => `<a class="p-row" href="${h}"><span>${esc(l)}${s ? `<small>${esc(s)}</small>` : ""}</span>${GO}</a>`).join("")}</div>`)).join("")}
+${extra.length ? sect("Ek linkler", `<div class="p-card p-list">${extra.map((x) => `<a class="p-row" href="${esc(x.href)}"><span>${esc(x.name)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${GO}</a>`).join("")}</div>`) : ""}
+${sect("Hesap", '<div class="p-card p-list"><a class="p-row" href="/cdn-cgi/access/logout"><span>Çıkış</span>' + GO + "</a></div>")}</div>`;
+
+// Limit of 20 requests a minute reached on an /admin page: plain Turkish instead of a bare English line. Shown before the
+// login is checked, so it holds nothing but this text and the address the visitor asked for.
+export function tooMany(request, url, headers) {
+  const read = request.method === "GET" || request.method === "HEAD", to = read ? url.pathname + url.search : "/admin";
+  const say = read ? "Bir dakika içinde çok sayfa açıldı. Bozulan bir şey yok, 1 dakika bekle ve tekrar dene." : "Bir dakika içinde çok işlem yapıldı. <b>Son işlem kaydedilmedi.</b> 1 dakika bekle, sonra o işlemi tekrar yap.";
+  return new Response(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Biraz bekle</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B1B3A;color:#fff;font:17px/1.5 system-ui,sans-serif}main{max-width:340px;padding:24px}h1{font-size:26px;margin:0 0 10px}p{margin:0 0 22px;color:#d5deee}b{color:#fff}a{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:#ffd60a;color:#0B1B3A;font-weight:700;text-decoration:none}</style></head><body><main><h1>Biraz bekle</h1><p>${say}</p><a href="${esc(to)}">${read ? "Tekrar dene" : "Panele dön"}</a></main></body></html>`, { status: 429, headers: { ...headers, "Content-Type": "text/html; charset=utf-8", "Retry-After": "60" } });
+}
+
+// Returns a Response for the panel's own addresses, else null.
+export async function handlePanel(request, env, url, path, { adminPage, ADMIN_HEADERS, extra, ...deps }, opts = {}) {
+  const apps = opts.apps || APPS;
+  const mine = path === "/admin" || path === "/admin/ozet.ndjson" || path === "/admin/bekleyen" || path === "/admin/diger" || path === "/admin/uygulama" || path.startsWith("/admin/uygulama/");
+  if (!mine) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
+  const d = { ...deps, dropolisApi };
+  if (path === "/admin/ozet.ndjson") return stream(env, url, d, ADMIN_HEADERS, { apps });
+  if (path === "/admin/diger") return adminPage(path, "Diğer", otherBody(extra));
+  if (path === "/admin/uygulama") return adminPage(path, "Uygulamalar", appsBody(apps));
+  const id = path.startsWith("/admin/uygulama/") ? path.slice(16) : null, app = id ? appOf(id, apps) : null;
+  if (id && !app) return adminPage(path, "Bulunamadı", '<div class="p-head"><h1>Uygulama bulunamadı</h1></div><p class="p-empty">Uygulama listesine dön ve oradan seç.</p>', { status: 404 });
+  if (app && !app.live) return adminPage(path, app.name, soonBody(app));
+  const view = path === "/admin" ? "home" : app ? "app" : "bekleyen", r = Number(url.searchParams.get("range")), range = [7, 30, 90].includes(r) ? r : 30;
+  let all = null, full = "", savedAt = null;
+  const S = makeSources(env, d, { apps, range, fresh: view === "bekleyen" });
+  if (url.searchParams.get("tam") === "1") { all = Object.assign({}, ...(await Promise.all(blocksOf(S, view, app, range)))); full = nyClock(Date.now()); }
+  else if (view === "home") { const s = await savedSummary(); if (s?.h && s.day === S.yest && yesterday(s.at) === S.yest) { all = s.h; savedAt = s.at; } /* numbers of another day never stand under today's "Dün" */ }
+  if (view === "home") return adminPage(path, "Panel", homeBody(S, all, full, savedAt), { badge: all?.badge });
+  return view === "app" ? adminPage(path, app.name, appBody(S, app, range, all, full)) : adminPage(path, "Bekleyen", waitBody(all, full), { badge: all?.badge });
+}

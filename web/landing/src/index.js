@@ -2,6 +2,11 @@ import { extraLinks } from "./admin-links.js";
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleInstagram, instagramCron, INSTAGRAM_CRON } from "./instagram.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
+import { APPS, appHref, appPages, inStore, liveApps, nameOf, pairs, placeOf } from "./admin-apps.js";
+import { nyTime } from "./admin-calc.js";
+import { forgetCounts, savedSummary } from "./admin-data.js";
+import { feedWhy, productFeed } from "./admin-feeds.js";
+import { badge as navBadge, handlePanel, icon, tooMany } from "./admin-panel.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
 import { NOBODY, askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
@@ -231,18 +236,7 @@ const ADMIN_CSP = SECURITY_HEADERS["Content-Security-Policy"]
 const ADMIN_HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", ...SECURITY_HEADERS, "Content-Security-Policy": ADMIN_CSP };
 const ROLE_LABELS = { creator: "Creator / Streamer", developer: "Game developer", brand: "Brand / Business", viewer: "Viewer", api: "API early access" };
 
-// Admin is split into pages (founder request 2026-10-12): waitlist, visitors, X, App Store, Google Play.
-// Store pages fill in when the Hauling Empire stats endpoint is connected (secret stays on this Worker).
-// Admin navigation: one row of product groups, then the pages of the chosen group (founder: flat tabs were confusing).
-const ADMIN_GROUPS = [
-  ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"], ["/admin/geri-bildirim", "Geri bildirim"], ["/admin/gercek-kullanicilar", "Gerçek kullanıcılar"]]],
-  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/instagram", "Instagram"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"], ["/admin/geri-bildirim?p=promovote", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=promovote", "Gerçek kullanıcılar"]]],
-  ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"], ["/admin/gercek-kullanicilar?p=haulingempire", "Gerçek kullanıcılar"]]],
-  ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"], ["/admin/gercek-kullanicilar?p=poleris", "Gerçek kullanıcılar"]]],
-  ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"], ["/admin/gercek-kullanicilar?p=lovelet", "Gerçek kullanıcılar"]]],
-  ["Dropolis", "Oyun ve Google Play", [["/admin/dropolis/oyun", "Oyun"], ["/admin/google-play?p=dropolis", "Google Play"], ["/admin/yorumlar?p=dropolis", "Yorumlar"], ["/admin/geri-bildirim?p=dropolis", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=dropolis", "Gerçek kullanıcılar"]]],
-];
-
+// The menu and every app list come from src/admin-apps.js (one entry per app).
 // Dropolis (founder request 2026-11-02): read only from its own D1 (binding DROPOLIS_DB); online count from the
 // dropolis-api Durable Object through the service binding. Player names are user input: always escaped.
 // Test accounts (users.is_test = 1, migration 0003, founder decision 2026-11-14) are left out of every number here.
@@ -299,7 +293,7 @@ async function dropolisPage(env) {
   const steps = fun.map((x) => [x.step, x.n]).sort((a, b) => (Number(a[0]) - Number(b[0])) || String(a[0]).localeCompare(String(b[0])));
   const first = steps[0]?.[1] || 0;
   const funnel = steps.length ? steps.map(([s, n], i) => { const prev = i ? steps[i - 1][1] : n; const lost = i && prev ? Math.round((100 * (prev - n)) / prev) : 0;
-    return `<div class="fun"><span class="fun-l">Adım ${esc(String(s))}</span><span class="fun-b"><i style="width:${first ? Math.round((100 * n) / first) : 0}%"></i></span><span class="fun-n">${n}${i ? ` (−%${lost})` : ""}</span></div>`; }).join("")
+    return `<div class="fun"><span class="fun-l">Adım ${esc(String(s))}</span><span class="fun-b"><i style="width:${first ? Math.round((100 * n) / first) : 0}%"></i></span><span class="fun-n">${n}${i ? ` (%${lost} kayıp)` : ""}</span></div>`; }).join("")
     : '<p class="empty">Henüz tanıtım verisi yok. Oyun "tutorial_step" olayını ({ step }) gönderince burada görünür.</p>';
   const evTable = evn.length ? `<div class="tablewrap"><table><thead><tr><th>Olay</th><th>Sayı (7 gün)</th></tr></thead><tbody>${evn.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.n}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">Henüz olay yok.</p>';
   const BOARD = { city_level: "Şehir seviyesi", deliveries: "Toplam teslimat", colonists: "Mars kolonistleri" };
@@ -324,19 +318,22 @@ async function dropolisPage(env) {
 }
 
 function renderAdminPage(path, title, body, opts = {}) {
-  const group = ADMIN_GROUPS.find(([, , items]) => items.some(([h]) => h === path));
-  const page = group?.[2].find(([h]) => h === path);
-  const groupsHtml = ADMIN_GROUPS.map(([name, sub, items]) => {
-    const on = group?.[0] === name;
-    return `<a href="${items[0][0]}" class="grp${on ? " on" : ""}"${on ? ' aria-current="true"' : ""}><b>${esc(name)}</b><span>${esc(sub)}</span></a>`;
-  }).join("") + (opts.extra || []).map((x) => `<a href="${esc(x.href)}" class="grp"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></a>`).join("");
-  const subHtml = group && group[2].length > 1 ? `<nav class="subnav" aria-label="${esc(group[0])} sayfaları">${group[2].map(([h, l]) => `<a href="${h}" class="tab${h === path ? " on" : ""}"${h === path ? ' aria-current="page"' : ""}>${esc(l)}</a>`).join("")}</nav>` : "";
-  const crumb = group ? `${esc(group[0])}${page && group[2].length > 1 ? ` <span class="dim">›</span> ${esc(page[1])}` : ""}` : "PromoVote yönetim paneli";
-  const nav = `<div class="adminbar"><p class="kicker" style="margin:0">${crumb}</p><a href="/cdn-cgi/access/logout" class="logout">Çıkış</a></div><nav class="grps" aria-label="Ürünler">${groupsHtml}</nav>${subHtml}`;
-  const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>${esc(title)} | PromoVote admin</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/admin.webmanifest"><link rel="apple-touch-icon" href="/admin-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Admin"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0a0a0a"><link rel="stylesheet" href="/styles.css">
+  // Four fixed buttons (bottom on a phone, left on a wide screen). A page of one app shows that app's pages in one row,
+  // and "Uygulama değiştir" opens the same page of another app.
+  const at = placeOf(path), app = at.app;
+  const TABS = [["ozet", "/admin", "Özet", "home"], ["bekleyen", "/admin/bekleyen", "Bekleyen", "list"], ["uygulama", "/admin/uygulama", "Uygulama", "apps"], ["diger", "/admin/diger", "Diğer", "more"]];
+  const tabbar = `<nav class="tabbar" aria-label="Ana menü"><span class="brand">PromoVote panel</span>${TABS.map(([k, h, l, i]) => `<a href="${h}"${k === at.tab ? ` class="on"${h === path ? ' aria-current="page"' : ' aria-current="true"'}` : ""}>${icon(i)}${l}${k === "bekleyen" ? `<span data-k="badge">${opts.badge || ""}</span>` : ""}</a>`).join("")}</nav>`;
+  const top = TABS.some(([, h]) => h === path), common = path === appHref(app?.id);
+  const back = top ? null : common ? ["/admin/uygulama", "Uygulamalar"] : app ? [appHref(app.id), app.name] : ["/admin/diger", "Diğer"];
+  const base = path.split("?")[0], same = (a) => (common ? appHref(a.id) : path.includes("?p=") ? (appPages(a).find(([h]) => h.split("?")[0] === base) || [appHref(a.id)])[0] : a.detail && appPages(app).some(([h]) => h === app?.detail?.[0] && h === path) ? a.detail[0] : appHref(a.id));
+  const swap = app ? `<details class="sw"><summary>Uygulama değiştir${icon("go")}</summary><div>${liveApps().map((a) => `<a href="${same(a)}"${a.id === app.id ? ' class="on" aria-current="true"' : ""}>${esc(a.name)}</a>`).join("")}</div></details>` : "";
+  const crumb = back ? `<div class="crumb"><a href="${back[0]}">${icon("go")}${esc(back[1])}</a>${swap}</div>` : "";
+  const row = app && !common ? `<nav class="pages" aria-label="${esc(app.name)} sayfaları">${appPages(app).map(([h, l]) => `<a href="${h}"${h === path ? ' class="on" aria-current="page"' : ""}>${esc(l)}</a>`).join("")}</nav>` : "";
+  const nav = tabbar + crumb + row;
+  const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><title>${esc(title)} | PromoVote admin</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/admin.webmanifest"><link rel="apple-touch-icon" href="/admin-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Admin"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0B1B3A"><link rel="stylesheet" href="/styles.css">
 <style>
-.admin{padding:32px 16px 80px}.admin h1{font-size:34px;margin:0}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0 24px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0 24px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}.tab{padding:8px 14px;border-radius:99px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px;background:var(--surface)}
 .tab:hover{color:#fff}.tab.on{background:var(--lime);color:#101014}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.tile{padding:18px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
@@ -349,11 +346,6 @@ td a{color:#b394ff}.dim{color:var(--dim)}.center{text-align:center}.role{padding
 .fun{display:grid;grid-template-columns:minmax(120px,220px) 1fr 90px;gap:12px;align-items:center;padding:5px 0;font-size:14px}.fun-l{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fun-b{height:12px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:block}.fun-b i{display:block;height:100%;background:var(--lime);border-radius:99px}.fun-n{text-align:right}
 .badge-on{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(198,255,61,.15);color:var(--lime)}.badge-solo{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--surface-2);color:var(--muted)}
 .tsearch{width:100%;max-width:360px;margin:0 0 10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:#fff;font:inherit}
-.adminbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px}.logout{color:var(--muted);font-size:14px;font-weight:600;text-decoration:none;padding:6px 12px;border-radius:99px;border:1px solid var(--line)}.logout:hover{color:#fff;border-color:var(--muted)}
-.grps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.grp{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);text-decoration:none;transition:border-color .2s,transform .15s}
-.grp b{font:700 17px var(--display);color:#fff}.grp span{font-size:13px;color:var(--muted)}.grp:hover{border-color:var(--muted)}.grp:active{transform:scale(.98)}.grp.on{border-color:var(--lime);background:rgba(198,255,61,.07)}.grp.on b{color:var(--lime)}
-.subnav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0;padding:0 0 14px;border-bottom:1px solid var(--line)}.tab.on{background:var(--lime);color:#0a0a0f}
-@media (max-width:700px){.grps{grid-template-columns:repeat(2,minmax(0,1fr))}.grp{padding:12px 14px}.grp b{font-size:15px}}
 .tile b,td,.st-v{font-variant-numeric:tabular-nums}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:8px}.st-card{padding:20px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
 .st-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px}.st-head h2{font:700 20px var(--display);margin:0}.st-head a{color:var(--muted);font-size:13px;text-decoration:none}.st-head a:hover{color:#fff}
@@ -366,12 +358,12 @@ td a{color:#b394ff}.dim{color:var(--dim)}.center{text-align:center}.role{padding
 .rv-actions{margin:16px 0 8px}.rv-actions .btn{width:100%}.rv-reject summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8px 0}.rv-reject form{display:grid;gap:10px;margin-top:6px}
 .rv-reject label{display:grid;gap:6px;font-size:14px;color:var(--muted)}.rv-reject select,.rv-reject textarea{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:#fff;font:inherit}
 .rv-reject .rv-check{display:flex;align-items:center;gap:8px}@media (max-width:700px){.rv-grid{grid-template-columns:1fr}.rv-video{max-height:70dvh}}
-.empty{padding:28px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.6}
-</style></head><body${opts.bare ? ' class="of-bare"' : ""}><main class="${opts.bare ? "of-fullpage" : "wrap admin"}">
+.empty{padding:20px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.6}
+</style><link rel="stylesheet" href="/admin-panel.css?v=1"></head><body class="${opts.bare ? "of-bare" : "p"}"><main class="${opts.bare ? "of-fullpage" : "wrap admin"}">
 ${opts.bare ? "" : nav}
 ${body}
-</main><script src="/v-ignore.js"></script><script src="/admin-table.js?v=2" defer></script></body></html>`;
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", ...ADMIN_HEADERS } });
+</main><script src="/v-ignore.js"></script><script src="/admin-table.js?v=3" defer></script></body></html>`;
+  return new Response(html, { status: opts.status || 200, headers: { "Content-Type": "text/html; charset=utf-8", ...ADMIN_HEADERS } });
 }
 
 const RANGES = [7, 30, 90];
@@ -388,57 +380,7 @@ async function heStats(env) {
   return r.ok ? { ok: true, staleMin: r.staleMin, reason: r.reason, ...r.data } : r;
 }
 
-// Product feeds (each product's own read-only endpoint, daily totals only). Keys stay on this Worker.
-const FEEDS = {
-  haulingempire: { name: "Hauling Empire", url: "https://bcwahdyqpbzyqllszeng.supabase.co/functions/v1/store-stats", key: (env) => env.HE_STATS_KEY },
-  poleris: { name: "Poleris", url: "https://gcbcaunmxznaixwnnfux.supabase.co/functions/v1/store-stats", key: (env) => env.POLERIS_STATS_KEY },
-  // Dovelet, formerly Lovelet (founder app, 2026-10-17; renamed 2026-10-25, internal id stays "lovelet"): its own function in the same project, same contract, key made on the founder's computer.
-  lovelet: { name: "Dovelet", url: "https://gcbcaunmxznaixwnnfux.supabase.co/functions/v1/lovelet-store-stats", key: (env) => env.LOVELET_STATS_KEY },
-};
-// A product feed with a short fresh cache and a 1 day backup copy. Supabase functions can be slow on a cold start,
-// so the wait is 10 s, and when the live call still fails the page shows the last good copy with its age.
-async function productFeed(env, prod, query, ttl) {
-  const f = FEEDS[prod];
-  if (!f || !f.key(env)) return { ok: false, reason: "no_key" };
-  const cache = caches.default;
-  const cacheKey = new Request(`https://promovote.com/__cache/feed-v1-${prod}-${encodeURIComponent(query)}`);
-  const backupKey = new Request(`https://promovote.com/__cache/feed-backup-v1-${prod}-${encodeURIComponent(query)}`);
-  const hit = await cache.match(cacheKey);
-  if (hit) return { ok: true, data: await hit.json() };
-  let reason;
-  try {
-    const res = await fetch(`${f.url}?${query}`, { headers: { Authorization: `Bearer ${f.key(env)}` }, signal: AbortSignal.timeout(10000) });
-    if (!res.ok) { console.error("feed_status", prod, res.status); reason = "http_" + res.status; }
-    else {
-      const text = await res.text();
-      if (text.length > 1000000) reason = "too_big";
-      else {
-        const data = JSON.parse(text);
-        await Promise.all([
-          cache.put(cacheKey, new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${ttl}` } })),
-          cache.put(backupKey, new Response(JSON.stringify({ at: Date.now(), data }), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=86400" } })),
-        ]);
-        return { ok: true, data };
-      }
-    }
-  } catch (err) {
-    console.error("feed_error", prod, err?.message);
-    reason = "fetch_failed";
-  }
-  const old = await cache.match(backupKey);
-  if (old) { const b = await old.json(); return { ok: true, data: b.data, staleMin: Math.round((Date.now() - b.at) / 60000), reason }; }
-  return { ok: false, reason };
-}
-// Why a product feed failed, in plain Turkish for the status page.
-const feedWhy = (r, name, keyName) => {
-  const why = r?.reason || "";
-  if (why === "no_key") return `Bağlantı anahtarı (${keyName}) bu Worker'da yok.`;
-  if (why === "http_401" || why === "http_403") return `${name} sunucusu anahtarı kabul etmedi (${why.slice(5)}). ${keyName} iki tarafta aynı değil.`;
-  if (why.startsWith("http_")) return `${name} sunucusu hata verdi (kod ${why.slice(5)}).`;
-  if (why === "fetch_failed") return `${name} sunucusuna 10 saniyede ulaşılamadı ya da cevap bozuk geldi.`;
-  if (why === "too_big") return `${name} cevabı çok büyük geldi.`;
-  return `${name} verisi şu an alınamıyor.`;
-};
+// Product feeds (address, key, one retry, backup): src/admin-feeds.js.
 // Unity Ads (founder request 2026-10-17): Monetization Stats API, CSV, key in Worker secret UNITY_ADS_KEY and the
 // organization core id in UNITY_ORG_ID. Org level, split by game. Cached 1 h (the API has a rate limit).
 async function unityStats(env, query) {
@@ -589,10 +531,10 @@ async function unityPage(env, path, range) {
     unityStats(env, `${base}&scale=all&groupBy=platform`),
     unityStats(env, `${base}&scale=all&groupBy=game,platform`),
   ]);
-  const head = `<div class="top"><h1>Unity Ads: Hauling Empire</h1></div>${rangePills(path, range)}`;
+  const head = `<div class="top"><h1>Reklam geliri (Unity): Hauling Empire</h1></div>${rangePills(path, range)}`;
   if (!daily.ok) {
     const why = daily.reason === "no_key"
-      ? "Bağlantı henüz kurulmadı. Unity Monetization paneli > Settings > API management bölümünden Monetization Stats API anahtarı alınıp bu Worker'a UNITY_ADS_KEY, organizasyon numarası da UNITY_ORG_ID olarak girilince veriler burada görünür."
+      ? "Bağlantı henüz kurulmadı. Unity Monetization paneli > Settings > API management bölümünden Monetization Stats API anahtarı alınıp organizasyon numarasıyla birlikte panele girilince veriler burada görünür."
       : daily.reason === "http_401" || daily.reason === "http_400" ? "Unity anahtarı kabul etmedi. UNITY_ADS_KEY yanlış ya da süresi dolmuş olabilir."
       : daily.reason === "http_404" ? "Unity bu organizasyonu bulamadı. UNITY_ORG_ID yanlış olabilir."
       : daily.reason === "http_429" ? "Unity çok sık istek yapıldığını söyledi. Birkaç dakika sonra tekrar dene."
@@ -862,7 +804,7 @@ function heOpsPage(path, ops, range, name = "Hauling Empire", kind = "oyun") {
   const none = '<p class="empty">Veri yok</p>';
   const missing = opsMissing(ops, kind === "oyun" ? [] : ["players"]);
   const feedLine = `<p class="countries" style="margin-top:-14px">Beslemede ${missing.length ? `olmayan bölümler: <b>${missing.map(esc).join(", ")}</b> (oyun tarafı henüz göndermiyor)` : "bütün bölümler var"}.</p>`;
-  const out = [banner, `<div class="top"><h1>${esc(name)}: ${esc(kind)}</h1></div>`, `<p class="countries">Son güncelleme: ${esc(String(ops.generated_at || "").slice(0, 16).replace("T", " "))} UTC. Veriler 5 dakika önbellekte tutulur.</p>`, feedLine, failed, rangePills(path, range)];
+  const out = [banner, `<div class="top"><h1>${esc(name)}: ${esc(kind)}</h1></div>`, `<p class="countries">Son güncelleme: ${esc(nyTime(ops.generated_at))}. Veriler 5 dakika önbellekte tutulur.</p>`, feedLine, failed, rangePills(path, range)];
 
   const headLen = out.length;
 
@@ -896,7 +838,7 @@ function heOpsPage(path, ops, range, name = "Hauling Empire", kind = "oyun") {
     out.push(dayChart(days.map((r) => ({ d: r.date, dim: !!r.partial, parts: [{ v: fnum(r.dau_ios) || 0, c: BRAND_B, n: "iOS" }, { v: fnum(r.dau_android) || 0, c: BRAND_A, n: "Android" }] })), { aria: "Günlük aktif oyuncu", title: "Günlük aktif oyuncu", legend: [["iOS", BRAND_B], ["Android", BRAND_A]] }));
     const v = (x) => (fnum(x) === null ? '<span class="dim">veri yok</span>' : x);
     const has = (k) => days.some((r) => fnum(r[k]) !== null);
-    const FREE_KEYS = ["ad_free_rewards", "adfree_rewards", "ad_rewards_free", "ad_rewards_no_video", "rewards_no_video", "no_video_rewards", "free_rewards", "pro_rewards"];
+    const FREE_KEYS = ["ad_free_rewards", "adfree_rewards", "ad_rewards_free", "ad_rewards_no_video", "rewards_no_video", "no_video_rewards", "ad_rewards_noads", "free_rewards", "pro_rewards"];
     const C = [
       ["Aktif iOS", (r) => v(r.dau_ios), true], ["Aktif Android", (r) => v(r.dau_android), true],
       ["Oturum", (r) => v(r.sessions), has("sessions")], ["Yeni hesap", (r) => v(r.new_accounts), true],
@@ -1085,7 +1027,7 @@ async function storeMetricsPage(env, path, prod, name, apple, range, feed = null
   const sn = splitStoreNote(runs.store_stats_note);
   const status = (sn.warn ? ` Son toplama notu: ${esc(sn.warn)}.` : "") + (!apple && sn.quiet.includes(prod) ? ` ${esc(quietLine([prod]))}` : "");
   return `<div class="top"><h1>${store}: ${esc(name)}</h1></div>
-<p class="countries">${note} Son toplama: ${esc(String(runs.store_stats || "henüz yok").slice(0, 16).replace("T", " "))} UTC.${status}</p>
+<p class="countries">${note} Son toplama: ${esc(nyTime(runs.store_stats) || "henüz yok")}.${status}</p>
 ${rangePills(path, range, `&p=${prod}`)}
 ${ctiles(tiles)}
 ${series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük ${apple ? "indirme" : "yükleme"} (son ${range} gün)</h2>${mainChart}` : ""}
@@ -1097,14 +1039,16 @@ ${series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük ${appl
 // what works and what is missing. Every source is read in parallel and a failing source only marks its own card.
 // Store reviews (founder request 2026-11-09). Rows come from promovote-db table store_reviews, filled by the API
 // Worker (services/api/src/reviews.js) about every 6 hours per app. Review text is user input: always escaped.
-const REVIEW_PRODUCTS = [["promovote", "PromoVote"], ["haulingempire", "Hauling Empire"], ["poleris", "Poleris"], ["lovelet", "Dovelet"], ["dropolis", "Dropolis"]];
+const REVIEW_PRODUCTS = pairs();
 async function reviewsPage(env, url, prod) {
   const name = REVIEW_PRODUCTS.find(([k]) => k === prod)[1];
   const head = `<div class="top"><h1>Mağaza yorumları: ${esc(name)}</h1></div>`;
   if (!env.APPDB) return head + '<p class="empty">Veri yok</p>';
   const store = ["app_store", "google_play"].includes(url.searchParams.get("s")) ? url.searchParams.get("s") : "";
   const star = /^[1-5]$/.test(url.searchParams.get("star") || "") ? Number(url.searchParams.get("star")) : 0;
+  const wait = url.searchParams.get("w") === "1";
   const where = ["product_id = ?"]; const args = [prod];
+  if (wait) where.push("(reply IS NULL OR reply = '') AND body IS NOT NULL AND body <> ''");
   if (store) { where.push("store = ?"); args.push(store); }
   if (star) { where.push("rating = ?"); args.push(star); }
   let list, sum, runs;
@@ -1130,26 +1074,27 @@ async function reviewsPage(env, url, prod) {
     ["Son 7 gün yeni yorum", all("n7")],
     ["Son 7 gün 1 ve 2 yıldız", all("low7") ? `<span style="color:#facc15">${all("low7")}</span>` : "0"],
   ]);
-  const q = (o) => { const u = new URLSearchParams({ p: prod }); const v = { s: store, star, ...o }; if (v.s) u.set("s", v.s); if (v.star) u.set("star", v.star); return "/admin/yorumlar?" + u; };
+  const q = (o) => { const u = new URLSearchParams({ p: prod }); const v = { s: store, star, w: wait ? 1 : 0, ...o }; if (v.s) u.set("s", v.s); if (v.star) u.set("star", v.star); if (v.w) u.set("w", "1"); return "/admin/yorumlar?" + u; };
   const pill = (href, on, label) => `<a class="tab${on ? " on" : ""}" href="${esc(href)}"${on ? ' aria-current="true"' : ""}>${esc(label)}</a>`;
-  const filters = `<div class="tabs" style="margin:18px 0 8px">${pill(q({ s: "" }), !store, "Hepsi")}${pill(q({ s: "app_store" }), store === "app_store", "App Store")}${pill(q({ s: "google_play" }), store === "google_play", "Google Play")}</div>
+  const filters = `<div class="tabs" style="margin:18px 0 8px;border:0;padding:0">${pill(q({ w: 0 }), !wait, "Bütün yorumlar")}${pill(q({ w: 1 }), wait, "Cevap bekleyen")}</div>
+<div class="tabs" style="margin:0 0 8px">${pill(q({ s: "" }), !store, "İki mağaza")}${pill(q({ s: "app_store" }), store === "app_store", "App Store")}${pill(q({ s: "google_play" }), store === "google_play", "Google Play")}</div>
 <div class="tabs" style="margin:0 0 18px">${pill(q({ star: 0 }), !star, "Bütün yıldızlar")}${[5, 4, 3, 2, 1].map((n) => pill(q({ star: n }), star === n, `${n} yıldız`)).join("")}</div>`;
   const STORE = { app_store: "App Store", google_play: "Google Play" };
   const rows = (list.results || []).map((r) => `<section class="st-card" style="padding:14px 16px${r.rating <= 2 ? ";border-color:rgba(250,204,21,.5)" : ""}">
   <div class="st-head" style="margin:0 0 6px"><div>${stars(r.rating)} ${r.title ? `<b style="margin-left:6px">${esc(r.title)}</b>` : ""}</div><span class="chip chip-${r.store === "app_store" ? "g" : "y"}" style="background:var(--surface-2);color:var(--muted)">${esc(STORE[r.store] || r.store)}</span></div>
   ${r.body ? `<p style="margin:0 0 8px;white-space:pre-wrap;line-height:1.5">${esc(r.body)}</p>` : '<p class="dim" style="margin:0 0 8px">Yazı yok, sadece puan.</p>'}
   ${r.reply ? `<p style="margin:0 0 8px;padding:8px 12px;border-left:3px solid var(--lime);background:var(--surface);border-radius:0 8px 8px 0;white-space:pre-wrap"><b>Senin cevabın:</b> ${esc(r.reply)}</p>` : ""}
-  <p class="dim" style="margin:0;font-size:13px">${esc(String(r.reviewed_at).slice(0, 16).replace("T", " "))} UTC · ${r.store === "app_store" ? "Ülke" : "Dil"} ${esc(String(r.country || "?").toUpperCase())}${r.version ? ` · Sürüm ${esc(r.version)}` : ""}</p>
+  <p class="dim" style="margin:0;font-size:13px">${esc(nyTime(r.reviewed_at))} · ${r.store === "app_store" ? "Ülke" : "Dil"} ${esc(String(r.country || "?").toUpperCase())}${r.version ? ` · Sürüm ${esc(r.version)}` : ""}</p>
 </section>`).join("");
   const note = run["reviews_note_" + prod] && !/^ok/.test(run["reviews_note_" + prod]) ? `<div class="warnbar">Son toplama notu: ${esc(run["reviews_note_" + prod])}</div>` : "";
-  return head + `<p class="countries" style="margin-top:-12px">App Store ve Google Play: bütün ülkelerden yorumlar ve senin cevapların. Yaklaşık 6 saatte bir yenilenir. Son toplama: ${run["reviews_" + prod] ? esc(String(run["reviews_" + prod]).slice(0, 16).replace("T", " ")) + " UTC" : "henüz yok"}. Cevap yazmak için mağaza panelini kullan.</p>${note}${tiles}${filters}${rows ? `<div style="display:grid;gap:10px">${rows}</div>` : '<p class="empty">Bu seçimde yorum yok.</p>'}`;
+  return head + `<p class="countries" style="margin-top:-12px">App Store ve Google Play: bütün ülkelerden yorumlar ve senin cevapların. Yaklaşık 6 saatte bir yenilenir. Son toplama: ${run["reviews_" + prod] ? esc(nyTime(run["reviews_" + prod])) : "henüz yok"}. Cevap yazmak için mağaza panelini kullan.</p>${note}${tiles}${filters}${rows ? `<div style="display:grid;gap:10px">${rows}</div>` : '<p class="empty">Bu seçimde yorum yok.</p>'}`;
 }
 const APPLE_REVIEW_COUNTRIES = "ABD, Türkiye, İngiltere, Kanada, Avustralya, Almanya, Fransa, Meksika, Brezilya, İspanya, İtalya, Hollanda";
 
 // The store stats note (job_runs.store_stats_note) mixes real problems with "Google has no report for this app yet",
 // which only means the app has had no Google Play downloads (Google makes no file then). Split them so the second
 // shows as a calm line, not as an error (founder 2026-11-10).
-const STORE_NAMES = { promovote: "PromoVote", poleris: "Poleris", haulingempire: "Hauling Empire", lovelet: "Dovelet", dropolis: "Dropolis" };
+const STORE_NAMES = Object.fromEntries(APPS.map((a) => [a.id, a.name]));
 function splitStoreNote(raw) {
   const quiet = [], warn = [];
   for (const part of String(raw || "").split(" | ").map((x) => x.trim()).filter((x) => x && x !== "ok")) {
@@ -1171,6 +1116,11 @@ async function officeAgents(env) {
   const r = await reviewApi(env, "GET", "/v1/admin/office");
   const more = r.ok ? { done_today: r.data.done_today || null, unknown_senders: r.data.unknown_senders || [] } : {};
   return r.ok ? { ...more, ok: true, agents: r.data.agents || [], mail: r.data.mail || [], tasks: Array.isArray(r.data.tasks) ? r.data.tasks : null, notes: r.data.notes || [], skillUse: r.data.skill_use || [], messages: r.data.messages || [] } : { ...more, ok: false, agents: [], mail: [], tasks: null, notes: [], skillUse: [], messages: [], reason: r.reason };
+}
+// What waits for the owner's yes in the office, for the home page and /admin/bekleyen (same rule as the office page).
+async function officeWaiting(env) {
+  const r = await officeAgents(env);
+  return r.ok ? { ok: true, items: waitingItems(normalizeAgents(r.agents, Date.now(), r.tasks), r.tasks) } : { ok: false, reason: r.reason };
 }
 // Writes from the office page (founder 2026-11-12 and 2026-11-13): a note to the CEO, and the owner's yes or no on one
 // task card. Basic auth is sent by the browser on cross site posts too, so only same origin JSON requests may write.
@@ -1443,7 +1393,7 @@ async function statusPage(env) {
     safe(unityStats(env, `fields=revenue_sum,view_count&scale=all&start=${uaIso(new Date(uaEnd.getTime() - 6 * 864e5))}&end=${uaIso(uaNow)}`)),
     safe(levelPlayStats(env, `startDate=${uaIso(new Date(uaEnd.getTime() - 6 * 864e5)).slice(0, 10)}&endDate=${uaIso(uaEnd).slice(0, 10)}&metrics=revenue,impressions&breakdowns=date`)),
   ]);
-  const when = (iso) => (iso ? `${esc(String(iso).slice(0, 16).replace("T", " "))} UTC` : '<span class="dim">yok</span>');
+  const when = (iso) => (iso ? esc(nyTime(iso)) : '<span class="dim">yok</span>');
   const cards = [];
 
   // PromoVote: site + waitlist + X + store reports
@@ -1499,12 +1449,12 @@ async function statusPage(env) {
     const ops = pol?.ok ? pol.data : null;
     const missing = ops ? opsMissing(ops, ["players", "sales.by_product_30d", "sales.test_purchases_30d"]) : [];
     const lv = !ops ? "r" : missing.length || (ops.status?.ok === false && !(Array.isArray(ops.status.failed) && ops.status.failed.every((f) => f === "stale"))) ? "y" : "g";
-    const last = Array.isArray(ops?.days) ? ops.days.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
+    const last = Array.isArray(ops?.days) ? ops.days.filter((x) => !x.partial).sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
     cards.push(card("Poleris", "/admin/poleris/uygulama", lv, !ops ? "Bağlantı yok" : lv === "y" ? "Eksik veri" : "Çalışıyor", [
       row("Uygulama verisi", ops ? chip("g", "geliyor") : chip("r", "gelmiyor")),
       row("Son güncelleme", when(ops?.generated_at)),
-      row("Son gün aktif (iOS + Android)", last ? (fnum(last.dau_ios) || 0) + (fnum(last.dau_android) || 0) : '<span class="dim">veri yok</span>'),
-      row("Son gün yükleme", last && fnum(last.installs) !== null ? fnum(last.installs) : '<span class="dim">veri yok</span>'),
+      row("Son biten gün aktif (iOS + Android)", last ? (fnum(last.dau_ios) || 0) + (fnum(last.dau_android) || 0) : '<span class="dim">veri yok</span>'),
+      row("Son biten gün yükleme", last && fnum(last.installs) !== null ? fnum(last.installs) : '<span class="dim">veri yok</span>'),
     ], !ops ? feedWhy(pol, "Poleris", "POLERIS_STATS_KEY") : [pol.staleMin != null ? `Canlı veri şu an gelmedi, ${pol.staleMin} dk önceki veri gösteriliyor. Neden: ${feedWhy(pol, "Poleris", "POLERIS_STATS_KEY")}` : "", missing.length ? `Poleris tarafı henüz göndermiyor: <b>${missing.map(esc).join(", ")}</b>.` : ""].filter(Boolean).join("<br>")));
   }
 
@@ -1512,13 +1462,13 @@ async function statusPage(env) {
   {
     const ops = dov?.ok ? dov.data : null;
     const lv = !ops ? (dov?.reason === "no_key" ? "y" : "r") : ops.status?.ok === false && !(Array.isArray(ops.status.failed) && ops.status.failed.every((f) => f === "stale")) ? "y" : "g";
-    const last = Array.isArray(ops?.days) ? ops.days.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
+    const last = Array.isArray(ops?.days) ? ops.days.filter((x) => !x.partial).sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
     cards.push(card("Dovelet", "/admin/lovelet/uygulama", lv, !ops ? (dov?.reason === "no_key" ? "Bağlı değil" : "Bağlantı yok") : lv === "y" ? "Eksik veri" : "Çalışıyor", [
       row("Uygulama verisi", ops ? chip("g", "geliyor") : chip(dov?.reason === "no_key" ? "y" : "r", "gelmiyor")),
       row("Son güncelleme", when(ops?.generated_at)),
-      row("Son gün aktif (iOS + Android)", last ? (fnum(last.dau_ios) || 0) + (fnum(last.dau_android) || 0) : '<span class="dim">veri yok</span>'),
-      row("Son gün yeni hesap", last && fnum(last.new_accounts) !== null ? fnum(last.new_accounts) : '<span class="dim">veri yok</span>'),
-    ], !ops ? (dov?.reason === "no_key" ? "Dovelet bağlantı anahtarı (LOVELET_STATS_KEY) bu Worker'da yok. Dovelet tarafı ucu kurup anahtarı girince veriler gelir." : feedWhy(dov, "Dovelet", "LOVELET_STATS_KEY")) : dov.staleMin != null ? `Canlı veri şu an gelmedi, ${dov.staleMin} dk önceki veri gösteriliyor.` : ""));
+      row("Son biten gün aktif (iOS + Android)", last ? (fnum(last.dau_ios) || 0) + (fnum(last.dau_android) || 0) : '<span class="dim">veri yok</span>'),
+      row("Son biten gün yeni hesap", last && fnum(last.new_accounts) !== null ? fnum(last.new_accounts) : '<span class="dim">veri yok</span>'),
+    ], !ops ? (dov?.reason === "no_key" ? "Dovelet için bağlantı anahtarı girilmemiş. Girilince veriler gelir." : feedWhy(dov, "Dovelet", "LOVELET_STATS_KEY")) : dov.staleMin != null ? `Canlı veri şu an gelmedi, ${dov.staleMin} dk önceki veri gösteriliyor.` : ""));
   }
 
   // Dropolis: its own database (dropolis-db) and the online count from dropolis-api.
@@ -1548,7 +1498,7 @@ async function statusPage(env) {
     }), !rv ? "Yorumlar henüz toplanmadı. İlk toplama birkaç saat içinde yapılır." : low ? `Son 7 günde ${low} tane 1 veya 2 yıldızlı yorum geldi. Okuyup mağaza panelinden cevap ver.` : ""));
   }
 
-  return `<div class="top"><h1>Genel durum</h1></div>
+  return `<div class="top"><h1>Ayrıntılı durum</h1></div>
 <p class="countries" style="margin-top:-12px">Yeşil: çalışıyor. Sarı: çalışıyor ama bir şey eksik. Kırmızı: veri gelmiyor. Ayrıntı için kartın altındaki linke bas.</p>
 <div class="st-grid">${cards.join("")}</div>`;
 }
@@ -1561,7 +1511,7 @@ async function chainsPage(env, url) {
   const r = await reviewApi(env, "GET", "/v1/admin/chains");
   const flash = url?.searchParams.get("ok") === "rename" ? '<div class="st-note" style="margin-bottom:16px">Zincirin adı sıfırlandı.</div>' : url?.searchParams.get("err") ? `<div class="warnbar">İşlem yapılamadı (${esc(url.searchParams.get("err"))}).</div>` : "";
   const head = '<div class="top"><h1>Zincir yarışı</h1></div><p class="countries" style="margin-top:-12px">Yarış kapalıyken de görünür. Bayraklı kişi sayımdan düşer, kimse silinmez. Bildirilen kötü bir zincir adını "Adı sıfırla" ile değiştir; bildirimler moderasyon kuyruğunda [chain] etiketiyle durur.</p>' + flash;
-  if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (ADMIN_API_TOKEN) yok." : "Veri şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
+  if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "PromoVote sunucusunun bağlantı anahtarı girilmemiş." : "Veri şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
   const d = r.data;
   if (!d.ready) return head + `<p class="empty">Veritabanı tabloları henüz yok (göç dosyası canlıya uygulanmadı). Yarış anahtarı: ${d.on ? "açık" : "kapalı"}.</p>`;
   const T = d.totals || {}, n = (x) => Number(x || 0).toLocaleString("tr-TR");
@@ -1570,7 +1520,7 @@ async function chainsPage(env, url) {
     <div class="st-row"><span>Sayılan</span><b class="st-v">${n(T.counted)}</b></div><div class="st-row"><span>Canlı</span><b class="st-v">${n(T.live)}</b></div>
     <div class="st-row"><span>İncelemede</span><b class="st-v">${n(T.review)}</b></div></section>`;
   const top = `<section class="st-card"><div class="st-head"><h2>İlk 20 zincir</h2></div>${(d.top || []).length ? (d.top || []).map((c, i) => `<div class="st-row"><span>${i + 1}. ${esc(c.name)}</span><b class="st-v">${n(c.live)} canlı <span class="dim">/ ${n(c.members)}${c.review ? `, ${n(c.review)} incelemede` : ""}</span> <form method="post" action="/admin/zincir/${esc(c.id)}/rename" style="display:inline" onsubmit="return confirm('Bu zincirin adı sıfırlansın mı?')"><button class="chip chip-n" type="submit">Adı sıfırla</button></form></b></div>`).join("") : '<p class="empty">Henüz zincir yok.</p>'}</section>`;
-  const flags = `<section class="st-card"><div class="st-head"><h2>Açık bayraklar</h2></div>${(d.flags || []).length ? (d.flags || []).map((f) => { const k = String(f.reason || "").split(":")[0]; return `<div class="st-row"><span>${esc(f.chain)}${f.handle ? ` <span class="dim">@${esc(f.handle)}</span>` : ""}</span><b class="st-v">${esc(FLAG_TR[k] || k)} <span class="dim">${esc(String(f.created_at || "").slice(0, 16).replace("T", " "))}</span></b></div>`; }).join("") : '<p class="empty">Bayrak yok.</p>'}</section>`;
+  const flags = `<section class="st-card"><div class="st-head"><h2>Açık bayraklar</h2></div>${(d.flags || []).length ? (d.flags || []).map((f) => { const k = String(f.reason || "").split(":")[0]; return `<div class="st-row"><span>${esc(f.chain)}${f.handle ? ` <span class="dim">@${esc(f.handle)}</span>` : ""}</span><b class="st-v">${esc(FLAG_TR[k] || k)} <span class="dim">${esc(nyTime(f.created_at))}</span></b></div>`; }).join("") : '<p class="empty">Bayrak yok.</p>'}</section>`;
   const sum = {}; for (const f of d.funnel || []) sum[f.name] = (sum[f.name] || 0) + Number(f.n || 0);
   const funnel = `<section class="st-card"><div class="st-head"><h2>Son 14 gün</h2></div>${FUNNEL.map(([k, label]) => `<div class="st-row"><span>${label}</span><b class="st-v">${n(sum[k])}</b></div>`).join("")}<p class="dim" style="margin-top:8px">Kişi başına günde bir sayılır.</p></section>`;
   return head + totals + top + flags + funnel;
@@ -1598,7 +1548,7 @@ async function reviewPage(env, url) {
     : done === "reject" ? '<div class="st-note" style="margin-bottom:16px">Reddedildi. Creator nedenini uygulamada görecek.</div>'
     : url.searchParams.get("err") ? `<div class="warnbar">İşlem yapılamadı (${esc(url.searchParams.get("err"))}). Tekrar dene.</div>` : "";
   const head = `<div class="top"><h1>Onay kuyruğu</h1></div><p class="countries" style="margin-top:-12px">Creator'ların yüklediği videolar burada bekler. İzle, sonra onayla ya da reddet. Onaylanan promo hemen yayına girer.</p>${flash}`;
-  if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (ADMIN_API_TOKEN) yok." : "Kuyruk şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
+  if (!r.ok) return head + `<p class="empty">${r.reason === "no_key" ? "PromoVote sunucusunun bağlantı anahtarı girilmemiş." : "Kuyruk şu an okunamadı. Biraz sonra tekrar dene."}</p>`;
   const items = r.data.items || [];
   if (!items.length) return head + '<p class="empty">Bekleyen video yok. Yeni yükleme gelince burada görünür.</p>';
   const cta = { app_store: "App Store", google_play: "Google Play", steam: "Steam", itch: "itch.io", shop: "Mağaza", etsy: "Etsy", watch: "İzle", watch_live: "Canlı yayın", website: "Web sitesi", notify: "Haber ver" };
@@ -1614,7 +1564,7 @@ async function reviewPage(env, url) {
       <div class="st-row"><span>Ana düğme</span><b class="st-v">${it.cta_kind ? `${esc(cta[it.cta_kind] || it.cta_kind)}${it.cta_url ? ` <a href="${esc(it.cta_url)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}` : '<span class="dim">yok</span>'}</b></div>
       <div class="st-row"><span>Yapay zeka</span><b class="st-v">${it.ai_generated ? "Evet, etiketlenecek" : "Hayır"}</b></div>
       <div class="st-row"><span>Hak onayı</span><b class="st-v">${it.rights_confirmed_at ? "Verdi" : '<span style="color:#f87171">Yok</span>'}</b></div>
-      <div class="st-row"><span>Gönderildi</span><b class="st-v">${esc(String(it.submitted_at || "").slice(0, 16).replace("T", " "))} UTC</b></div>
+      <div class="st-row"><span>Gönderildi</span><b class="st-v">${esc(nyTime(it.submitted_at))}</b></div>
       <form method="post" action="/admin/onay/${esc(it.id)}" class="rv-actions">
         <input type="hidden" name="action" value="approve">
         <button type="submit" class="btn">Onayla ve yayınla</button>
@@ -1646,7 +1596,10 @@ async function handleAdmin(request, env, url) {
 
   // Every page of this request gets the extra buttons of the menu (secret ADMIN_EXTRA_LINKS, src/admin-links.js).
   const extra = extraLinks(env.ADMIN_EXTRA_LINKS);
-  const adminPage = (p, title, body, opts) => renderAdminPage(p, title, body, { ...opts, extra });
+  // The number on "Bekleyen" comes from the last summary, only while it is fresh (10 minutes).
+  const sum = await savedSummary(), fresh = sum && Date.now() - sum.at < 6e5 ? sum.h?.badge || "" : "";
+  const adminPage = (p, title, body, opts) => renderAdminPage(p, title, body, { badge: fresh, ...opts, extra });
+
   if (path === "/admin/onay") return adminPage(path, "Onay kuyruğu", await reviewPage(env, url));
   if (path === "/admin/zincir") return adminPage(path, "Zincir yarışı", await chainsPage(env, url));
   if (path.startsWith("/admin/zincir/") && path.endsWith("/rename") && request.method === "POST") {
@@ -1655,6 +1608,7 @@ async function handleAdmin(request, env, url) {
     const id = path.slice("/admin/zincir/".length, -"/rename".length);
     if (!/^[a-f0-9-]{36}$/.test(id)) return new Response("Not found", { status: 404 });
     const r = await reviewApi(env, "POST", `/v1/admin/chains/${id}/rename`);
+    if (r.ok) await forgetCounts();
     return Response.redirect(`https://promovote.com/admin/zincir?${r.ok ? "ok=rename" : `err=${encodeURIComponent(r.reason)}`}`, 303);
   }
   if (path.startsWith("/admin/onay/") && request.method === "POST") {
@@ -1666,6 +1620,7 @@ async function handleAdmin(request, env, url) {
     const action = f.get("action") === "approve" ? "approve" : f.get("action") === "reject" ? "reject" : null;
     if (!action) return new Response("Bad request", { status: 400 });
     const r = await reviewApi(env, "POST", `/v1/admin/review/${id}`, action === "approve" ? { action } : { action, code: String(f.get("code") || "guidelines"), note: String(f.get("note") || ""), fixAllowed: f.get("fix") === "1" });
+    if (r.ok) await forgetCounts();
     return Response.redirect(`https://promovote.com/admin/onay?${r.ok ? `ok=${action}` : `err=${encodeURIComponent(r.reason)}`}`, 303);
   }
 
@@ -1682,10 +1637,16 @@ async function handleAdmin(request, env, url) {
   // Geri bildirim (in-app feedback, 2026-12-09): src/feedback-admin.js, docs/geri-bildirim.md.
   if (path.startsWith("/admin/geri-bildirim")) {
     const r = await handleFeedbackAdmin(request, env, url, path, { adminPage, ADMIN_HEADERS, reviewApi });
+    if (request.method === "POST" && r?.ok) await forgetCounts();
     if (r) return r;
   }
 
-  if (path === "/admin") return adminPage(path, "Genel durum", await statusPage(env));
+  // The panel's own pages (home, waiting list, app pages, other): src/admin-panel.js. The old status page moved to /admin/durum.
+  {
+    const r = await handlePanel(request, env, url, path, { adminPage, ADMIN_HEADERS, extra, reviewApi, officeWaiting, fxRates, dayUsd, opsMissing, levelPlayStats, unityStats, realUsersBlock: (e, id) => realUsersBlock(e, id, { reviewApi }) });
+    if (r) return r;
+  }
+  if (path === "/admin/durum") return adminPage(path, "Ayrıntılı durum", await statusPage(env));
 
   // Gerçek kullanıcı (founder request 2026-12-11): src/real-users.js, docs/gercek-kullanici.md.
   if (path === "/admin/gercek-kullanicilar") {
@@ -1727,14 +1688,14 @@ async function handleAdmin(request, env, url) {
           .map(
             (r) => `<tr><td>${r.id}</td><td>${esc(r.email)}</td><td><span class="role role-${esc(r.role)}">${esc(ROLE_LABELS[r.role] || r.role)}</span></td><td>${
               r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.link.replace(/^https?:\/\//, ""))}</a>` : '<span class="dim">yok</span>'
-            }</td><td>${esc(r.country || "")}</td><td class="dim">${esc(r.created_at)} UTC</td></tr>`
+            }</td><td>${esc(r.country || "")}</td><td class="dim">${esc(nyTime(r.created_at))}</td></tr>`
           )
           .join("")
       : '<tr><td colspan="6" class="dim center">Henüz kayıt yok.</td></tr>';
     return adminPage(path, "Bekleme listesi", `<div class="top"><h1>Bekleme listesi</h1><a class="btn btn-small" href="/admin/export.csv">CSV indir</a></div>
 ${tilesHtml([["Toplam kayıt", rows.length], ["Bugün", today], ...Object.keys(ROLE_LABELS).map((k) => [ROLE_LABELS[k], byRole[k] || 0])])}
 <p class="countries">En çok ülke: ${topCountries.length ? topCountries.map(([c, n]) => `${esc(c)} (${n})`).join(", ") : "henüz yok"}</p>
-<div class="tablewrap"><table><thead><tr><th>#</th><th>E-posta</th><th>Rol</th><th>Link</th><th>Ülke</th><th>Tarih</th></tr></thead><tbody>${table}</tbody></table></div>`);
+<div class="tablewrap"><table><thead><tr><th>#</th><th>E-posta</th><th>Rol</th><th>Link</th><th>Ülke</th><th>Tarih (New York)</th></tr></thead><tbody>${table}</tbody></table></div>`);
   }
 
   if (path === "/admin/visitors") {
@@ -1776,14 +1737,14 @@ ${tilesHtml([[`${range} günde ziyaretçi`, total], ["Bugün", daily[0] && daily
       const withStats = xPosts.filter((p) => p.impressions !== null);
       const total = (k) => withStats.reduce((a, p) => a + (p[k] || 0), 0);
       const xRows = xPosts.length
-        ? xPosts.map((p) => `<tr><td class="dim">${esc(String(p.posted_at).slice(0, 16).replace("T", " "))}</td><td style="white-space:normal;min-width:260px">${p.video ? '<span class="role role-developer">video</span> ' : ""}${
+        ? xPosts.map((p) => `<tr><td class="dim">${esc(nyTime(p.posted_at))}</td><td style="white-space:normal;min-width:260px">${p.video ? '<span class="role role-developer">video</span> ' : ""}${
             p.external_id ? `<a href="https://x.com/i/status/${esc(p.external_id)}" target="_blank" rel="noopener noreferrer">${esc(String(p.body).slice(0, 90))}</a>` : esc(String(p.body).slice(0, 90))
           }</td><td>${n(p.impressions)}</td><td>${n(p.likes)}</td><td>${n(p.reposts)}</td><td>${n(p.replies)}</td><td>${n(p.bookmarks)}</td></tr>`).join("")
         : '<tr><td colspan="7" class="dim center">Henüz paylaşım yok.</td></tr>';
       return adminPage(path, "X", `<div class="top"><h1>X paylaşımları</h1></div>
 <p class="countries">İstatistikler her paylaşımdan yaklaşık 24 ve 72 saat sonra okunur; yeni paylaşımlarda "bekliyor" yazar. Sıradaki son paylaşım: ${esc(String(sum.queued?.last || "yok").slice(0, 10))}.</p>
 ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 0], ["Hata", sum.failed?.n || 0], ["Toplam görüntülenme", total("impressions")], ["Beğeni", total("likes")], ["Repost", total("reposts")]])}
-<div class="tablewrap"><table><thead><tr><th>Zaman (UTC)</th><th>Paylaşım</th><th>Görüntülenme</th><th>Beğeni</th><th>Repost</th><th>Yanıt</th><th>Kaydetme</th></tr></thead><tbody>${xRows}</tbody></table></div>`);
+<div class="tablewrap"><table><thead><tr><th>Zaman (New York)</th><th>Paylaşım</th><th>Görüntülenme</th><th>Beğeni</th><th>Repost</th><th>Yanıt</th><th>Kaydetme</th></tr></thead><tbody>${xRows}</tbody></table></div>`);
     } catch (err) {
       console.error("admin_x_error", err?.message);
       return adminPage(path, "X", '<div class="top"><h1>X paylaşımları</h1></div><p class="empty">Veri alınamadı. Biraz sonra tekrar dene.</p>');
@@ -1793,12 +1754,14 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
   if (path === "/admin/unity-ads") {
     const range = rangeOf(url);
     const lp = await levelPlayPage(env, path, range);
-    return adminPage(path, "Unity Ads", lp.html ?? lp.note + (await unityPage(env, path, range)));
+    return adminPage(path, "Reklam geliri", lp.html ?? lp.note + (await unityPage(env, path, range)));
   }
 
   if (path.startsWith("/admin/office/task/") && path.endsWith("/answer")) {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
-    return officeTaskAnswer(request, env, url, path.slice("/admin/office/task/".length, -"/answer".length));
+    const r = await officeTaskAnswer(request, env, url, path.slice("/admin/office/task/".length, -"/answer".length));
+    if (r.ok) await forgetCounts();
+    return r;
   }
   if (path === "/admin/office/note") return request.method === "POST" ? officeNote(request, env, url) : new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
   if (path === "/admin/office/message") return request.method === "POST" ? officeMessage(request, env, url) : new Response("Method not allowed", { status: 405, headers: ADMIN_HEADERS });
@@ -1822,14 +1785,14 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
   if (path === "/admin/lovelet/uygulama") {
     const range = rangeOf(url);
     const r = await productFeed(env, "lovelet", `feed=ops&days=${range}`, 300);
-    if (!r.ok) return adminPage(path, "Dovelet: uygulama", `<div class="top"><h1>Dovelet: uygulama</h1></div><p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (LOVELET_STATS_KEY) henüz bu Worker'da yok. Dovelet ucu kurulup anahtar girilince veriler burada görünür." : esc(feedWhy(r, "Lovelet", "LOVELET_STATS_KEY"))}</p>`);
+    if (!r.ok) return adminPage(path, "Dovelet: uygulama", `<div class="top"><h1>Dovelet: uygulama</h1></div><p class="empty">${r.reason === "no_key" ? "Dovelet için bağlantı anahtarı girilmemiş. Girilince veriler burada görünür." : esc(feedWhy(r, "Lovelet", "LOVELET_STATS_KEY"))}</p>`);
     return adminPage(path, "Dovelet: uygulama", heOpsPage(path, { ...r.data, _fx: await fxRates(), _totals: await storeTotals(env, "lovelet") }, range, "Dovelet", "uygulama"));
   }
 
   if (path === "/admin/poleris/uygulama") {
     const range = rangeOf(url);
     const r = await productFeed(env, "poleris", `feed=ops&days=${range}`, 300);
-    if (!r.ok) return adminPage(path, "Poleris: uygulama", `<div class="top"><h1>Poleris: uygulama</h1></div><p class="empty">${r.reason === "no_key" ? "Bağlantı anahtarı (POLERIS_STATS_KEY) yok." : "Poleris verileri şu an alınamadı. Biraz sonra tekrar dene."}</p>`);
+    if (!r.ok) return adminPage(path, "Poleris: uygulama", `<div class="top"><h1>Poleris: uygulama</h1></div><p class="empty">${r.reason === "no_key" ? "Poleris için bağlantı anahtarı girilmemiş." : "Poleris verileri şu an alınamadı. Biraz sonra tekrar dene."}</p>`);
     return adminPage(path, "Poleris: uygulama", heOpsPage(path, { ...r.data, _fx: await fxRates(), _totals: await storeTotals(env, "poleris") }, range, "Poleris", "uygulama"));
   }
 
@@ -1865,7 +1828,7 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
 .md,.md .md-p,.md .md-quote{color:#000}.md .md-quote,.tile,.tablewrap,th{background:#fff!important;border-color:#bbb!important;color:#000}.tile b,.tile span{color:#000}.md a{color:#000}.md .md-h{break-after:avoid}tr,.tile{break-inside:avoid}}
 </style><div class="top"><h1>Hauling Empire Raporları</h1></div>
 <div id="he-report"><p class="countries">Yükleniyor...</p></div>
-<noscript><p class="empty">Bu sayfa için JavaScript gerekir.</p></noscript><script src="/admin-he-report.js?v=3" defer></script>`);
+<noscript><p class="empty">Bu sayfa için JavaScript gerekir.</p></noscript><script src="/admin-he-report.js?v=4" defer></script>`);
   }
   if (path === "/admin/hauling-empire/oyun") {
     // 2026-11-07 the HE database fell over from heavy live 90 day builds, so this page was capped at 30 days.
@@ -1882,7 +1845,7 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     const apple = path === "/admin/app-store";
     const platform = apple ? "ios" : "android";
     const store = apple ? "App Store" : "Google Play";
-    const PRODUCTS = [["haulingempire", "Hauling Empire"], ["poleris", "Poleris"], ["promovote", "PromoVote"], ["lovelet", "Dovelet"], ["dropolis", "Dropolis"]];
+    const PRODUCTS = pairs();
     const prod = PRODUCTS.some(([k]) => k === url.searchParams.get("p")) ? url.searchParams.get("p") : "haulingempire";
     const range0 = rangeOf(url);
     const products = ""; // the product switch lives in the top navigation now
@@ -1890,18 +1853,18 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
     // Started first and awaited with the store data, so a slow API never holds the store numbers back.
     const realP = realUsersBlock(env, prod, { reviewApi });
     if (prod !== "haulingempire") {
-      const [page, realTop] = await Promise.all([(async () => storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, FEEDS[prod] ? await productFeed(env, prod, "days=90", 3600) : null))(), realP]);
+      const [page, realTop] = await Promise.all([(async () => storeMetricsPage(env, path, prod, PRODUCTS.find(([k]) => k === prod)[1], apple, range0, APPS.find((a) => a.id === prod)?.stats?.type === "ops" ? await productFeed(env, prod, "days=90", 3600) : null))(), realP]);
       return adminPage(`${path}?p=${prod}`, store, products + withRealUsers(page, realTop));
     }
     const [data, opsR, realTop] = await Promise.all([heStats(env), heOps(env, 30), realP]);
     if (!data.ok) {
       const msg = data.reason === "no_key"
-        ? "Hauling Empire bağlantı anahtarı (HE_STATS_KEY) henüz bu Worker'a girilmedi. Girilince veriler burada görünür."
+        ? "Hauling Empire için bağlantı anahtarı girilmemiş. Girilince veriler burada görünür."
         : feedWhy(data, "Hauling Empire", "HE_STATS_KEY");
       return adminPage(`${path}?p=${prod}`, store, `${products}<div class="top"><h1>${store}: Hauling Empire</h1></div>${realTop}<p class="empty">${esc(msg)}</p>`);
     }
     const SRC = { ok: "güncel", late: "gecikmeli", missing_key: "anahtar yok", error: "hata", unknown: "henüz bağlanmadı" };
-    const srcLine = `Kaynaklar: ${apple ? "Apple" : "Google"} ${esc(SRC[data.sources?.[apple ? "apple" : "google"]] || "bilinmiyor")}, oyun sunucusu ${esc(SRC[data.sources?.game_server] || "bilinmiyor")}. Son güncelleme: ${esc(String(data.generated_at || "").slice(0, 16).replace("T", " "))} UTC.`;
+    const srcLine = `Kaynaklar: ${apple ? "Apple" : "Google"} ${esc(SRC[data.sources?.[apple ? "apple" : "google"]] || "bilinmiyor")}, oyun sunucusu ${esc(SRC[data.sources?.game_server] || "bilinmiyor")}. Son güncelleme: ${esc(nyTime(data.generated_at))}.`;
     const rows = (Array.isArray(data.rows) ? data.rows : []).filter((r) => r && r.platform === platform && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date))).sort((x, y) => (x.date < y.date ? 1 : -1));
     const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
     const NA = '<span class="dim">veri henüz yok</span>';
@@ -2069,9 +2032,11 @@ const ASSET_LINKS = [{
 export default {
   // Daily TikTok drafts (founder 2026-11-17), see src/tiktok.js tiktokCron.
   async scheduled(event, env, ctx) {
-    // Instagram Reels, every 5 minutes, one step per run: src/instagram.js. Every other cron stays the TikTok one.
-    if (event.cron === INSTAGRAM_CRON) return ctx.waitUntil(instagramCron(env).catch((e) => console.error("instagram_cron", e?.message)));
-    ctx.waitUntil(tiktokCron(env).catch((e) => console.error("tiktok_cron", e?.message)));
+    // One cron for both jobs: the account has 5 cron triggers in all and uses them all (2026-12-24). Every 5 minutes:
+    // Instagram Reels, one step per run (src/instagram.js). The 21:15 UTC run also does the daily TikTok job.
+    const at = new Date(event.scheduledTime ?? NaN);
+    if (event.cron !== INSTAGRAM_CRON || (at.getUTCHours() === 21 && at.getUTCMinutes() === 15)) ctx.waitUntil(tiktokCron(env).catch((e) => console.error("tiktok_cron", e?.message)));
+    if (event.cron === INSTAGRAM_CRON) ctx.waitUntil(instagramCron(env).catch((e) => console.error("instagram_cron", e?.message)));
   },
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2158,6 +2123,7 @@ export default {
     if (env.LIMIT && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname === "/api/v" || url.pathname === "/api/sv" || url.pathname === "/api/duel")) {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const { success } = await env.LIMIT.limit({ key: (url.pathname.startsWith("/api/") ? url.pathname.slice(5, 6) + ":" : "a:") + ip });
+      if (!success && url.pathname.startsWith("/admin") && (request.headers.get("Accept") || "").includes("text/html")) return tooMany(request, url, ADMIN_HEADERS);
       if (!success) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });
     }
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {

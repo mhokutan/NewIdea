@@ -36,7 +36,7 @@
 
   // ---------- formatting ----------
   const num = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
-  const fmtN = (v) => (num(v) == null ? "–" : Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 1 }));
+  const fmtN = (v) => (num(v) == null ? "yok" : Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 1 }));
   const pct = (v) => { const n = num(v); if (n == null) return null; return `%${(n < 1 && n > 0 ? n * 100 : n).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`; };
   const mmss = (s) => { const n = num(s); if (n == null) return null; const m = Math.floor(n / 60), r = Math.round(n % 60); return `${m}:${String(r).padStart(2, "0")}`; };
   const iso = (d) => d.toISOString().slice(0, 10);
@@ -222,7 +222,7 @@
 
   // ---------- reports viewer ----------
   const KIND = { weekly: "Haftalık", analysis: "Analiz" };
-  const period = (r) => r.period_start ? `${trDate(String(r.period_start).slice(0, 10))} – ${trDate(String(r.period_end || r.period_start).slice(0, 10))}` : "";
+  const period = (r) => r.period_start ? `${trDate(String(r.period_start).slice(0, 10))} ile ${trDate(String(r.period_end || r.period_start).slice(0, 10))}` : "";
   const isNew = (r) => r.created_at && Date.now() - new Date(r.created_at).getTime() < 7 * 864e5;
   const copy = (text, btn) => (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { btn.textContent = "Kopyalandı"; }, () => { btn.textContent = "Kopyalanamadı"; });
 

@@ -62,4 +62,9 @@
       apply(table);
     });
   });
+
+  // The page row starts at the page that is open, wide charts at their last day.
+  const row = document.querySelector(".pages"), on = row?.querySelector(".on");
+  if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  document.querySelectorAll(".tablewrap > svg").forEach((svg) => { svg.parentElement.scrollLeft = svg.parentElement.scrollWidth; });
 })();

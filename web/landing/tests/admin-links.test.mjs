@@ -13,13 +13,13 @@ const get = async (path, links, headers = AUTH) => {
   const r = await worker.fetch(new Request("https://promovote.com" + path, { headers }), { ASSETS: assets, ADMIN_PASSWORD: "pw-test-123", ...(links === undefined ? {} : { ADMIN_EXTRA_LINKS: links }) }, { waitUntil() {}, passThroughOnException() {} });
   return { status: r.status, html: await r.text() };
 };
-const PAGE = "/admin/dropolis/oyun", GOOD = JSON.stringify([["Ornek", "Alt satir", "/admin/ornek"]]);
+const PAGE = "/admin/diger", GOOD = JSON.stringify([["Ornek", "Alt satir", "/admin/ornek"]]);
 
-test("one extra button, last in the row, same look; nothing else on the page changes", async () => {
+test("one extra button in its own list on the page Diğer; nothing else on the page changes", async () => {
   const before = (await get(PAGE)).html, after = (await get(PAGE, GOOD)).html;
-  const button = '<a href="/admin/ornek" class="grp"><b>Ornek</b><span>Alt satir</span></a>';
-  assert.ok(after.includes(button + "</nav>"));
-  assert.equal(after.replace(button, ""), before);
+  const m = after.match(/<section class="p-sec"><h2>Ek linkler<\/h2>.*?<\/section>/s)[0];
+  assert.match(m, /<a class="p-row" href="\/admin\/ornek"><span>Ornek<small>Alt satir<\/small><\/span>/);
+  assert.equal(after.replace(m, "").replace(/\s+/g, ""), before.replace(/\s+/g, ""));
 });
 
 test("missing, broken or foreign values leave the menu as it is", async () => {
@@ -30,7 +30,7 @@ test("missing, broken or foreign values leave the menu as it is", async () => {
 
 test("texts are escaped; the good ones of a mixed list stay", async () => {
   const html = (await get(PAGE, JSON.stringify([["<b>A&B", '"x"', "/admin/a?p=1&q=2"], ["Bad", "", "/x"], ["C", null, "/admin/c"]]))).html;
-  assert.ok(html.includes('<a href="/admin/a?p=1&amp;q=2" class="grp"><b>&lt;b&gt;A&amp;B</b><span>&quot;x&quot;</span></a><a href="/admin/c" class="grp"><b>C</b><span></span></a></nav>'));
+  assert.match(html, /href="\/admin\/a\?p=1&amp;q=2"><span>&lt;b&gt;A&amp;B<small>&quot;x&quot;<\/small>/); assert.match(html, /href="\/admin\/c"><span>C<\/span>/);
   assert.ok(!html.includes("Bad"));
   assert.equal(extraLinks(JSON.stringify(Array(20).fill(["A", "b", "/admin/a"]))).length, 6);
 });

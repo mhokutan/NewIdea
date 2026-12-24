@@ -1,0 +1,241 @@
+// Run: node --test tests/admin-panel.test.mjs   Rules and pages of the admin panel v2, made-up data only, no network.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { ADIM, BOZ, cacheClear, env, day } from "../yerel/veri.mjs";
+import { APPS, appPages, appOf, inStore, placeOf } from "../src/admin-apps.js";
+import { addDays, lightOf, nyDay, nyTime, trendOf, windowOf, partSum, yesterday, storeLast, newer } from "../src/admin-calc.js";
+import { RETRY, productFeed } from "../src/admin-feeds.js";
+import { PART, dayValue, handlePanel, bars, spark } from "../src/admin-panel.js";
+import worker from "../src/index.js";
+
+RETRY.waitMs = 5;
+const quiet = console.error; console.error = () => {};
+process.on("exit", () => { console.error = quiet; });
+const AUTH = "Basic " + btoa("admin:yerel");
+const get = (E, path, init = {}) => worker.fetch(new Request("https://promovote.com" + path, { ...init, headers: { Authorization: AUTH, ...init.headers } }), E, {});
+const text = async (E, p, i) => (await get(E, p, i)).text();
+const lines = async (E, p) => (await text(E, p)).trim().split("\n").map((l) => JSON.parse(l));
+const merged = async (E, p) => Object.assign({}, ...(await lines(E, p)).map((l) => l.h || {}));
+const plain = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+beforeEach(() => { cacheClear(); ADIM.calls.length = 0; ADIM.posts.length = 0; Object.assign(BOZ, { feed: {}, api: 0, sakin: false, hang: {}, crash: undefined }); });
+
+const END = "2026-12-23", mk = (vals, key = "active") => vals.map((v, i) => ({ d: addDays(END, i - vals.length + 1), [key]: v }));
+
+test("trend: up, down, same, few, missing, never measured", () => {
+  const t = (a, b) => trendOf(mk([...Array(7).fill(a), ...Array(7).fill(b)]), END);
+  assert.deepEqual([t(10, 12).kind, t(10, 12).text], ["up", "%20 arttı"]);
+  assert.deepEqual([t(10, 6).kind, t(10, 6).text], ["down", "%40 düştü"]);
+  assert.equal(t(100, 109).kind, "same"); assert.equal(t(100, 91).kind, "same");
+  assert.equal(t(1, 10).kind, "few", "a small app never gets a percentage"); assert.equal(t(1, 10).pct, null);
+  assert.equal(t(0, 0).kind, "few");
+  const gap = mk(Array(14).fill(10)); gap[3].active = null;
+  assert.equal(trendOf(gap, END).kind, "gap", "a missing day is not a fall");
+  assert.equal(trendOf(mk(Array(9).fill(10)), END).kind, "gap");
+  assert.equal(trendOf([], END).kind, "none");
+});
+test("the running day is never counted as a finished one", () => {
+  const d = [...mk(Array(14).fill(10)), { d: "2026-12-24", active: 2, partial: true }];
+  assert.equal(trendOf(d, END).now, 70);
+  assert.equal(windowOf([{ d: END, active: 4, partial: true }], "active", END, 1)[0].v, null);
+  assert.match(dayValue([{ d: "2026-12-22", active: 5 }, { d: END, active: 1, partial: true }], "active", END).late, /23 Ara henüz gelmedi, son gün 22 Ara: 5/);
+});
+test("yesterday follows New York, also around midnight and the clock changes", () => {
+  const y = (s) => yesterday(Date.parse(s));
+  assert.equal(y("2026-12-24T04:59:00Z"), "2026-12-22"); assert.equal(y("2026-12-24T05:01:00Z"), "2026-12-23");
+  assert.equal(y("2026-07-10T03:59:00Z"), "2026-07-08"); assert.equal(y("2026-07-10T04:01:00Z"), "2026-07-09");
+  assert.equal(y("2026-11-01T05:30:00Z"), "2026-10-31"); assert.equal(y("2026-11-02T04:30:00Z"), "2026-10-31"); assert.equal(y("2026-03-08T07:30:00Z"), "2026-03-07");
+  assert.equal(nyDay(Date.parse("2027-01-01T03:00:00Z")), "2026-12-31");
+  assert.equal(nyTime("2026-12-24 02:30:00"), "23 Ara 21:30", "database time without a mark is UTC"); assert.equal(nyTime(null), ""); assert.equal(nyTime("bozuk"), "");
+});
+test("missing is not zero, a real zero stays zero", () => {
+  assert.deepEqual(dayValue([{ d: END, usd: 0 }], "usd", END, String), { html: "0", late: "" });
+  assert.deepEqual(dayValue([{ d: END, usd: null }], "usd", END), { html: null, late: "" });
+  assert.deepEqual(partSum([{ v: null }, { v: null }]), { v: null, missing: 2 }); assert.deepEqual(partSum([{ v: 0 }, { v: null }]), { v: 0, missing: 1 });
+  assert.match(bars([{ d: END, v: null }], { title: "Oyuncu" }), /ölçüm yok/);
+  const b = bars([{ d: addDays(END, -1), v: null }, { d: END, v: 0 }], { title: "Oyuncu" });
+  assert.match(b, /22 Ara: ölçülmedi" class="gap"/); assert.match(b, /23 Ara: 0"><u style="height:0%"/);
+  assert.equal(spark([{ v: null }, { v: 3 }], "x").includes("svg"), false);
+});
+const HE = appOf("haulingempire"), ok = (o = {}) => ({ ok: true, staleMin: null, failed: [], health: {}, ...o });
+test("traffic light: the worst signal wins and says why", () => {
+  const lv = (s, t, a = HE) => lightOf(a, s, t).lv;
+  assert.equal(lv(ok()), "g"); assert.equal(lv(ok({ health: { crash_free_sessions_7d: 0.995 } })), "g");
+  assert.equal(lv(ok({ health: { crash_free_sessions_7d: 0.98 } })), "y"); assert.equal(lv(ok({ health: { crash_free_sessions_7d: 0.96 } })), "r");
+  assert.equal(lv(ok({ health: { incidents_open: 1 } })), "y"); assert.equal(lv(ok({ health: { incidents_open: 3 } })), "r");
+  assert.equal(lv(ok({ staleMin: 40 })), "y"); assert.match(lightOf(HE, ok({ staleMin: 40 })).why[0][1], /40 dk önceki veri/);
+  assert.equal(lv(ok({ failed: ["online"] })), "y"); assert.equal(lv(ok({ health: { cron_failures_24h: ["a"] } })), "y"); assert.equal(lv(ok({ health: { alerts_unsent: 2 } })), "y");
+  assert.equal(lv(ok(), { kind: "down", pct: -30 }), "y"); assert.equal(lv(ok(), { kind: "down", pct: -29 }), "g");
+  assert.equal(lv({ ok: false, reason: "http_502" }), "r"); assert.equal(lv({ ok: false, reason: "no_key" }), "n");
+  assert.equal(lv(null, null, { live: false }), "n");
+  assert.equal(lv(ok({ health: { crash_free_sessions_7d: 0.5 } }), null, appOf("poleris")), "g", "an app without crash measuring is not judged by it");
+  const both = lightOf(HE, ok({ staleMin: 5, health: { incidents_open: 4 } })); assert.equal(both.lv, "r"); assert.equal(both.why[0][0], "r"); assert.equal(both.why.length, 2);
+});
+test("a store the app is not in is never shown", () => {
+  const rows = [{ product_id: "dropolis", source: "app_store", date: END, value: 0 }, { product_id: "dropolis", source: "google_play", date: "2026-12-19", value: 0 }];
+  assert.deepEqual(storeLast(appOf("dropolis"), rows), { google: { d: "2026-12-19", v: 0 } });
+  assert.equal(inStore("dropolis", "app_store"), false); assert.ok(!appPages(appOf("dropolis")).some(([h]) => h.includes("app-store")));
+  assert.equal(storeLast(HE, []).apple, null);
+  assert.ok(newer("1.10.0", "1.9.9")); assert.ok(!newer("1.1.0", "1.1"));
+});
+
+test("feed: 5xx and no answer are tried twice, 401 and 429 once, then the backup", async () => {
+  const E = env(), real = globalThis.fetch, run = async (list) => { let n = 0; globalThis.fetch = async () => { const x = list[Math.min(n++, list.length - 1)]; if (x === "x") throw new Error("ag"); return x === 200 ? Response.json({ iyi: 1 }) : new Response("", { status: x }); }; const r = await productFeed(E, "poleris", "q=" + list.join("-"), 300); globalThis.fetch = real; return { n, r }; };
+  let t = await run([502, 200]); assert.equal(t.n, 2); assert.equal(t.r.ok, true); assert.equal(t.r.staleMin, undefined);
+  t = await run([503]); assert.equal(t.n, 2); assert.deepEqual(t.r, { ok: false, reason: "http_503" });
+  t = await run(["x", 200]); assert.equal(t.n, 2); assert.equal(t.r.ok, true);
+  for (const c of [401, 403, 404, 429]) { t = await run([c]); assert.equal(t.n, 1, String(c)); assert.equal(t.r.reason, "http_" + c); }
+  t = await run([200]); assert.equal(t.n, 1); t = await run([200]); assert.equal(t.n, 0, "fresh cache");
+  await caches.default.delete({ url: "https://promovote.com/__cache/feed-v1-poleris-" + encodeURIComponent("q=200") });
+  globalThis.fetch = async () => new Response("", { status: 502 }); const b = await productFeed(E, "poleris", "q=200", 300); globalThis.fetch = real;
+  assert.equal(b.ok, true); assert.equal(b.staleMin, 0); assert.equal(b.reason, "http_502");
+});
+
+test("home: the skeleton asks no source, the stream brings every block", async () => {
+  const E = env(), h = await text(E, "/admin");
+  assert.equal(ADIM.calls.length, 0, "the first page waits for nothing");
+  assert.match(h, /data-src="\/admin\/ozet\.ndjson"/); assert.equal((h.match(/class="on"/g) || []).length, 1);
+  const L = await lines(E, "/admin/ozet.ndjson"), all = Object.assign({}, ...L.map((l) => l.h || {}));
+  assert.ok(L[0].start && L.at(-1).end);
+  for (const [, k] of h.matchAll(/data-k="([^"]+)"/g)) assert.ok(k in all, k + " gets a value");
+  assert.match(plain(all.bekleyen), /1 onay kartı: Hauling Empire.*2 video onay bekliyor.*1 oyuncu şikayeti, Hauling Empire.*8 kullanıcı şikayeti, PromoVote.*Hepsini gör \(6 konu\) 3 yorum cevap bekliyor, Hauling Empire\. 1 yeni mesaj, PromoVote/);
+  assert.ok(!all["app-dropolis"].includes("App Store")); assert.match(all["app-promovote"], /yeni ölçülmüyor/);
+  assert.match(plain(all.para), /Tutar gelmiyor: Poleris, PromoVote/);
+  assert.doesNotMatch(plain(JSON.stringify(all)), /undefined|NaN|\[object/);
+});
+test("one opening makes one feed call per app and never the heavy or odd day counts", async () => {
+  const E = env(); await text(E, "/admin/ozet.ndjson");
+  const c = ADIM.calls.filter((x) => x.includes("store-stats"));
+  assert.equal(c.length, 3); assert.ok(c.every((x) => x.endsWith("feed=ops&days=30")));
+  assert.equal(ADIM.calls.filter((x) => x.includes("reporting/v1")).length, 1);
+  ADIM.calls.length = 0; await text(E, "/admin/ozet.ndjson"); assert.ok(ADIM.calls.every((x) => x === "d1"), "second opening uses the caches");
+});
+test("no player names, keys, person ids or message texts in the summary or its saved copy", async () => {
+  const E = env(); const s = await text(E, "/admin/ozet.ndjson"), saved = await text(E, "/admin");
+  for (const x of [s, saved, await text(E, "/admin/ozet.ndjson?v=bekleyen"), await text(E, "/admin/ozet.ndjson?v=app&a=promovote")]) assert.doesNotMatch(x, /ornek\d|Örnek Şirket|GIZLI|sahte|Örnek mesaj/);
+  assert.match(saved, /data-saved="\d+ \S+ \d\d:\d\d" data-age="\d+"/); assert.match(saved, /1 onay kartı/);
+});
+test("a hanging source holds only its own blocks", async () => {
+  BOZ.hang.poleris = 60; const E = env(), first = [];
+  const r = await get(E, "/admin/ozet.ndjson"), rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+  for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value); }
+  buf.trim().split("\n").forEach((l) => first.push(...Object.keys(JSON.parse(l).h || {})));
+  assert.ok(first.indexOf("app-haulingempire") < first.indexOf("app-poleris")); assert.ok(first.indexOf("app-dropolis") < first.indexOf("app-poleris"));
+});
+// Reads the stream line by line with the time each line came.
+const timed = async (E, p) => { const t0 = Date.now(), r = await get(E, p), rd = r.body.getReader(), dec = new TextDecoder(), out = []; let buf = ""; for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const l = buf.split("\n"); buf = l.pop(); for (const x of l) out.push({ ms: Date.now() - t0, ...JSON.parse(x) }); } return out; };
+test("one slow app: work rows, money and system come first, unfinished and marked as such", async () => {
+  PART.waitMs = 20; BOZ.hang.poleris = 700; const L = await timed(env(), "/admin/ozet.ndjson"); PART.waitMs = 400;
+  const early = (k) => L.filter((l) => l.p?.[k] && l.ms < 600).at(-1), last = (k) => L.find((l) => l.h?.[k] !== undefined);
+  for (const k of ["bekleyen", "para", "sistem"]) { assert.ok(early(k), k + " has an early answer"); assert.match(plain(early(k).p[k]), /Bekleniyor: Poleris/); assert.ok(last(k).ms >= 700); assert.doesNotMatch(plain(last(k).h[k]), /Bekleniyor/); }
+  assert.match(plain(early("bekleyen").p.bekleyen), /1 onay kartı.*2 video onay bekliyor/); assert.match(plain(last("bekleyen").h.bekleyen), /Poleris sunucusuna ulaşılamadı/);
+  assert.match(plain(early("para").p.para), /Toplam/, "Poleris sends no amounts, so the total is complete"); assert.match(plain(early("sistem").p.sistem), /4 \/ 5/);
+});
+test("slow app with money: no total before it came; nothing waiting is never said early", async () => {
+  PART.waitMs = 20; BOZ.sakin = true; BOZ.hang.haulingempire = 500; const E = env(); E.APPDB.raw.exec("delete from reports; update store_reviews set reply = 'x'");
+  const L = await timed(E, "/admin/ozet.ndjson"); PART.waitMs = 400; const p = L.filter((l) => l.p);
+  for (const l of p) { if (l.p.para) { assert.doesNotMatch(l.p.para, />Toplam</); assert.match(plain(l.p.para), /şu ana kadar gelenler/); } if (l.p.bekleyen) assert.doesNotMatch(l.p.bekleyen, /beklenen bir şey yok/); }
+  assert.ok(p.some((l) => l.p.para) && p.some((l) => l.p.bekleyen));
+});
+test("page Bekleyen: a slow app holds only its own parts, the office is asked once", async () => {
+  PART.waitMs = 20; BOZ.hang.poleris = 500; const L = await timed(env(), "/admin/ozet.ndjson?v=bekleyen"); PART.waitMs = 400;
+  for (const k of ["evet", "video", "yorum", "mesaj", "diger"]) assert.ok(L.find((l) => l.h?.[k] !== undefined).ms < 450, k);
+  assert.match(plain(L.find((l) => l.p?.sikayet).p.sikayet), /PromoVote: 8 açık şikayet/); assert.equal(ADIM.calls.filter((c) => c.includes("/v1/admin/office")).length, 1);
+});
+test("saved numbers: only of the same day, and a minute old at most when nothing is asked", async () => {
+  const E = env(), key = { url: "https://promovote.com/__cache/panel-v2-ozet" }; await text(E, "/admin/ozet.ndjson");
+  const s = await (await caches.default.match(key)).json(); assert.equal(s.day, yesterday());
+  await caches.default.put(key, Response.json({ ...s, at: Date.now() - 9e4 })); let h = await text(E, "/admin"); assert.match(h, /verisi, yenileniyor/); assert.match(h, /1 onay kartı/); assert.ok(h.includes(`data-day="${s.day}"`));
+  await caches.default.put(key, Response.json({ ...s, day: addDays(s.day, -1), at: Date.now() - 20 * 36e5 })); h = await text(E, "/admin"); assert.doesNotMatch(h, /1 onay kartı/); assert.doesNotMatch(h, /data-saved/); assert.match(h, /Yükleniyor/);
+  const { day: _, ...before } = s; await caches.default.put(key, Response.json(before)); assert.doesNotMatch(await text(E, "/admin"), /1 onay kartı/, "a copy without a day is not used");
+  const first = (await lines(E, "/admin/ozet.ndjson"))[0]; assert.equal(first.day, yesterday()); assert.match(first.h.gun, /^Dün, \d+ /);
+});
+test("limit reached: Turkish page for a person, the old short answer for scripts and public addresses", async () => {
+  const E = env(); E.LIMIT = { limit: async () => ({ success: false }) }; const go = (p, i = {}) => worker.fetch(new Request("https://promovote.com" + p, i), E, { waitUntil() {}, passThroughOnException() {} }), H = { Accept: "text/html,*/*" };
+  let r = await go('/admin/yorumlar?p=poleris&x="><b>', { headers: H }), t = await r.text(); assert.equal(r.status, 429); assert.equal(r.headers.get("Retry-After"), "60"); assert.equal(r.headers.get("Cache-Control"), "no-store"); assert.match(t, /1 dakika bekle/); assert.doesNotMatch(t, /"><b>|Too many/); assert.match(t, /href="\/admin\/yorumlar\?p=poleris&amp;x=/);
+  t = await (await go("/admin/onay/x", { method: "POST", headers: H, body: "a=1" })).text(); assert.match(t, /Son işlem kaydedilmedi/); assert.match(t, /href="\/admin"/);
+  for (const [p, i] of [["/admin/ozet.ndjson", {}], ["/api/v", { headers: H }], ["/api/duel", { headers: H }]]) { r = await go(p, i); assert.equal(r.status, 429); assert.equal(await r.text(), "Too many requests"); }
+});
+test("small faults: broken error row, no measured sales, no double new count, plain words", async () => {
+  const real = globalThis.fetch; globalThis.fetch = async (u, i) => { const x = await real(u, i); if (!String(u.url || u).includes("feed=ops")) return x; const o = await x.json(); o.health.top_errors_7d = [null, 5, { group: "saglam", count: 2 }]; o.sales.days = o.sales.days.slice(0, 1); return Response.json(o); };
+  const E = env(), a = await merged(E, "/admin/ozet.ndjson?v=app&a=haulingempire&range=7"); globalThis.fetch = real;
+  assert.match(a.saglik, /saglam/); assert.doesNotMatch(a["para-s"], /\$0\.00 satış/);
+  const p = plain(JSON.stringify(await merged(E, "/admin/ozet.ndjson?v=app&a=promovote"))); assert.doesNotMatch(p, /30 günde yeni|RELEASED_VERSIONS|Worker|_KEY/);
+  E.HE_STATS_KEY = ""; cacheClear(); assert.doesNotMatch(plain(JSON.stringify(await merged(E, "/admin/ozet.ndjson"))), /Worker|_KEY/);
+});
+test("broken sources: red row, no false 'nothing to do', totals say what is missing", async () => {
+  BOZ.feed.haulingempire = 502; BOZ.api = 500; const a = await merged(env(), "/admin/ozet.ndjson");
+  assert.match(a["app-haulingempire"], /lamp-r/); assert.match(plain(a["app-haulingempire"]), /kod 502/);
+  assert.match(plain(a.bekleyen), /^ ?Hauling Empire sunucusu hata verdi/); assert.match(plain(a.bekleyen), /okunamadı, liste eksik olabilir/);
+  assert.match(plain(a.para), /toplama girmedi: Hauling Empire/); assert.doesNotMatch(a.para, />Toplam</);
+  cacheClear(); BOZ.feed = {}; BOZ.api = 500; BOZ.sakin = true; const E = env(); E.APPDB = undefined;
+  assert.doesNotMatch(plain((await merged(E, "/admin/ozet.ndjson")).bekleyen), /Senden beklenen bir şey yok/);
+});
+test("a calm day says so", async () => {
+  BOZ.sakin = true; const E = env(); E.APPDB.raw.exec("delete from reports; update store_reviews set reply = 'x'");
+  const a = await merged(E, "/admin/ozet.ndjson"); assert.match(a.bekleyen, /Senden beklenen bir şey yok/); assert.equal(a.badge, "");
+});
+test("PromoVote: a newer version outside RELEASED_VERSIONS is pointed out", async () => {
+  assert.match(plain((await merged(env(), "/admin/ozet.ndjson?v=app&a=promovote")).oyuncu), /1\.1\.1 sürümünü 7 günde \d+ hesap ya da cihaz kullandı/);
+});
+test("Dropolis money: real sales only, deleted accounts kept", async () => {
+  const E = env(), d = day(2), q = (s) => E.DROPOLIS_DB.raw.exec(s);
+  q(`insert into purchases values ('u1','granted',0,0,4.99,'${d}T10:00:00Z'),('u1','granted',1,0,50,'${d}T10:00:00Z'),('u1','granted',0,1,50,'${d}T10:00:00Z'),('u1','refunded',0,0,50,'${d}T10:00:00Z')`); q(`insert into purchase_deleted_totals values ('${d}',0,0,1,1.01),('${d}',1,0,1,99)`);
+  assert.match((await merged(E, "/admin/ozet.ndjson?v=app&a=dropolis"))["para-s"], /\$6\.00 satış/);
+});
+test("a new app needs one entry in the list", async () => {
+  const E = env(); E.YENI_KEY = "sahte"; const neu = { id: "yeni1", name: "Yeni oyun 1", kind: "oyun", live: true, stores: { google: "x" }, stats: { type: "ops", url: "https://yeni.example/poleris/store-stats", key: "YENI_KEY", isNew: "new_accounts", money: "usd", skip: ["players", "online", "funnel"] }, crash: null, feedback: null, detail: null, more: [] };
+  const apps = APPS.map((a) => (a.id === "yeni1" ? neu : a)); let page;
+  const deps = { adminPage: (p, t, b) => new Response((page = b)), ADMIN_HEADERS: {}, extra: [], reviewApi: async () => ({ ok: true, data: {} }), officeWaiting: async () => ({ ok: true, items: [] }), fxRates: async () => null, dayUsd: () => ({ v: 1, approx: false }), opsMissing: () => [], levelPlayStats: async () => ({ ok: true, rows: [] }), unityStats: async () => ({ ok: false }), realUsersBlock: async () => "" };
+  const go = (u) => { const url = new URL("https://promovote.com" + u); return handlePanel(new Request(url), E, url, url.pathname, deps, { apps }); };
+  await go("/admin"); assert.match(page, /data-k="app-yeni1"/); await go("/admin/uygulama/yeni1"); assert.match(page, /id="magaza"/); await go("/admin/uygulama"); assert.match(page, /yorumlar\?p=yeni1/);
+  const s = await (await go("/admin/ozet.ndjson")).text(); assert.match(s, /app-yeni1/); assert.ok(ADIM.calls.some((c) => c.startsWith("yeni.example")));
+  assert.equal(placeOf("/admin/google-play?p=yeni1", apps).app.id, "yeni1");
+});
+test("unreleased apps: neutral names, nothing is read", async () => {
+  const E = env(), h = await text(E, "/admin/uygulama/yeni2"); assert.match(h, /Henüz çıkmadı/); assert.equal(ADIM.calls.length, 0);
+  assert.equal((await get(E, "/admin/ozet.ndjson?v=app&a=yeni2")).status, 404); assert.equal((await get(E, "/admin/uygulama/yokboyle")).status, 404);
+});
+
+const OLD = ["/admin", "/admin/office", "/admin/office/full", "/admin/office.json", "/admin/office/messages.json", "/admin/geri-bildirim", "/admin/geri-bildirim.json", "/admin/geri-bildirim?p=dropolis", "/admin/geri-bildirim?p=promovote", "/admin/gercek-kullanicilar", "/admin/onay", "/admin/zincir", "/admin/bekleme", "/admin/export.csv", "/admin/visitors", "/admin/visitors?s=mia&range=7", "/admin/x", "/admin/tiktok", "/admin/unity-ads", "/admin/hauling-empire/oyun", "/admin/hauling-empire/oyun?range=90", "/admin/hauling-empire/rapor", "/admin/hauling-empire/rapor.json?feed=reports", "/admin/poleris/uygulama", "/admin/lovelet/uygulama", "/admin/dropolis/oyun", ...["promovote", "haulingempire", "poleris", "lovelet", "dropolis"].flatMap((p) => ["app-store", "google-play", "yorumlar", "gercek-kullanicilar"].map((k) => `/admin/${k}?p=${p}`))];
+test("every old address still opens, without long dashes or UTC clocks", async () => {
+  const E = env();
+  for (const p of [...OLD, "/admin/durum", "/admin/bekleyen", "/admin/uygulama", "/admin/diger", "/admin?tam=1", "/admin/bekleyen?tam=1", ...["haulingempire", "poleris", "lovelet", "dropolis", "promovote", "yeni1"].map((x) => `/admin/uygulama/${x}?tam=1&range=90`)]) {
+    const r = await get(E, p), t = await r.text(); assert.equal(r.status, 200, p); assert.doesNotMatch(t.replace(/<style>[\s\S]*?<\/style>/g, ""), /[–—]/, p); assert.doesNotMatch(t, /Sayfa bulunamadı|\d\d:\d\d UTC/, p);
+    if ((r.headers.get("Content-Type") || "").includes("html")) { assert.equal(r.headers.get("Cache-Control"), "no-store"); assert.match(r.headers.get("X-Robots-Tag"), /noindex/); if (!p.includes("full")) assert.equal((t.match(/class="tabbar"/g) || []).length, 1, p); }
+  }
+});
+test("every link in the menu and lists opens", async () => {
+  const E = env(), seen = new Set();
+  for (const p of ["/admin?tam=1", "/admin/diger", "/admin/uygulama", "/admin/bekleyen?tam=1", ...APPS.map((a) => `/admin/uygulama/${a.id}?tam=1`)]) for (const [, h] of (await text(E, p)).matchAll(/href="(\/admin[^"#]*)/g)) seen.add(h.replace(/&amp;/g, "&"));
+  for (const h of seen) if (!/\.(css|webmanifest|png)|manifest|icon/.test(h)) { const r = await get(E, h); assert.equal(r.status, 200, h); assert.doesNotMatch(await r.text(), /Sayfa bulunamadı/, h); }
+  assert.ok(seen.size > 35);
+});
+test("login, methods and extra links", async () => {
+  const E = env(); for (const p of ["/admin", "/admin/ozet.ndjson", "/admin/uygulama/poleris"]) assert.equal((await worker.fetch(new Request("https://promovote.com" + p), E, {})).status, 401);
+  assert.equal((await get(E, "/admin/ozet.ndjson", { method: "POST" })).status, 405);
+  E.ADMIN_EXTRA_LINKS = '[["Ek sayfa","alt","/admin/office"],["Kötü","x","https://kotu.example"]]'; const h = await text(E, "/admin/diger"); assert.match(h, /Ek sayfa/); assert.doesNotMatch(h, /kotu\.example/); assert.match(h, /cdn-cgi\/access\/logout/);
+});
+test("writes still work, only from our own site, and clear the waiting numbers", async () => {
+  const E = env(), id = "00000000-0000-4000-8000-000000000001", O = { Origin: "https://promovote.com" }, J = { ...O, "Content-Type": "application/json" }, F = { ...O, "Content-Type": "application/x-www-form-urlencoded" };
+  await text(E, "/admin/ozet.ndjson"); assert.match(await text(E, "/admin"), /2 video onay/);
+  const post = (p, headers, body) => get(E, p, { method: "POST", headers, body });
+  assert.equal((await post(`/admin/onay/${id}`, { ...F, Origin: "https://kotu.example" }, "action=approve")).status, 403); assert.equal(ADIM.posts.length, 0);
+  let r = await post(`/admin/onay/${id}`, F, "action=approve"); assert.equal(r.status, 303); assert.match(r.headers.get("Location"), /\/admin\/onay\?ok=approve/);
+  assert.doesNotMatch(await text(E, "/admin"), /2 video onay/, "the saved summary is forgotten");
+  await post(`/admin/onay/${id}`, F, "action=reject&code=quality&note=Hi&fix=1"); assert.deepEqual(JSON.parse(ADIM.posts.at(-1)[1]), { action: "reject", code: "quality", note: "Hi", fixAllowed: true });
+  r = await post(`/admin/zincir/${id}/rename`, F, ""); assert.match(r.headers.get("Location"), /ok=rename/);
+  for (const [p, b] of [[`/admin/geri-bildirim/${id}/reply`, { reply: "Merhaba" }], [`/admin/geri-bildirim/${id}/status`, { status: "closed" }], ["/admin/office/note", { text: "not" }], ["/admin/office/message", { text: "mesaj" }], ["/admin/office/task/ornekkart1/answer", { answer: "yes", note: "" }]]) {
+    assert.equal((await post(p, { "Content-Type": "application/json", Origin: "https://kotu.example" }, JSON.stringify(b))).status, 403, p); r = await post(p, J, JSON.stringify(b)); assert.equal(r.status, 200, p + " " + (await r.clone().text()));
+  }
+  assert.equal(ADIM.posts.length, 8);
+});
+test("reviews can be filtered to the ones that wait", async () => {
+  const E = env(), h = await text(E, "/admin/yorumlar?p=haulingempire&w=1"); assert.equal((h.match(/class="st-card"/g) || []).length, 3); assert.doesNotMatch(h, /Senin cevabın/);
+});
+test("texts of the panel files: simple dashes only, no real names of unreleased apps, no app names in browser files", () => {
+  for (const f of ["src/admin-apps.js", "src/admin-calc.js", "src/admin-data.js", "src/admin-feeds.js", "src/admin-panel.js", "public/admin-home.js", "public/admin-panel.css"]) assert.doesNotMatch(readFileSync(new URL("../" + f, import.meta.url), "utf8"), /[–—]/, f);
+  for (const a of APPS.filter((x) => !x.live)) assert.match(a.name, /^Yeni oyun \d$/);
+  assert.doesNotMatch(readFileSync(new URL("../public/admin-home.js", import.meta.url), "utf8"), /hauling|poleris|dovelet|lovelet|dropolis/i);
+  for (const f of readdirSync(new URL("../public/", import.meta.url))) if (/panel/.test(f)) assert.match(f, /^admin-/);
+});
