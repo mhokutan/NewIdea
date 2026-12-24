@@ -207,7 +207,7 @@ Workflow: .github/workflows/ios-build.yml. GitHub'ın macOS makinesinde "eas bui
 H2. Android: GitHub Actions (kurucu kararı 2026-10-07, masaüstü sadece kurulum ve düzenleme için)
 Workflow: .github/workflows/android-build.yml. GitHub'ın Linux makinesinde .aab üretir ve Play Developer API ile Kapalı test - Alpha kanalına yükler (.github/scripts/play-upload.mjs). Uygulama Play'de henüz hiç incelenmediyse API sadece TASLAK sürüm kabul eder; o zaman Play Console'da sürümü açıp "İncelemeye gönder" demek gerekir.
 1. Repo secret'ı ekle (bir kere): GOOGLE_PLAY_SA_JSON = Bölüm C3'te indirilen service account JSON dosyasının tüm içeriği (D:\PromoVote\SecretKeys içinde, Play Console'da yetkisi D3'te verildi). EXPO_TOKEN zaten var.
-2. Başlatma: bulut Claude mesajında "[build android]" olan bir commit push eder.
+2. Başlatma: önce Play Console'da Yayınlama özeti'ne bak (yönetilen yayınlama açık, "incelemeye gönderilmeye hazır" listesi boş). Sonra Actions > Android build > Run workflow: doğru dalı seç ve overview_empty kutusunu işaretle. "[build android]" işaretli commit artık yükleme yapmaz, ilk adımda durur.
 
 H3. Android yedek yol: kurucunun Windows bilgisayarı (sadece GitHub yolu çalışmazsa)
 "eas build --local" Windows'ta çalışmaz, WSL (Ubuntu) içinde çalışır. Bir kere kurulum:

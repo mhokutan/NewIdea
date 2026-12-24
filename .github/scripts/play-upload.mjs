@@ -4,7 +4,9 @@
 // a draft and has to be sent for review in Play Console.
 // Nothing here may send the app's other waiting changes (store texts, pictures) to review: a plain commit sends all of
 // them. So the commit asks Play to hold everything and stops if a review is running. Some apps cannot hold ("must not be
-// set"); then nothing is saved, unless MANAGED_PUBLISHING=on says that a person has checked that managed publishing is on.
+// set"); then nothing is saved, unless OVERVIEW_EMPTY=yes says that a person looked at Publishing overview in Play Console
+// just before this run: managed publishing on, and nothing waiting under "ready to send for review". Managed publishing
+// alone is not enough: it holds the publishing, not the review.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
@@ -42,9 +44,9 @@ async function commit(id) {
     console.log('Saved, not sent for review.');
   } catch (e) {
     if (!/changesNotSentForReview/i.test(e.msg)) throw e;
-    if (process.env.MANAGED_PUBLISHING !== 'on') throw new Error('Play cannot hold the changes for this app, so nothing was saved. Turn managed publishing on in Play Console first.');
+    if (process.env.OVERVIEW_EMPTY !== 'yes') throw new Error('Play cannot hold the changes for this app, so nothing was saved. Check that Publishing overview is empty in Play Console, then start the build by hand with that box ticked.');
     await call(url, { method: 'POST' });
-    console.log('Saved; managed publishing holds the other changes.');
+    console.log('Saved without the hold: a person checked that nothing else was waiting.');
   }
 }
 
