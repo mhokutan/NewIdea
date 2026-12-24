@@ -4,6 +4,7 @@ import { withName } from './brand.js';
 import { pluralKey } from './chain-text';
 
 const en = {
+  name_card_t: "{old} is now {app}", name_card_p: "Same app, same account. Your score, calls and chain are just as you left them.",
   z_drop_line: "Your chain {name}: {n} live links. Calls today keep you live.", z_drop_line_one: "Your chain {name}: {n} live link. Calls today keep you live.", z_drop_start: "Chain race: invite 5 friends and grow a chain together.", z_names_shown: "Members of your chain see your display name and handle.", z_counting_starts: "Counting starts after 3 calls on 2 days. {n} joined so far.", z_counting_starts_one: "Counting starts after 3 calls on 2 days. {n} joined so far.",
   // Chain race (Zincir Yarışı, direction 1, founder 2026-12-08)
   z_entry: "Chain race", z_entry_p: "Invite 5 friends. Which chain reaches {k} first?", z_rules: "Race rules",
@@ -154,6 +155,7 @@ const en = {
 };
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
+  name_card_t: "{old} ahora es {app}", name_card_p: "La misma app y la misma cuenta. Tus puntos, tus predicciones y tu cadena siguen igual.",
   z_drop_line: "Tu cadena {name}: {n} eslabones activos. Tus predicciones de hoy te mantienen activo.", z_drop_line_one: "Tu cadena {name}: {n} eslabón activo. Tus predicciones de hoy te mantienen activo.", z_drop_start: "Carrera de cadenas: invita a 5 amigos y hagan crecer una cadena juntos.", z_names_shown: "Los miembros de tu cadena ven tu nombre visible y tu usuario.", z_counting_starts: "El conteo empieza tras 3 predicciones en 2 días. {n} se unieron hasta ahora.", z_counting_starts_one: "El conteo empieza tras 3 predicciones en 2 días. {n} se unió hasta ahora.",
   z_entry: "Carrera de cadenas", z_entry_p: "Invita a 5 amigos. ¿Qué cadena llega primero a {k}?", z_rules: "Reglas de la carrera",
   // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
@@ -302,6 +304,7 @@ const es: Partial<Record<Key, string>> = {
   z_tk_days: "3 predicciones hechas, deben ser en 2 días distintos",
 };
 const tr: Partial<Record<Key, string>> = {
+  name_card_t: "{old} artık {app}", name_card_p: "Uygulama da hesabın da aynı. Puanın, tahminlerin ve zincirin bıraktığın gibi.",
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
   z_entry: "Zincir yarışı", z_entry_p: "5 arkadaşını davet et. Hangi zincir önce {k}'e ulaşacak?", z_rules: "Yarış kuralları",
   // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
@@ -452,6 +455,7 @@ const tr: Partial<Record<Key, string>> = {
 
 // Brazilian Portuguese (2026-11-17, translated from en with the es choices for game terms).
 const pt: Partial<Record<Key, string>> = {
+  name_card_t: "{old} agora é {app}", name_card_p: "O mesmo app, a mesma conta. Seus pontos, previsões e corrente continuam iguais.",
   z_drop_line: "Sua corrente {name}: {n} elos ativos. Suas previsões de hoje mantêm você ativo.", z_drop_line_one: "Sua corrente {name}: {n} elo ativo. Suas previsões de hoje mantêm você ativo.", z_drop_start: "Corrida de correntes: convide 5 amigos e façam uma corrente crescer juntos.", z_names_shown: "Os membros da sua corrente veem seu nome de exibição e seu usuário.", z_counting_starts: "A contagem começa após 3 previsões em 2 dias. {n} entraram até agora.", z_counting_starts_one: "A contagem começa após 3 previsões em 2 dias. {n} entrou até agora.",
   z_entry: "Corrida de correntes", z_entry_p: "Convide 5 amigos. Qual corrente chega primeiro a {k}?", z_rules: "Regras da corrida",
   // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
@@ -649,6 +653,7 @@ const pt: Partial<Record<Key, string>> = {
 
 // German (2026-11-17, translated from en with the es choices for game terms).
 const de: Partial<Record<Key, string>> = {
+  name_card_t: "{old} heißt jetzt {app}", name_card_p: "Gleiche App, gleiches Konto. Deine Punkte, Vorhersagen und deine Kette sind unverändert.",
   z_drop_line: "Deine Kette {name}: {n} aktive Glieder. Vorhersagen von heute halten dich aktiv.", z_drop_line_one: "Deine Kette {name}: {n} aktives Glied. Vorhersagen von heute halten dich aktiv.", z_drop_start: "Kettenrennen: Lade 5 Freunde ein und lasst gemeinsam eine Kette wachsen.", z_names_shown: "Mitglieder deiner Kette sehen deinen Anzeigenamen und Benutzernamen.", z_counting_starts: "Gezählt wird nach 3 Vorhersagen an 2 Tagen. Bisher {n} beigetreten.", z_counting_starts_one: "Gezählt wird nach 3 Vorhersagen an 2 Tagen. Bisher {n} beigetreten.",
   z_entry: "Kettenrennen", z_entry_p: "Lade 5 Freunde ein. Welche Kette erreicht zuerst {k}?", z_rules: "Regeln des Rennens",
   // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)
@@ -852,6 +857,7 @@ const de: Partial<Record<Key, string>> = {
 
 // French (2026-11-17, translated from en with the es choices for game terms).
 const fr: Partial<Record<Key, string>> = {
+  name_card_t: "{old} devient {app}", name_card_p: "Même app, même compte. Tes points, tes prédictions et ta chaîne n'ont pas bougé.",
   z_drop_line: "Ta chaîne {name} : {n} maillons actifs. Tes prédictions du jour te gardent actif.", z_drop_line_one: "Ta chaîne {name} : {n} maillon actif. Tes prédictions du jour te gardent actif.", z_drop_start: "Course des chaînes : invite 5 amis et faites grandir une chaîne ensemble.", z_names_shown: "Les membres de ta chaîne voient ton nom affiché et ton identifiant.", z_counting_starts: "Le comptage commence après 3 prédictions sur 2 jours. {n} inscrits pour le moment.", z_counting_starts_one: "Le comptage commence après 3 prédictions sur 2 jours. {n} inscrit pour le moment.",
   z_entry: "Course des chaînes", z_entry_p: "Invite 5 amis. Quelle chaîne atteindra {k} en premier ?", z_rules: "Règles de la course",
   // Chain race announcement (1.1.0): intro popup, feed strip, profile note (docs/zincir/duyuru-ve-hatirlatma.md)

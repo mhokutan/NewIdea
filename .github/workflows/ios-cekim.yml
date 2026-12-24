@@ -1,17 +1,17 @@
 # iPhone simulator run: a short smoke test and the store pictures, on GitHub's free standard Mac (public repository).
 # Never uploads anything to a store, uses no secret, and the app talks only to a local copy of the API with sample data.
-# Starts on a push to the branch ci/ios-cekim. Never use xcode-27-xlarge: that one is billed.
+# Starts on a push to ci/ios-cekim or ci/ios-cekim-ad. Never use xcode-27-xlarge: that one is billed.
 name: iOS simulator pictures
 
 on:
   push:
-    branches: [ci/ios-cekim]
+    branches: [ci/ios-cekim, ci/ios-cekim-ad]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-cekim
+  group: ios-cekim-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
