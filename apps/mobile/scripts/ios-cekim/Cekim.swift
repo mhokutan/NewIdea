@@ -139,7 +139,8 @@ final class Cekim: XCTestCase {
   }
   func signUp() -> Bool {
     go("me"); calm()
-    guard tap(t("scout"), 20, begins: true) else { log("NOT | hesap turu ekrani yok"); return false }
+    let role = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", t("scout") + ",")).firstMatch; guard role.waitForExistence(timeout: 20) else { log("NOT | hesap turu ekrani yok"); return false }
+    role.tap()
     let name = app.textFields[t("name")]; guard name.waitForExistence(timeout: 10) else { return false }
     _ = fill(name, "Smoke Test", enter: true)
     _ = fill(app.textFields[t("handle")], "smoketest", enter: true)
@@ -157,7 +158,7 @@ final class Cekim: XCTestCase {
     see("kayit 1 temel bilgiler dolu"); guard tap(t("next"), 8) else { log("NOT | Ileri dugmesine basilamadi"); return false }
     guard tap(t("games"), 8) else { log("NOT | ilgi alanlari adimina gecilmedi"); return false }
     app.swipeUp()
-    let terms = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "I am 18")).firstMatch; if terms.waitForExistence(timeout: 4) { terms.tap() }
+    let terms = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "I am 18")).firstMatch; if terms.waitForExistence(timeout: 4) { terms.tap() }
     see("kayit 2 ilgi alanlari dolu"); guard tap(t("create"), 8) else { log("NOT | Olustur dugmesine basilamadi"); return false }
     return button(t("create")).waitForNonExistence(timeout: 15)
   }

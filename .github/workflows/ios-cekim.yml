@@ -87,7 +87,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/db" cikti
           cd _api/services/api
           npx wrangler d1 migrations apply promovote-db --local --persist-to "$RUNNER_TEMP/db" > "$RUNNER_TEMP/mig.log" 2>&1 || { tail -20 "$RUNNER_TEMP/mig.log"; exit 1; }
-          nohup npx wrangler dev --local --ip 127.0.0.1 --port 8788 --persist-to "$RUNNER_TEMP/db" --var DEV_LOG_OTP:1 --var API_URL:http://localhost:8788 --var CHAINS_ON:1 --var CHAIN_INTRO_ON:1 --var CHAIN_SEASON_START:2026-12-13 --var BETTER_AUTH_SECRET:yerel-deneme-anahtari-0123456789abcdef > "$RUNNER_TEMP/api.log" 2>&1 &
+          cat > "$RUNNER_TEMP/api.sh" <<'EOS'
+          # The local server sometimes stops answering in the middle of a run: then it is started again on the same data.
+          while true; do
+            npx wrangler dev --local --ip 127.0.0.1 --port 8788 --persist-to "$RUNNER_TEMP/db" --var DEV_LOG_OTP:1 --var API_URL:http://localhost:8788 --var CHAINS_ON:1 --var CHAIN_INTRO_ON:1 --var CHAIN_SEASON_START:2026-12-13 --var BETTER_AUTH_SECRET:yerel-deneme-anahtari-0123456789abcdef >> "$RUNNER_TEMP/api.log" 2>&1 &
+            sleep 20; bad=0
+            while [ $bad -lt 3 ]; do sleep 5; if curl -sf -m 8 http://localhost:8788/health > /dev/null; then bad=0; else bad=$((bad+1)); fi; done
+            echo "restart: the local API did not answer" >> "$RUNNER_TEMP/api.log"; pkill -f "wrangler dev" ; pkill workerd; sleep 2
+          done
+          EOS
+          nohup bash "$RUNNER_TEMP/api.sh" > /dev/null 2>&1 &
           for i in $(seq 60); do curl -sf http://localhost:8788/health >/dev/null && break; sleep 2; done
           cd "$GITHUB_WORKSPACE"
           DB_DIR="$RUNNER_TEMP/db" API_LOG="$RUNNER_TEMP/api.log" MEDIA_DIR="$PWD/_vid/videos/daily/out" SITE_DIR="$PWD/_api/web/landing/public/media" OUT="$PWD/cikti" SEED="$PWD/_api/services/api/scripts/test-seeds/store-shots.sql" \
