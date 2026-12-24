@@ -192,7 +192,7 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
         {beside && promo.video.poster ? <Image source={{ uri: promo.video.poster }} style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} contentFit="cover" blurRadius={40} /> : null}
         {promo.video.poster ? <Image source={{ uri: promo.video.poster }} style={video} contentFit="cover"
           onLoad={(e) => { const { width: w, height: h } = e.source; if (w > 0 && h > 0 && Math.abs(w / h - shape) > 0.02) setShape(w / h); }} /> : null}
-        <VideoView player={player} style={video} contentFit="cover" nativeControls={false} surfaceType="textureView" />
+        <VideoView player={player} style={video} contentFit="cover" nativeControls={false} allowsVideoFrameAnalysis={false} surfaceType="textureView" />
         <Fade {...infoShade({ up: 44, icons: textH + 20, text: textH })} style={[styles.shade, { height: textH + 64 }]} />
         <Pressable onPress={onPick} disabled={!open} style={({ pressed }) => [StyleSheet.absoluteFill, styles.tap, { paddingBottom: bottom }, pressed && styles.pressed]}
           accessibilityRole="button" accessibilityState={{ selected: state === 'picked', disabled: !open }} accessibilityLabel={`${t('d_pick')}: ${promo.creator.name}. ${founder ? `${founder}. ` : ''}${promo.title}`}>

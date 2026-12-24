@@ -138,3 +138,8 @@ test("a photo that cannot be read says so, and only one is picked at a time", ()
   assert.match(f, /if \(picking\.current\) return;/);
   assert.match(f, /finally \{ picking\.current = false; setBusy\(''\); \}/);
 });
+
+test("iOS never puts its Live Text button over a promo, and an empty code is not sent", () => {
+  for (const f of ["ui/PromoReel.tsx", "ui/DuelView.tsx", "app/upload.tsx"]) for (const v of src(f).match(/<VideoView[^>]*>/g)) assert.match(v, /allowsVideoFrameAnalysis=\{false\}/, f);
+  assert.match(src("app/sign-in.tsx"), /disabled=\{sending \|\| \(step === 'code' && code\.trim\(\)\.length !== 6\)\}/);
+});

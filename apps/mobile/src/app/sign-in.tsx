@@ -142,7 +142,7 @@ function EmailCode({ onDone }: { onDone: (r: Result) => void }) {
           returnKeyType="done" onSubmitEditing={() => { if (code.trim().length === 6) verify(); }} />
       )}
       {err ? <Text style={styles.err}>{err}</Text> : null}
-      <Button label={sending ? '...' : step === 'email' ? t('send_code') : t('verify')} onPress={step === 'email' ? send : verify} disabled={sending} ghost />
+      <Button label={sending ? '...' : step === 'email' ? t('send_code') : t('verify')} onPress={step === 'email' ? send : verify} disabled={sending || (step === 'code' && code.trim().length !== 6)} ghost />
     </KeyboardGroup>
   );
 }

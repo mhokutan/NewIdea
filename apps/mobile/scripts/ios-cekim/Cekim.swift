@@ -59,7 +59,9 @@ final class Cekim: XCTestCase {
     let box = app.textFields[t("email")]; guard box.waitForExistence(timeout: 15) else { return false }
     box.tap(); box.typeText(email); guard tap(t("send_code")) else { return false }
     let code = app.textFields[t("code")]; guard code.waitForExistence(timeout: 15) else { return false }
-    Thread.sleep(forTimeInterval: 1); let n = ask("/otp", ["email": email])["code"] as? String ?? ""
+    // The local API writes the code to its log a moment later.
+    var n = ""; for _ in 0..<30 { n = ask("/otp", ["email": email])["code"] as? String ?? ""; if n.count == 6 { break }; Thread.sleep(forTimeInterval: 0.5) }
+    guard n.count == 6 else { log("NOT | kod yerel sunucudan gelmedi"); return false }
     code.tap(); code.typeText(n)
     Thread.sleep(forTimeInterval: 0.5); if code.exists { let v = app.buttons.matching(NSPredicate(format: "label == %@", t("verify"))).allElementsBoundByIndex.last { $0.isHittable }; v?.tap() }
     return code.waitForNonExistence(timeout: 20)
@@ -138,8 +140,8 @@ final class Cekim: XCTestCase {
       ask("/scene", ["name": "akis", "lang": l]); start(l); Thread.sleep(forTimeInterval: 3); calm()
       var ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true)
       if !ok { see("01 \(l) ilk deneme"); start(l); Thread.sleep(forTimeInterval: 5); calm(); ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true) }
-      Thread.sleep(forTimeInterval: 1.6); shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && button(t("will_blow_up")).exists)
-      ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); shot("ekran/ios/\(l)/03-duello"); step("03 \(l)", like(t("d_pick")).exists)
+      Thread.sleep(forTimeInterval: 3.4); shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && button(t("will_blow_up")).exists)
+      ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); _ = like(t("d_pick")).waitForExistence(timeout: 12); Thread.sleep(forTimeInterval: 2.6); shot("ekran/ios/\(l)/03-duello"); step("03 \(l)", like(t("d_pick")).exists)
       ask("/scene", ["name": "kesfet", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("explore"); Thread.sleep(forTimeInterval: 3); shot("ekran/ios/\(l)/04-kesfet"); step("04 \(l)", like("Poleris").exists)
     }
     ask("/scene", ["name": "zincir", "lang": "en"])

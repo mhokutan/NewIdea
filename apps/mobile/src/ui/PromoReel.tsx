@@ -354,7 +354,7 @@ export function PromoReel({ promo, active, far = false, folding = false, height,
             onLoad={(e) => { const { width: w, height: h } = e.source; if (w > 0 && h > 0 && Math.abs(w / h - aspect) > 0.02) setAspect(w / h); }} />
         </>
       ) : null}
-      <VideoView player={player} style={[styles.video, boxStyle]} contentFit="contain" nativeControls={false} surfaceType="textureView" />
+      <VideoView player={player} style={[styles.video, boxStyle]} contentFit="contain" nativeControls={false} allowsVideoFrameAnalysis={false} surfaceType="textureView" />
       {side > 0 && promo.video.poster ? <VideoSides uri={promo.video.poster} side={side} width={vidW} height={box.height} video={box.width} active={active} /> : null}
       {/* The video area is also the reel summary for VoiceOver and TalkBack, with every action in the actions rotor. */}
       <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaused(!paused)} accessibilityRole="button"
