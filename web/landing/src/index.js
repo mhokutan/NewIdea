@@ -2051,7 +2051,9 @@ export function inviteHead(code) {
 // Certificates of the keys Google Play signs the app with (public, Play Console > App signing). Every key in use must be
 // here, or Android opens invite links in the browser instead of the app. Old ones stay: installed apps keep them.
 const PLAY_CERTS = [
-  "89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F",
+  "89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F", // before
+  "B2:4D:21:AE:1A:CB:F4:33:FB:99:44:AE:91:5F:7A:2C:DA:1A:95:B6:85:DF:77:F9:60:27:E4:A0:6E:69:2C:D6", // in use, classic
+  "14:88:A6:73:E8:B5:EF:C3:57:67:18:48:DA:34:49:50:21:48:2F:CB:F5:A0:27:3D:13:21:C7:3C:63:81:07:8D", // in use, post quantum
 ];
 const ASSET_LINKS = [{
   relation: ["delegate_permission/common.handle_all_urls"],

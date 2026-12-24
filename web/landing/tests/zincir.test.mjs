@@ -164,6 +164,7 @@ test("Android App Links file: package and Play signing fingerprint", async () =>
   const certs = j[0].target.sha256_cert_fingerprints;
   for (const c of certs) assert.match(c, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   assert.equal(new Set(certs).size, certs.length);
+  assert.deepEqual(certs.map((c) => c.slice(0, 5)), ["89:96", "B2:4D", "14:88"], "both keys in use and the one before; never the upload key (95:87)");
   assert.ok(certs[0].startsWith("89:96:84:29"), "the first key stays: apps installed with it still open links");
 });
 
