@@ -88,7 +88,7 @@ before(async () => {
   const base = readFileSync(join(API_DIR, "wrangler.jsonc"), "utf8").replace(/^\s*\{ "binding": "OFFICE_DB".*$/m, "");
   const cfg = base.replace('"d1_databases": [', '"d1_databases": [\n    ' + OFFICE_LINE);
   writeFileSync(TEST_CFG, cfg);
-  const webBase = readFileSync(join(WEB_DIR, "wrangler.jsonc"), "utf8"), webCfg = webBase.replace(/("simple": \{ "limit": )\d+/, (_, a) => a + "100000");
+  const webBase = readFileSync(join(WEB_DIR, "wrangler.jsonc"), "utf8"), webCfg = webBase.replace(/("simple": \{ "limit": )\d+/g, (_, a) => a + "100000");
   assert.notEqual(webCfg, webBase, "the rate limit line of wrangler.jsonc was not found");
   writeFileSync(WEB_CFG, webCfg);
   for (const db of ["promovote-db", "office-db"]) execFileSync("npx", ["wrangler", "d1", "migrations", "apply", db, "-c", TEST_CFG, "--local", "--persist-to", STATE], { cwd: API_DIR, stdio: "ignore", env: ENV });

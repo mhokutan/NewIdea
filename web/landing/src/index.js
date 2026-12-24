@@ -5,6 +5,7 @@ import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { APPS, appHref, appPages, inStore, liveApps, nameOf, pairs, placeOf } from "./admin-apps.js";
 import { nyTime } from "./admin-calc.js";
 import { forgetCounts, savedSummary } from "./admin-data.js";
+import { newSession, sessionOf } from "./admin-session.js";
 import { feedWhy, productFeed } from "./admin-feeds.js";
 import { badge as navBadge, handlePanel, icon, tooMany } from "./admin-panel.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
@@ -2129,15 +2130,24 @@ export default {
       return serveMedia(request, env);
     }
 
-    // Per IP limits (security review 2026-10-09): admin login guesses and visit counter padding.
-    if (env.LIMIT && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname === "/api/v" || url.pathname === "/api/sv" || url.pathname === "/api/duel")) {
+    // Per IP limits (security review 2026-10-09): admin login guesses and visit counter padding. A signed in owner has a
+    // limit of their own (src/admin-session.js); everything else on /admin stays at 20 a minute.
+    const session = url.pathname === "/admin" || url.pathname.startsWith("/admin/") ? await sessionOf(request, env) : null;
+    if (session) {
+      const { success } = await env.LIMIT_ADMIN.limit({ key: "s:" + session });
+      if (!success) return (request.headers.get("Accept") || "").includes("text/html") ? tooMany(request, url, ADMIN_HEADERS) : new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });
+    } else if (env.LIMIT && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname === "/api/v" || url.pathname === "/api/sv" || url.pathname === "/api/duel")) {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const { success } = await env.LIMIT.limit({ key: (url.pathname.startsWith("/api/") ? url.pathname.slice(5, 6) + ":" : "a:") + ip });
       if (!success && url.pathname.startsWith("/admin") && (request.headers.get("Accept") || "").includes("text/html")) return tooMany(request, url, ADMIN_HEADERS);
       if (!success) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });
     }
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
-      return handleAdmin(request, env, url);
+      const r = await handleAdmin(request, env, url), cookie = !session && isAdmin(request, env) ? await newSession(env) : null;
+      if (!cookie) return r;
+      const out = new Response(r.body, r); // a copy: headers of a redirect or a cached answer cannot be changed
+      out.headers.append("Set-Cookie", cookie);
+      return out;
     }
 
     if (url.pathname === "/api/sv") {

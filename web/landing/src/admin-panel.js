@@ -384,7 +384,7 @@ export const otherBody = (extra) => `<div class="p-head"><h1>Diğer</h1></div><d
 ${extra.length ? sect("Ek linkler", `<div class="p-card p-list">${extra.map((x) => `<a class="p-row" href="${esc(x.href)}"><span>${esc(x.name)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${GO}</a>`).join("")}</div>`) : ""}
 ${sect("Hesap", '<div class="p-card p-list"><a class="p-row" href="/cdn-cgi/access/logout"><span>Çıkış</span>' + GO + "</a></div>")}</div>`;
 
-// Limit of 20 requests a minute reached on an /admin page: plain Turkish instead of a bare English line. Shown before the
+// Request limit reached on an /admin page: plain Turkish instead of a bare English line. Shown before the
 // login is checked, so it holds nothing but this text and the address the visitor asked for.
 export function tooMany(request, url, headers) {
   const read = request.method === "GET" || request.method === "HEAD", to = read ? url.pathname + url.search : "/admin";
