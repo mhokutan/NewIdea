@@ -23,7 +23,7 @@ import { Fade } from './Fade';
 import { Icon } from './Icon';
 import { Button } from './Pill';
 import { DuelSkeleton } from './Skeleton';
-import { Chevrons, Paper } from './Ticket';
+import { Chevrons } from './Ticket';
 
 const ROUNDS = 7;
 const tap = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -203,10 +203,11 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
           {founder ? <Text style={styles.founder} maxFontSizeMultiplier={1.5} onLayout={(e) => setNoteH(Math.round(e.nativeEvent.layout.height))}>{founder}</Text> : null}
           {/* The same button in both halves. A tap anywhere in the half presses it. */}
           <View style={[styles.pick, !open && { opacity: 0 }, pressed && styles.pickDown]} onLayout={(e) => setButtonH(Math.round(e.nativeEvent.layout.height))}>
-            <Paper down torn="right" radius={12} color={pressed ? '#E0B800' : D.lime} dash="#6B5900"
-              head={<View style={styles.pickMain}><Text style={[styles.pickT, width < SMALL_WIDTH && styles.pickSmall]} maxFontSizeMultiplier={PICK_TEXT}>{t('d_pick')}</Text></View>}>
-              {width >= PICK_MARK_MIN ? <View style={styles.pickMark}><Chevrons size={24} /></View> : null}
-            </Paper>
+            {/* A plain button, no torn side or notches: that shape read like a betting slip (2026-12-24). */}
+            <View style={[styles.pickBox, pressed && { backgroundColor: '#E0B800' }]}>
+              <Text style={[styles.pickT, width < SMALL_WIDTH && styles.pickSmall]} maxFontSizeMultiplier={PICK_TEXT}>{t('d_pick')}</Text>
+              {width >= PICK_MARK_MIN ? <Chevrons size={24} /> : null}
+            </View>
           </View>
           </View>
           )}
@@ -223,7 +224,7 @@ function Half({ promo, beside, top, active, halves, bottom, sound, state, onSoun
   );
 }
 
-/** A torn piece of yellow ticket that lands on the picked half. */
+/** A plain yellow label that lands on the picked half. */
 function Stamp({ tilt, bottom }: { tilt: number; bottom: number }) {
   const still = useReducedMotion();
   const p = useSharedValue(still ? 1 : 0);
@@ -235,9 +236,10 @@ function Stamp({ tilt, bottom }: { tilt: number; bottom: number }) {
   return (
     <View style={[StyleSheet.absoluteFill, styles.stampBox, { paddingBottom: bottom }]} pointerEvents="none">
       <Animated.View style={[{ maxWidth: '86%' }, land]}>
-        <Paper down hug torn="right" radius={10} color={D.lime} dash="#6B5900" head={<View style={styles.stampMark}><Chevrons size={34} /></View>}>
+        <View style={styles.stamp}>
+          <Chevrons size={34} />
           <Text style={styles.stampT} maxFontSizeMultiplier={1.5}>{t('d_called')}</Text>
-        </Paper>
+        </View>
       </Animated.View>
     </View>
   );
@@ -266,14 +268,13 @@ const styles = StyleSheet.create({
   // The right side of the row belongs to the sound button.
   pick: { marginTop: 10, marginRight: 48 },
   pickDown: { transform: [{ scale: 0.96 }] },
-  pickMain: { flexGrow: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', paddingVertical: 8, paddingLeft: 12, paddingRight: 4 },
-  pickT: { color: D.ink, ...F.display, letterSpacing: -0.4, fontSize: 20, lineHeight: 24, textAlign: 'center' },
+  pickBox: { flexDirection: 'row', minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: D.lime },
+  pickT: { color: D.ink, ...F.display, letterSpacing: -0.4, fontSize: 20, lineHeight: 24, textAlign: 'center', flexShrink: 1 },
   pickSmall: { fontSize: 17, lineHeight: 21, letterSpacing: -0.3 },
-  pickMark: { justifyContent: 'center', paddingLeft: 6, paddingRight: 16 },
   sound: { position: 'absolute', right: 8, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   stampBox: { alignItems: 'center', justifyContent: 'center' },
-  stampMark: { paddingLeft: 18, paddingRight: 8, paddingVertical: 14, justifyContent: 'center' },
-  stampT: { color: D.ink, ...F.display, letterSpacing: -0.8, fontSize: 30, lineHeight: 36, paddingLeft: 8, paddingRight: 22, paddingVertical: 14, flexShrink: 1 },
+  stamp: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 14, backgroundColor: D.lime },
+  stampT: { color: D.ink, ...F.display, letterSpacing: -0.8, fontSize: 30, lineHeight: 36, flexShrink: 1 },
   endT: { color: D.text, fontSize: 32, lineHeight: 36, textAlign: 'center', ...F.display },
   endB: { color: D.text2, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
 });

@@ -180,8 +180,9 @@ test("duel: the whole half is the choice and says so, sound is its own button, n
   assert.match(d, /onPress=\{onPick\}[\s\S]{0,300}accessibilityLabel=\{`\$\{t\('d_pick'\)\}: \$\{promo\.creator\.name\}\. \$\{founder \? `\$\{founder\}\. ` : ''\}\$\{promo\.title\}`\}/);
   assert.match(d, /onPress=\{onSound\}[\s\S]{0,200}t\('sound_off'\) : t\('sound_on'\)/);
   assert.match(d, /sound: \{[^}]*width: 48, height: 48/);
-  assert.equal((d.match(/styles\.pickMain/g) || []).length, 1, "one button for both halves, so they are equal");
-  assert.match(d, /pickMain: \{[^}]*minHeight: 52/);
+  assert.equal((d.match(/styles\.pickBox/g) || []).length, 1, "one button for both halves, so they are equal");
+  assert.match(d, /pickBox: \{[^}]*minHeight: 52/);
+  assert.doesNotMatch(d, /Paper|torn=/, "a plain button and label, not a betting slip");
   assert.match(d, /pressed && styles\.pickDown/);
   assert.match(d, /setTimeout\(next, 1100\)/);
   assert.match(d, /api\.duel\(pair\[0\]\.id, pair\[1\]\.id, p\.id\)/);
@@ -250,7 +251,6 @@ test("errors never look empty: activity and the creator page use the shared erro
 });
 
 test("a ticket as wide as its text keeps room for its icon on a phone", () => {
-  assert.match(src("ui/DuelView.tsx"), /<Paper down hug [^\n]*stampMark/);
   assert.match(src("ui/Ticket.tsx"), /hug \? \{ flexShrink: 0 \}/);
 });
 
