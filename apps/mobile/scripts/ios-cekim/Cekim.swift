@@ -1,0 +1,149 @@
+// Drives the real app in the simulator: a short smoke test, then the store pictures in six languages.
+// It never fails the run on one step: every step is written as GECTI, KALDI or DENENMEDI, with a picture when it fails.
+import XCTest
+
+final class Cekim: XCTestCase {
+  static let bundle = "com.miapera.promovote"
+  let app = XCUIApplication(bundleIdentifier: Cekim.bundle)
+  let langs = ["en", "tr", "es", "pt", "fr", "de"]
+  var s: [String: String] = [:]
+
+  override func setUp() { continueAfterFailure = true }
+
+  // MARK: helper server
+  @discardableResult func ask(_ path: String, _ q: [String: String] = [:], post: Data? = nil) -> [String: Any] {
+    var c = URLComponents(string: "http://localhost:8789" + path)!
+    c.queryItems = q.map { URLQueryItem(name: $0.key, value: $0.value) }
+    c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+    var r = URLRequest(url: c.url!, timeoutInterval: 60)
+    if let post { r.httpMethod = "POST"; r.httpBody = post }
+    var out: [String: Any] = [:]; let done = DispatchSemaphore(value: 0)
+    URLSession.shared.dataTask(with: r) { d, _, _ in if let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { out = j }; done.signal() }.resume()
+    done.wait(); return out
+  }
+  func log(_ m: String) { print(m); ask("/log", ["m": m]) }
+  func shot(_ name: String) { ask("/shot", ["name": name], post: XCUIScreen.main.screenshot().pngRepresentation) }
+  func step(_ name: String, _ ok: Bool, _ note: String = "") { log("\(ok ? "GECTI" : "KALDI") | \(name)\(note.isEmpty ? "" : " | " + note)"); if !ok { shot("hata/" + name.replacingOccurrences(of: " ", with: "-")); print(app.debugDescription) } }
+
+  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back"]
+  func read(_ lang: String) { s = ask("/strings", ["lang": lang, "keys": Cekim.keys.joined(separator: ",")]) as? [String: String] ?? [:] }
+  func t(_ k: String) -> String { s[k] ?? "?\(k)?" }
+
+  // MARK: finding and tapping
+  func any(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
+  func like(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch }
+  func button(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+  /// The first element with this label that can really be touched (a feed keeps the next videos below the screen).
+  @discardableResult func tap(_ label: String, _ wait: TimeInterval = 10, begins: Bool = false) -> Bool {
+    let end = Date().addingTimeInterval(wait), q = app.descendants(matching: .any).matching(NSPredicate(format: begins ? "label BEGINSWITH %@" : "label == %@", label))
+    repeat {
+      let all = q.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+      if let e = all.first(where: { $0.elementType == .button }) ?? all.last { e.tap(); return true }
+      Thread.sleep(forTimeInterval: 0.4)
+    } while Date() < end
+    return false
+  }
+  func start(_ lang: String) {
+    app.terminate()
+    let region = ["en": "en_US", "tr": "tr_TR", "es": "es_ES", "pt": "pt_BR", "fr": "fr_FR", "de": "de_DE"][lang]!
+    app.launchArguments = ["-AppleLanguages", "(\(lang == "pt" ? "pt-BR" : lang))", "-AppleLocale", region]
+    app.launch(); read(lang)
+  }
+  func go(_ path: String) { app.open(URL(string: "promovote://" + path)!); Thread.sleep(forTimeInterval: 2); if app.state != .runningForeground { app.activate() } }
+  /// Cards that open by themselves: the race intro, a reminder question.
+  func calm() { for k in ["z_intro_later", "not_now", "ok"] where button(t(k)).exists && button(t(k)).isHittable { button(t(k)).tap(); Thread.sleep(forTimeInterval: 1) } }
+  func signIn(_ email: String) -> Bool {
+    go("sign-in")
+    let box = app.textFields[t("email")]; guard box.waitForExistence(timeout: 15) else { return false }
+    box.tap(); box.typeText(email); guard tap(t("send_code")) else { return false }
+    let code = app.textFields[t("code")]; guard code.waitForExistence(timeout: 15) else { return false }
+    Thread.sleep(forTimeInterval: 1); let n = ask("/otp", ["email": email])["code"] as? String ?? ""
+    code.tap(); code.typeText(n)
+    Thread.sleep(forTimeInterval: 0.5); if code.exists { let v = app.buttons.matching(NSPredicate(format: "label == %@", t("verify"))).allElementsBoundByIndex.last { $0.isHittable }; v?.tap() }
+    return code.waitForNonExistence(timeout: 20)
+  }
+
+  // MARK: 1. smoke test, a new person
+  func test1Smoke() {
+    XCUIDevice.shared.orientation = .portrait
+    start("en")
+    let yes = button(t("will_blow_up"))
+    step("acilis: akis ve tahmin dugmeleri", yes.waitForExistence(timeout: 90)); Thread.sleep(forTimeInterval: 3); shot("duman/1-acilis")
+    let called = tap(t("will_blow_up"), 15) && like(t("called")).waitForExistence(timeout: 10)
+    step("akista misafir tahmini", called); shot("duman/2-tahmin")
+
+    go("duel"); let before = ask("/count", ["what": "duel"])["n"] as? Int ?? -1
+    let picked = tap(t("d_pick"), 20, begins: true) && any(t("d_called")).waitForExistence(timeout: 4); shot("duman/3-duello")
+    Thread.sleep(forTimeInterval: 2); let after = ask("/count", ["what": "duel"])["n"] as? Int ?? -1
+    step("duello secimi", picked || after > before, "sunucudaki secim \(before) -> \(after)")
+
+    step("e-posta ile giris", signIn("duman@example.test")); Thread.sleep(forTimeInterval: 3)
+    step("kaydi bitirme", signUp()); shot("duman/4-profil")
+
+    go("chain"); Thread.sleep(forTimeInterval: 2); calm()
+    var made = false; let name = app.textFields[t("z_name")]
+    if name.waitForExistence(timeout: 15) { name.tap(); name.typeText("Test Owls\n"); made = any(t("tab_chain")).waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 3); go("chain?v=1"); made = any(t("z_seats_t")).waitForExistence(timeout: 12) }
+    step("zincir kurma, bes koltuk", made); shot("duman/5-zincir")
+
+    start("en"); Thread.sleep(forTimeInterval: 4); calm(); go("me")
+    step("kapat ac: giris duruyor", !button(t("sign_in")).waitForExistence(timeout: 4)); shot("duman/6-kapat-ac")
+
+    let code = ask("/invite")["code"] as? String ?? ""
+    go("z/" + code); let seen = like("Early Birds").waitForExistence(timeout: 15); shot("duman/7-davet")
+    step("davet baglantisi ekrani aciyor", seen && !code.isEmpty)
+  }
+  func signUp() -> Bool {
+    go("me"); calm()
+    guard tap(t("scout"), 20, begins: true) else { return false }
+    let name = app.textFields[t("name")]; guard name.waitForExistence(timeout: 10) else { return false }
+    name.tap(); name.typeText("Smoke Test\n")
+    let handle = app.textFields[t("handle")]; handle.tap()
+    if let v = handle.value as? String, !v.isEmpty, v != "yourname" { handle.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }
+    handle.typeText("smoketest\n")
+    // The iPhone's own compact date picker: open it, then the month and year wheels.
+    let date = app.datePickers.firstMatch; guard date.waitForExistence(timeout: 5) else { log("NOT | tarih secici bulunamadi"); return false }
+    (date.buttons.firstMatch.exists ? date.buttons.firstMatch : date).tap(); Thread.sleep(forTimeInterval: 1.5); shot("duman/tarih-1")
+    let month = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^[A-Z][a-z]+ [0-9]{4}$")).firstMatch
+    if app.pickerWheels.count < 2, month.waitForExistence(timeout: 4) { month.tap(); Thread.sleep(forTimeInterval: 1) }
+    let wheels = app.pickerWheels.allElementsBoundByIndex
+    if let year = wheels.last { year.adjust(toPickerWheelValue: "1990") }
+    Thread.sleep(forTimeInterval: 1); shot("duman/tarih-2")
+    if month.exists { month.tap(); Thread.sleep(forTimeInterval: 0.7) }
+    let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label == %@", " 15", "15")).firstMatch; if day.exists && day.isHittable { day.tap() }
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap(); Thread.sleep(forTimeInterval: 1)
+    guard tap(t("next"), 8) else { return false }
+    guard tap(t("games"), 8) else { log("NOT | ilgi alanlari adimina gecilmedi"); return false }
+    app.swipeUp()
+    let terms = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "I am 18")).firstMatch; if terms.waitForExistence(timeout: 4) { terms.tap() }
+    guard tap(t("create"), 8) else { return false }
+    return button(t("create")).waitForNonExistence(timeout: 15)
+  }
+
+  // MARK: 2. the store pictures
+  func test2Pictures() {
+    ask("/results"); start("en"); Thread.sleep(forTimeInterval: 4); calm()
+    guard signIn("nova@example.test") else { step("cekim hesabi girisi", false); return }
+    Thread.sleep(forTimeInterval: 4); calm(); start("en"); Thread.sleep(forTimeInterval: 5); calm()
+    for l in langs { // the results use every promo, so this picture comes before the scenes pause the others
+      start(l); Thread.sleep(forTimeInterval: 3); calm(); go("me"); let title = any(t("tab_results")); _ = title.waitForExistence(timeout: 12)
+      // Up until the yellow card is the first thing under the clock.
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.40)), withVelocity: .slow, thenHoldForDuration: 0.4)
+      Thread.sleep(forTimeInterval: 1); step("02 \(l)", like(t("outcome_wrong")).exists); shot("ekran/ios/\(l)/02-bilet")
+    }
+    for l in langs {
+      ask("/scene", ["name": "akis", "lang": l]); start(l); Thread.sleep(forTimeInterval: 3); calm()
+      let ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true); Thread.sleep(forTimeInterval: 1.6); shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && button(t("will_blow_up")).exists)
+      ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); shot("ekran/ios/\(l)/03-duello"); step("03 \(l)", like(t("d_pick")).exists)
+      ask("/scene", ["name": "kesfet", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("explore"); Thread.sleep(forTimeInterval: 3); shot("ekran/ios/\(l)/04-kesfet"); step("04 \(l)", like("Poleris").exists)
+    }
+    ask("/scene", ["name": "zincir", "lang": "en"])
+    for l in langs { start(l); Thread.sleep(forTimeInterval: 2); calm(); go("chain?v=1"); let ok = any(t("z_seats_t")).waitForExistence(timeout: 12); Thread.sleep(forTimeInterval: 1); shot("ekran/ios/\(l)/05-zincir"); step("05 \(l)", ok && like("Mira").exists) }
+  }
+
+  // MARK: 3. after an update: the card about the name shows once (runs only when the app has that card)
+  func test3NameCard() {
+    read("en"); guard !t("name_card_t").isEmpty else { log("DENENMEDI | ad karti: bu surumde yok"); return }
+    start("en"); let first = any(t("name_card_t")).waitForExistence(timeout: 25); shot("duman/8-ad-karti"); step("guncellemeden sonra ad karti cikiyor", first); calm()
+    start("en"); step("ad karti ikinci acilista cikmiyor", !any(t("name_card_t")).waitForExistence(timeout: 15))
+  }
+}

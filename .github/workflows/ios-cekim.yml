@@ -1,0 +1,120 @@
+# iPhone simulator run: a short smoke test and the store pictures, on GitHub's free standard Mac (public repository).
+# Never uploads anything to a store, uses no secret, and the app talks only to a local copy of the API with sample data.
+# Starts on a push to the branch ci/ios-cekim. Never use xcode-27-xlarge: that one is billed.
+name: iOS simulator pictures
+
+on:
+  push:
+    branches: [ci/ios-cekim]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-cekim
+  cancel-in-progress: true
+
+jobs:
+  cekim:
+    runs-on: xcode-27
+    timeout-minutes: 110
+    env:
+      API_REF: claude/gracious-pasteur-nu8ssc
+      OLD_JS_REF: dff469db
+      EXPO_PUBLIC_TEST_DEVICE: "1"
+      EXPO_PUBLIC_EMAIL_LOGIN: "1"
+      EXPO_PUBLIC_API_URL: http://localhost:8788
+      EXPO_NO_TELEMETRY: "1"
+      WRANGLER_SEND_METRICS: "false"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ env.API_REF }}
+          path: _api
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/mobile/package-lock.json
+            _api/services/api/package-lock.json
+
+      - name: Tools and simulator
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS; brew install xcodegen >/dev/null 2>&1; xcodegen --version
+          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const a=Object.entries(d).filter(([r])=>/iOS/.test(r)).reverse().flatMap(([,l])=>l);console.log((a.find(x=>x.name==="iPhone 18 Pro Max")||{}).udid||"")')
+          if [ -z "$UDID" ]; then UDID=$(xcrun simctl create "iPhone 18 Pro Max" "iPhone 18 Pro Max"); fi
+          echo "UDID=$UDID" >> "$GITHUB_ENV"; xcrun simctl boot "$UDID" || true
+
+      - name: Install
+        run: |
+          (cd apps/mobile && npm ci --no-audit --no-fund) & A=$!
+          (cd _api/services/api && npm ci --no-audit --no-fund) & B=$!
+          wait $A; wait $B
+
+      - name: Sample videos from the repository
+        run: |
+          git clone -q --depth 1 --filter=blob:none --no-checkout --branch videos/daily "https://github.com/$GITHUB_REPOSITORY" _vid
+          node apps/mobile/scripts/ios-cekim/cekim.mjs dosyalar | sed 's#^#videos/daily/out/#; s#$#.mp4#' > list.txt
+          (cd _vid && xargs git checkout -q videos/daily -- < ../list.txt)
+          swift apps/mobile/scripts/ios-cekim/kapak.swift _vid/videos/daily/out
+          find _vid/videos/daily/out -name '*.jpg' | wc -l
+
+      - name: Build the app for the simulator
+        working-directory: apps/mobile
+        run: |
+          export $(node -e 'const e=require("./eas.json").build.production.env;console.log(Object.entries(e).filter(([k])=>/GOOGLE/.test(k)).map(([k,v])=>k+"="+v).join(" "))')
+          npx expo prebuild -p ios --clean > "$RUNNER_TEMP/prebuild.log" 2>&1 || { tail -40 "$RUNNER_TEMP/prebuild.log"; exit 1; }
+          WS=$(ls -d ios/*.xcworkspace); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" | head -30; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1); echo "APP=$APP" >> "$GITHUB_ENV"; ls "$APP" | head -5
+
+      - name: Local API and helper
+        run: |
+          mkdir -p "$RUNNER_TEMP/db" cikti
+          cd _api/services/api
+          npx wrangler d1 migrations apply promovote-db --local --persist-to "$RUNNER_TEMP/db" > "$RUNNER_TEMP/mig.log" 2>&1 || { tail -20 "$RUNNER_TEMP/mig.log"; exit 1; }
+          nohup npx wrangler dev --local --ip 127.0.0.1 --port 8788 --persist-to "$RUNNER_TEMP/db" --var DEV_LOG_OTP:1 --var API_URL:http://localhost:8788 --var CHAINS_ON:1 --var CHAIN_INTRO_ON:1 --var CHAIN_SEASON_START:2026-12-13 --var BETTER_AUTH_SECRET:yerel-deneme-anahtari-0123456789abcdef > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:8788/health >/dev/null && break; sleep 2; done
+          cd "$GITHUB_WORKSPACE"
+          DB_DIR="$RUNNER_TEMP/db" API_LOG="$RUNNER_TEMP/api.log" MEDIA_DIR="$PWD/_vid/videos/daily/out" SITE_DIR="$PWD/_api/web/landing/public/media" OUT="$PWD/cikti" SEED="$PWD/_api/services/api/scripts/test-seeds/store-shots.sql" \
+            nohup node apps/mobile/scripts/ios-cekim/sunucu.mjs > "$RUNNER_TEMP/yardimci.log" 2>&1 &
+          sleep 3; curl -sf http://localhost:8789/ready || { cat "$RUNNER_TEMP/yardimci.log"; tail -20 "$RUNNER_TEMP/api.log"; exit 1; }
+
+      - name: Build the test
+        run: |
+          cd apps/mobile/scripts/ios-cekim && xcodegen generate
+          xcodebuild -project Cekim.xcodeproj -scheme Cekim -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/tdd" build-for-testing > "$RUNNER_TEMP/tbuild.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/tbuild.log" | head -30; tail -15 "$RUNNER_TEMP/tbuild.log"; exit 1; }
+
+      - name: Run
+        run: |
+          xcrun simctl bootstatus "$UDID"; xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 --dataNetwork wifi
+          run() { (cd apps/mobile/scripts/ios-cekim && xcodebuild -project Cekim.xcodeproj -scheme Cekim -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/tdd" test-without-building -only-testing:"CekimTest/Cekim/$1" > "$RUNNER_TEMP/$1.log" 2>&1) || { echo "$1 stopped"; grep -E "error:|failed" "$RUNNER_TEMP/$1.log" | head -15; }; }
+          xcrun simctl install "$UDID" "$APP"
+          run test1Smoke
+          run test2Pictures
+          if [ -f apps/mobile/src/lib/name-card.ts ]; then
+            # The version before, made from the same native app with the older JavaScript, then the new one over it.
+            git fetch -q --depth 1 origin feat/1.3.0 || true; git fetch -q --deepen 60 origin feat/1.3.0 || true
+            git worktree add -q --detach _old "$OLD_JS_REF" && ln -s "$PWD/apps/mobile/node_modules" _old/apps/mobile/node_modules
+            cp -R "$APP" "$RUNNER_TEMP/Old.app"
+            (cd _old/apps/mobile && npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js --bundle-output "$RUNNER_TEMP/Old.app/main.jsbundle" --assets-dest "$RUNNER_TEMP/Old.app" > "$RUNNER_TEMP/old.log" 2>&1) || tail -15 "$RUNNER_TEMP/old.log"
+            codesign -d --entitlements "$RUNNER_TEMP/ent.plist" --xml "$APP" 2>/dev/null || true
+            if [ -s "$RUNNER_TEMP/ent.plist" ]; then codesign -f -s - --entitlements "$RUNNER_TEMP/ent.plist" "$RUNNER_TEMP/Old.app"; else codesign -f -s - "$RUNNER_TEMP/Old.app"; fi
+            xcrun simctl uninstall "$UDID" com.miapera.promovote; xcrun simctl keychain "$UDID" reset
+            xcrun simctl install "$UDID" "$RUNNER_TEMP/Old.app"; xcrun simctl launch "$UDID" com.miapera.promovote; sleep 25; xcrun simctl terminate "$UDID" com.miapera.promovote || true
+            xcrun simctl install "$UDID" "$APP"
+          fi
+          run test3NameCard
+          echo "== RESULT"; cat cikti/sonuc.txt; find cikti/ekran -name '*.png' | wc -l; sips -g pixelWidth -g pixelHeight "$(find cikti -name '01-akis.png' | head -1)" || true
+
+      - name: Pictures and results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-cekim
+          path: cikti
+          retention-days: 7
