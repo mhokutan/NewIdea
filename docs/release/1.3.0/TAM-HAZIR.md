@@ -13,7 +13,7 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | 7 | Mağazadaki 1.1.1'in üstüne güncelleme (Android ve iOS) | DENENMEDİ |
 | 8 | 6 dil, yazı boyu 1.0 ve 1.15, Android'de kesik kelime yok | DENENMEDİ |
 | 9 | Google Test Lab işareti (`modules/test-lab`, yalnız Android) | Android derlemesi oldu, uygulama açılıyor. İşaretin Google Test Lab telefonunda çalıştığı DENENMEDİ |
-| 10 | Sunucu `feat/api-1.3` yayında | Paket hazır ve yerelde denendi (`docs/prompts/magaza-gonderim-1.3.0.md` bölüm 1). Sahibin sözü bekliyor |
+| 10 | Sunucu `feat/api-1.3` yayında | Geçti: 808bb7f yayında (sürüm bdeec36a, 2026-12-23 gece New York, sahibin sözüyle). Geri dönüş d0b20144. Ortak dala alındı |
 | 11 | Mağaza resimleri (CEO, 2026-12-22): 5 ekran, bu sırayla: akış, doğru tahmin bileti (+30), düello, Kaşif Puanı (profil), Zincirini büyüt (davet biletleri). Sürüm donup denendikten sonra GERÇEK ekrandan: iOS simülatöründen 6 dil, Google Play için Android'den 6 dil (60 ekran). Seri, Yarış, zincir ve tarihli bilet (2b) resmi yok; Dovelet görünmez. Android akışında "Google Play'de aç" kalır; düelloda "Bu patlar" düğmeleri görünür | Bekliyor |
 | 12 | Mağaza metni 6 dilde son ekranlarla karşılaştırıldı | 6 dilde metin hazır: sekme ve düğme adları uygulamayla aynı, uzunluklar sınırın altında. Son ekranlarla ikinci okuma resimlerden sonra |
 | 13 | iOS derleme makinesi `xcode-27` | Dosya hazır, orada derleme DENENMEDİ |

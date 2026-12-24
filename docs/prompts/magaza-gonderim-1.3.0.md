@@ -2,7 +2,8 @@
 
 > **DUR.** `docs/release/1.3.0/TAM-HAZIR.md` dolmadan ve sahip AYNI GÜN söz vermeden bu kutudaki hiçbir adım yapılmaz. Sunucu, derleme ve gönderme ayrı ayrı sorulur.
 
-## 1. Sunucu (derlemeden önce)
+## 1. Sunucu: YAYINDA (808bb7f, sürüm bdeec36a, 2026-12-23)
+Aşağısı kayıt içindir, yeniden yayın gerekmez.
 * **Kod:** `feat/api-1.3`, 808bb7f. Yalnız `services/api`: `src/gift-words.js` (yeni), `src/age.js` (yeni), `src/index.js` (9 satır), `test/api-1.3.test.mjs` (yeni).
 * **Ne değişir:** hediye yazısı kontrolü uygulamanın 6 dilinde çalışır; 18 yaş, kişinin kendi gününe göre sayılır.
 * **Değişmeyen:** veritabanı (göç yok), ayarlar, anahtarlar, site. Mağazadaki 1.1.1 çalışmaya devam eder. Uygulama 1.3.0 eski sunucuyla da çalışır.
@@ -11,8 +12,8 @@
 * **Sahibe tek cümle:** "PromoVote sunucusunun küçük güncellemesini (hediye yazısı kontrolü 6 dilde, 18 yaş kendi gününe göre; veritabanı değişmez, geri dönüşü var) canlıya alalım mı?"
 
 ## 2. Birleştirme (denendi 2026-12-23)
-`claude/gracious-pasteur-nu8ssc` üzerinde: `git merge --no-ff origin/feat/api-1.3`, sonra `git merge --no-ff origin/feat/1.3.0`.
-İkinci adımda `services/api/src/index.js` içinde tek satır çakışır (`officeActivity`). Çözüm: `git checkout --ours services/api && git add services/api && git commit`.
+`claude/gracious-pasteur-nu8ssc` üzerinde: `git merge --no-ff origin/feat/1.3.0` (sunucu kodu ortak dalda zaten var).
+Burada `services/api/src/index.js` içinde tek satır çakışır (`officeActivity`). Çözüm: `git checkout --ours services/api && git add services/api && git commit`.
 Kontrol, hepsi boş çıkmalı: `git diff 808bb7f -- services/api ':!services/api/scripts/test-seeds'`, `git diff cf91ba5d -- apps/mobile`, `git diff <birleştirmeden önceki uç> -- web/landing`.
 Sonra tip, kural ve testler (uygulama 383, sunucu 160). Uç değişirse numaralar burada güncellenir.
 
