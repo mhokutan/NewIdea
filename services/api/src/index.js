@@ -1,6 +1,8 @@
 // PromoVote API (Cloudflare Worker + D1). Used by the iOS and Android apps, later by the website.
 // Public reads: feed, explore, profiles. Signed in: onboarding, follow, vote, save, report, block, delete account.
 // Payments (version 2) arrive from Apple App Store Server Notifications and Google Play RTDN (Pub/Sub push).
+import { ageOn, birthdayToday } from "./age.js";
+import { asksForSomething } from "./gift-words.js";
 import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { runCron } from "./cron.js";
@@ -540,9 +542,7 @@ app.post("/v1/onboarding", async (c) => {
   if (b.acceptTerms !== true) return fail(c, 400, "terms_required", "Please accept the Terms and Community Guidelines.");
   const dob = new Date(Date.UTC(+b.birthYear, +b.birthMonth - 1, +b.birthDay));
   if (Number.isNaN(dob.getTime()) || +b.birthYear < 1900) return fail(c, 400, "bad_birth_date", "Enter a valid birth date.");
-  const n = new Date();
-  let age = n.getUTCFullYear() - dob.getUTCFullYear();
-  if (n.getUTCMonth() < dob.getUTCMonth() || (n.getUTCMonth() === dob.getUTCMonth() && n.getUTCDate() < dob.getUTCDate())) age--;
+  const age = ageOn(dob, birthdayToday(b.today, Date.now()));
   if (age < 18) {
     // No email is kept for under 18 sign ups (docs/03 6.1).
     await c.env.DB.prepare('delete from "user" where id = ?').bind(v.user.id).run();
@@ -826,7 +826,6 @@ app.get("/media/*", async (c) => {
 // The claim handler below reads only the perk and the claimer's user id; do not add votes or follows to it.
 // Codes are stored encrypted (AES-GCM, key derived from BETTER_AUTH_SECRET).
 const PERK_KINDS = ["code", "discount", "beta_invite"];
-const GIFT_CONDITIONS = /\b(vote|votes|voting|follow|follows|following|like|likes|subscribe|review|reviews|rate|rating|call|calls|share|shares|comment|comments)\b/i;
 async function perkKey(env) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.BETTER_AUTH_SECRET || (() => { throw new Error("BETTER_AUTH_SECRET missing"); })()), "HKDF", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new TextEncoder().encode("promovote-perks"), info: new Uint8Array() }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
@@ -859,7 +858,7 @@ app.post("/v1/me/perks", async (c) => {
   if (code.length < 2 || code.length > 64) return fail(c, 400, "bad_code", "Enter the code people will use (2 to 64 characters).");
   const description = b.description ? String(b.description).trim().slice(0, 200) : null;
   // Gifts can never ask for anything in return, in the title or the description.
-  if (GIFT_CONDITIONS.test(`${title} ${description || ""}`)) return fail(c, 400, "no_conditions", "Gifts cannot ask for votes, follows, likes, reviews or shares.");
+  if (asksForSomething(title, description)) return fail(c, 400, "no_conditions", "Gifts cannot ask for votes, follows, likes, reviews or shares.");
   if (STAFF_NAME.test(`${title} ${description || ""}`)) return fail(c, 400, "reserved_name", "Gifts cannot say they come from PromoVote staff.");
   // Only creators with a live promo (or verified) can offer gifts, so a brand new account cannot post a fake one.
   if (!v.profile.is_verified) {
