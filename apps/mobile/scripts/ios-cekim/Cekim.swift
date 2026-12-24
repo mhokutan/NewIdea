@@ -36,14 +36,15 @@ final class Cekim: XCTestCase {
   /// The videos open with a dark title: looks for some seconds and keeps the picture whose darkest video is brightest.
   func bright(_ name: String, _ areas: [CGRect]) {
     var best: (Double, XCUIScreenshot)?
-    for _ in 0..<9 { let s = XCUIScreen.main.screenshot(), l = areas.map { light(s, $0) }.min() ?? 0; if best == nil || l > best!.0 { best = (l, s) }; Thread.sleep(forTimeInterval: 0.7) }
-    ask("/shot", ["name": name], post: best!.1.pngRepresentation); log("NOT | \(name) isik \(String(format: "%.2f", best!.0))")
+    for _ in 0..<9 { // A picture with the loading sign over the video never wins.
+      let before = like(t("loading")).exists, s = XCUIScreen.main.screenshot(), busy = before || like(t("loading")).exists, l = busy ? -1 : areas.map { light(s, $0) }.min() ?? 0; if best == nil || l > best!.0 { best = (l, s) }; Thread.sleep(forTimeInterval: 0.7) }
+    ask("/shot", ["name": name], post: best!.1.pngRepresentation); log("NOT | \(name) isik \(String(format: "%.2f", best!.0))"); if best!.0 < 0 { log("KALDI | \(name) yukleniyor isareti") }
   }
   func step(_ name: String, _ ok: Bool, _ note: String = "") { log("\(ok ? "GECTI" : "KALDI") | \(name)\(note.isEmpty ? "" : " | " + note)"); if !ok { see(name) } }
   /// What was on the screen: a picture and the list of elements.
   func see(_ name: String) { let n = "hata/" + name.replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: ":", with: ""); shot(n); ask("/shot", ["name": n, "ext": "txt"], post: app.debugDescription.data(using: .utf8)) }
 
-  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back", "net_err_p"]
+  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back", "net_err_p", "loading"]
   func read(_ lang: String) { s = ask("/strings", ["lang": lang, "keys": Cekim.keys.joined(separator: ",")]) as? [String: String] ?? [:] }
   func t(_ k: String) -> String { s[k] ?? "?\(k)?" }
 
@@ -171,7 +172,7 @@ final class Cekim: XCTestCase {
     for l in langs { // the results use every promo, so this picture comes before the scenes pause the others
       start(l); Thread.sleep(forTimeInterval: 3); calm(); go("me"); let title = any(t("tab_results")); _ = title.waitForExistence(timeout: 12)
       // Up until the name row is the first thing under the clock: the score stays whole.
-      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.485)), withVelocity: .slow, thenHoldForDuration: 0.4)
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.515)), withVelocity: .slow, thenHoldForDuration: 0.4)
       Thread.sleep(forTimeInterval: 1); step("02 \(l)", like(t("outcome_wrong")).exists); shot("ekran/ios/\(l)/02-bilet")
     }
     for l in langs {
