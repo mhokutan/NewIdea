@@ -1,4 +1,5 @@
 import { extraLinks } from "./admin-links.js";
+import { deviceOf, linksPage, linkSource, linkStats } from "./links.js";
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleInstagram, instagramCron, INSTAGRAM_CRON } from "./instagram.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
@@ -1714,13 +1715,19 @@ ${tilesHtml([["Toplam kayıt", rows.length], ["Bugün", today], ...Object.keys(R
     const since = new Date(Date.now() - (range - 1) * 864e5).toISOString().slice(0, 10);
     // ?s=mia shows miaperatransportation.com (table site_visits); default is promovote.com (table visits).
     const mia = url.searchParams.get("s") === "mia";
-    const from = mia ? "site_visits WHERE site = 'mia' AND" : "visits WHERE";
-    const [{ results: daily }, { results: refs }, { results: vCountries }, { results: pages }] = await env.DB.batch([
+    const from = mia ? "site_visits WHERE site = 'mia' AND" : "visits WHERE path NOT LIKE '/links/%/tap/%' AND"; // a tap is not a page view
+    const [{ results: daily }, { results: refs }, { results: vCountries }, { results: pages }, linkRows] = await env.DB.batch([
       env.DB.prepare(`SELECT day, COUNT(DISTINCT visitor) v, COUNT(*) pv, SUM(device = 'mobile') m FROM ${from} day >= ? GROUP BY day ORDER BY day DESC`).bind(since),
       env.DB.prepare(`SELECT ref k, COUNT(DISTINCT day || visitor) n FROM ${from} day >= ? AND ref IS NOT NULL GROUP BY ref ORDER BY n DESC LIMIT 10`).bind(since),
       env.DB.prepare(`SELECT country k, COUNT(DISTINCT day || visitor) n FROM ${from} day >= ? AND country IS NOT NULL GROUP BY country ORDER BY n DESC LIMIT 10`).bind(since),
       env.DB.prepare(`SELECT path k, COUNT(*) n FROM ${from} day >= ? GROUP BY path ORDER BY n DESC LIMIT 10`).bind(since),
+      env.DB.prepare("SELECT path k, COUNT(DISTINCT day || visitor) n FROM visits WHERE day >= ? AND path LIKE '/links/%' GROUP BY path").bind(since),
     ]);
+    const links = mia ? [] : linkStats(linkRows?.results);
+    const FROM = { ig: "Instagram", tiktok: "TikTok", x: "X", fb: "Facebook", yt: "YouTube", direct: "Etiketsiz" };
+    const linkTable = links.length ? `<h2 style="margin-top:20px">Bağlantı sayfası (promovote.com/links)</h2>
+<div class="tablewrap"><table><thead><tr><th>Hangi hesaptan</th><th>Ziyaretçi</th><th>Mağaza düğmesine basan</th><th>Uygulamalar</th></tr></thead><tbody>${links.map((s) => `<tr><td>${esc(FROM[s.from] || s.from)}</td><td>${s.visitors}</td><td>${s.taps}</td><td>${esc(Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(", ") || "yok")}</td></tr>`).join("")}</tbody></table></div>
+<p class="countries">Bir kişi bir düğmeye günde bir kez sayılır. İndirme sayısı mağaza panellerindedir.</p>` : "";
     const siteTabs = `<div class="tabs" style="border:0;padding:0;margin:0 0 12px">${[["", "promovote.com"], ["mia", "miaperatransportation.com"]].map(([k, l]) => `<a class="tab${(k === "mia") === mia ? " on" : ""}" href="${path}?range=${range}${k ? "&s=" + k : ""}">${l}</a>`).join("")}</div>`;
     const list = (rows) => (rows.length ? rows.map((r) => `${esc(r.k)} (${r.n})`).join(", ") : "henüz yok");
     const visitRows = daily.length
@@ -1732,7 +1739,7 @@ ${siteTabs}${rangePills(path, range, mia ? "&s=mia" : "")}
 <p class="countries">Son ${range} gün. Botlar, tarayıcı robotları ve senin admin tarayıcın sayılmaz. Kaynağı gizleyen uygulamalardan (X uygulaması gibi) gelenler "doğrudan" görünür.</p>
 ${tilesHtml([[`${range} günde ziyaretçi`, total], ["Bugün", daily[0] && daily[0].day === new Date().toISOString().slice(0, 10) ? daily[0].v : 0]])}
 <div class="tablewrap"><table><thead><tr><th>Gün (UTC)</th><th>Ziyaretçi</th><th>Sayfa görüntüleme</th><th>Mobil görüntüleme</th></tr></thead><tbody>${visitRows}</tbody></table></div>
-<p class="countries" style="margin-top:16px">Nereden geldi: ${list(refs)}<br>Ülkeler: ${list(vCountries)}<br>Sayfalar: ${list(pages)}</p>`);
+<p class="countries" style="margin-top:16px">Nereden geldi: ${list(refs)}<br>Ülkeler: ${list(vCountries)}<br>Sayfalar: ${list(pages)}</p>${linkTable}`);
   }
 
   if (path === "/admin/x") {
@@ -2115,6 +2122,12 @@ export default {
       out.headers.set("Cache-Control", "no-store");
       for (const k of ["ETag", "Last-Modified", "Content-Length"]) out.headers.delete(k);
       return withCounter(out);
+    }
+
+    // One page with every store link, for our social profiles (src/links.js). Depends on the phone and on ?from=.
+    if (/^\/links\/?$/.test(url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
+      const html = linksPage(linkSource(url.searchParams.get("from")), deviceOf(request.headers.get("User-Agent")));
+      return withCounter(new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-cache", ...SECURITY_HEADERS } }));
     }
 
     // Creator profiles: /@handle is served from /creators/<handle>.html
