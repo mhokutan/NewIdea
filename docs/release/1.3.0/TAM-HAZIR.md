@@ -26,3 +26,5 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 * **Birleştirme provası:** gönderim kutusundaki sırayla tek satır çakışma, sonuç birebir beklenen kod, testler geçti.
 * **cf91ba5d:** kapak resmi olmayan tanıtım listelerde boş kutu değil, simge ve başlık gösterir; tanıtımı olmayan üretici yükleme düğmesine yönlendirilir (6 dil). Web'de görüldü, telefonda DENENMEDİ.
 * **2026-12-24, sahip kararı:** 1.3.0 PromoVote adıyla çıkar. Gönderme kapısı `docs/prompts/magaza-gonderim-1.3.0.md` bölüm 7.
+
+* **2026-12-24, derleme:** sahip geliştirici penceresine "Derle ve teste yükle" yazdı. Yalnız TestFlight ve Google kapalı test (alpha). İncelemeye gönderme ayrı söz ister. Uygulama kodu 53bd9379. iOS turu ve gerçek Google, Apple girişi henüz DENENMEDİ.
