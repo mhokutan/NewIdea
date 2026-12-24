@@ -1,0 +1,15 @@
+{
+  "app": "dovelet",
+  "video_id": "dovelet-dokunus",
+  "lang": "tr",
+  "date": "2026-12-24",
+  "caption": "Bir dokunuş, cevap geldi. App Store'da Dovelet ara.",
+  "hashtags": [
+    "#Dovelet",
+    "#CouplesApp"
+  ],
+  "social": "Bazen bir dokunuş yetiyor, karşı taraf da sana dokunuyor. #Dovelet",
+  "link": null,
+  "video": "dovelet-dokunus.tr.mp4",
+  "note": "Prototype demo from branch claude/dovelet-1.4 (Turkish only). Owner check needed: demo may differ from the store app."
+}

@@ -1,0 +1,15 @@
+{
+  "app": "dropolis",
+  "video_id": "dropolis-roket",
+  "lang": "en",
+  "date": "2026-12-24",
+  "caption": "Lift off! Next stop: Mars. Search Dropolis on Google Play.",
+  "hashtags": [
+    "#Dropolis",
+    "#CityBuilder"
+  ],
+  "social": "It starts with one parcel. It ends with a rocket to Mars. #Dropolis",
+  "link": null,
+  "video": "dropolis-roket.en.mp4",
+  "note": "Real game footage from the web build of branch claude/dropolis-1.2 (version 1.2.0), UI hidden."
+}

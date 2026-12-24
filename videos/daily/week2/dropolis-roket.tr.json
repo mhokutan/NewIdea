@@ -1,0 +1,15 @@
+{
+  "app": "dropolis",
+  "video_id": "dropolis-roket",
+  "lang": "tr",
+  "date": "2026-12-24",
+  "caption": "Kalktı! Sırada Mars. Google Play'de Dropolis ara.",
+  "hashtags": [
+    "#Dropolis",
+    "#CityBuilder"
+  ],
+  "social": "Her şey tek bir paketle başlıyor, sonunda Mars'a roket kalkıyor. #Dropolis",
+  "link": null,
+  "video": "dropolis-roket.tr.mp4",
+  "note": "Real game footage from the web build of branch claude/dropolis-1.2 (version 1.2.0), UI hidden."
+}
