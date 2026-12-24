@@ -140,7 +140,7 @@ final class Cekim: XCTestCase {
       ask("/scene", ["name": "akis", "lang": l]); start(l); Thread.sleep(forTimeInterval: 3); calm()
       var ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true)
       if !ok { see("01 \(l) ilk deneme"); start(l); Thread.sleep(forTimeInterval: 5); calm(); ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true) }
-      Thread.sleep(forTimeInterval: 3.4); shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && button(t("will_blow_up")).exists)
+      Thread.sleep(forTimeInterval: 3.4); let card = button(t("z_intro_later")).exists; shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && !card && button(t("will_blow_up")).exists)
       ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); _ = like(t("d_pick")).waitForExistence(timeout: 12); Thread.sleep(forTimeInterval: 2.6); shot("ekran/ios/\(l)/03-duello"); step("03 \(l)", like(t("d_pick")).exists)
       ask("/scene", ["name": "kesfet", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("explore"); Thread.sleep(forTimeInterval: 3); shot("ekran/ios/\(l)/04-kesfet"); step("04 \(l)", like("Poleris").exists)
     }

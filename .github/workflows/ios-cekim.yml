@@ -106,6 +106,8 @@ jobs:
           run() { (cd apps/mobile/scripts/ios-cekim && xcodebuild -project Cekim.xcodeproj -scheme Cekim -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/tdd" test-without-building -only-testing:"CekimTest/Cekim/$1" > "$RUNNER_TEMP/$1.log" 2>&1) || { echo "$1 stopped"; grep -E "error:|failed" "$RUNNER_TEMP/$1.log" | head -15; }; }
           xcrun simctl install "$UDID" "$APP"
           run test1Smoke
+          # A fresh phone for the pictures: the invite the test opened is offered again at every start, as it should be.
+          xcrun simctl uninstall "$UDID" com.miapera.promovote; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" "$APP"
           run test2Pictures
           if [ -f apps/mobile/src/lib/name-card.ts ]; then
             # The version before, made from the same native app with the older JavaScript, then the new one over it.
