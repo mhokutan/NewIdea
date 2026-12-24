@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 
 const [cmd = 'status', code, track = 'alpha'] = process.argv.slice(2);
 const pkg = process.env.PACKAGE || 'com.miapera.promovote';
+// Releases of this app are made by hand in Play Console: a release from here also sends every other waiting change.
+if (cmd !== 'status' && pkg === 'com.miapera.promovote') throw new Error(`"${cmd}" is off for this app. Release by hand in Play Console.`);
 const sa = JSON.parse(process.env.GOOGLE_PLAY_SA_JSON || '{}');
 if (!sa.client_email || !sa.private_key) throw new Error('GOOGLE_PLAY_SA_JSON is missing.');
 const note = (m) => console.log(`::notice::${m}`);
