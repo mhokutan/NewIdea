@@ -2048,9 +2048,14 @@ export function inviteHead(code) {
   ].join("");
 }
 
+// Certificates of the keys Google Play signs the app with (public, Play Console > App signing). Every key in use must be
+// here, or Android opens invite links in the browser instead of the app. Old ones stay: installed apps keep them.
+const PLAY_CERTS = [
+  "89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F",
+];
 const ASSET_LINKS = [{
   relation: ["delegate_permission/common.handle_all_urls"],
-  target: { namespace: "android_app", package_name: "com.miapera.promovote", sha256_cert_fingerprints: ["89:96:84:29:33:77:B9:76:19:3A:C6:8F:F9:5B:AA:DA:FA:A6:F1:F9:80:20:13:B1:11:D3:61:3C:E5:8F:F7:9F"] },
+  target: { namespace: "android_app", package_name: "com.miapera.promovote", sha256_cert_fingerprints: PLAY_CERTS },
 }];
 
 export default {

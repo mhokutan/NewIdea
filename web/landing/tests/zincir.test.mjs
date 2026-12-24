@@ -161,7 +161,10 @@ test("Android App Links file: package and Play signing fingerprint", async () =>
   const j = await r.json();
   assert.equal(j[0].target.package_name, "com.miapera.promovote");
   assert.deepEqual(j[0].relation, ["delegate_permission/common.handle_all_urls"]);
-  assert.match(j[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  const certs = j[0].target.sha256_cert_fingerprints;
+  for (const c of certs) assert.match(c, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  assert.equal(new Set(certs).size, certs.length);
+  assert.ok(certs[0].startsWith("89:96:84:29"), "the first key stays: apps installed with it still open links");
 });
 
 test("race page texts exist in all 6 languages, and the pages use them", async () => {
@@ -234,4 +237,30 @@ test("invite page: 'I have the app' first, the code big with copy, honest steps,
   assert.match(js, /navigator\.clipboard\.writeText\(m\[1\]\)/);
   for (const k of ["inv_have", "inv_code", "inv_copy", "inv_copied", "inv_steps"]) assert.equal((i18n.match(new RegExp(`\\b${k}: `, "g")) || []).length, 6, k);
   assert.doesNotMatch(i18n, /one million|milyon|millón|milhão|eine Million|le million/, "the season goal is 1,000");
+});
+
+// Runs the real z.js with a small page, as a phone with this browser would.
+function invitePage(ua, path = "/z/K7QX4M2PZA") {
+  const el = () => ({ hidden: false, textContent: "", href: "", className: "", dataset: {}, addEventListener() {} });
+  const ids = new Proxy({}, { get: (o, k) => (o[k] ||= Object.assign(el(), { hidden: k === "inapp" })) });
+  new Function("location", "document", "window", "navigator", "fetch", pub("z.js"))({ pathname: path }, { getElementById: (k) => ids[k], querySelectorAll: () => [] }, {}, { userAgent: ua }, () => new Promise(() => {}));
+  return ids;
+}
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15", ANDROID = "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/150.0 Mobile Safari/537.36";
+test("invite page: Android falls back to Google Play with the invite code, iPhone keeps the app link", () => {
+  const a = invitePage(ANDROID), i = invitePage(IPHONE);
+  const link = a["open-app"].href, back = decodeURIComponent(link.match(/S\.browser_fallback_url=([^;]+);end$/)[1]);
+  assert.match(link, /^intent:\/\/z\/K7QX4M2PZA#Intent;scheme=promovote;package=com\.miapera\.promovote;/);
+  assert.equal(back, a.android.href);
+  const ref = new URLSearchParams(new URL(back).searchParams.get("referrer"));
+  assert.equal(new URL(back).searchParams.get("id"), "com.miapera.promovote");
+  assert.deepEqual([ref.get("utm_source"), ref.get("z")], ["invite", "K7QX4M2PZA"]);
+  assert.equal(i["open-app"].href, "promovote://z/K7QX4M2PZA"); assert.equal(i.android.hidden, true); assert.equal(a.ios.hidden, true);
+});
+test("invite page: the way out of Instagram, TikTok and similar browsers shows only there", () => {
+  for (const ua of [IPHONE + " Instagram 400.0", ANDROID + " Instagram 400.0 Android", IPHONE + " musical_ly_40 BytedanceWebview", ANDROID + " trill_40 BytedanceWebview/d8a21c6", IPHONE + " [FBAN/FBIOS;FBAV/500]"]) assert.equal(invitePage(ua).inapp.hidden, false, ua);
+  for (const ua of [IPHONE + " Version/27.0 Mobile Safari/604.1", ANDROID]) assert.equal(invitePage(ua).inapp.hidden, true, ua);
+  assert.equal(invitePage(IPHONE + " Instagram 400.0", "/z/x").inapp.hidden, true, "no code, nothing to open");
+  assert.match(pub("z.html"), /id="inapp" data-t="inv_inapp" hidden/);
+  assert.equal((pub("race-i18n.js").match(/\binv_inapp: "/g) || []).length, 6);
 });
