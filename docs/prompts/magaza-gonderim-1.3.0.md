@@ -1,5 +1,7 @@
 # PromoVote 1.3.0: yüklemeden önceki son nokta (promovote-dev, 2026-12-23)
 
+> **DUR, 2026-12-24:** test kanallarındaki 20 (Android) ve 23 (iOS) yalnız giriş denemesi içindir, **üretime ve incelemeye GİTMEZ.** Gönderilecek sürüm yeni bir derlemedir (K3 düzeltmesi ve Google Play'den gelen davet kodu içinde). Mağaza metni, ekranlar ve bu kutu o derlemeyle yenilenir. CEO "kutu güncel" yazmadan gönderim yok.
+>
 > **DUR.** Sahip kararı (2026-12-24, CEO iletti, aynen): "PromoVote 1.3.0'ı bugünkü adıyla derle ve iki mağazaya gönder, iOS elle yayın. İkisinde de kutu hazır olmadan, kontroller geçmeden ve gereken onaylar tamamlanmadan başlama. Ücret çıkarsa dur."
 > 1. **Derleme ve test kanalına yükleme:** sahip derleme cümlesini geliştirici penceresine kendisi yazınca.
 > 2. **İncelemeye gönderme:** gerçek Google ve Apple girişi ile 1.1.1 üstüne güncelleme geçince, resimler hazır olunca.
@@ -11,8 +13,8 @@
 ## 2. Birleştirme (denendi 2026-12-23)
 `claude/gracious-pasteur-nu8ssc` üzerinde: `git merge --no-ff origin/feat/1.3.0` (sunucu kodu ortak dalda zaten var).
 Burada `services/api/src/index.js` içinde tek satır çakışır (`officeActivity`). Çözüm: `git checkout --ours services/api && git add services/api && git commit`.
-Kontrol, hepsi boş çıkmalı: `git diff 808bb7f -- services/api ':!services/api/scripts/test-seeds'`, `git diff 53bd9379 -- apps/mobile`, `git diff <birleştirmeden önceki uç> -- web/landing`.
-Sonra tip, kural ve testler (uygulama 392, sunucu 160). Uç değişirse numaralar burada güncellenir.
+Kontrol, hepsi boş çıkmalı: `git diff 808bb7f -- services/api ':!services/api/scripts/test-seeds'`, `git diff 410e1ce3 -- apps/mobile`, `git diff <birleştirmeden önceki uç> -- web/landing`.
+Sonra tip, kural ve testler (uygulama 395, sunucu 160). Uç değişirse numaralar burada güncellenir.
 
 ## 3. Derleme
 Sahibin sözüyle, tek commit'te iki işaret. iOS `xcode-27` makinesinde (ücretsiz; `xcode-27-xlarge` ASLA) TestFlight'a, Android kapalı teste gider. Üretime kendiliğinden çıkmaz.

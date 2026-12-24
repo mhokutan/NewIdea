@@ -1,13 +1,13 @@
 # Masaüstü kutusu: PromoVote 1.3.0 son tur (promovote-dev, 2026-12-23)
 
 Amaç: `docs/release/1.3.0/TAM-HAZIR.md` içindeki açık satırları kapatmak. **Mağaza derlemesi, yükleme, canlı sunucu, canlı veri YOK.** Commit mesajında derleme işareti yok.
-**Uygulama: 53bd9379** (feat/1.3.0, kapsam donduruldu). 5b9c2290 turunun satır dökümü bulunamadığı için bütün satırlar yeniden koşulur.
+**Uygulama: 410e1ce3** (feat/1.3.0, kapsam donduruldu). 5b9c2290 turunun satır dökümü bulunamadığı için bütün satırlar yeniden koşulur.
 **Android turu 787cd71a'da geçti** (2026-12-24, Mac): güncelleme, e-posta girişi, yükleme, 6 dil. Android'de yalnız K3 yeniden koşulur; iOS'un tamamı DENENMEDİ.
 **Ad:** PromoVote, değişmez. **Sıra:** önce Android, sonra iOS. Her platformda bölüm 2 ile 5 (sahip gerekmez), sonra 6 mağaza çekimi, en son 7 (sahip elle girer). Şifre, kod, e-posta ve anahtar rapora yazılmaz. Ücret isteyen adımda DUR.
 
 ## 1. Kurulum
 ```
-git fetch origin && git checkout --detach 53bd9379
+git fetch origin && git checkout --detach 410e1ce3
 cd services/api && npm ci
 npx wrangler d1 migrations apply promovote-db --local
 npx wrangler dev --local --port 8788 --var DEV_LOG_OTP:1 --var API_URL:http://localhost:8788 --var CHAINS_ON:1 --var CHAIN_SEASON_START:2026-12-14 --var BETTER_AUTH_SECRET:yerel-deneme-anahtari-0123456789abcdef --var ADMIN_API_TOKEN:yerel-deneme-yonetici-0123456789ab
@@ -62,6 +62,7 @@ R8 (kimlik: `npx wrangler d1 execute promovote-db --local --command "select id f
 | K6 | Önce 1.1.1 (commit 8243c12, aynı ortam) kur, giriş yap, 2 tahmin, 1 kayıt; üstüne yeni ucu kur | Giriş, tahmin, kayıt durur. 1.1.1 Xcode 27 ile derlenmezse iOS "DENENMEDİ" |
 | K7 | Android'de 6 dil, yazı boyu 1.0 ve 1.15: akış, düello, Keşfet, Zincir, Profil, ayarlar | Kesik kelime yok |
 | K10 | Sonuç kartı (Profil, sonuç penceresi) ve akışta tahminden sonra çıkan kart, 6 dil | Düz, yuvarlak köşeli; çentik, yırtık kenar, eğiklik yok; yazı kesilmez. Giriş ve hesap türünde yıldız simgesi |
+| K12 | Yalnız Google Play'den kurulumla, Android: davet sayfasındaki mağaza bağlantısından kur (site güncellemesi yayına girdikten sonra), aç | Davet ekranı ilk açılışta kendiliğinden gelir; uygulama kapanıp açılınca tekrar gelmez |
 | K11 | Portekizce ve Almanca, 320 genişlik ve yazı 1.15: Profil, akış, Zincir, üretici profili | "Previsões" ve "Vorhersagen" kesilmez, ikiye bölünmez; "palpite" ve "Tipp" hiçbir yerde yok |
 
 ## 6. Mağaza çekimi: önce Android, iOS simülatör açılınca
