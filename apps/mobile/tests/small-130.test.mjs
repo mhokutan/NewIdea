@@ -143,3 +143,9 @@ test("iOS never puts its Live Text button over a promo, and an empty code is not
   for (const f of ["ui/PromoReel.tsx", "ui/DuelView.tsx", "app/upload.tsx"]) for (const v of src(f).match(/<VideoView[^>]*>/g)) assert.match(v, /allowsVideoFrameAnalysis=\{false\}/, f);
   assert.match(src("app/sign-in.tsx"), /disabled=\{sending \|\| \(step === 'code' && code\.trim\(\)\.length !== 6\)\}/);
 });
+
+test("icons are silent for screen readers, the words around them are read", () => {
+  const s = src("ui/Icon.tsx");
+  assert.equal((s.match(/<SymbolView /g) || []).length, (s.match(/<SymbolView \{\.\.\.QUIET\} /g) || []).length);
+  assert.match(s, /accessibilityElementsHidden: true/);
+});
