@@ -11,10 +11,10 @@
 * **Sahibe tek cümle:** "PromoVote sunucusunun küçük güncellemesini (hediye yazısı kontrolü 6 dilde, 18 yaş kendi gününe göre; veritabanı değişmez, geri dönüşü var) canlıya alalım mı?"
 
 ## 2. Birleştirme (denendi 2026-12-23)
-`claude/gracious-pasteur-nu8ssc` üzerinde: `git merge --no-ff origin/feat/api-1.3`, sonra `git merge --no-ff 5b9c2290`, sonra `git merge --no-ff origin/docs/1.3.0-gonderim`.
+`claude/gracious-pasteur-nu8ssc` üzerinde: `git merge --no-ff origin/feat/api-1.3`, sonra `git merge --no-ff origin/feat/1.3.0`.
 İkinci adımda `services/api/src/index.js` içinde tek satır çakışır (`officeActivity`). Çözüm: `git checkout --ours services/api && git add services/api && git commit`.
-Kontrol, hepsi boş çıkmalı: `git diff 808bb7f -- services/api ':!services/api/scripts/test-seeds'`, `git diff 5b9c2290 -- apps/mobile`, `git diff <birleştirmeden önceki uç> -- web/landing`.
-Sonra tip, kural ve testler (uygulama 381, sunucu 160). Uç değişirse numaralar burada güncellenir.
+Kontrol, hepsi boş çıkmalı: `git diff 808bb7f -- services/api ':!services/api/scripts/test-seeds'`, `git diff cf91ba5d -- apps/mobile`, `git diff <birleştirmeden önceki uç> -- web/landing`.
+Sonra tip, kural ve testler (uygulama 383, sunucu 160). Uç değişirse numaralar burada güncellenir.
 
 ## 3. Derleme
 Sahibin sözüyle, tek commit'te iki işaret. iOS `xcode-27` makinesinde (ücretsiz; `xcode-27-xlarge` ASLA) TestFlight'a, Android kapalı teste gider. Üretime kendiliğinden çıkmaz.
