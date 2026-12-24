@@ -39,7 +39,7 @@ import { Icon, type IconName } from './Icon';
 import { PerkSheet } from './PerkSheet';
 import { ReportMenu } from './ReportMenu';
 import { VideoSides } from './VideoSides';
-import { CallKey, Chevrons, Paper, Seam, TearOff } from './Ticket';
+import { CallKey, Chevrons, Seam, TearOff } from './Ticket';
 import { ctaLabel, ctaVisible } from '@/lib/categories';
 import { Fade } from './Fade';
 
@@ -507,7 +507,7 @@ export function PromoReel({ promo, active, far = false, folding = false, height,
           <ScrollView style={[styles.slipScroll, beside && { marginTop: 0 }]} contentContainerStyle={styles.slipPad} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}
             scrollEnabled={slip.content > slip.view + 1} onLayout={(e) => { const h = e.nativeEvent.layout.height; setSlip((x) => ({ ...x, view: h })); }}
             onContentSizeChange={(_, h) => setSlip((x) => ({ ...x, content: h }))}>
-            <TearOff play from={30} angle={call.choice === 'will_blow_up' ? -1.2 : 1.2}>
+            <TearOff play from={30} angle={0}>
               <View accessibilityLiveRegion="polite"><Slip call={call} kept={just === 'kept'} small={L.short} scoutLine={just === 'saved' ? scoutLine : ''}
                 lines={just === 'kept' ? [t('call_kept_p').replace('{choice}', t(call.choice))] : [whenText(call)]}
                 track={track} early={dates.early} late={dates.late} /></View>
@@ -625,23 +625,22 @@ function Rise({ down, color, bottom }: { down: boolean; color: string; bottom: n
   );
 }
 
-/** The torn off part: the same layout for both answers, yellow for Will blow up and white for Not for me. */
+/** The card after a call: the same layout for both answers, yellow for Will blow up and white for Not for me. A plain
+ * rounded card like the newest result on the profile (ui/ScoutResults ResultTicket). */
 function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
   call: Call; kept: boolean; small: boolean; scoutLine: string; lines: string[]; track: TrackDay[] | null; early: number | null; late: number | null;
 }) {
   const yes = call.choice === 'will_blow_up';
-  const paper = yes ? D.lime : '#fff';
   const title = t(kept ? 'call_kept_t' : 'call_saved_t');
   const text = lines.filter(Boolean);
   const day = (ms: number | null) => (ms === null ? '' : shortDate(new Date(ms).toISOString()));
   return (
     <View accessible accessibilityLabel={`${title}: ${t(call.choice)}. ${scoutLine ? `${scoutLine} ` : ''}${text.join(' ')}`}>
-      <Paper torn="top" color={paper} dash={yes ? '#6B5900' : '#5B6B8C'} head={(
-        <View style={[styles.slipTop, small && styles.slipTopSmall]}>
-          <Chevrons down={!yes} size={small ? 26 : 44} />
-          <Text maxFontSizeMultiplier={1.3} style={[styles.slipTitle, small && styles.slipTitleSmall]}>{t(call.choice)}</Text>
-        </View>
-      )}>
+      <View style={[styles.slip, { backgroundColor: yes ? D.lime : '#fff' }]}>
+      <View style={[styles.slipTop, small && styles.slipTopSmall]}>
+        <Chevrons down={!yes} size={small ? 26 : 44} />
+        <Text maxFontSizeMultiplier={1.3} style={[styles.slipTitle, small && styles.slipTitleSmall]}>{t(call.choice)}</Text>
+      </View>
       <View style={[styles.slipBody, small && styles.slipBodySmall]}>
         <View style={styles.slipOk}>
           <Icon name="done" size={16} color={D.ink} />
@@ -669,7 +668,7 @@ function Slip({ call, kept, small, scoutLine, lines, track, early, late }: {
         {/* The track already names both dates. */}
         {track ? null : text.map((x) => <Text key={x} maxFontSizeMultiplier={MAX_TEXT} style={[styles.slipText, small && styles.slipTextSmall]}>{x}</Text>)}
       </View>
-      </Paper>
+      </View>
     </View>
   );
 }
@@ -744,15 +743,16 @@ const styles = StyleSheet.create({
   earlierIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   earlierTitle: { color: '#fff', ...F.display, fontSize: 16, lineHeight: 20 },
   earlierSub: { color: D.text2, fontSize: 13, lineHeight: 17, marginTop: 1 },
-  // The padding leaves room for the turned corners; the negative margin lays the slip over the video.
+  // The negative margin lays the slip over the video.
   slipScroll: { flexGrow: 0, flexShrink: 1, marginTop: -30 },
   slipPad: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 },
+  slip: { borderRadius: 18, overflow: 'hidden' },
   slipTop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 8 },
   slipTopSmall: { gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 0 },
   slipTitle: { color: D.ink, ...F.display, letterSpacing: -1.2, fontSize: 38, lineHeight: 42, flexShrink: 1 },
   slipTitleSmall: { fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
-  slipBody: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 16 },
-  slipBodySmall: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 10 },
+  slipBody: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 16 },
+  slipBodySmall: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   slipOk: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   slipOkText: { color: D.ink, fontWeight: '700', fontSize: 14, lineHeight: 18, flexShrink: 1 },
   slipRank: { color: D.ink, fontWeight: '700', fontSize: 17, lineHeight: 21, marginTop: 2 },

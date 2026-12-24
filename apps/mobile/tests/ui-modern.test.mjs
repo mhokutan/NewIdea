@@ -272,6 +272,10 @@ test("duel: the founder's own promos say so in both halves, and the line never s
   assert.equal(duelText({ free: 110, button: 62, fontScale: 2, note: 36 }).lines, 0, "no room for a line: none, not half of one");
 });
 
+test("the card after a call is a plain card too", () => {
+  const f = src("ui/PromoReel.tsx"); assert.doesNotMatch(f, /<Paper|torn=/); assert.match(f, /<View style=\{\[styles\.slip, \{ backgroundColor: yes \? D\.lime : '#fff' \}\]\}>/);
+});
+
 test("the newest result is a plain card, and no ticket icon greets a new person", () => {
   const r = src("ui/ScoutResults.tsx");
   assert.doesNotMatch(r, /<Paper|torn=/); assert.match(r, /styles\.card, \{ backgroundColor: win \? C\.lime : C\.surface \}/);
