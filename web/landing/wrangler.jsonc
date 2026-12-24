@@ -16,8 +16,12 @@
     "not_found_handling": "404-page",
     "run_worker_first": true
   },
-  // 20 requests per minute per IP on /admin and /api/v.
-  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
+  // LIMIT: 20 requests per minute per IP on /admin (login guesses) and /api/v. LIMIT_ADMIN: 120 per minute for one signed
+  // in admin session (src/admin-session.js).
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMIT_ADMIN", "namespace_id": "20261224", "simple": { "limit": 120, "period": 60 } }
+  ],
   "d1_databases": [
     { "binding": "DB", "database_name": "promovote-waitlist", "database_id": "05af65d5-9b4d-454e-8b70-ca4a15269396" },
     // App database, read only from /admin (X post stats). Never written from this Worker.
@@ -30,7 +34,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "promovote-media" }],
   // Keep variables added in the Cloudflare dashboard on deploy (an ADMIN_PASSWORD saved as plain text was lost on a
   // wrangler deploy, 2026-10). ADMIN_PASSWORD should be a Secret anyway; secrets always survive deploys.
-  "triggers": { "crons": ["17 21 * * *"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "keep_vars": true,
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFMH6xbA0dPcxH_-",
@@ -38,7 +42,7 @@
     // version (TestFlight, closed testing, Mac mini builds) are not counted. Add 1.1.0 here on the day it goes live.
     // The other apps' real user endpoints are optional: HE_REAL_URL, POLERIS_REAL_URL, DOVELET_REAL_URL with
     // HE_REAL_KEY, POLERIS_REAL_KEY, DOVELET_REAL_KEY, all entered in the dashboard as Secrets (or the URL here).
-    "RELEASED_VERSIONS": "1.0.0,1.0.1,1.0.2,1.1.0"
+    "RELEASED_VERSIONS": "1.0.0,1.0.1,1.0.2,1.1.0,1.1.1"
   },
   "observability": { "enabled": true }
 }

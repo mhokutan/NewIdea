@@ -10,20 +10,11 @@
 // Poleris and Dovelet through their own read only endpoint once it exists (URL var + key secret, shared contract).
 // Only counts ever reach the page; every value is checked to be a number and every text is escaped.
 
-export const REAL_PRODUCTS = [
-  ["promovote", "PromoVote"],
-  ["haulingempire", "Hauling Empire"],
-  ["poleris", "Poleris"],
-  ["lovelet", "Dovelet"],
-  ["dropolis", "Dropolis"],
-];
+import { APPS, liveApps, pairs } from "./admin-apps.js";
+export const REAL_PRODUCTS = pairs();
 // Contract endpoints of the other apps: URL as a Worker var, key as a Worker secret (Authorization: Bearer).
-export const REAL_FEEDS = {
-  haulingempire: { url: "HE_REAL_URL", key: "HE_REAL_KEY" },
-  poleris: { url: "POLERIS_REAL_URL", key: "POLERIS_REAL_KEY" },
-  lovelet: { url: "DOVELET_REAL_URL", key: "DOVELET_REAL_KEY" },
-};
-const NO_APPLE = new Set(["dropolis"]); // Dropolis is on Google Play only
+export const REAL_FEEDS = Object.fromEntries(APPS.filter((a) => a.real?.url).map((a) => [a.id, a.real]));
+const NO_APPLE = new Set(liveApps().filter((a) => !a.stores.apple).map((a) => a.id)); // an app that is only on Google Play has no Apple numbers
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const dayAgo = (n, now = Date.now()) => new Date(now - n * 864e5).toISOString().slice(0, 10);
@@ -132,9 +123,9 @@ export async function storeDownloads(env, prod, now = Date.now()) {
 }
 
 const WHY = {
-  not_connected: (prod, r) => `bağlanmadı. ${esc(REAL_PRODUCTS.find(([k]) => k === prod)[1])} ekibi gerçek kullanıcı ucunu kurup ${r.missing.map(esc).join(" ve ")} bu Worker'a girilince burada görünür (sözleşme: docs/gercek-kullanici.md).`,
+  not_connected: (prod, r) => `bağlanmadı. ${esc(REAL_PRODUCTS.find(([k]) => k === prod)[1])} ekibi gerçek kullanıcı ucunu kurup bağlantı bilgilerini panele girince burada görünür.`,
   not_ready: () => "PromoVote veritabanı güncellemesi (migration 0043) henüz uygulanmadı. Uygulanınca sayılar burada görünür.",
-  no_admin_token: () => "API anahtarı (ADMIN_API_TOKEN) bu Worker'da yok.",
+  no_admin_token: () => "PromoVote sunucusunun bağlantı anahtarı girilmemiş.",
   no_db: () => "Dropolis veritabanı bağlı değil.",
   bad_url: () => "Uç adresi geçerli bir https adresi değil.",
   fetch_failed: () => "Uca 8 saniyede ulaşılamadı ya da cevap bozuk geldi.",
@@ -171,7 +162,7 @@ export function realUsersCard(prod, ru, dl, { heading = true } = {}) {
     const asOf = d.as_of ? nyDate(d.as_of) : null;
     real = `<div class="tiles">${tile("Yeni gerçek hesap, 7 gün", d.new_real_7d)}${tile("Yeni gerçek hesap, 30 gün", d.new_real_30d)}${tile("2 ya da daha çok gün gelen, 7 gün", d.active2_7d)}${tile("2 ya da daha çok gün gelen, 30 gün", d.active2_30d)}</div>
 <div class="ru-ex" role="note" aria-label="Sayılmayanlar"><span>Sayılmayanlar (son 30 gün, her hesap ya da cihaz bir kez, toplamlara eklenmedi):</span>${exItem("Test", ex.test)}${exItem("Mağaza inceleme", ex.review)}${exItem("Bizim hesap ve cihazlar", ex.internal)}${exItem("Yayınlanmamış sürüm", ex.unreleased)}</div>
-<p class="ru-note">${asOf ? `Hesaplandı: ${esc(asOf)} (New York).` : ""} Günler UTC, 7 gün bugün dahil.${extra ? ` Ayrıca: ${extra}.` : ""}${prod === "promovote" ? ` Yayınlanmış sürümler: ${ru.released?.length ? esc(ru.released.join(", ")) : "liste yok, sürüm filtresi kapalı"} (RELEASED_VERSIONS). Misafir cihaz sonra hesap açarsa iki ayrı kişi gibi sayılabilir.` : ""}${prod === "dropolis" ? " Kaynak: Dropolis veritabanı, test oyuncuları (is_test) hariç." : ""}</p>`;
+<p class="ru-note">${asOf ? `Hesaplandı: ${esc(asOf)} (New York).` : ""} Günler UTC, 7 gün bugün dahil.${extra ? ` Ayrıca: ${extra}.` : ""}${prod === "promovote" ? ` Yayınlanmış sürümler: ${ru.released?.length ? esc(ru.released.join(", ")) : "liste yok, sürüm filtresi kapalı"}. Misafir cihaz sonra hesap açarsa iki ayrı kişi gibi sayılabilir.` : ""}${prod === "dropolis" ? " Kaynak: Dropolis veritabanı, test oyuncuları hariç." : ""}</p>`;
   }
   const store = (label, s, src) => s ? tile(`${label}, 7 gün`, s.d7) + tile(`${label}, 30 gün`, s.d30, s.last ? `son veri günü ${nyDate(s.last, false) || s.last}` : "") : tile(label, null, src);
   const dlHtml = dl === null

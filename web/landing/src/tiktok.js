@@ -7,6 +7,7 @@
 // (video.publish). Nothing is ever posted without that press (TikTok content sharing rules). Tokens never leave the
 // Worker and are never shown.
 
+import { nyTime } from "./admin-calc.js";
 const AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/";
 const API = "https://open.tiktokapis.com";
 const REDIRECT = "https://promovote.com/admin/tiktok/callback";
@@ -95,7 +96,7 @@ async function session(env) {
   const row = await env.DB.prepare("SELECT * FROM tiktok_auth WHERE id = 'main'").first();
   if (!row) return null;
   const k = tiktokKeys(env, row.mode);
-  if (!k.key || !k.secret) return { row, token: null, error: "Bu bağlantının anahtarları Worker'da yok." };
+  if (!k.key || !k.secret) return { row, token: null, error: "Bu bağlantının anahtarları girilmemiş." };
   try {
     if (row.access_expires_at - Date.now() > 5 * 60 * 1000) return { row, token: await unseal(k.secret, row.access_enc) };
     if (row.refresh_expires_at <= Date.now()) return { row, token: null, error: "TikTok girişinin süresi doldu, yeniden bağla." };
@@ -150,7 +151,7 @@ async function mainPage(env, url) {
   const r = s.row;
   let out = head + card(`<div class="st-head"><h2>${esc(r.display_name || "TikTok hesabı")}</h2><span class="chip ${s.token ? "chip-g" : "chip-r"}">${s.token ? "Bağlı" : "Sorun var"}</span></div>
     <div class="st-row"><span>Mod</span><span class="st-v">${r.mode === "sandbox" ? "Sandbox (test, paylaşımlar gizli)" : "Canlı"}</span></div>
-    <div class="st-row"><span>Bağlandı</span><span class="st-v">${esc(r.connected_at)} UTC</span></div>
+    <div class="st-row"><span>Bağlandı</span><span class="st-v">${esc(nyTime(r.connected_at))}</span></div>
     <div class="st-row"><span>Giriş geçerli</span><span class="st-v">${new Date(r.refresh_expires_at).toISOString().slice(0, 10)} tarihine kadar</span></div>
     ${s.error ? `<p class="st-note">${esc(s.error)}</p>` : ""}
     <form method="post" action="/admin/tiktok/disconnect" style="margin-top:14px"><button class="tab" type="submit">Bağlantıyı kes</button></form>`);
@@ -205,7 +206,7 @@ async function mainPage(env, url) {
       } catch (e) { console.error("tiktok_status", e.message); }
     }
   }
-  out += card(`<div class="st-head"><h2>Gönderilenler</h2></div>${posts.length ? `<div class="tablewrap"><table><thead><tr><th>Zaman (UTC)</th><th>Tür</th><th>Video</th><th>Durum</th></tr></thead><tbody>${posts.map((p) => `<tr><td class="dim">${esc(p.created_at)}</td><td>${p.kind === "inbox" ? "Taslak" : "Doğrudan"}</td><td>${esc(p.video_path.replace("/media/", ""))}</td><td>${esc(STATUS_TR[p.status] || p.status || "")}${p.error ? ` <span class="dim">${esc(p.error)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">Henüz gönderilen yok.</p>'}`);
+  out += card(`<div class="st-head"><h2>Gönderilenler</h2></div>${posts.length ? `<div class="tablewrap"><table><thead><tr><th>Zaman (New York)</th><th>Tür</th><th>Video</th><th>Durum</th></tr></thead><tbody>${posts.map((p) => `<tr><td class="dim">${esc(nyTime(p.created_at))}</td><td>${p.kind === "inbox" ? "Taslak" : "Doğrudan"}</td><td>${esc(p.video_path.replace("/media/", ""))}</td><td>${esc(STATUS_TR[p.status] || p.status || "")}${p.error ? ` <span class="dim">${esc(p.error)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">Henüz gönderilen yok.</p>'}`);
   return out;
 }
 

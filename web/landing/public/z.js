@@ -13,6 +13,15 @@
   else if (/Android/.test(ua)) { $("ios").hidden = true; $("android").className = "btn"; }
   const closed = (title, text) => { $("title").textContent = title; $("text").textContent = text; $("stores").hidden = false; };
   if (m) $("open-app").href = `promovote://z/${m[1]}`; else $("open-app").hidden = true;
+  if (m) {
+    // Google Play keeps this and gives it to the app on the first open, so the invite can survive the install.
+    const play = `https://play.google.com/store/apps/details?id=com.miapera.promovote&referrer=${encodeURIComponent(`utm_source=invite&utm_medium=chain&z=${m[1]}`)}`;
+    $("android").href = play;
+    // Android: the same button opens the app, or Google Play when the app is not on the phone.
+    if (/Android/.test(ua)) $("open-app").href = `intent://z/${m[1]}#Intent;scheme=promovote;package=com.miapera.promovote;S.browser_fallback_url=${encodeURIComponent(play)};end`;
+  }
+  // Pages opened inside Instagram, TikTok and similar apps: their own browser may block the button, so say how to get out.
+  if (m && /Instagram|FBAN|FBAV|FB_IAB|musical_ly|Bytedance|TikTok|Snapchat|Twitter|LinkedInApp/i.test(ua)) $("inapp").hidden = false;
   // The code, big and copyable (2026-12-21): if the store's Open button loses the invite, the person still has it.
   if (m) {
     $("code").textContent = m[1];
@@ -32,7 +41,7 @@
       const h = Math.max(0, Math.round((Date.parse(i.expiresAt) - Date.now()) / 3600e3));
       $("title").textContent = t("inv_saved", { name: i.inviter });
       $("pass-chain").textContent = i.chain;
-      $("pass-h").textContent = `${h}h`;
+      $("pass-h").textContent = t("inv_hours", { h });
       $("pass").hidden = false;
       $("text").textContent = t("inv_text", { n: fmt(i.live), h });
       $("stores").hidden = false;

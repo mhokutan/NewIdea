@@ -22,7 +22,7 @@ async function cookieFor(token) {
 }
 
 function world({ migrate = true, office = true } = {}) {
-  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", ...(migrate ? ["0041_feedback.sql"] : [])].map((f) => M + f));
+  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0010_app_events.sql", ...(migrate ? ["0041_feedback.sql"] : []), "0043_real_users.sql"].map((f) => M + f));
   const OFFICE_DB = office ? d1() : undefined;
   // Same shape as office-migrations/0006_office_messages.sql (the table is live in office-db since 2026-12-08).
   OFFICE_DB?.sqlite.exec(`create table office_messages (id text primary key check (length(id) between 8 and 64), from_id text not null, to_id text not null default 'all',
@@ -287,4 +287,15 @@ test("office alert stays off without FEEDBACK_OFFICE_ALERT", async () => {
   delete w.env.FEEDBACK_OFFICE_ALERT;
   assert.equal((await send(w, null, { deviceId: DEV_A })).status, 201);
   assert.equal(w.OFFICE_DB.sqlite.prepare("select count(*) n from office_messages").get().n, 0);
+});
+
+test("admin list: messages of test and own accounts are only counted; people and guests are shown", async () => {
+  const w = world();
+  for (const p of ["ann", "robot", "own"]) { w.person(p); w.age(); assert.equal((await send(w, p, { text: `Message of ${p} here.` })).status, 201); }
+  w.age(); assert.equal((await send(w, null, { deviceId: DEV_A, text: "Message of a guest here." })).status, 201);
+  w.q("update user set is_test = 1 where id = 'robot'"); w.q("update user set email = 'founder+x@promovote.com' where id = 'own'");
+  const r = (await w.admin("GET", "/v1/admin/feedback?status=new")).body;
+  assert.deepEqual(r.items.map((x) => x.text).sort(), ["Message of a guest here.", "Message of ann here."]);
+  assert.deepEqual([r.total, r.counts.new, r.hiddenTest], [2, 2, 2]);
+  assert.equal((await w.admin("GET", "/v1/admin/feedback?category=idea")).body.hiddenTest, 0);
 });

@@ -6,6 +6,8 @@
 // A request from a test build (EXPO_PUBLIC_TEST_DEVICE=1 or a development build) or a headless browser.
 // Google Play pre-launch robots (Firebase Test Lab) sign in with accounts on this domain (CEO 2026-12-16): never real.
 export const isRobotEmail = (email) => /@cloudtestlabaccounts\.com$/i.test(String(email || "").trim());
+// SQL on "user" u: 1 for a test, store review, robot or own account, 0 for a person and for an account that is gone.
+export const NOT_PERSON = `(coalesce(u.is_test, 0) = 1 or coalesce(lower(u.email), '') like '%@promovote.com' or coalesce(lower(u.email), '') like '%@cloudtestlabaccounts.com')`;
 export const isTestRequest = (req) => req.headers.get("X-PromoVote-Test") === "1" || /HeadlessChrome/i.test(req.headers.get("User-Agent") || "");
 
 // Marks the signed in user as a test account. Never back to 0. Before migration 0043 the column is missing: ignored.

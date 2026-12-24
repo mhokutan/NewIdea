@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const DIR = fileURLToPath(new URL("..", import.meta.url));
-const PORT = 8799;
+const PORT = Number(process.env.E2E_PORT) || 8799;
 let proc, browser, apiUp = false;
 
 before(async () => {

@@ -20,7 +20,7 @@ async function cookieFor(token) {
 }
 
 function world(on = true) {
-  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0010_app_events.sql", "0040_chains.sql"].map((f) => M + f));
+  const DB = d1(["0001_auth.sql", "0002_core.sql", "0007_jobs_and_logs.sql", "0010_app_events.sql", "0040_chains.sql", "0043_real_users.sql"].map((f) => M + f));
   const q = (sql) => DB.sqlite.exec(sql);
   const rows = (sql) => DB.sqlite.prepare(sql).all();
   const person = (id, type = "scout", created = old) => {
@@ -461,4 +461,18 @@ test("race neighbours: a chain not on the board gets no neighbours (never the le
   const lead = (await w.call("ann", "GET", "/v1/me/chain")).body;
   assert.equal(lead.chain.rank, 1);
   assert.equal(lead.race.total, 1, "only chains in the race count");
+});
+
+test("admin view: chains, members, flags and events of test accounts are left out and counted", async () => {
+  const w = world();
+  for (const p of ["ann", "robot", "bee"]) w.person(p);
+  await w.call("ann", "POST", "/v1/chains", { name: "People" }); await w.call("robot", "POST", "/v1/chains", { name: "Machines" });
+  await w.call("bee", "POST", `/v1/invites/${(await w.call("ann", "POST", "/v1/chains/invites")).body.invite.code}/accept`);
+  const read = async () => (await w.call(null, "GET", "/v1/admin/chains", null, { "X-Admin-Token": "admin-token-123" })).body;
+  assert.equal((await read()).totals.chains, 2);
+  w.q("update user set is_test = 1 where id in (select owner_user_id from profiles where id in ('p-robot', 'p-bee'))");
+  w.q("insert into chain_flags (chain_id, profile_id, reason) select id, owner_profile_id, 'same_device' from chains");
+  const r = await read();
+  assert.deepEqual([r.totals.chains, r.totals.members, r.top.map((c) => c.name), r.flags.map((f) => f.chain), r.hiddenTest], [1, 1, ["People"], ["People"], 1]);
+  assert.equal(r.funnel.filter((f) => f.name === "chain_start").reduce((a, f) => a + f.n, 0), 1);
 });

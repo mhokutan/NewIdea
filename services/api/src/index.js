@@ -1,17 +1,22 @@
 // PromoVote API (Cloudflare Worker + D1). Used by the iOS and Android apps, later by the website.
 // Public reads: feed, explore, profiles. Signed in: onboarding, follow, vote, save, report, block, delete account.
 // Payments (version 2) arrive from Apple App Store Server Notifications and Google Play RTDN (Pub/Sub push).
+import { ageOn, birthdayToday } from "./age.js";
+import { asksForSomething } from "./gift-words.js";
 import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { runCron } from "./cron.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
+import { mountReports } from "./report-queue.js";
 import { mountFeedback, deleteFeedbackOf, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
 import { createAuth } from "./auth.js";
 import { markTestUser, isTestRequest, isRobotEmail, cleanVersion, parseVersions, promovoteRealUsers } from "./real-users.js";
+import { officeActivity } from "./office-activity.js";
+import { cleanVideo } from "./mp4.js";
 
 const app = new Hono();
 const LANGS = ["en", "es", "tr", "pt", "de", "fr"];
@@ -539,9 +544,7 @@ app.post("/v1/onboarding", async (c) => {
   if (b.acceptTerms !== true) return fail(c, 400, "terms_required", "Please accept the Terms and Community Guidelines.");
   const dob = new Date(Date.UTC(+b.birthYear, +b.birthMonth - 1, +b.birthDay));
   if (Number.isNaN(dob.getTime()) || +b.birthYear < 1900) return fail(c, 400, "bad_birth_date", "Enter a valid birth date.");
-  const n = new Date();
-  let age = n.getUTCFullYear() - dob.getUTCFullYear();
-  if (n.getUTCMonth() < dob.getUTCMonth() || (n.getUTCMonth() === dob.getUTCMonth() && n.getUTCDate() < dob.getUTCDate())) age--;
+  const age = ageOn(dob, birthdayToday(b.today, Date.now()));
   if (age < 18) {
     // No email is kept for under 18 sign ups (docs/03 6.1).
     await c.env.DB.prepare('delete from "user" where id = ?').bind(v.user.id).run();
@@ -825,7 +828,6 @@ app.get("/media/*", async (c) => {
 // The claim handler below reads only the perk and the claimer's user id; do not add votes or follows to it.
 // Codes are stored encrypted (AES-GCM, key derived from BETTER_AUTH_SECRET).
 const PERK_KINDS = ["code", "discount", "beta_invite"];
-const GIFT_CONDITIONS = /\b(vote|votes|voting|follow|follows|following|like|likes|subscribe|review|reviews|rate|rating|call|calls|share|shares|comment|comments)\b/i;
 async function perkKey(env) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.BETTER_AUTH_SECRET || (() => { throw new Error("BETTER_AUTH_SECRET missing"); })()), "HKDF", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new TextEncoder().encode("promovote-perks"), info: new Uint8Array() }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
@@ -858,7 +860,7 @@ app.post("/v1/me/perks", async (c) => {
   if (code.length < 2 || code.length > 64) return fail(c, 400, "bad_code", "Enter the code people will use (2 to 64 characters).");
   const description = b.description ? String(b.description).trim().slice(0, 200) : null;
   // Gifts can never ask for anything in return, in the title or the description.
-  if (GIFT_CONDITIONS.test(`${title} ${description || ""}`)) return fail(c, 400, "no_conditions", "Gifts cannot ask for votes, follows, likes, reviews or shares.");
+  if (asksForSomething(title, description)) return fail(c, 400, "no_conditions", "Gifts cannot ask for votes, follows, likes, reviews or shares.");
   if (STAFF_NAME.test(`${title} ${description || ""}`)) return fail(c, 400, "reserved_name", "Gifts cannot say they come from PromoVote staff.");
   // Only creators with a live promo (or verified) can offer gifts, so a brand new account cannot post a fake one.
   if (!v.profile.is_verified) {
@@ -1094,6 +1096,7 @@ app.put("/v1/me/promos/:id/video", async (c) => {
   if (!body.byteLength || body.byteLength > UPLOAD_MAX_BYTES) return fail(c, 413, "too_large", "That video is too large (50 MB max).");
   // MP4 and MOV both start with a box whose type at bytes 4 to 8 is "ftyp".
   if (String.fromCharCode(...new Uint8Array(body.slice(4, 8))) !== "ftyp") return fail(c, 400, "bad_type", "Use an MP4 or MOV video.");
+  if (!cleanVideo(new Uint8Array(body))) return fail(c, 400, "bad_type", "Use an MP4 or MOV video.");
   const key = `promos/${v.profile.id}/${pr.id}/${uuid()}.mp4`;
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "video/mp4", cacheControl: "public, max-age=31536000, immutable" } });
   const url = mediaBase(c) + key;
@@ -1267,7 +1270,9 @@ app.get("/v1/admin/office", async (c) => {
   try {
     notes = (await c.env.OFFICE_DB.prepare("select id, created_at, text, status, answer from office_notes order by created_at desc limit 30").all()).results;
   } catch { notes = []; }
-  return c.json({ agents: results, mail, tasks, notes, skill_use: skillUse, messages: await officeMessages(c.env) });
+  // Tracking (2026-12-22): each session's newest own message, what it does now, finished today (office-activity.js).
+  const activity = await officeActivity(c.env.OFFICE_DB, results);
+  return c.json({ ...activity, mail, tasks, notes, skill_use: skillUse, messages: await officeMessages(c.env) });
 });
 // Meeting room (founder 2026-12-08): last 200 messages, newest first. Falls back to none while the table is missing.
 async function officeMessages(env) {
@@ -2266,6 +2271,7 @@ async function postDueSocial(env, graceMs = 0) {
 mountChains(app, { viewer, requireProfile, fail, adminOk });
 // Race news push (opt in, at most one a week), behind CHAINS_ON and CHAIN_PUSH_ON. See src/push.js.
 mountPush(app, { viewer, fail });
+mountReports(app, { adminOk, fail });
 // Geri bildirim (in-app feedback). See src/feedback.js and docs/geri-bildirim.md.
 mountFeedback(app, { viewer, fail, adminOk });
 

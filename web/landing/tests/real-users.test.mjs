@@ -70,7 +70,7 @@ test("contract answers are cleaned: numbers only, plain extra keys, no text", ()
   assert.equal(cleanContract("nope"), null);
 });
 
-test("overview page: login, Durum nav, PromoVote from the API with the store versions, Dropolis, three bağlanmadı", async () => {
+test("overview page: login, Diğer in the nav, PromoVote from the API with the store versions, Dropolis, three bağlanmadı", async () => {
   const w = world();
   const anon = await worker.fetch(new Request("https://promovote.com/admin/gercek-kullanicilar"), w.env, { waitUntil() {}, passThroughOnException() {} });
   assert.equal(anon.status, 401);
@@ -85,8 +85,8 @@ test("overview page: login, Durum nav, PromoVote from the API with the store ver
   assert.equal(api.seen.length, 1, "only the PromoVote API is called; the other apps have no endpoint yet");
   assert.equal(api.seen[0].token, "tok");
   assert.match(api.seen[0].u, /\/v1\/admin\/real-users\?released=1\.0\.2%2C1\.1\.0$/, "only real versions from RELEASED_VERSIONS");
-  assert.match(html, /class="grp on" aria-current="true"><b>Durum/);
-  assert.match(html, /href="\/admin\/gercek-kullanicilar" class="tab on" aria-current="page">Gerçek kullanıcılar/);
+  assert.match(html, /class="on" aria-current="(true|page)">(?:(?!<\/a>).)*Diğer/s);
+  assert.match(html, /<div class="crumb"><a href="\/admin\/diger">/);
   const pv = section(html, "PromoVote");
   assert.ok(pv.indexOf("Gerçek kullanıcı") < pv.indexOf("Mağaza indirmeleri"), "real users first");
   assert.match(pv, /<b>3<\/b><span>Yeni gerçek hesap, 7 gün/);
@@ -102,10 +102,11 @@ test("overview page: login, Durum nav, PromoVote from the API with the store ver
   assert.match(dro, /Test: <b>2<\/b><\/span><span>Mağaza inceleme: <b>ölçülmüyor<\/b>/);
   assert.doesNotMatch(dro, /Apple indirme/, "Dropolis is on Google Play only");
   assert.match(dro, /<b>11<\/b><span>Google Play edinme, 7 gün/);
-  for (const [n, key] of [["Hauling Empire", "HE_REAL_URL ve HE_REAL_KEY"], ["Poleris", "POLERIS_REAL_URL ve POLERIS_REAL_KEY"], ["Dovelet", "DOVELET_REAL_URL ve DOVELET_REAL_KEY"]]) {
+  for (const n of ["Hauling Empire", "Poleris", "Dovelet"]) {
     const s = section(html, n);
     assert.match(s, /bağlanmadı\./, n);
-    assert.ok(s.includes(key), n);
+    assert.match(s, /bağlantı bilgilerini panele girince/, n);
+    assert.doesNotMatch(s, /_REAL_(URL|KEY)/, n);
   }
 });
 
@@ -116,8 +117,8 @@ test("one app per product group; another app's endpoint with its key, bad values
   try { html = await (await w.go("/admin/gercek-kullanicilar?p=haulingempire")).text(); } finally { api.restore(); }
   assert.equal(api.seen.length, 1);
   assert.equal(api.seen[0].auth, "Bearer he-key");
-  assert.match(html, /class="grp on" aria-current="true"><b>Hauling Empire/);
-  assert.match(html, /href="\/admin\/gercek-kullanicilar\?p=haulingempire" class="tab on" aria-current="page">Gerçek kullanıcılar/);
+  assert.match(html, /<nav class="pages" aria-label="Hauling Empire sayfaları">/);
+  assert.match(html, /href="\/admin\/gercek-kullanicilar\?p=haulingempire" class="on" aria-current="page">Gerçek kullanıcılar/);
   assert.doesNotMatch(html, /alert\(1\)|<b><\/b>/);
   assert.match(html, /<b>40<\/b><span>Yeni gerçek hesap, 7 gün/);
   assert.match(html, /veri yok<\/span><\/b><span>Yeni gerçek hesap, 30 gün/);

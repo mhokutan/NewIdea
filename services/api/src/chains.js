@@ -14,6 +14,7 @@
 // * Cheat guards: a salted device hash per member (same device twice in one chain goes to review), all seats filled
 //   within 10 minutes goes to review, and herd calls (more than HERD_LIMIT members of one chain calling the same promo
 //   in the same UTC hour) never count toward joining and flag the chain once.
+import { NOT_PERSON } from "./real-users.js";
 
 export const SEATS = 5;
 export const INVITE_HOURS = 48;
@@ -408,14 +409,21 @@ export function mountChains(app, { viewer, requireProfile, fail, adminOk }) {
     const db = c.env.DB;
     try {
       const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-      const [tot, top, flags, funnel] = await db.batch([
-        db.prepare("select (select count(*) from chains) as chains, count(*) as members, coalesce(sum(status = 'counted'), 0) as counted, coalesce(sum(status = 'counted' and live = 1), 0) as live, coalesce(sum(status = 'review'), 0) as review from chain_members"),
+      // Chains and people of test, store review and own accounts are left out; only their number is told.
+      const ours = `(c.is_test = 1 or exists (select 1 from profiles x join "user" u on u.id = x.owner_user_id where x.id = c.owner_profile_id and ${NOT_PERSON}))`;
+      const mine = (id) => `exists (select 1 from profiles x join "user" u on u.id = x.owner_user_id where x.id = ${id} and ${NOT_PERSON})`;
+      const [tot, top, flags, funnel, hidden] = await db.batch([
+        db.prepare(`select (select count(*) from chains c where not ${ours}) as chains, count(*) as members, coalesce(sum(m.status = 'counted'), 0) as counted, coalesce(sum(m.status = 'counted' and m.live = 1), 0) as live, coalesce(sum(m.status = 'review'), 0) as review
+          from chain_members m join chains c on c.id = m.chain_id where not ${ours} and not ${mine("m.profile_id")}`),
         db.prepare(`select c.id, c.name, count(m.profile_id) as members, coalesce(sum(m.status = 'counted' and m.live = 1), 0) as live, coalesce(sum(m.status = 'review'), 0) as review
-          from chains c left join chain_members m on m.chain_id = c.id group by c.id order by live desc, members desc limit 20`),
-        db.prepare("select f.id, c.name as chain, p.handle, f.reason, f.created_at from chain_flags f join chains c on c.id = f.chain_id left join profiles p on p.id = f.profile_id where f.decision is null order by f.created_at desc limit 50"),
-        db.prepare("select name, day, count(*) as n from app_events where name like 'chain_%' and day >= ? group by name, day order by day").bind(since),
+          from chains c left join chain_members m on m.chain_id = c.id and not ${mine("m.profile_id")} where not ${ours} group by c.id order by live desc, members desc limit 20`),
+        db.prepare(`select f.id, c.name as chain, p.handle, f.reason, f.created_at from chain_flags f join chains c on c.id = f.chain_id left join profiles p on p.id = f.profile_id where f.decision is null and not ${ours} and not ${mine("f.profile_id")} order by f.created_at desc limit 50`),
+        db.prepare(`select name, day, count(*) as n from app_events where name like 'chain_%' and day >= ? and is_test = 0
+          and viewer_key not in (select viewer_key from app_events where is_test = 1)
+          and viewer_key not in (select 'p:' || x.id from profiles x join "user" u on u.id = x.owner_user_id where ${NOT_PERSON}) group by name, day order by day`).bind(since),
+        db.prepare(`select count(*) as n from chains c where ${ours}`),
       ]);
-      return c.json({ ready: true, on: on(c), totals: tot.results[0], top: top.results, flags: flags.results, funnel: funnel.results });
+      return c.json({ ready: true, on: on(c), totals: tot.results[0], top: top.results, flags: flags.results, funnel: funnel.results, hiddenTest: hidden.results[0]?.n || 0 });
     } catch {
       return c.json({ ready: false, on: on(c) });
     }

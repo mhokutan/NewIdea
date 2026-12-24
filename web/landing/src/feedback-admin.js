@@ -7,13 +7,8 @@
 // with textContent (never innerHTML). Writes (answer, status) are same origin JSON posts to this Worker, which passes
 // them on to the API with ADMIN_API_TOKEN, like the office note flow.
 
-export const FB_PRODUCTS = [
-  ["promovote", "PromoVote", null],
-  ["haulingempire", "Hauling Empire", "Hauling Empire geri bildirimleri kendi Supabase tablosunda (public.feedback) ve oyunun kendi yönetim ekranında duruyor. Buraya salt okunur bağlama önerisi docs/geri-bildirim.md içinde."],
-  ["poleris", "Poleris", "Poleris uygulamasında henüz bu sayfaya bağlı bir geri bildirim ucu yok. Bağlama önerisi docs/geri-bildirim.md içinde."],
-  ["lovelet", "Dovelet", "Dovelet uygulamasında henüz bu sayfaya bağlı bir geri bildirim ucu yok. Bağlama önerisi docs/geri-bildirim.md içinde."],
-  ["dropolis", "Dropolis", null],
-];
+import { appOf, liveApps } from "./admin-apps.js";
+export const FB_PRODUCTS = liveApps().map((a) => [a.id, a.name, a.feedback ? null : a.feedbackNote || "Bu uygulamada henüz bu sayfaya bağlı bir geri bildirim ucu yok."]);
 const STATUS = [["", "Hepsi"], ["new", "Yeni"], ["read", "Okundu"], ["answered", "Cevaplandı"], ["closed", "Kapandı"]];
 // dropolis-api knows only new, answered and closed (no "read"); its team side is list, reply and close.
 const DRO_STATUS = [["", "Hepsi"], ["new", "Yeni"], ["answered", "Cevaplandı"], ["closed", "Kapandı"]];
@@ -56,7 +51,7 @@ function pageBody(prod, url) {
 <div id="fb-list" class="fb-list" data-product="${esc(prod)}" data-status="${esc(status)}" data-category="${esc(category)}" data-page="${page}"></div>
 <div class="fb-pager" id="fb-pager"></div>
 <noscript><p class="empty">Bu sayfa için JavaScript gerekli.</p></noscript>
-<script src="/admin-feedback.js?v=2" defer></script>`;
+<script src="/admin-feedback.js?v=3" defer></script>`;
 }
 
 const json = (o, status, headers) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
@@ -160,7 +155,7 @@ export async function handleFeedbackAdmin(request, env, url, path, { adminPage, 
     const p0 = url.searchParams.get("p");
     const prod = FB_PRODUCTS.some(([k]) => k === p0) ? p0 : "promovote";
     // With ?p=promovote or ?p=dropolis that product's group is lit in the navigation; without it, the Durum group.
-    return adminPage(p0 === "promovote" || p0 === "dropolis" ? `${path}?p=${p0}` : path, "Geri bildirim", pageBody(prod, url));
+    return adminPage(appOf(p0)?.feedback ? `${path}?p=${p0}` : path, "Geri bildirim", pageBody(prod, url));
   }
   if (path === "/admin/geri-bildirim.json") {
     if (url.searchParams.get("p") === "dropolis") return dropolisList(env, url, ADMIN_HEADERS);

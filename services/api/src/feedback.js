@@ -18,6 +18,7 @@
 // session) new feedback writes one short line to office-db office_messages (category, version, platform; never the
 // text), at most OFFICE_PER_HOUR an hour.
 
+import { NOT_PERSON } from "./real-users.js";
 export const CATEGORIES = ["idea", "bug", "question", "complaint"];
 export const STATUSES = ["new", "read", "answered", "closed"];
 export const TEXT_MAX = 2000;
@@ -224,19 +225,23 @@ export function mountFeedback(app, { viewer, fail, adminOk }) {
     const status = STATUSES.includes(c.req.query("status")) ? c.req.query("status") : null;
     const category = CATEGORIES.includes(c.req.query("category")) ? c.req.query("category") : null;
     const page = Math.max(1, Math.min(1000, Math.floor(+c.req.query("page") || 1)));
+    // Messages of test, store review and own accounts are not shown, only counted. Guests and people whose account is
+    // gone stay in the list.
+    const from = `from feedback f left join profiles p on p.id = f.profile_id left join "user" u on u.id = p.owner_user_id`;
     const where = [], args = [];
-    if (status) { where.push("status = ?"); args.push(status); }
-    if (category) { where.push("category = ?"); args.push(category); }
-    const w = where.length ? "where " + where.join(" and ") : "";
-    const [list, total, counts] = await db.batch([
-      db.prepare(`select id, profile_id is not null as signed_in, category, text, app_version, platform, os_version, device_model, lang, status, reply, replied_at, reply_seen_at, created_at
-        from feedback ${w} order by created_at desc limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`).bind(...args),
-      db.prepare(`select count(*) as n from feedback ${w}`).bind(...args),
-      db.prepare("select status, count(*) as n from feedback group by status"),
+    if (status) { where.push("f.status = ?"); args.push(status); }
+    if (category) { where.push("f.category = ?"); args.push(category); }
+    const w = `where ${[`not ${NOT_PERSON}`, ...where].join(" and ")}`, hid = `where ${[NOT_PERSON, ...where].join(" and ")}`;
+    const [list, total, counts, hidden] = await db.batch([
+      db.prepare(`select f.id, f.profile_id is not null as signed_in, f.category, f.text, f.app_version, f.platform, f.os_version, f.device_model, f.lang, f.status, f.reply, f.replied_at, f.reply_seen_at, f.created_at
+        ${from} ${w} order by f.created_at desc limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`).bind(...args),
+      db.prepare(`select count(*) as n ${from} ${w}`).bind(...args),
+      db.prepare(`select f.status, count(*) as n ${from} where not ${NOT_PERSON} group by f.status`),
+      db.prepare(`select count(*) as n ${from} ${hid}`).bind(...args),
     ]);
     const n = total.results[0]?.n || 0;
     return c.json({
-      ready: true, page, pages: Math.max(1, Math.ceil(n / PAGE_SIZE)), total: n,
+      ready: true, page, pages: Math.max(1, Math.ceil(n / PAGE_SIZE)), total: n, hiddenTest: hidden.results[0]?.n || 0,
       counts: Object.fromEntries(counts.results.map((r) => [r.status, r.n])),
       items: list.results.map((r) => ({
         id: r.id, account: r.signed_in ? "signed_in" : "guest", category: r.category, text: r.text, appVersion: r.app_version, platform: r.platform,
