@@ -77,6 +77,9 @@ def build(proj, key):
             im = Image.open(a/f"{s}.jpg").convert("RGB"); w,h = im.size; x0,y0,x1,y1 = c["crop"]
             im.crop((int(w*x0),int(h*y0),int(w*x1),int(h*y1))).save(a/f"{s}_c.jpg", quality=92)
     intro = "".join(f'<span class="line"><span{" class=o" if i==c["intro_acc"] else ""}>{t}</span></span>' for i,t in enumerate(c["intro"]))
+    # long single words (German) must not leave the frame
+    longest = max(len(w) for t in c["intro"] for w in t.split())
+    big_px = 160 if longest <= 11 else int(160 * 11 / longest)
     imgs = ""
     base_credit = ATTRIB.get(c.get("app", ""), "")
     for i,s in enumerate(slides):
@@ -118,7 +121,7 @@ html, body {{ width:1080px; height:1920px; overflow:hidden; background:var(--gro
 </style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="1080" data-height="1920">
 <audio id="music" src="assets/music.wav" data-start="0" data-duration="{total}" data-track-index="9" data-volume="0.7"></audio>
-<div id="s1" class="clip center big" data-start="0" data-duration="{t_int}" data-track-index="1">{intro}</div>
+<div id="s1" class="clip center big" style="font-size:{big_px}px" data-start="0" data-duration="{t_int}" data-track-index="1">{intro}</div>
 {imgs}
 <div id="s7" class="clip center" data-start="{t_note0}" data-duration="{t_note}" data-track-index="1"><div class="list">{items}</div></div>
 <div id="s8" class="clip center" data-start="{round(t_end0,2)}" data-duration="{t_end}" data-track-index="1">
