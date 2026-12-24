@@ -4,7 +4,8 @@
 import { Image } from 'expo-image';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Cover } from '@/ui/Cover';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -397,7 +398,7 @@ function ScoutHome({ onSettings }: { onSettings: () => void }) {
           <View style={styles.grid}>
             {data.saved.map((pr) => (
               <Pressable key={pr.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: pr.creator.handle, start: pr.slug } })} style={[styles.tile, { width: tileW, height: tileW * 16 / 9 }]} accessibilityRole="button" accessibilityLabel={pr.title}>
-                {pr.video.poster ? <Image source={{ uri: pr.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                <Cover uri={pr.video.poster} title={pr.title} />
               </Pressable>
             ))}
           </View>
@@ -586,7 +587,7 @@ function CreatorHome({ onSettings }: { onSettings: () => void }) {
           <View style={styles.grid}>
             {data.promos.map((pr) => (
               <Pressable key={pr.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: pr.creator.handle, start: pr.slug } })} style={[styles.tile, { width: tileW, height: tileW * 16 / 9 }]} accessibilityRole="button" accessibilityLabel={pr.title}>
-                {pr.video.poster ? <Image source={{ uri: pr.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                <Cover uri={pr.video.poster} title={pr.title} />
               </Pressable>
             ))}
           </View>

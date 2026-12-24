@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Cover } from '@/ui/Cover';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -142,7 +143,7 @@ export default function CreatorScreen() {
           {!(p.promos || []).length ? <Text style={[styles.text, { paddingHorizontal: 16 }]}>{p.viewer?.isMe ? t('no_promos_owner') : t('no_promos')}</Text> : null}
           {(p.promos || []).map((pr) => (
             <Pressable key={pr.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle, start: pr.slug } })} style={[styles.tile, { width: tileW, height: tileW * 16 / 9 }]} accessibilityRole="button" accessibilityLabel={pr.title}>
-              {pr.video.poster ? <Image source={{ uri: pr.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              <Cover uri={pr.video.poster} title={pr.title} />
               <Text style={styles.dur}>0:{String(Math.round(pr.video.durationMs / 1000)).padStart(2, '0')}</Text>
               {pr.pinned ? <Text style={styles.pin}>{t('pinned')}</Text> : null}
               {pr.aiGenerated ? <Text style={[styles.pin, styles.aiTile, pr.pinned && { top: 26 }]}>AI</Text> : null}

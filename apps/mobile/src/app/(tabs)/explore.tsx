@@ -3,10 +3,10 @@
 // and the category pills live in a second segment, not at the top. UI 1.2 (design PV-18/23): a page title, and the
 // title and creator of each tile on an opaque surface under the image, never on top of the picture. Look (1.3): pictures
 // from edge to edge, words instead of boxes, one yellow number while the charts are closed.
-import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Cover } from '@/ui/Cover';
 import { Text, TextInput } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -125,7 +125,7 @@ export default function Explore() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ranks}>
           {charts.promos.slice(0, 10).map((p, i) => (
             <Pressable key={p.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: p.creator.handle, start: p.slug } })} style={({ pressed }) => [styles.rank, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${p.title}`}>
-              <View style={styles.rankImg}>{p.video.poster ? <Image source={{ uri: p.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}</View>
+              <View style={styles.rankImg}><Cover uri={p.video.poster} fade /></View>
               <Text style={[styles.rankNo, i === 0 && { color: C.accent }]} allowFontScaling={false}>{i + 1}</Text>
               <Text style={styles.rankTitle} numberOfLines={2} maxFontSizeMultiplier={1.4}>{p.title}</Text>
               {p.creator.founderOwned ? <Text style={styles.rankFounder} maxFontSizeMultiplier={1.4}>{t('founder_made')}</Text> : null}
@@ -155,7 +155,7 @@ export default function Explore() {
               <Pressable key={p.id} onPress={() => router.push({ pathname: '/play/[handle]', params: { handle: p.creator.handle, start: p.slug } })}
                 style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.creator.name}`}>
                 <View style={[styles.tileImg, { height: h }]}>
-                  {p.video.poster ? <Image source={{ uri: p.video.poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+                  <Cover uri={p.video.poster} fade />
                 </View>
                 <View style={[styles.tileText, { paddingLeft: ci ? 12 : 16 }]}>
                   <Text style={styles.tileTitle} numberOfLines={2} maxFontSizeMultiplier={1.5}>{p.title}</Text>
