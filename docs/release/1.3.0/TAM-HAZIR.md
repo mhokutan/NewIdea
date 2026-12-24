@@ -16,7 +16,7 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 | 10 | Sunucu `feat/api-1.3` yayında | Geçti: 808bb7f yayında (sürüm bdeec36a, 2026-12-23 gece New York, sahibin sözüyle). Geri dönüş d0b20144. Ortak dala alındı |
 | 11 | Mağaza resimleri (CEO, 2026-12-22): 5 ekran, bu sırayla: akış, doğru tahmin bileti (+30), düello, Kaşif Puanı (profil), Zincirini büyüt (davet biletleri). Sürüm donup denendikten sonra GERÇEK ekrandan: iOS simülatöründen 6 dil, Google Play için Android'den 6 dil (60 ekran). Seri, Yarış, zincir ve tarihli bilet (2b) resmi yok; Dovelet görünmez. Android akışında "Google Play'de aç" kalır; düelloda "Bu patlar" düğmeleri görünür | Bekliyor |
 | 12 | Mağaza metni 6 dilde son ekranlarla karşılaştırıldı | 6 dilde metin hazır: sekme ve düğme adları uygulamayla aynı, uzunluklar sınırın altında. Son ekranlarla ikinci okuma resimlerden sonra |
-| 13 | iOS derleme makinesi `xcode-27` | Dosya hazır, orada derleme DENENMEDİ |
+| 13 | iOS derleme makinesi `xcode-27` | Geçti: 2026-12-24, Xcode 27.1, ücretsiz makine. İlk deneme boş makine olmadığı için iptal oldu, ikincisi başarılı |
 | 14 | Sahibe son resimleri göster (sahip, 2026-12-22: "bitince son resimleri göster"): gerçek iPhone ve Android ekranlarından | İlk set gösterildi (23 Aralık: akış, Keşfet, profil, yükleme, ayarlar, katlanan iPhone). Bilet, düello ve zincir gerçek cihazdan henüz yok |
 | 15 | Sahibin sözü | Bekliyor |
 
@@ -26,3 +26,4 @@ Kural (sahip): tam hazır olmadan derleme ve mağaza yok. Bütün satırlar "ge�
 * **Birleştirme provası:** gönderim kutusundaki sırayla tek satır çakışma, sonuç birebir beklenen kod, testler geçti.
 * **cf91ba5d:** kapak resmi olmayan tanıtım listelerde boş kutu değil, simge ve başlık gösterir; tanıtımı olmayan üretici yükleme düğmesine yönlendirilir (6 dil). Web'de görüldü, telefonda DENENMEDİ.
 * **2026-12-24, sahip kararı:** 1.3.0 PromoVote adıyla çıkar. Gönderme kapısı `docs/prompts/magaza-gonderim-1.3.0.md` bölüm 7.
+* **2026-12-24, test kanalları (ortak dal d91b56e8, uygulama 53bd9379):** Android 1.3.0 (20) Google kapalı testte, iOS 1.3.0 (23) App Store Connect'e yüklendi, TestFlight işlemesi bekleniyor. İncelemeye gönderilmedi. Kalan: gerçek Google girişi (Android, mağaza imzası), iPhone'da Apple ve Google girişi, iOS turu ve 1.1.1 üstüne güncelleme, K3 tekrarı, iOS ekran çekimi.
