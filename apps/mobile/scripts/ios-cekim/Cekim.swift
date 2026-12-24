@@ -170,8 +170,8 @@ final class Cekim: XCTestCase {
     Thread.sleep(forTimeInterval: 4); calm(); start("en"); Thread.sleep(forTimeInterval: 5); calm()
     for l in langs { // the results use every promo, so this picture comes before the scenes pause the others
       start(l); Thread.sleep(forTimeInterval: 3); calm(); go("me"); let title = any(t("tab_results")); _ = title.waitForExistence(timeout: 12)
-      // Up until the yellow card is the first thing under the clock.
-      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.40)), withVelocity: .slow, thenHoldForDuration: 0.4)
+      // Up until the name row is the first thing under the clock: the score stays whole.
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.485)), withVelocity: .slow, thenHoldForDuration: 0.4)
       Thread.sleep(forTimeInterval: 1); step("02 \(l)", like(t("outcome_wrong")).exists); shot("ekran/ios/\(l)/02-bilet")
     }
     for l in langs {
