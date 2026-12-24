@@ -9,6 +9,7 @@ import { runCron } from "./cron.js";
 import { collectReviews } from "./reviews.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
+import { mountReports } from "./report-queue.js";
 import { mountFeedback, deleteFeedbackOf, cleanOldFeedback } from "./feedback.js";
 import { cors } from "hono/cors";
 import { MEDIA_EXT, checkBeforeRead, checkImageUpload, logRejectedUpload } from "./media.js";
@@ -2270,6 +2271,7 @@ async function postDueSocial(env, graceMs = 0) {
 mountChains(app, { viewer, requireProfile, fail, adminOk });
 // Race news push (opt in, at most one a week), behind CHAINS_ON and CHAIN_PUSH_ON. See src/push.js.
 mountPush(app, { viewer, fail });
+mountReports(app, { adminOk, fail });
 // Geri bildirim (in-app feedback). See src/feedback.js and docs/geri-bildirim.md.
 mountFeedback(app, { viewer, fail, adminOk });
 

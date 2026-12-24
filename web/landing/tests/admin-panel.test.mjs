@@ -239,3 +239,26 @@ test("texts of the panel files: simple dashes only, no real names of unreleased 
   assert.doesNotMatch(readFileSync(new URL("../public/admin-home.js", import.meta.url), "utf8"), /hauling|poleris|dovelet|lovelet|dropolis/i);
   for (const f of readdirSync(new URL("../public/", import.meta.url))) if (/panel/.test(f)) assert.match(f, /^admin-/);
 });
+
+// Reports from the PromoVote app (2026-12-24)
+const RAP = (i, o = {}) => ({ id: `00000000-0000-4000-8000-0000000002${10 + i}`, reason: "spam_or_scam", tag: null, target: "promo", urgent: false, status: "open", at: day(3) + "T15:20:00Z", sender: "person", handle: "ornek", name: "Örnek", title: "Örnek tanıtım", slug: "ornek-tanitim", ...o });
+const full = async (E, p) => (await worker.fetch(new Request("https://promovote.com" + p, { headers: { Authorization: "Basic " + btoa("a:" + E.ADMIN_PASSWORD) } }), E, { waitUntil() {}, passThroughOnException() {} })).text();
+test("a child safety or harmful link report stands first and red; store review and test accounts do not count", async () => {
+  cacheClear(); BOZ.reports = [RAP(0, { reason: "minor", urgent: true }), RAP(1), RAP(2, { sender: "review", reason: "malicious_link", urgent: true }), RAP(3, { sender: "test" })];
+  try {
+    const h = await full(env(), "/admin/bekleyen?tam=1"), t = plain(h);
+    assert.match(t, /ACİL: Çocuk güvenliği \(18 yaş altı\)/); assert.match(t, /PromoVote: 2 açık şikayet/); assert.match(t, /Mağaza inceleme ve test hesapları 2/);
+    assert.match(h, /class="p-rep urgent"/); assert.equal((h.match(/action="\/admin\/sikayet\/[a-f0-9-]{36}"/g) || []).length, 8);
+    cacheClear(); const home = await full(env(), "/admin?tam=1"), first = home.indexOf("ACİL: 1 şikayet");
+    assert.ok(first > 0 && first < home.indexOf("onay kartı"), "above the approval card"); assert.match(plain(home), /1 kullanıcı şikayeti, PromoVote/);
+  } finally { delete BOZ.reports; cacheClear(); }
+});
+test("closing a report: same origin only, two actions, one API call, then back with a short answer", async () => {
+  const E = env(), id = RAP(0).id, post = (body, o = {}) => worker.fetch(new Request(`https://promovote.com/admin/sikayet/${o.id || id}`, { method: "POST", redirect: "manual", headers: { Authorization: "Basic " + btoa("a:" + (o.pass || E.ADMIN_PASSWORD)), Origin: o.origin || "https://promovote.com", "Content-Type": "application/x-www-form-urlencoded" }, body }), E, { waitUntil() {}, passThroughOnException() {} });
+  ADIM.posts.length = 0;
+  assert.equal((await post("action=ok", { pass: "x" })).status, 401); assert.equal((await post("action=ok", { origin: "https://evil.example" })).status, 403);
+  assert.equal((await post("action=delete")).status, 400); assert.equal((await post("action=ok", { id: "nope" })).status, 404); assert.equal(ADIM.posts.length, 0);
+  const r = await post("action=done"); assert.equal(r.status, 303); assert.match(r.headers.get("Location"), /\/admin\/bekleyen\?ok=sikayet#sikayet$/);
+  assert.deepEqual(ADIM.posts, [[`/v1/admin/reports/${id}`, '{"action":"done"}']]);
+  assert.match(await full(E, "/admin/bekleyen?tam=1&ok=sikayet"), /Şikayet kapatıldı/); assert.doesNotMatch(await full(E, "/admin/bekleyen?tam=1&ok=<b>"), /<b><\/b>|ok=<b>/);
+});

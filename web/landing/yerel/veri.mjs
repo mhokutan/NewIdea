@@ -55,6 +55,7 @@ globalThis.fetch = async (u, init = {}) => {
     if (url.pathname === "/v1/admin/office") return J(BOZ.sakin ? { ...office, tasks: [] } : office, GECIKME.api);
     if (url.pathname === "/v1/admin/real-users") return J({ as_of: now, new_real_7d: 3, new_real_30d: 9, active2_7d: 4, active2_30d: 12, extra: {}, excluded: { test: 1, review: 1, internal: 1, unreleased: 0 } }, GECIKME.api);
     if (url.pathname === "/v1/admin/feedback") return J({ ready: true, page: 1, pages: 1, total: 1, counts: { new: 1 }, items: [{ id: "00000000-0000-4000-8000-000000000009", account: "guest", category: "bug", text: "Örnek mesaj", status: "new", createdAt: now }] });
+    if (url.pathname === "/v1/admin/reports") return J({ items: BOZ.sakin ? [] : BOZ.reports || Array.from({ length: 8 }, (_, i) => ({ id: `00000000-0000-4000-8000-0000000001${10 + i}`, reason: "spam_or_scam", tag: null, target: ["promo", "profile", "display_name"][i % 3], urgent: false, status: "open", at: day(11 + i * 7) + "T15:20:00Z", sender: "person", handle: "ornek", name: "Örnek", title: i % 3 ? null : "Örnek tanıtım", slug: i % 3 ? null : "ornek-tanitim" })) }, GECIKME.api);
     if (url.pathname === "/v1/admin/chains") return J({ ready: true, on: true, totals: { chains: 1, members: 2 }, top: [], flags: [], funnel: [] });
   }
   return new Response("{}", { status: 404 });

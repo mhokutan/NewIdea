@@ -104,3 +104,5 @@
 .admin .tablewrap svg{max-width:none}.admin>.st-card+.st-card{margin-top:14px}
 .admin .tile{line-height:1.35}.admin .tile b>span:not(.dim){font-size:inherit}
 .admin .rp-toc summary{padding:6px 34px 6px 0;font-size:16px}.admin .rp-toc summary::after{right:0}.admin .rp-toc a{display:flex;align-items:center;min-height:40px}
+.p-rep{padding:0 0 10px;border-top:1px solid var(--line)}.p-rep:first-of-type{border-top:0}.p-rep .kv{border-top:0}.p-rep small a{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;color:var(--lime)}
+.p-rep.urgent{border-left:3px solid #f87171;padding-left:10px}.p-rep.urgent .kv>span{color:#fca5a5;font-weight:700}.p-do{display:flex;flex-wrap:wrap;gap:8px}.p-do button{min-height:44px;padding:0 14px;cursor:pointer}

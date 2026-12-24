@@ -1611,6 +1611,16 @@ async function handleAdmin(request, env, url) {
     if (r.ok) await forgetCounts();
     return Response.redirect(`https://promovote.com/admin/zincir?${r.ok ? "ok=rename" : `err=${encodeURIComponent(r.reason)}`}`, 303);
   }
+  if (path.startsWith("/admin/sikayet/") && request.method === "POST") {
+    // Closes one report from the app ("looked, no problem" or "something was done"). Same origin forms only.
+    if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });
+    const id = path.slice("/admin/sikayet/".length), action = (await request.formData().catch(() => null))?.get("action");
+    if (!/^[a-f0-9-]{36}$/.test(id)) return new Response("Not found", { status: 404 });
+    if (action !== "ok" && action !== "done") return new Response("Bad request", { status: 400 });
+    const r = await reviewApi(env, "POST", `/v1/admin/reports/${id}`, { action });
+    if (r.ok) await forgetCounts();
+    return Response.redirect(`https://promovote.com/admin/bekleyen?${r.ok ? "ok=sikayet" : "err=sikayet"}#sikayet`, 303);
+  }
   if (path.startsWith("/admin/onay/") && request.method === "POST") {
     // Same origin forms only (the panel sits behind Cloudflare Access and Basic auth as well).
     if (request.headers.get("Origin") !== "https://promovote.com") return new Response("Forbidden", { status: 403 });

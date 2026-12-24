@@ -5,7 +5,7 @@ import { addDays, num, nyDay, storeLast, timeOf, yesterday, newer } from "./admi
 import { feedWhy, productFeed } from "./admin-feeds.js";
 
 const CACHE = (name) => new Request(`https://promovote.com/__cache/panel-v2-${name}`);
-const SHORT = ["ofis", "video", "mesaj", "zincir"];
+const SHORT = ["ofis", "video", "mesaj", "zincir", "sikayet"];
 // Counts of the API pages are kept 60 s for the summary only; the work pages themselves always read fresh.
 async function short(name, fn) {
   const c = globalThis.caches?.default;
@@ -129,7 +129,10 @@ export function sources(env, deps, { now = Date.now(), apps = APPS, storeDays = 
     // A review waits when it has a text and no answer. Star only reviews are not work.
     reviews: () => once("reviews", async () => { if (!db) return { ok: false }; const { results } = await db.prepare("SELECT product_id p, store s, COUNT(*) n, MIN(reviewed_at) old, SUM(rating <= 2) low FROM store_reviews WHERE (reply IS NULL OR reply = '') AND body IS NOT NULL AND body <> '' GROUP BY 1, 2").all(); return { ok: true, rows: results.filter((r) => { const a = apps.find((x) => x.id === r.p); return a?.live && a.stores[r.s === "app_store" ? "apple" : "google"]; }) }; }),
     ratings: () => once("ratings", async () => { if (!db) return { ok: false }; const { results } = await db.prepare("SELECT product_id p, store s, COUNT(*) n, AVG(rating) avg FROM store_reviews GROUP BY 1, 2").all(); return { ok: true, rows: results }; }),
-    reports: () => once("reports", async () => { if (!db) return { ok: false }; const r = await db.prepare("SELECT COUNT(*) n, MIN(created_at) old, MIN(priority) p FROM reports WHERE status IN ('open', 'in_review')").first(); return { ok: true, ...r }; }),
+    // Reports from the app, without who sent them. Only reports of real people count as waiting; the store review and
+    // our own test accounts are listed apart.
+    reportItems: () => once("reports", async () => { const r = await deps.reviewApi(env, "GET", "/v1/admin/reports"); if (!r.ok || !Array.isArray(r.data?.items)) return { ok: false }; const items = r.data.items, people = items.filter((i) => i.sender === "person"); return { ok: true, items, n: people.length, urgent: people.filter((i) => i.urgent).length }; }),
+    reports: () => once("sikayet", () => (fresh ? (_, fn) => fn() : short)("sikayet", async () => { const r = await S.reportItems(); return r.ok ? { ok: true, n: r.n, urgent: r.urgent } : r; })),
     videos: () => once("video", () => short("video", async () => { const r = await deps.reviewApi(env, "GET", "/v1/admin/review"); return r.ok ? { ok: true, n: (r.data.items || []).length } : r; })),
     // The cards themselves, always read now. With "fresh" (page "Bekleyen") the count uses this same answer: one call.
     officeItems: () => once("kartlar", () => deps.officeWaiting(env)),

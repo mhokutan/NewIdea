@@ -111,7 +111,11 @@ function waitPlan(S, only = null) {
     }
     if (office) { if (!office.ok) unread.push(LABEL.office); else if (office.projects.length) add("evet", 1, "y", `${office.projects.length} onay kartı: ${[...new Set(office.projects)].slice(0, 2).join(", ")}`, "/admin/office"); }
     if (videos) { if (!videos.ok) unread.push(LABEL.videos); else if (videos.n) add("video", 2, "y", `${videos.n} video onay bekliyor`, "/admin/onay"); }
-    if (reports) { if (!reports.ok) unread.push(LABEL.reports); else if (reports.n) add("sikayet", 3, "y", `${reports.n} kullanıcı şikayeti, PromoVote`, "/admin/bekleyen#sikayet"); }
+    if (reports) { if (!reports.ok) unread.push(LABEL.reports); else {
+      // Child safety and harmful links: red and first of all, above everything else that waits.
+      if (reports.urgent) add("sikayet", -1, "r", `ACİL: ${reports.urgent} şikayet, çocuk güvenliği ya da zararlı link, PromoVote`, "/admin/bekleyen#sikayet");
+      if (reports.n > reports.urgent) add("sikayet", 3, "y", `${reports.n - reports.urgent} kullanıcı şikayeti, PromoVote`, "/admin/bekleyen#sikayet");
+    } }
     if (reviews) { if (!reviews.ok) unread.push(LABEL.reviews); else for (const a of apps) { const n = reviews.rows.filter((q) => q.p === a.id).reduce((t, q) => t + q.n, 0); if (n) add("yorum", 4, "y", `${n} yorum cevap bekliyor, ${a.name}`, `/admin/yorumlar?p=${a.id}&w=1`); } }
     if (messages) {
       const by = messages.ok ? messages.by : messages.partial || {};
@@ -197,8 +201,16 @@ const homeBlocks = (S, emit) => [
 ];
 export const badge = (n) => (n ? `<em aria-label="${n} konu bekliyor">${n > 99 ? "99+" : n}</em>` : "");
 
-const REASON = { impersonation: "Taklit hesap", spam_or_scam: "Spam ya da dolandırıcılık", malicious_link: "Zararlı link", nudity_or_sexual: "Cinsel içerik", hate_or_harassment: "Nefret ya da taciz", violence: "Şiddet", copyright: "Telif hakkı", trademark: "Marka hakkı", minor: "Çocuk güvenliği", misleading_perk: "Yanıltıcı ödül" };
+const REASON = { impersonation: "Taklit hesap", spam_or_scam: "Spam ya da dolandırıcılık", malicious_link: "Zararlı link", nudity_or_sexual: "Cinsel içerik", hate_or_harassment: "Nefret ya da taciz", violence: "Şiddet", copyright: "Telif hakkı", trademark: "Marka hakkı", minor: "Çocuk güvenliği (18 yaş altı)", misleading_perk: "Yanıltıcı ödül" };
 const TARGET = { profile: "Profil", avatar: "Profil resmi", banner: "Kapak resmi", display_name: "Görünen ad", bio: "Tanıtım yazısı", link: "Link", promo: "Tanıtım", perk: "Ödül", hashtag: "Etiket" };
+const SENDER = { review: "mağaza inceleme hesabı", test: "test hesabı" };
+// One report: what, why, when, and two buttons. The reported promo or creator opens on the public site.
+function reportCard(x) {
+  const why = x.tag === "undisclosed_ai" ? "Yapay zeka belirtilmemiş" : REASON[x.reason] || x.reason, what = x.tag === "chain" ? "Zincir adı" : TARGET[x.target] || x.target;
+  const who = [x.title, x.name || (x.handle ? "@" + x.handle : "")].filter(Boolean).join(", "), href = x.slug ? `/?v=${encodeURIComponent(x.slug)}` : x.handle && x.target !== "promo" ? `/@${encodeURIComponent(x.handle)}` : "";
+  const form = (action, label) => `<form method="post" action="/admin/sikayet/${esc(x.id)}"><input type="hidden" name="action" value="${action}"><button type="submit" class="btn btn-small">${label}</button></form>`;
+  return `<div class="p-rep${x.urgent ? " urgent" : ""}"><div class="kv"><span>${x.urgent ? "ACİL: " : ""}${esc(why)}<small>${esc([what, who, SENDER[x.sender]].filter(Boolean).join(", "))}${href ? ` <a href="${href}" target="_blank" rel="noopener noreferrer">Aç</a>` : ""}</small></span><b>${esc(nyTime(x.at))}</b></div><div class="p-do">${form("ok", "Baktım, sorun yok")}${form("done", "İşlem yapıldı")}</div></div>`;
+}
 const list = (l) => (l.length ? `<div class="p-card p-list">${l.map((i) => rowLink(i.href, i.lv, i.text, i.sub)).join("")}</div>` : "");
 function waitBlocks(S, emit) {
   const w = waitPlan(S);
@@ -209,8 +221,10 @@ function waitBlocks(S, emit) {
     return (rows(got) || (w.build(got).unread.length ? unreadNote(w.build(got).unread) : empty ? `<p class="p-ok">${esc(empty)}</p>` : "")) + extra;
   };
   const complaints = async () => {
-    const [r, l] = await Promise.all([S.reports(), S.env.APPDB ? S.env.APPDB.prepare("SELECT reason, target_type, priority, status, created_at FROM reports WHERE status IN ('open', 'in_review') ORDER BY priority, created_at LIMIT 50").all().catch(() => null) : null]);
-    const own = !r.ok || !l ? '<p class="p-warn">PromoVote şikayetleri okunamadı.</p>' : !l.results.length ? '<p class="p-ok">PromoVote için açık şikayet yok.</p>' : `<div class="p-card"><h3>PromoVote: ${int(r.n)} açık şikayet</h3>${l.results.map((x) => `<div class="kv"><span>${esc(REASON[x.reason] || x.reason)}<small>${esc(TARGET[x.target_type] || x.target_type)}${x.priority <= 1 ? ", acil" : ""}${x.status === "in_review" ? ", bakılıyor" : ""}</small></span><b>${esc(nyTime(x.created_at))}</b></div>`).join("")}<p class="p-note">Bu sayfa yalnız gösterir. Şikayeti buradan kapatabilmek için PromoVote sunucusuna küçük bir ek gerekir; o iş senin evetini bekliyor.</p></div>`;
+    const r = await S.reportItems(), mine = r.ok ? r.items.filter((x) => x.sender === "person") : [], others = r.ok ? r.items.filter((x) => x.sender !== "person") : [];
+    const cards = (l) => l.slice(0, 50).map(reportCard).join("") + (l.length > 50 ? `<p class="p-note">İlk 50 gösteriliyor, toplam ${int(l.length)}.</p>` : "");
+    const own = !r.ok ? '<p class="p-warn">PromoVote şikayetleri okunamadı.</p>'
+      : `${mine.length ? `<div class="p-card"><h3>PromoVote: ${int(mine.length)} açık şikayet</h3>${cards(mine)}</div>` : '<p class="p-ok">PromoVote için açık şikayet yok.</p>'}${others.length ? `<details class="p-box"><summary><b>Mağaza inceleme ve test hesapları</b><span>${int(others.length)}</span></summary><div class="p-in"><p class="p-note">Bunlar gerçek kullanıcıdan değil, sayıya girmez.</p>${cards(others)}</div></details>` : ""}`;
     // Player reports and cheat flags of the games stand above the PromoVote list.
     return group("sikayet", "", { keep: (i) => !i.text.endsWith(", PromoVote"), extra: own });
   };
@@ -347,7 +361,8 @@ ${sect("Sistem", hold("sistem", old, '<div class="p-card"><span class="sk"></spa
 ${sect("Mağaza durumu", `<div class="p-card"><p class="p-note" style="margin:0 0 6px">İnceleme durumunu ve yayın yüzdesini panel okuyamıyor. Mağazadan bak:</p><a class="p-more" href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener noreferrer">App Store Connect ${icon("out")}</a><a class="p-more" href="https://play.google.com/console/" target="_blank" rel="noopener noreferrer">Play Console ${icon("out")}</a></div>`)}
 </div></div>`;
 }
-const waitBody = (old, full) => `${head("Bekleyen", "Yükleniyor", "/admin/ozet.ndjson?v=bekleyen", full)}<p class="p-lead">Senden beklenen her şey, türüne göre ${hold("bekleyen-n", old, "", "span")}</p>${hold("unread", old, "")}<div class="p-two">
+const SAID = { "ok=sikayet": '<p class="p-ok" role="status">Şikayet kapatıldı.</p>', "err=sikayet": '<p class="p-warn" role="status">Şikayet kapatılamadı. Daha önce kapanmış olabilir.</p>' };
+const waitBody = (old, full, said = "") => `${head("Bekleyen", "Yükleniyor", "/admin/ozet.ndjson?v=bekleyen", full)}${said}<p class="p-lead">Senden beklenen her şey, türüne göre ${hold("bekleyen-n", old, "", "span")}</p>${hold("unread", old, "")}<div class="p-two">
 ${[["Bozuk", "bozuk"], ["Evetini bekleyen", "evet"], ["Video onayı", "video"], ["Şikayet", "sikayet"], ["Mağaza yorumu", "yorum"], ["Uygulama içi mesaj", "mesaj"], ["Diğer", "diger"]].map(([t, k]) => sect(t, hold(k, old, '<div class="p-card"><span class="sk"></span></div>'), "", k)).join("")}</div>`;
 function appBody(S, app, range, old, full) {
   const box = (k, title, more = "") => `<details class="p-box" id="${k}"><summary><b>${title}</b>${hold(k + "-s", old, "", "span")}</summary><div class="p-in">${hold(k, old, '<span class="sk"></span><span class="sk w70"></span>')}${more}</div></details>`;
@@ -396,5 +411,5 @@ export async function handlePanel(request, env, url, path, { adminPage, ADMIN_HE
   if (url.searchParams.get("tam") === "1") { all = Object.assign({}, ...(await Promise.all(blocksOf(S, view, app, range)))); full = nyClock(Date.now()); }
   else if (view === "home") { const s = await savedSummary(); if (s?.h && s.day === S.yest && yesterday(s.at) === S.yest) { all = s.h; savedAt = s.at; } /* numbers of another day never stand under today's "Dün" */ }
   if (view === "home") return adminPage(path, "Panel", homeBody(S, all, full, savedAt), { badge: all?.badge });
-  return view === "app" ? adminPage(path, app.name, appBody(S, app, range, all, full)) : adminPage(path, "Bekleyen", waitBody(all, full), { badge: all?.badge });
+  return view === "app" ? adminPage(path, app.name, appBody(S, app, range, all, full)) : adminPage(path, "Bekleyen", waitBody(all, full, SAID[url.searchParams.has("ok") ? `ok=${url.searchParams.get("ok")}` : `err=${url.searchParams.get("err")}`] || ""), { badge: all?.badge });
 }
