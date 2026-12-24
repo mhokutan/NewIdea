@@ -887,7 +887,7 @@ const fr: Partial<Record<Key, string>> = {
   z_inv_gone: "Cette place dans {chain} n'est plus disponible", z_inv_gone_p: "L'invitation a été utilisée, retirée ou a expiré après 48 heures. Demande un nouveau lien à ton ami.", z_inv_missing: "Invitation introuvable",
   z_inv_scout: "Seuls les comptes Scout peuvent prendre une place.", z_inv_done: "Tu es dedans. Fais 3 prédictions sur 2 jours pour compter.", z_inv_profile: "Termine d'abord ton profil. Reviens ensuite ici et la place est à toi.", z_inv_profile_btn: "Terminer mon profil", z_inv_member: "Tu es déjà dans une chaîne. Une chaîne par saison.", z_inv_own_err: "C'est ta propre invitation. Partage-la avec un ami.",
   z_share_msg: "Rejoins ma chaîne sur {app} : {url}", z_no_free: "Toutes tes places sont prises.", z_hours_left: "{n} h",
-  d_title: "Duel", d_sub: "Lequel explose en premier ?", d_pick: "Celle-ci va exploser", d_called: "Ton choix",
+  d_title: "Duel", d_sub: "Laquelle explose en premier ?", d_pick: "Celle-ci va exploser", d_called: "Ton choix",
   d_progress: "Duel {n} sur {total}", d_done_t: "Duels terminés",
   d_done_b: "Les choix du Duel sont juste pour le fun. Tes prédictions dans le feed font ton Scout Score.", d_again: "Rejouer", tab_feed: "Feed",
   tab_explore: "Explorer", tab_me: "Profil", home_drop: "Drop du jour", home_new: "Nouveau", home_picks: "Sélection", home_top: "Classements",
