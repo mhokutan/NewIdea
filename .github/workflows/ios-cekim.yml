@@ -122,6 +122,8 @@ jobs:
             xcrun simctl install "$UDID" "$APP"
           fi
           run test3NameCard
+          grep -q "ad karti" cikti/sonuc.txt || { echo "app did not start, once more"; run test3NameCard; }
+          echo "== local API: sign in, sign up and chain requests, and errors"; grep -vE "OTP for" "$RUNNER_TEMP/api.log" | grep -E "(POST|PUT) /(api/auth|v1/onboarding|v1/chains)|rror|reload|restart" | tail -60
           echo "== RESULT"; cat cikti/sonuc.txt; find cikti/ekran -name '*.png' | wc -l; sips -g pixelWidth -g pixelHeight "$(find cikti -name '01-akis.png' | head -1)" || true
 
       # Small copies in the log (sample data only), for a reader who cannot open the artifact.

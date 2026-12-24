@@ -43,7 +43,7 @@ final class Cekim: XCTestCase {
   /// What was on the screen: a picture and the list of elements.
   func see(_ name: String) { let n = "hata/" + name.replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: ":", with: ""); shot(n); ask("/shot", ["name": n, "ext": "txt"], post: app.debugDescription.data(using: .utf8)) }
 
-  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back"]
+  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back", "net_err_p"]
   func read(_ lang: String) { s = ask("/strings", ["lang": lang, "keys": Cekim.keys.joined(separator: ",")]) as? [String: String] ?? [:] }
   func t(_ k: String) -> String { s[k] ?? "?\(k)?" }
 
@@ -97,8 +97,13 @@ final class Cekim: XCTestCase {
     var n = ""; for _ in 0..<30 { n = ask("/otp", ["email": email])["code"] as? String ?? ""; if n.count == 6 { break }; Thread.sleep(forTimeInterval: 0.5) }
     guard n.count == 6 else { log("NOT | kod yerel sunucudan gelmedi"); return false }
     guard fill(code, n) else { return false }
-    Thread.sleep(forTimeInterval: 0.5); if code.exists { let v = app.buttons.matching(NSPredicate(format: "label == %@", t("verify"))).allElementsBoundByIndex.last { $0.isHittable }; v?.tap() }
-    return code.waitForNonExistence(timeout: 20)
+    // Like a person: when the app says the connection failed, the button is pressed again.
+    for i in 1...3 {
+      Thread.sleep(forTimeInterval: 0.5); if code.exists { let v = app.buttons.matching(NSPredicate(format: "label == %@", t("verify"))).allElementsBoundByIndex.last { $0.isHittable }; v?.tap() }
+      if code.waitForNonExistence(timeout: 15) { if i > 1 { log("NOT | giris \(i). basista oldu") }; return true }
+      log("NOT | giris \(i). basista olmadi: \(any(t("net_err_p")).exists ? "baglanti yazisi cikti" : "baska sebep")"); if !any(t("net_err_p")).exists { return false }
+    }
+    return false
   }
 
   // MARK: 1. smoke test, a new person
