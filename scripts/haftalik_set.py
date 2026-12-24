@@ -18,6 +18,7 @@ import daily_ingest as di
 HOLD = re.compile("promovote", re.I)
 DAYS = ["pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi", "pazar"]
 OUT = "videos/daily/out"
+MAX_DOVELET = 2
 
 
 def git(*a):
@@ -25,6 +26,9 @@ def git(*a):
 
 
 def caption(meta):
+    # "social" in the video's json is a short natural text written for social media; without it the usual text is used.
+    if str(meta.get("social") or "").strip():
+        return f"{meta['social'].strip()}\n\n{' '.join('#' + t for t in meta['hashtags'])}".strip()
     title, desc = meta["title"].strip().rstrip(".!?…"), meta["description"].strip()
     text = desc if desc.lower().startswith(title.lower()) else f"{title}. {desc}"
     return f"{text}\n\n{' '.join('#' + t for t in meta['hashtags'])}".strip()
@@ -43,14 +47,21 @@ def group(names):
 def plan(days, monday, usable):
     """[(day, folder day, video id, is a spare)], one per day; the video id is used once a week."""
     week = [(monday + timedelta(i)).isoformat() for i in range(7)]
-    first = {d: next((v for v in days.get(d, []) if usable(d, v)), None) for d in week}
-    used, rows = {v for v in first.values() if v}, []
+    used, first = [], {}
+    # At most MAX_DOVELET Dovelet videos a week (CEO 2026-12-24).
+    room = lambda v: v not in used and not (v.startswith("dovelet") and sum(u.startswith("dovelet") for u in used) >= MAX_DOVELET)
     old = [(d, v) for d in sorted(days, reverse=True) if (monday - timedelta(14)).isoformat() <= d < week[0] for v in days[d]]
+    for d in week:
+        first[d] = next((v for v in days.get(d, []) if room(v) and usable(d, v)), None)
+        if first[d]:
+            used.append(first[d])
+    rows = []
     for d in week:
         pick, src = first[d], d
         if not pick:
-            src, pick = next(((o, v) for o, v in old if v not in used and usable(o, v)), (None, None))
-            used.add(pick)
+            src, pick = next(((o, v) for o, v in old if room(v) and usable(o, v)), (None, None))
+            if pick:
+                used.append(pick)
         rows.append((d, src, pick, src != d))
     return rows
 
@@ -102,7 +113,7 @@ def main():
                 f.replace(folder / f"video-{lang}.mp4")
                 (folder / f"aciklama-{lang}.txt").write_text(caption(meta) + "\n", encoding="utf-8")
                 di.sh(["ffmpeg", "-v", "error", "-y", "-ss", "1.7", "-i", str(folder / f"video-{lang}.mp4"), "-frames:v", "1", "-q:v", "2", str(folder / f"kapak-{lang}.jpg")])
-            lines.append(f"| {d} {DAYS[i]} | {v} | {f'yedek, {src} videosu' if spare else ''} |")
+            lines.append(f"| {d} {DAYS[i]} | {v} | {', '.join(filter(None, [f'yedek, {src} videosu' if spare else '', '' if all(metas[v, x][0].get('social') for x in ('en', 'tr')) else 'açıklama elden geçmeli']))} |")
     finally:
         for f in tmp.iterdir():
             f.unlink()
