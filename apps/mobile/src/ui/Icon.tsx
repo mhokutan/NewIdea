@@ -18,6 +18,7 @@ const MAP = {
   chevrons: { ios: 'chevron.up.2', android: 'keyboard_double_arrow_up', web: 'keyboard_double_arrow_up' },
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   ticket: { ios: 'ticket.fill', android: 'confirmation_number', web: 'confirmation_number' },
+  star: { ios: 'star.fill', android: 'star', web: 'star' },
   gift: { ios: 'gift.fill', android: 'redeem', web: 'redeem' },
   bell: { ios: 'bell.fill', android: 'notifications', web: 'notifications' },
   close: { ios: 'xmark', android: 'close', web: 'close' },

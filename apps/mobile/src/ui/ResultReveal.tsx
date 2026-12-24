@@ -1,5 +1,5 @@
 // "Right call" reveal: when calls resolved since the last visit, the feed greets the scout once with the result,
-// in the shape of the call ticket (the variable reward of the loop). Counts are kept on the device only.
+// on the result card (the variable reward of the loop). Counts are kept on the device only.
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, Share, View } from 'react-native';
@@ -98,7 +98,7 @@ export function ResultReveal({ enabled }: { enabled: boolean }) {
       <View style={[styles.sheet, PAGE, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
         <View style={styles.grab} />
         <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.35}>{title}</Text>
-        {/* The same torn ticket as on the profile, yellow only for a right call. It says the outcome and the points. */}
+        {/* The same card as on the profile, yellow only for a right call. It says the outcome and the points. */}
         {top ? <ResultTicket ticket={{ result: top, win: won && top.points > 0, points: won ? top.points : 0 }} play onOpen={() => close(() => router.push({ pathname: '/play/[handle]', params: { handle: top.promo.creator.handle, start: top.promo.slug } }))} />
           : <Text style={styles.text}>{(news?.right ? t('reveal_right_p') : t('reveal_p')).replace('{n}', String(news?.total ?? 0))}</Text>}
         {news && news.total > 1 ? <Text style={styles.small}>{t('reveal_more').replace('{n}', String(news.total))}</Text> : null}

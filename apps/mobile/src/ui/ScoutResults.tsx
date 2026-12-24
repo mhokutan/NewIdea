@@ -1,5 +1,5 @@
 // The parts of the scout's page with results (tabs/me ScoutHome): one big score that counts up once per new result, the
-// newest result as a torn ticket (yellow for a right call, calm for anything else), and plain rows for the rest.
+// newest result as a plain card (yellow for a right call, calm for anything else), and plain rows for the rest.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,7 +13,7 @@ import { getLocal, setLocal } from '@/lib/store';
 import { C, F, themed } from '@/lib/theme';
 import { Button } from './Pill';
 import { Text } from './Text';
-import { Chevrons, Paper, TearOff } from './Ticket';
+import { Chevrons, TearOff } from './Ticket';
 
 type Result = ScoutSummary['results'][number];
 type Choice = Result['choice'];
@@ -67,7 +67,8 @@ export function Score({ score, gained, play }: { score: number; gained: number; 
   );
 }
 
-/** The newest result. Right: a yellow ticket with the points on the stub. Otherwise the same ticket without color. */
+/** The newest result. Right: a yellow card with the points. Otherwise the same card without color. A plain rounded card,
+ * no torn side, notches or tear line: together with "Right call" that shape read like a betting slip (2026-12-23). */
 export function ResultTicket({ ticket, play, onOpen }: { ticket: { result: Result; win: boolean; points: number }; play: boolean; onOpen?: () => void }) {
   const { result, win, points } = ticket;
   // Narrow phones and large text: a smaller picture and number, so no word breaks.
@@ -87,11 +88,12 @@ export function ResultTicket({ ticket, play, onOpen }: { ticket: { result: Resul
     </View>
   );
   return (
-    <TearOff play={play} from={-26} angle={win ? -1.4 : 0} style={styles.ticketBox}>
+    <TearOff play={play} from={-26} angle={0} style={styles.ticketBox}>
       <Pressable onPress={onOpen ?? (() => openPromo(promo))} accessibilityRole="button" accessibilityLabel={`${said} ${promo.title}. ${t(result.choice)}`} style={({ pressed }) => pressed && { opacity: 0.85 }}>
-        <Paper down torn="left" radius={16} color={win ? C.lime : C.surface} dash={win ? '#6B5900' : C.muted} head={body}>
+        <View style={[styles.card, { backgroundColor: win ? C.lime : C.surface }]}>
+          {body}
           {points ? <View style={styles.stub}><Text style={[styles.points, small && styles.pointsSmall]} allowFontScaling={false}>+{points}</Text></View> : null}
-        </Paper>
+        </View>
       </Pressable>
     </TearOff>
   );
@@ -160,7 +162,8 @@ const styles = themed(() => ({
   score: { color: C.accent, ...F.display, fontSize: 104, lineHeight: 108, letterSpacing: -5, fontVariant: ['tabular-nums' as const], marginLeft: -4, paddingRight: 8 },
   scoreLong: { fontSize: 76, lineHeight: 82, letterSpacing: -3 },
   ticketBox: { marginTop: 24 },
-  ticketMain: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 4, paddingVertical: 14 },
+  card: { flexDirection: 'row', borderRadius: 16, overflow: 'hidden' },
+  ticketMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 4, paddingVertical: 14 },
   ticketThumb: { width: 60, height: 100, borderRadius: 8, backgroundColor: C.surface2 },
   ticketThumbSmall: { width: 48, height: 80 },
   ticketHeadSmall: { fontSize: 18, lineHeight: 22, letterSpacing: -0.4 },
@@ -169,7 +172,7 @@ const styles = themed(() => ({
   ticketHead: { ...F.display, letterSpacing: -0.6, fontSize: 22, lineHeight: 26 },
   ticketCalm: { fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   ticketTitle: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  stub: { justifyContent: 'center', paddingLeft: 6, paddingRight: 16 },
+  stub: { justifyContent: 'center', paddingLeft: 14, paddingRight: 16 },
   points: { color: C.ink, ...F.display, fontSize: 46, lineHeight: 52, letterSpacing: -2, fontVariant: ['tabular-nums' as const] },
   called: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   calledText: { fontSize: 14, lineHeight: 18, fontWeight: '600', flexShrink: 1 },

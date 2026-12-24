@@ -69,7 +69,7 @@ export default function SignIn() {
         <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessibilityLabel={APP_NAME} />
         <Text style={styles.title} accessibilityRole="header">{t('sign_in_t')}</Text>
         <View style={styles.values}>
-          {([['chevrons', 'value_call'], ['ticket', 'value_result'], ['save', 'value_save']] as const).map(([icon, key]) => (
+          {([['chevrons', 'value_call'], ['star', 'value_result'], ['save', 'value_save']] as const).map(([icon, key]) => (
             <View key={key} style={styles.value}>
               <View style={styles.valueIcon}><Icon name={icon} size={22} color={C.accent} /></View>
               <Text style={styles.valueText}>{t(key)}</Text>

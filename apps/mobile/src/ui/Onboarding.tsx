@@ -188,7 +188,7 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
     <View style={{ gap: 14 }}>
       {header(t('onb_type_t'))}
       <TypeCard title={t('scout')} text={t('scout_p')} icon="chevrons" onPress={() => { setKind('scout'); setStep('basics'); }} />
-      <TypeCard title={t('creator')} text={t('creator_p')} icon="ticket" onPress={() => { setKind('creator'); setStep('basics'); }} />
+      <TypeCard title={t('creator')} text={t('creator_p')} icon="star" onPress={() => { setKind('creator'); setStep('basics'); }} />
     </View>
   );
 
@@ -330,7 +330,7 @@ export function Onboarding({ onDone, onStep }: { onDone: () => void; onStep?: (s
   );
 }
 
-function TypeCard({ title, text, icon, onPress }: { title: string; text: string; icon: 'chevrons' | 'ticket'; onPress: () => void }) {
+function TypeCard({ title, text, icon, onPress }: { title: string; text: string; icon: 'chevrons' | 'star'; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]} accessibilityRole="button">
       <Icon name={icon} size={34} color={C.accent} />

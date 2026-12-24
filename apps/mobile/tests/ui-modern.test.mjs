@@ -271,3 +271,9 @@ test("duel: the founder's own promos say so in both halves, and the line never s
   assert.equal(duelText({ free: 150, button: 62, fontScale: 1, note: 30 }).lines, 1, "the disclosure takes its room first");
   assert.equal(duelText({ free: 110, button: 62, fontScale: 2, note: 36 }).lines, 0, "no room for a line: none, not half of one");
 });
+
+test("the newest result is a plain card, and no ticket icon greets a new person", () => {
+  const r = src("ui/ScoutResults.tsx");
+  assert.doesNotMatch(r, /<Paper|torn=/); assert.match(r, /styles\.card, \{ backgroundColor: win \? C\.lime : C\.surface \}/);
+  for (const f of ["app/sign-in.tsx", "ui/Onboarding.tsx"]) assert.doesNotMatch(src(f), /['"]ticket['"]/, f);
+});
