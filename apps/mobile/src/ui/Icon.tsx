@@ -34,10 +34,14 @@ export function iconGlyphSize(size: number, os: string, fontScale: number): numb
   return os === 'ios' || !(fontScale > 0) ? size : size / fontScale;
 }
 
+// Icons are decoration, the button around them has the words. Without this VoiceOver reads the symbol's own English name
+// first ("Two upward chevrons, Scout"), in every language.
+const QUIET = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
 export function Icon({ name, size = 22, color = '#fff' }: { name: IconName; size?: number; color?: string }) {
   const { fontScale } = useWindowDimensions();
   const glyph = iconGlyphSize(size, Platform.OS, fontScale);
-  if (glyph === size) return <SymbolView name={MAP[name] as any} tintColor={color} size={size} />;
+  if (glyph === size) return <SymbolView {...QUIET} name={MAP[name] as any} tintColor={color} size={size} />;
   // Same outer box as before, the glyph drawn smaller so the scaled font fills exactly that box.
-  return <SymbolView name={MAP[name] as any} tintColor={color} size={glyph} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} />;
+  return <SymbolView {...QUIET} name={MAP[name] as any} tintColor={color} size={glyph} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} />;
 }
