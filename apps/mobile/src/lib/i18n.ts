@@ -150,7 +150,7 @@ const en = {
   err_account: "This account is not active.",
   err_sent: "This promo was already sent or can no longer be changed. Look at Your uploads.",
   err_chain_name: "This chain name cannot be used: 2 to 40 characters, no links, no rude words, nothing that looks like {app}. Try another.",
-  z_tk_days: "3 calls made, on 2 days they count",
+  z_tk_days: "3 calls made, needed on 2 different days",
 };
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
@@ -299,7 +299,7 @@ const es: Partial<Record<Key, string>> = {
   err_account: "Esta cuenta no está activa.",
   err_sent: "Esta promo ya se envió o ya no se puede cambiar. Mira Tus subidas.",
   err_chain_name: "Este nombre de cadena no se puede usar: de 2 a 40 caracteres, sin enlaces, sin groserías y sin parecer de {app}. Prueba otro.",
-  z_tk_days: "3 predicciones hechas, cuentan en 2 días",
+  z_tk_days: "3 predicciones hechas, deben ser en 2 días distintos",
 };
 const tr: Partial<Record<Key, string>> = {
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
@@ -611,7 +611,7 @@ const pt: Partial<Record<Key, string>> = {
   // UI review 1.1.2: one error view, drop end return reason, guest rule, sign in errors
   net_err_t: "Não conseguimos conectar", net_err_p: "Verifique sua conexão e tente de novo.", drop_today_calls: "Hoje você fez {n} previsões.", drop_today_calls_one: "Hoje você fez {n} previsão.", drop_first_result: "Primeiro resultado: {date}.", drop_next_today: "Novo drop hoje às {time}.", drop_next_tomorrow: "Novo drop amanhã às {time}.", drop_done_guest_kept_one: "Você tem {n} previsão guardada neste celular. Entre como Scout e ela conta.", z_guest_t: "Monte uma corrente com amigos", z_guest_p: "Entre como Scout e convide 5 amigos. Sua corrente cresce com cada amigo que continua fazendo previsões.", apple_failed: "Não deu para entrar com a Apple. Tente de novo.", apple_failed_google: "Não deu para entrar com a Apple. Tente de novo ou continue com o Google.", apple_failed_email: "Não deu para entrar com a Apple. Tente de novo ou continue com e-mail.", google_failed: "Não deu para entrar com o Google. Tente de novo.",
   // UI 1.2 (design 2026-12-14): post-call card and drop end card
-  drop_end_all_t: "Pronto por hoje.", drop_end_all_p: "Você fez sua previsão nas {n} promos.", drop_end_next: "Novo drop", drop_end_first: "Primeiro resultado", drop_end_today_at: "Hoje, {time}", drop_end_tomorrow_at: "Amanhã, {time}", drop_end_discover: "Explorar mais promos", call_saved_t: "Previsão salva", call_kept_t: "Previsão guardada neste celular", call_kept_p: "Você disse: {choice}. Entre como Scout e ele conta.", call_same: "Fizeram a mesma previsão", call_next: "Próxima promo", call_failed: "Sua previsão não foi salva.",
+  drop_end_all_t: "Pronto por hoje.", drop_end_all_p: "Você fez sua previsão nas {n} promos.", drop_end_next: "Novo drop", drop_end_first: "Primeiro resultado", drop_end_today_at: "Hoje, {time}", drop_end_tomorrow_at: "Amanhã, {time}", drop_end_discover: "Explorar mais promos", call_saved_t: "Previsão salva", call_kept_t: "Previsão guardada neste celular", call_kept_p: "Você disse: {choice}. Entre como Scout e ela conta.", call_same: "Fizeram a mesma previsão", call_next: "Próxima promo", call_failed: "Sua previsão não foi salva.",
   // UI 1.2 navigation (owner 2026-12-14)
   tab_chain: "Corrente",
   // UI 1.2 chain segments (owner 2026-12-14)
@@ -644,7 +644,7 @@ const pt: Partial<Record<Key, string>> = {
   err_account: "Esta conta não está ativa.",
   err_sent: "Esta promo já foi enviada ou não pode mais ser alterada. Veja Seus envios.",
   err_chain_name: "Este nome de corrente não pode ser usado: de 2 a 40 caracteres, sem links, sem palavrões e sem parecer do {app}. Tente outro.",
-  z_tk_days: "3 previsões feitas, contam em 2 dias",
+  z_tk_days: "3 previsões feitas, precisam ser em 2 dias diferentes",
 };
 
 // German (2026-11-17, translated from en with the es choices for game terms).
@@ -847,7 +847,7 @@ const de: Partial<Record<Key, string>> = {
   err_account: "Dieses Konto ist nicht aktiv.",
   err_sent: "Diese Promo wurde schon gesendet oder kann nicht mehr geändert werden. Sieh in deinen Uploads nach.",
   err_chain_name: "Dieser Kettenname geht nicht: 2 bis 40 Zeichen, keine Links, keine Schimpfwörter, nichts, das nach {app} aussieht. Probier einen anderen.",
-  z_tk_days: "3 Vorhersagen da, sie zählen an 2 Tagen",
+  z_tk_days: "3 Vorhersagen da, nötig an 2 verschiedenen Tagen",
 };
 
 // French (2026-11-17, translated from en with the es choices for game terms).
