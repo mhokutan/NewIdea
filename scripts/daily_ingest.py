@@ -8,7 +8,8 @@ This script, run from the repo root in the cloud session with CLOUDFLARE_API_TOK
   2. makes a 720x1280 copy and a poster, uploads all files to R2 promovote-media under daily/<date>/ through
      PUT https://api.promovote.com/v1/admin/ingest (one-time Worker secret INGEST_TOKEN, renewed before and after),
   3. adds one live promo per product app on its founder account in promovote-db (not for "promovote" itself),
-  4. queues every video for TikTok (promovote-waitlist tiktok_queue; promovote-landing sends drafts at 21:17 UTC),
+  4. with TIKTOK_ON: queues the English videos for TikTok (promovote-waitlist tiktok_queue; promovote-landing sends at
+     most 1 draft a day around 21:15 UTC, only while Start is on at /admin/tiktok),
   5. queues one X video post at 22:00 UTC (product rotates by day).
 Safe to run twice: products already added that day are skipped.
 
@@ -204,7 +205,8 @@ def main():
         title, desc = meta["title"].strip(), meta["description"].strip()
         tags = [str(t).lstrip("#").replace("İ", "i").lower() for t in meta.get("hashtags") or []]  # Turkish dotted capital I
         caption = f"{title.rstrip('.!?')}. {desc} " + " ".join(f"#{t}" for t in tags)
-        tt_sql.append(f"INSERT INTO tiktok_queue (r2_key, caption) VALUES ({q(f'daily/{day}/{key}.mp4')}, {q(caption.strip()[:2200])}) ON CONFLICT (r2_key) DO NOTHING;")
+        if lang == "en":  # one draft a day, English only
+            tt_sql.append(f"INSERT INTO tiktok_queue (r2_key, caption) VALUES ({q(f'daily/{day}/{key}.mp4')}, {q(caption.strip()[:2200])}) ON CONFLICT (r2_key) DO NOTHING;")
         if APPS[app] is None:
             report.append(f"{key}: X only")
             continue

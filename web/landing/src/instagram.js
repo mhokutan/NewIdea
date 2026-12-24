@@ -414,14 +414,14 @@ const OK = {
 };
 const STATE_TR = { posted: ["Paylaşıldı", "g"], failed: ["Gitmedi", "r"], unsure: ["Belli değil", "y"], skipped: ["Atlandı", "y"] };
 const STEP_TR = { claimed: "Instagram'a gönderiliyor", processing: "Instagram videoyu hazırlıyor", publishing: "Paylaşılıyor, sonuç kontrol ediliyor" };
-const STYLE = `<style>.ig{display:grid;gap:14px;max-width:640px}.ig p{margin:0;line-height:1.5}.ig form{margin:0}.ig-b{display:block;width:100%;box-sizing:border-box;min-height:48px;padding:12px 16px;border:0;border-radius:14px;font-family:inherit;font-weight:700;font-size:16px;line-height:1.5;text-align:center;text-decoration:none;cursor:pointer;background:var(--surface-2);color:#fff}
+export const STYLE = `<style>.ig{display:grid;gap:14px;max-width:640px}.ig p{margin:0;line-height:1.5}.ig form{margin:0}.ig-b{display:block;width:100%;box-sizing:border-box;min-height:48px;padding:12px 16px;border:0;border-radius:14px;font-family:inherit;font-weight:700;font-size:16px;line-height:1.5;text-align:center;text-decoration:none;cursor:pointer;background:var(--surface-2);color:#fff}
 .ig-b.go{background:var(--lime);color:#0a0a0f}.ig-b.stop{background:#dc2626;font-size:20px;min-height:64px}.ig-v{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}.ig-v img{width:72px;height:128px;border-radius:10px;object-fit:cover;background:#000}
 .ig-v p{overflow-wrap:anywhere}.ig-t{display:grid;gap:8px;align-content:start}.ig-c{color:var(--muted);font-size:14px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.ig-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}.ig details{border:0;padding:0;margin:0;background:none}.ig summary{list-style:none}.ig summary::after{display:none!important}.ig summary::-webkit-details-marker{display:none}.ig details form{margin-top:8px}.ig select{min-height:48px;width:100%;border-radius:12px;padding:0 12px;border:1px solid var(--line);background:var(--surface-2);color:#fff;font:inherit;font-size:16px}
 .ig-bad{padding:12px 14px;border-radius:12px;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.5);color:#fecaca}.ig-ok{padding:12px 14px;border-radius:12px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.5);color:#bbf7d0}.ig a.ig-l{color:#b394ff;font-weight:700;display:inline-block;padding:10px 0}</style>`;
 const btn = (act, label, cls = "", id = 0) => `<form method="post" action="${PAGE}/${act}">${id ? `<input type="hidden" name="id" value="${Number(id)}">` : ""}<button class="ig-b ${cls}" type="submit">${label}</button></form>`;
 const sure = (act, label, yes, id = 0) => `<details><summary class="ig-b">${label}</summary>${btn(act, yes, "go", id)}</details>`;
-const card = (h, inner, chip = "") => `<section class="st-card"><div class="st-head"><h2>${h}</h2>${chip}</div><div class="ig-t">${inner}</div></section>`;
-const chip = (t, c) => `<span class="chip chip-${c}">${t}</span>`;
+export const card = (h, inner, chip = "") => `<section class="st-card"><div class="st-head"><h2>${h}</h2>${chip}</div><div class="ig-t">${inner}</div></section>`;
+export const chip = (t, c) => `<span class="chip chip-${c}">${t}</span>`;
 const video = (r, inner) => `<div class="ig-v">${r.cover_key ? `<img src="${esc(MEDIA + r.cover_key)}" alt="" loading="lazy" width="72" height="128">` : "<span></span>"}<div class="ig-t">${inner}<p class="ig-c">${esc(r.caption)}</p></div></div>`;
 
 async function mainPage(env, url) {

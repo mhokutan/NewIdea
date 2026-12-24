@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { handleTiktok, seal, unseal, tiktokCron } from "../src/tiktok.js";
+import { nyDay } from "../src/admin-calc.js";
 
 function fakeD1(db) {
   const stmt = (sql, args = []) => ({
@@ -116,18 +117,6 @@ test("direct post without privacy is refused, inbox draft uploads the file", asy
   assert.equal((await env.DB.prepare("SELECT status FROM tiktok_posts WHERE publish_id = 'pub1'").first()).status, "SEND_TO_USER_INBOX");
 });
 
-test("bulk button sends this week's unsent videos once", async () => {
-  await env.DB.prepare("DELETE FROM tiktok_posts").run();
-  const html = await (await go("/admin/tiktok")).text();
-  assert.match(html, /Hepsini TikTok'a gönder/);
-  assert.match(html, /You run the company\. Start with one van\. #tycoon/);
-  const r = await go("/admin/tiktok/bulk", { method: "POST", headers: { Origin: "https://promovote.com" } });
-  assert.match(r.headers.get("Location"), /ok=bulk&n=1/);
-  const again = await go("/admin/tiktok/bulk", { method: "POST", headers: { Origin: "https://promovote.com" } });
-  assert.match(again.headers.get("Location"), /err=/);
-  assert.equal((await env.DB.prepare("SELECT caption FROM tiktok_posts").first()).caption, "You run the company. Start with one van. #tycoon");
-});
-
 test("unknown video is refused", async () => {
   const r = await go("/admin/tiktok/post", { method: "POST", headers: { Origin: "https://promovote.com" }, body: form({ kind: "inbox", video: "/media/../secret.mp4" }) });
   assert.match(r.headers.get("Location"), /err=/);
@@ -143,25 +132,97 @@ test("expired access token is refreshed", async () => {
   assert.ok((await env.DB.prepare("SELECT access_expires_at FROM tiktok_auth").first()).access_expires_at > Date.now());
 });
 
-test("daily job sends unsent older promos as drafts, once", async () => {
+const press = (act, o = {}) => go(`/admin/tiktok/${act}`, { method: "POST", headers: { Origin: "https://promovote.com" }, body: form(o) });
+const one = async (sql) => env.DB.prepare(sql).first();
+const drafts = async () => (await env.DB.prepare("SELECT video_path, status FROM tiktok_posts WHERE kind = 'inbox' ORDER BY id").all()).results;
+const today = nyDay(Date.now());
+const yesterday = () => env.DB.prepare("UPDATE tiktok_posts SET created_at = datetime(created_at, '-1 day')").run();
+const queue = (key, caption = "Text") => env.DB.prepare("INSERT INTO tiktok_queue (r2_key, caption) VALUES (?1, ?2)").bind(key, caption).run();
+env.MEDIA = { get: async (k) => (k.includes("broken") ? null : { arrayBuffer: async () => new Uint8Array(10).buffer }) };
+
+test("nothing goes before Start, and an empty queue is never filled with old promos", async () => {
+  await env.DB.prepare("DELETE FROM tiktok_posts").run();
+  await queue(`daily/${today}/hauling-a-en.mp4`);
   await tiktokCron(env);
-  const rows = (await env.DB.prepare("SELECT video_path FROM tiktok_posts WHERE status IS NOT 'FAILED'").all()).results.map((r) => r.video_path);
-  assert.ok(rows.includes("/media/hauling-empire-first-truck.mp4"));
-  const n = rows.length;
+  assert.equal((await drafts()).length, 0);
+  assert.match(await (await go("/admin/tiktok")).text(), /action="\/admin\/tiktok\/start"/);
+  await env.DB.prepare("DELETE FROM tiktok_queue").run();
+  await press("start");
   await tiktokCron(env);
-  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM tiktok_posts WHERE status IS NOT 'FAILED'").first()).n, n);
+  assert.equal((await drafts()).length, 0);
 });
 
-test("daily job sends queued R2 videos first and marks them sent", async () => {
-  env.MEDIA = { get: async (k) => (k === "daily/2026-11-17/promovote.mp4" ? { arrayBuffer: async () => new Uint8Array(10).buffer } : null) };
-  await env.DB.prepare("DELETE FROM tiktok_posts").run();
-  await env.DB.prepare("INSERT INTO tiktok_queue (r2_key, caption) VALUES ('daily/2026-11-17/promovote.mp4', 'Call it first. #promovote')").run();
+test("one draft a day: the day's video first, then the newest one", async () => {
+  await queue(`daily/${today}/hauling-a-en.mp4`);
+  await queue("daily/2026-11-01/poleris-old-en.mp4");
+  await queue("daily/2026-11-02/poleris-new-en.mp4");
+  await tiktokCron(env); await tiktokCron(env);
+  assert.deepEqual((await drafts()).map((d) => d.video_path), [`r2:daily/${today}/hauling-a-en.mp4`]);
+  await yesterday(); await tiktokCron(env); await tiktokCron(env);
+  assert.deepEqual((await drafts()).map((d) => d.video_path.split("/").pop()), ["hauling-a-en.mp4", "poleris-new-en.mp4"]);
+});
+
+test("no draft while two are unanswered; passing one frees the place", async () => {
+  await yesterday(); await tiktokCron(env);
+  assert.equal((await drafts()).length, 2);
+  const html = await (await go("/admin/tiktok")).text();
+  assert.match(html, /Telefonunda 2 taslak bekliyor/);
+  const waiting = await one("SELECT id FROM tiktok_queue WHERE sent_at IS NULL");
+  assert.match((await press("now", { id: waiting.id })).headers.get("Location"), /err=/);
+  assert.equal((await drafts()).length, 2);
+  await press("dismiss", { id: (await one("SELECT MAX(id) AS id FROM tiktok_posts")).id });
+  assert.deepEqual((await drafts()).map((d) => d.status), ["SEND_TO_USER_INBOX", "DISMISSED"]);
   await tiktokCron(env);
-  const q = await env.DB.prepare("SELECT sent_at FROM tiktok_queue").first();
-  assert.ok(q.sent_at);
-  const p = await env.DB.prepare("SELECT video_path, caption FROM tiktok_posts ORDER BY id LIMIT 1").first();
-  assert.equal(p.video_path, "r2:daily/2026-11-17/promovote.mp4");
-  assert.equal(p.caption, "Call it first. #promovote");
+  assert.equal((await drafts()).length, 3);
+});
+
+test("a video with the held name waits, by file name or by text, also when asked by hand", async () => {
+  await press("dismiss"); await yesterday();
+  await queue(`daily/${today}/promovote-duel-en.mp4`);
+  await queue(`daily/${today}/poleris-b-en.mp4`, "Watch it on PromoVote.");
+  await tiktokCron(env);
+  assert.equal((await drafts()).length, 3);
+  const id = (await one("SELECT MAX(id) AS id FROM tiktok_queue")).id;
+  assert.match((await press("now", { id })).headers.get("Location"), /err=/);
+  assert.match(await (await go("/admin/tiktok")).text(), /Şimdilik bekleyenler/);
+});
+
+test("skip, restore and Stop", async () => {
+  await queue(`daily/${today}/dropolis-c-en.mp4`);
+  const id = (await one("SELECT MAX(id) AS id FROM tiktok_queue")).id;
+  await press("skip", { id }); await tiktokCron(env);
+  assert.equal((await drafts()).length, 3);
+  await press("restore", { id }); await press("pause"); await tiktokCron(env);
+  assert.equal((await drafts()).length, 3);
+  await press("start"); await tiktokCron(env);
+  assert.equal((await drafts()).at(-1).video_path, `r2:daily/${today}/dropolis-c-en.mp4`);
+  await press("restore", { id }); // already sent: stays sent
+  assert.notEqual((await one(`SELECT sent_at FROM tiktok_queue WHERE id = ${id}`)).sent_at, null);
+});
+
+test("a failed try is shown, counts for the day and can be put back", async () => {
+  await press("dismiss"); await yesterday();
+  await queue(`daily/${today}/broken-en.mp4`); await queue("daily/2026-11-03/poleris-d-en.mp4");
+  await tiktokCron(env); await tiktokCron(env);
+  assert.equal((await drafts()).at(-1).status, "FAILED");
+  assert.equal((await one("SELECT sent_at FROM tiktok_queue WHERE r2_key LIKE '%broken%'")).sent_at, "skipped");
+  assert.equal((await one("SELECT sent_at FROM tiktok_queue WHERE r2_key LIKE '%poleris-d%'")).sent_at, null);
+});
+
+test("buttons need the same origin and POST", async () => {
+  for (const a of ["start", "pause", "now", "skip", "restore", "dismiss", "resume"]) {
+    assert.equal((await go(`/admin/tiktok/${a}`, { method: "POST" })).status, 403);
+    assert.equal((await go(`/admin/tiktok/${a}`)).status, 405);
+  }
+});
+
+test("the paused connection opens again with one press, drafts stay off", async () => {
+  await press("pause");
+  await env.DB.prepare("UPDATE tiktok_auth SET id = 'paused-2026-11-18', access_expires_at = 0").run();
+  assert.match(await (await go("/admin/tiktok")).text(), /Eski bağlantıyı aç/);
+  assert.match((await press("resume")).headers.get("Location"), /ok=resume/);
+  assert.equal((await one("SELECT id FROM tiktok_auth")).id, "main");
+  assert.equal((await one("SELECT value FROM tiktok_settings")).value, "0");
 });
 
 test("disconnect revokes and deletes", async () => {
