@@ -66,10 +66,10 @@ def render(kind, out, seconds):
                 d.rounded_rectangle((X(150)-8, Y(1508)-8, X(1110)+8, Y(1645)+8), 18, outline=(200, 30, 50, max(0, a)), width=12)
         elif kind == "note":
             c = base(hole)
-            u = 0.62 + 0.38 * ease(t / 0.6)
+            u = ease(t / 0.6)
             bounce = math.sin(max(0, t - 0.65) * 22) * 18 * math.exp(-6 * max(0, t - 0.65))
             cw, ch = round((box[2]-box[0]) * f), round((box[3]-box[1]) * f)
-            yy = -ch + (Y(box[1]) + ch) * u + bounce
+            yy = Y(box[1]) + 420 * (1 - u) + bounce
             im = card.resize((cw, ch), Image.LANCZOS)
             m = Image.new("L", im.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, cw-1, ch-1), 36, fill=255)
             sh = Image.new("RGBA", (cw + 80, ch + 80), (0, 0, 0, 0))
