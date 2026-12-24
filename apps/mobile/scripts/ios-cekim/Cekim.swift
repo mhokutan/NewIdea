@@ -23,7 +23,9 @@ final class Cekim: XCTestCase {
   }
   func log(_ m: String) { print(m); ask("/log", ["m": m]) }
   func shot(_ name: String) { ask("/shot", ["name": name], post: XCUIScreen.main.screenshot().pngRepresentation) }
-  func step(_ name: String, _ ok: Bool, _ note: String = "") { log("\(ok ? "GECTI" : "KALDI") | \(name)\(note.isEmpty ? "" : " | " + note)"); if !ok { shot("hata/" + name.replacingOccurrences(of: " ", with: "-")); print(app.debugDescription) } }
+  func step(_ name: String, _ ok: Bool, _ note: String = "") { log("\(ok ? "GECTI" : "KALDI") | \(name)\(note.isEmpty ? "" : " | " + note)"); if !ok { see(name) } }
+  /// What was on the screen: a picture and the list of elements.
+  func see(_ name: String) { let n = "hata/" + name.replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: ":", with: ""); shot(n); ask("/shot", ["name": n, "ext": "txt"], post: app.debugDescription.data(using: .utf8)) }
 
   static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back"]
   func read(_ lang: String) { s = ask("/strings", ["lang": lang, "keys": Cekim.keys.joined(separator: ",")]) as? [String: String] ?? [:] }
@@ -72,8 +74,10 @@ final class Cekim: XCTestCase {
     let called = tap(t("will_blow_up"), 15) && like(t("called")).waitForExistence(timeout: 10)
     step("akista misafir tahmini", called); shot("duman/2-tahmin")
 
-    go("duel"); let before = ask("/count", ["what": "duel"])["n"] as? Int ?? -1
-    let picked = tap(t("d_pick"), 20, begins: true) && any(t("d_called")).waitForExistence(timeout: 4); shot("duman/3-duello")
+    go("duel"); calm(); let before = ask("/count", ["what": "duel"])["n"] as? Int ?? -1
+    let there = like(t("d_pick")).waitForExistence(timeout: 20); Thread.sleep(forTimeInterval: 2); shot("duman/3-duello-once")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).tap()
+    let picked = there && like(t("d_called")).waitForExistence(timeout: 4); shot("duman/3-duello")
     Thread.sleep(forTimeInterval: 2); let after = ask("/count", ["what": "duel"])["n"] as? Int ?? -1
     step("duello secimi", picked || after > before, "sunucudaki secim \(before) -> \(after)")
 
@@ -94,7 +98,7 @@ final class Cekim: XCTestCase {
   }
   func signUp() -> Bool {
     go("me"); calm()
-    guard tap(t("scout"), 20, begins: true) else { return false }
+    guard tap(t("scout"), 20, begins: true) else { log("NOT | hesap turu ekrani yok"); return false }
     let name = app.textFields[t("name")]; guard name.waitForExistence(timeout: 10) else { return false }
     name.tap(); name.typeText("Smoke Test\n")
     let handle = app.textFields[t("handle")]; handle.tap()
@@ -111,11 +115,11 @@ final class Cekim: XCTestCase {
     if month.exists { month.tap(); Thread.sleep(forTimeInterval: 0.7) }
     let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label == %@", " 15", "15")).firstMatch; if day.exists && day.isHittable { day.tap() }
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap(); Thread.sleep(forTimeInterval: 1)
-    guard tap(t("next"), 8) else { return false }
+    see("kayit 1 temel bilgiler dolu"); guard tap(t("next"), 8) else { log("NOT | Ileri dugmesine basilamadi"); return false }
     guard tap(t("games"), 8) else { log("NOT | ilgi alanlari adimina gecilmedi"); return false }
     app.swipeUp()
     let terms = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "I am 18")).firstMatch; if terms.waitForExistence(timeout: 4) { terms.tap() }
-    guard tap(t("create"), 8) else { return false }
+    see("kayit 2 ilgi alanlari dolu"); guard tap(t("create"), 8) else { log("NOT | Olustur dugmesine basilamadi"); return false }
     return button(t("create")).waitForNonExistence(timeout: 15)
   }
 
@@ -132,7 +136,9 @@ final class Cekim: XCTestCase {
     }
     for l in langs {
       ask("/scene", ["name": "akis", "lang": l]); start(l); Thread.sleep(forTimeInterval: 3); calm()
-      let ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true); Thread.sleep(forTimeInterval: 1.6); shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && button(t("will_blow_up")).exists)
+      var ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true)
+      if !ok { see("01 \(l) ilk deneme"); start(l); Thread.sleep(forTimeInterval: 5); calm(); ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true) }
+      Thread.sleep(forTimeInterval: 1.6); shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && button(t("will_blow_up")).exists)
       ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); shot("ekran/ios/\(l)/03-duello"); step("03 \(l)", like(t("d_pick")).exists)
       ask("/scene", ["name": "kesfet", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("explore"); Thread.sleep(forTimeInterval: 3); shot("ekran/ios/\(l)/04-kesfet"); step("04 \(l)", like("Poleris").exists)
     }

@@ -62,14 +62,25 @@ jobs:
           swift apps/mobile/scripts/ios-cekim/kapak.swift _vid/videos/daily/out
           find _vid/videos/daily/out -name '*.jpg' | wc -l
 
+      # The compiled app is kept, so a change of the test alone does not compile the app again.
+      - name: Key of the app
+        run: echo "APP_KEY=$(git ls-tree -r HEAD apps/mobile | grep -v scripts/ios-cekim | shasum | cut -c1-20)" >> "$GITHUB_ENV"
+      - id: built
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/app
+          key: ios-app-${{ env.APP_KEY }}
       - name: Build the app for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         run: |
           export $(node -e 'const e=require("./eas.json").build.production.env;console.log(Object.entries(e).filter(([k])=>/GOOGLE/.test(k)).map(([k,v])=>k+"="+v).join(" "))')
           npx expo prebuild -p ios --clean > "$RUNNER_TEMP/prebuild.log" 2>&1 || { tail -40 "$RUNNER_TEMP/prebuild.log"; exit 1; }
           WS=$(ls -d ios/*.xcworkspace); SCHEME=$(basename "$WS" .xcworkspace)
-          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" | head -30; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
-          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1); echo "APP=$APP" >> "$GITHUB_ENV"; ls "$APP" | head -5
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" | head -30; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/app"; cp -R "$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)" "$RUNNER_TEMP/app/"
+      - name: Path of the app
+        run: APP=$(ls -d "$RUNNER_TEMP"/app/*.app | head -1); echo "APP=$APP" >> "$GITHUB_ENV"; ls "$APP" | wc -l
 
       - name: Local API and helper
         run: |
@@ -110,6 +121,14 @@ jobs:
           fi
           run test3NameCard
           echo "== RESULT"; cat cikti/sonuc.txt; find cikti/ekran -name '*.png' | wc -l; sips -g pixelWidth -g pixelHeight "$(find cikti -name '01-akis.png' | head -1)" || true
+
+      # Small copies in the log (sample data only), for a reader who cannot open the artifact.
+      - name: Previews
+        if: always()
+        run: |
+          cp "$RUNNER_TEMP"/test*.log cikti/ 2>/dev/null || true; mkdir -p "$RUNNER_TEMP/kucuk"
+          find cikti -name '*.png' | sort | while read -r f; do n=$(echo "${f#cikti/}" | tr '/' '_'); sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out "$RUNNER_TEMP/kucuk/$n.jpg" >/dev/null 2>&1; base64 -i "$RUNNER_TEMP/kucuk/$n.jpg" | tr -d '\n' | fold -w 6000 | awk -v n="$n" '{print "IMG|" n "|" NR "|" $0}'; echo; done
+          find cikti/hata -name '*.txt' | sort | while read -r f; do n=$(basename "$f"); grep -E "label:|value:|Alert|Sheet" "$f" | head -90 | cut -c1-200 | sed "s/^/TXT|$n|/"; done
 
       - name: Pictures and results
         if: always()

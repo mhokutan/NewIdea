@@ -55,7 +55,7 @@ http.createServer(async (q, r) => {
   try {
     if (u.pathname.startsWith("/daily/")) return media(q, r, MEDIA_DIR, u.pathname.slice(7));
     if (u.pathname.startsWith("/site/")) return media(q, r, SITE_DIR, decodeURIComponent(u.pathname.slice(6)));
-    if (u.pathname === "/shot" && q.method === "POST") { const parts = []; for await (const c of q) parts.push(c); const f = join(OUT, normalize("/" + p.get("name")) + ".png"); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.concat(parts)); r.writeHead(200); return r.end("{}"); }
+    if (u.pathname === "/shot" && q.method === "POST") { const parts = []; for await (const c of q) parts.push(c); const f = join(OUT, normalize("/" + p.get("name")) + (p.get("ext") === "txt" ? ".txt" : ".png")); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.concat(parts)); r.writeHead(200); return r.end("{}"); }
     const h = routes[u.pathname]; if (!h) { r.writeHead(404); return r.end("{}"); }
     const out = await h(p); r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify(out));
   } catch (e) { say(`YARDIMCI HATA ${u.pathname}: ${String(e?.message || e).slice(0, 300)}`); r.writeHead(500); r.end("{}"); }
