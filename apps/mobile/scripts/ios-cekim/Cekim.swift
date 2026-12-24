@@ -54,15 +54,25 @@ final class Cekim: XCTestCase {
   func go(_ path: String) { app.open(URL(string: "promovote://" + path)!); Thread.sleep(forTimeInterval: 2); if app.state != .runningForeground { app.activate() } }
   /// Cards that open by themselves: the race intro, a reminder question.
   func calm() { for k in ["z_intro_later", "not_now", "ok"] where button(t(k)).exists && button(t(k)).isHittable { button(t(k)).tap(); Thread.sleep(forTimeInterval: 1) } }
+  /// Types and looks: the simulator sometimes loses letters while its keyboard comes up. A wrong text is typed again.
+  func fill(_ f: XCUIElement, _ text: String, enter: Bool = false) -> Bool {
+    for i in 1...4 {
+      f.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 0.8)
+      if let v = f.value as? String, !v.isEmpty, v != f.placeholderValue { f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count + 2)) }
+      f.typeText(text); Thread.sleep(forTimeInterval: 0.4)
+      if f.value as? String == text { if i > 1 { log("NOT | klavye \(i). denemede dogru yazdi") }; if enter { f.typeText("\n") }; return true }
+    }
+    log("NOT | alana yazilamadi: \(f.value as? String ?? "?")"); return false
+  }
   func signIn(_ email: String) -> Bool {
     go("sign-in")
     let box = app.textFields[t("email")]; guard box.waitForExistence(timeout: 15) else { return false }
-    box.tap(); box.typeText(email); guard tap(t("send_code")) else { return false }
+    guard fill(box, email), tap(t("send_code")) else { return false }
     let code = app.textFields[t("code")]; guard code.waitForExistence(timeout: 15) else { return false }
     // The local API writes the code to its log a moment later.
     var n = ""; for _ in 0..<30 { n = ask("/otp", ["email": email])["code"] as? String ?? ""; if n.count == 6 { break }; Thread.sleep(forTimeInterval: 0.5) }
     guard n.count == 6 else { log("NOT | kod yerel sunucudan gelmedi"); return false }
-    code.tap(); code.typeText(n)
+    guard fill(code, n) else { return false }
     Thread.sleep(forTimeInterval: 0.5); if code.exists { let v = app.buttons.matching(NSPredicate(format: "label == %@", t("verify"))).allElementsBoundByIndex.last { $0.isHittable }; v?.tap() }
     return code.waitForNonExistence(timeout: 20)
   }
@@ -88,7 +98,7 @@ final class Cekim: XCTestCase {
 
     go("chain"); Thread.sleep(forTimeInterval: 2); calm()
     var made = false; let name = app.textFields[t("z_name")]
-    if name.waitForExistence(timeout: 15) { name.tap(); name.typeText("Test Owls\n"); made = any(t("tab_chain")).waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 3); go("chain?v=1"); made = any(t("z_seats_t")).waitForExistence(timeout: 12) }
+    if name.waitForExistence(timeout: 15) { _ = fill(name, "Test Owls", enter: true); made = any(t("tab_chain")).waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 3); go("chain?v=1"); made = any(t("z_seats_t")).waitForExistence(timeout: 12) }
     step("zincir kurma, bes koltuk", made); shot("duman/5-zincir")
 
     start("en"); Thread.sleep(forTimeInterval: 4); calm(); go("me")
@@ -102,10 +112,8 @@ final class Cekim: XCTestCase {
     go("me"); calm()
     guard tap(t("scout"), 20, begins: true) else { log("NOT | hesap turu ekrani yok"); return false }
     let name = app.textFields[t("name")]; guard name.waitForExistence(timeout: 10) else { return false }
-    name.tap(); name.typeText("Smoke Test\n")
-    let handle = app.textFields[t("handle")]; handle.tap()
-    if let v = handle.value as? String, !v.isEmpty, v != "yourname" { handle.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }
-    handle.typeText("smoketest\n")
+    _ = fill(name, "Smoke Test", enter: true)
+    _ = fill(app.textFields[t("handle")], "smoketest", enter: true)
     // The iPhone's own compact date picker: open it, then the month and year wheels.
     let date = app.datePickers.firstMatch; guard date.waitForExistence(timeout: 5) else { log("NOT | tarih secici bulunamadi"); return false }
     (date.buttons.firstMatch.exists ? date.buttons.firstMatch : date).tap(); Thread.sleep(forTimeInterval: 1.5); shot("duman/tarih-1")
