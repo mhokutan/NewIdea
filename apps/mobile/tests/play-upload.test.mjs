@@ -53,3 +53,14 @@ test('the build workflow uploads to internal testing only', () => {
   const y = readFileSync(root + '.github/workflows/android-build.yml', 'utf8');
   assert.match(y, /play-upload\.mjs "\$RUNNER_TEMP\/promovote\.aab" internal\n/);
 });
+test('the release tool stops for this app before it talks to Play; status still works', () => {
+  const admin = (...args) => spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(fake), root + '.github/scripts/play-admin.mjs', ...args],
+    { encoding: 'utf8', env: { PATH: process.env.PATH, GOOGLE_PLAY_SA_JSON: SA, MODE: 'holds' } });
+  for (const args of [['release', '21', 'alpha'], ['release-world', '21', 'production']]) {
+    const r = admin(...args);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /by hand in Play Console/);
+    assert.doesNotMatch(r.stdout, /CALL/);
+  }
+  assert.equal(admin('status').status, 0);
+});
