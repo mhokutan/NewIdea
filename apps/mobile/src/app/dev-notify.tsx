@@ -7,6 +7,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
+import { APP_NAME } from '@/lib/brand.js';
 import { IS_TEST_BUILD } from '@/lib/test-device';
 
 export default function DevNotify() {
@@ -17,7 +18,7 @@ export default function DevNotify() {
     Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) });
     Notifications.requestPermissionsAsync()
       .then(() => Notifications.scheduleNotificationAsync({
-        content: { title: 'PromoVote test', body: 'Race news test (dev-notify)', data: { url: '/chain' } },
+        content: { title: `${APP_NAME} test`, body: 'Race news test (dev-notify)', data: { url: '/chain' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: secs },
       }))
       .catch(() => {});

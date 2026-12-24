@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/ui/Text';
 
+import { APP_NAME } from '@/lib/brand.js';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth';
 import { dropWaitingTap } from '@/lib/gate';
@@ -65,7 +66,7 @@ export default function SignIn() {
       </Pressable>
       <KeyboardSafeScroll sheet style={styles.fill} contentContainerStyle={styles.scroll}>
       <View style={styles.box}>
-        <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessibilityLabel="PromoVote" />
+        <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessibilityLabel={APP_NAME} />
         <Text style={styles.title} accessibilityRole="header">{t('sign_in_t')}</Text>
         <View style={styles.values}>
           {([['chevrons', 'value_call'], ['ticket', 'value_result'], ['save', 'value_save']] as const).map(([icon, key]) => (

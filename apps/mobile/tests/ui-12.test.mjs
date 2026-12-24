@@ -354,7 +354,8 @@ async function loadDicts() {
   const chainText = fileURLToPath(new URL("../src/lib/chain-text.ts", import.meta.url));
   let i18n = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8")
     .replace("import { getLocales } from 'expo-localization';", "const getLocales = () => [{ languageCode: 'en' }];")
-    .replace("from './chain-text'", `from ${JSON.stringify(chainText)}`);
+    .replace("from './chain-text'", `from ${JSON.stringify(chainText)}`)
+    .replace("from './brand.js'", `from ${JSON.stringify(fileURLToPath(new URL("../src/lib/brand.js", import.meta.url)))}`);
   i18n += "\nexport const __DICTS = DICTS;\n";
   writeFileSync(join(dir, "i18n.ts"), i18n);
   const { __DICTS } = await import(join(dir, "i18n.ts"));

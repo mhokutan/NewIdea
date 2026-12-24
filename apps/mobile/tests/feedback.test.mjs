@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import brand from "../src/lib/brand.js";
 import { checkFeedback, counter, diagLine, FB_TEXTS, fbText, sendErrorKey, TEXT_MAX, unseenCount } from "../src/lib/feedback-text.ts";
 
 test("checks before sending match the API rules", () => {
@@ -42,8 +43,8 @@ test("unread answers make the dot", () => {
 test("counter and diagnostics line", () => {
   assert.deepEqual(counter("hello", "en"), { label: "5 of 2000", over: false });
   assert.equal(counter("x".repeat(2001), "de").over, true);
-  assert.equal(diagLine({ appVersion: "1.1.0", platform: "ios", osVersion: "18.2", deviceModel: "iPhone 15", lang: "tr" }), "PromoVote 1.1.0 · iOS 18.2 · iPhone 15 · TR");
-  assert.equal(diagLine({ appVersion: null, platform: "web", osVersion: null, deviceModel: null, lang: "en" }), "PromoVote · Web · EN");
+  assert.equal(diagLine({ appVersion: "1.1.0", platform: "ios", osVersion: "18.2", deviceModel: "iPhone 15", lang: "tr" }), brand.APP_NAME + " 1.1.0 · iOS 18.2 · iPhone 15 · TR");
+  assert.equal(diagLine({ appVersion: null, platform: "web", osVersion: null, deviceModel: null, lang: "en" }), brand.APP_NAME + " · Web · EN");
 });
 
 test("6 languages, every key, no dashes, French marks never start a line", () => {

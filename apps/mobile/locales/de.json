@@ -1,5 +1,5 @@
 {
   "ios": {
-    "NSPhotoLibraryUsageDescription": "PromoVote nutzt deine Fotos und Videos nur, wenn du ein Profilbild, ein Banner oder ein Promo-Video zum Hochladen auswählst."
+    "NSPhotoLibraryUsageDescription": "{app} nutzt deine Fotos und Videos nur, wenn du ein Profilbild, ein Banner oder ein Promo-Video zum Hochladen auswählst."
   }
 }
