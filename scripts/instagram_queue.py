@@ -21,7 +21,7 @@ import daily_ingest as di
 TABLE = """CREATE TABLE IF NOT EXISTS instagram_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, r2_key TEXT NOT NULL UNIQUE, sha256 TEXT UNIQUE,
   cover_key TEXT, caption TEXT NOT NULL, is_ai INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')),
   status TEXT NOT NULL DEFAULT 'waiting', manual INTEGER NOT NULL DEFAULT 0, post_day TEXT, wait_until INTEGER NOT NULL DEFAULT 0,
-  tries INTEGER NOT NULL DEFAULT 0, container_id TEXT, container_at INTEGER, publish_at INTEGER, media_id TEXT, permalink TEXT,
+  tries INTEGER NOT NULL DEFAULT 0, container_id TEXT, container_at INTEGER, publish_at INTEGER, publish_tries INTEGER NOT NULL DEFAULT 0, media_id TEXT, permalink TEXT,
   done_at INTEGER, error TEXT);"""
 
 

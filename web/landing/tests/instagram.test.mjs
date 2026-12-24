@@ -75,6 +75,10 @@ const count = (name) => calls.filter((c) => c.name === name).length;
 const page = async () => (await get("/admin/instagram")).text();
 const later = async (ms) => { now += ms; await cron(); };
 const add = (n, extra = {}) => db.prepare("INSERT INTO instagram_queue (r2_key, cover_key, caption, is_ai) VALUES (?, ?, ?, ?)").run(`daily/2026-12-24/ornek-${n}-en-ig.mp4`, `daily/2026-12-24/ornek-${n}-en-poster.jpg`, extra.caption || `Video ${n}. #ornek`, extra.ai || 0);
+const addOn = (day, name) => db.prepare("INSERT INTO instagram_queue (r2_key, caption) VALUES (?, ?)").run(`daily/${day}/${name}-en-ig.mp4`, name);
+// The next `times` writes that match fail, like a short database fault.
+const breakDb = (re, times = 1) => { const d = env.DB, o = d.prepare, w = (st, sql) => { const hit = () => { if (times > 0 && re.test(sql)) { times--; throw new Error("D1_ERROR"); } }; return { ...st, bind: (...a) => w(st.bind(...a), sql), run: async () => { hit(); return st.run(); }, first: async () => { hit(); return st.first(); } }; }; d.prepare = (sql) => w(o(sql), sql); };
+const crons = async (n) => { for (let i = 0; i < n; i++) await later(5 * MIN); };
 async function connect() {
   const r = await get("/admin/instagram/connect");
   const cookie = r.headers.get("Set-Cookie").split(";")[0];
@@ -214,7 +218,7 @@ test("rate limit: waits an hour; daily limit: the same video goes the next day",
   assert.equal(count("create"), 1); assert.match(rows()[0].error, /Bir saat/);
   meta.hook = (n) => (n === "publish" ? { code: 9, sub: 2207042 } : null);
   await later(55 * MIN); await later(5 * MIN); await later(5 * MIN);
-  assert.equal(count("publish"), 1); assert.equal(rows()[0].status, "waiting"); assert.equal(rows()[1].status, "waiting"); assert.match(await page(), /Yarın yeniden/);
+  assert.equal(count("publish"), 1); assert.equal(rows()[0].status, "waiting"); assert.equal(rows()[1].status, "waiting"); assert.match(await page(), /sınırı doldu. Video sırada kaldı/);
   meta.hook = () => null; now += DAY - 80 * MIN;
   for (let i = 0; i < 6; i++) await later(5 * MIN);
   assert.equal(meta.posts.length, 1); assert.equal(rows()[0].status, "posted"); assert.equal(rows()[1].status, "waiting");
@@ -364,6 +368,129 @@ test("texts are escaped; a message in the address cannot add HTML; only instagra
   db.prepare("UPDATE instagram_queue SET status = 'posted', done_at = 1, permalink = 'javascript:alert(1)' WHERE id = 2").run();
   const html = await (await get("/admin/instagram?ok=constructor&err=" + encodeURIComponent("<script>x</script>"))).text();
   assert.ok(html.includes("&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; video")); assert.ok(!html.includes("<script>x") && !html.includes("javascript:alert") && !html.includes("function Object"));
+});
+
+test("a database fault right after a good publish: found at Meta, never 'failed', one post", async () => {
+  await ready(); await press("start"); await later(5 * MIN);
+  breakDb(/SET status = 'posted'/); await later(5 * MIN);
+  assert.equal(meta.posts.length, 1); assert.equal(rows()[0].status, "publishing");
+  assert.match(said(await press("restore", { id: 1 })), /geri alınamaz/); assert.match(said(await press("now", { id: 1 })), /Şimdi gönderilemedi/);
+  await crons(4); assert.equal(rows()[0].status, "posted"); assert.equal(count("publish"), 1);
+});
+test("a database fault while noting a lost publish answer: same safety", async () => {
+  await ready(); await press("start"); await later(5 * MIN);
+  meta.hook = (n) => (n === "publish" ? "die" : null); breakDb(/SET wait_until = \?1, error/); await later(5 * MIN);
+  meta.hook = () => null; await crons(4);
+  assert.equal(rows()[0].status, "posted"); assert.equal(meta.posts.length, 1);
+});
+test("already published when asked, and the database or the media list fails: not 'failed'", async () => {
+  await ready(); await press("start"); await later(5 * MIN);
+  meta.containers.get("c1").status = "PUBLISHED"; breakDb(/SET status = 'posted'/); meta.hook = (n) => (n === "list" ? { code: 100 } : null);
+  await later(5 * MIN); assert.notEqual(rows()[0].status, "failed");
+  await crons(4); assert.equal(rows()[0].status, "posted"); assert.equal(count("publish"), 0);
+});
+
+for (const stopBy of ["pause", "disconnect"]) test(`${stopBy} after an unclear Post now: nothing is published later`, async () => {
+  await ready(); meta.hook = (n) => (n === "publish" ? { code: 2 } : null);
+  await press("now", { id: 1 }); await later(5 * MIN); assert.equal(rows()[0].status, "publishing");
+  await press(stopBy); meta.hook = () => null;
+  if (stopBy === "disconnect") { assert.match(await page(), /yeniden bağlayınca bakılacak/); await connect(); }
+  await crons(12);
+  assert.equal(meta.posts.length, 0); assert.equal(rows()[0].status, "waiting"); assert.equal(settings().running, 0);
+  await press("start"); await crons(6); assert.equal(meta.posts.length, 1, "Start sends it once");
+});
+
+test("publish always refused as not ready: six tries, then failed, the queue goes on", async () => {
+  await ready(); await press("start"); meta.hook = (n) => (n === "publish" ? { code: 9007, sub: 2207027 } : null);
+  await crons(12 * 12); assert.equal(count("publish"), 6); assert.equal(count("create"), 1); assert.equal(rows()[0].status, "failed");
+});
+test("publish always rate limited: only inside the hours, stops by itself on the third day", async () => {
+  await ready(); await press("start"); let outside = 0;
+  meta.hook = (n) => { if (n !== "publish") return null; const h = nyTime(now).hour; if (h < 18 || h > 20) outside++; return { code: 4 }; };
+  await crons(12 * 24 * 5);
+  assert.equal(outside, 0); assert.ok(count("publish") <= 9, String(count("publish"))); assert.equal(meta.posts.length, 0);
+  assert.equal(settings().running, 0); assert.match(settings().note, /3 gün arka arkaya/); assert.ok(rows().every((r) => r.status === "waiting"));
+});
+
+test("lost publish answer, Meta lags, the repeat gets a clear no: never 'failed', never sent again", async () => {
+  await ready(); await press("start"); await later(5 * MIN);
+  let n = 0, hide = true; const real = globalThis.fetch;
+  meta.hook = (x) => (x === "publish" ? (n++ ? { code: 100, message: "already published" } : "die") : null);
+  globalThis.fetch = async (...a) => { const r = await real(...a), c = calls.at(-1).name; return !hide ? r : c === "list" ? Response.json({ data: [] }) : c === "status" ? Response.json({ status_code: "FINISHED" }) : r; };
+  try {
+    await crons(6); assert.ok(n >= 2); assert.equal(rows()[0].status, "publishing");
+    hide = false; await crons(4);
+    assert.equal(rows()[0].status, "posted"); assert.equal(meta.posts.length, 1);
+    db.exec("UPDATE instagram_queue SET status = 'publishing', done_at = NULL, media_id = NULL WHERE id = 1"); hide = true;
+    await crons(30); assert.equal(rows()[0].status, "unsure"); assert.equal(settings().running, 0);
+    assert.match(said(await press("restore", { id: 1 })), /geri alınamaz/); assert.equal(meta.posts.length, 1);
+  } finally { globalThis.fetch = real; }
+});
+
+test("Meta is down for 90 minutes: the same video still goes the same evening", async () => {
+  await ready(); await press("start"); meta.hook = () => ({ code: 2 }); await crons(18);
+  assert.equal(rows()[0].status, "claimed"); meta.hook = () => null; await crons(6);
+  assert.deepEqual(meta.posts.map((x) => x.caption), ["Video 1. #ornek"]);
+});
+test("Meta is down all evening: back in the queue, not failed, goes the next day", async () => {
+  await ready(1); await press("start"); meta.hook = () => ({ code: 2 }); await crons(12 * 5);
+  assert.equal(rows()[0].status, "waiting"); assert.match(rows()[0].error, /sırada kaldı/); assert.equal(settings().running, 1);
+  meta.hook = () => null; await crons(12 * 20); assert.equal(meta.posts.length, 1); assert.equal(settings().misses, 0);
+});
+
+test("the container expired while paused: a new one is made, one post", async () => {
+  await ready(); await press("start"); await later(5 * MIN); await press("pause"); await press("start");
+  meta.containers.get("c1").status = "EXPIRED"; await crons(6);
+  assert.equal(count("create"), 2); assert.equal(meta.posts.length, 1);
+});
+
+test("Pause during the publish call and a clear no: the row is free, no new container while paused", async () => {
+  await ready(); await press("start"); await later(5 * MIN); const real = globalThis.fetch; let once = true;
+  globalThis.fetch = async (...a) => { const r = await real(...a); if (once && calls.at(-1).name === "publish") { once = false; await press("pause"); } return r; };
+  meta.hook = (n) => (n === "publish" ? { code: 4 } : null);
+  try { await later(5 * MIN); } finally { globalThis.fetch = real; }
+  meta.hook = () => null; assert.equal(rows()[0].status, "waiting");
+  await crons(12 * 30); assert.equal(count("create"), 1); assert.equal(meta.posts.length, 0);
+  assert.equal(said(await press("now", { id: 2 })), "ok:now");
+});
+
+test("disconnect, then another account: old containers are dropped, an unclear video becomes 'unsure'", async () => {
+  await ready(); await press("start"); await later(5 * MIN); await press("disconnect");
+  db.prepare("UPDATE instagram_queue SET publish_at = ?, container_id = 'c9' WHERE id = 2").run(now);
+  meta.accounts = [{ id: "ig9", username: "baska" }]; await connect();
+  assert.equal(rows()[0].container_id, null); assert.equal(rows()[0].status, "waiting"); assert.equal(rows()[1].status, "unsure"); assert.match(settings().note, /Başka bir hesap/);
+});
+test("disconnect, then the same account: the container is kept", async () => {
+  await ready(); await press("start"); await later(5 * MIN); await press("disconnect"); await connect(); await press("start"); await crons(3);
+  assert.equal(count("create"), 1); assert.equal(meta.posts.length, 1);
+});
+
+test("a skipped video can be put back after any number of posts", async () => {
+  await ready(1); for (let i = 0; i < 30; i++) db.prepare("INSERT INTO instagram_queue (r2_key, caption, status, done_at) VALUES (?, 'x', 'posted', ?)").run("daily/2026-11-01/p" + i + ".mp4", now - i * DAY);
+  await press("skip", { id: 1 }); const html = await page();
+  assert.match(html, /Atlananlar/); assert.ok(html.includes("Video 1.") && html.includes("/instagram/restore"));
+});
+
+test("the day's own video goes first, older ones are the reserve, a later date waits; the page shows the same order", async () => {
+  await connect(); addOn("2026-12-22", "eski"); addOn("2026-12-26", "ileri"); addOn("2026-12-24", "bugun-a"); addOn("2026-12-24", "bugun-b"); await press("start");
+  const html = await page(), at = ["bugun-a", "bugun-b", "ileri", "eski"].map((x) => html.indexOf(`<p class="ig-c">${x}</p>`));
+  assert.ok(at[0] > 0); assert.deepEqual([...at].sort((a, b) => a - b), at);
+  await crons(12 * 24 * 4); assert.deepEqual(meta.posts.map((x) => x.caption), ["bugun-a", "bugun-b", "ileri", "eski"]);
+});
+
+test("a connection that lacks something says what to change, not only 'reconnect'", async () => {
+  meta.scopes = []; assert.match(said(await connect()), /instagram_content_publish izinleri seçili/);
+  meta = newMeta(); meta.accounts = []; assert.match(said(await connect()), /business_management/);
+});
+test("daily limit on Post now while automatic posting is off: no promise of a retry", async () => {
+  await ready(1); meta.hook = (n) => (n === "create" ? { code: 9, sub: 2207042 } : null);
+  const t = said(await press("now", { id: 1 })); assert.match(t, /Video sırada kaldı/); assert.ok(!/denenecek/.test(t));
+});
+test("a spam warning stays after reconnect, Pause and disconnect; only Start clears it", async () => {
+  await ready(); await press("start"); meta.hook = (n) => (n === "create" ? { code: 4, sub: 2207051 } : null); await later(5 * MIN);
+  meta.hook = () => null; await connect(); assert.match(settings().note, /spam/);
+  await press("pause"); await press("disconnect"); await connect(); assert.match(settings().note, /spam/);
+  await press("start"); assert.equal(settings().note, null);
 });
 
 test("cron text is the one in wrangler.jsonc, the TikTok cron stays, the table is the same in all three places", async () => {
