@@ -35,7 +35,7 @@ test("needs the admin login; nav has the page in Diğer and in PromoVote", async
   const durum = await (await go("/admin/geri-bildirim")).text();
   assert.match(durum, /class="on" aria-current="(true|page)">(?:(?!<\/a>).)*Diğer/s, "without ?p it belongs to Diğer");
   assert.match(durum, /<div class="crumb"><a href="\/admin\/diger">/, "the way back is Diğer");
-  assert.match(html, /<script src="\/admin-feedback\.js\?v=2" defer><\/script>/);
+  assert.match(html, /<script src="\/admin-feedback\.js\?v=3" defer><\/script>/);
   for (const n of ["PromoVote", "Hauling Empire", "Poleris", "Dovelet", "Dropolis"]) assert.match(html, new RegExp(`>${n}`), n);
   assert.equal((html.match(/\(bağlanmadı\)/g) || []).length, 3, "PromoVote and Dropolis are connected");
   assert.match(r.headers.get("Cache-Control"), /no-store/);
@@ -125,7 +125,7 @@ test("dropolis: page is connected, lit in the Dropolis group, with its own statu
   assert.match(html, /data-product="dropolis"/);
   assert.match(html, /<input type="hidden" name="p" value="dropolis">/);
   assert.doesNotMatch(html, /value="read"/, "dropolis-api has no read status");
-  assert.match(html, /admin-feedback\.js\?v=2/);
+  assert.match(html, /admin-feedback\.js\?v=3/);
 });
 
 test("dropolis: list goes through the binding with the Bearer token, mapped, tests hidden, no user_id", async () => {

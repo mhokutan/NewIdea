@@ -71,6 +71,7 @@ export function env() {
     create table social_posts (id text, body text, scheduled_at text, status text, posted_at text, external_id text, media_url text, impressions int, likes int, reposts int, replies int, bookmarks int, error text);
     create table duel_picks (day text, a text, b text, pick text, viewer_key text);
     create table app_events (name text, viewer_key text, day text, created_at text, is_test int default 0, app_version text);
+    create table profiles (id text, owner_user_id text); create table "user" (id text, email text, is_test int default 0);
     create table reports (id text, reporter_user_id text, target_type text, target_id text, reason text, details text, status text, priority int, created_at text);`);
   const x = (s) => APPDB.raw.exec(s);
   for (const p of ["promovote", "haulingempire", "poleris", "lovelet", "dropolis"]) for (let i = 1; i < 80; i++) {

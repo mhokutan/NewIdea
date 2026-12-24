@@ -97,6 +97,8 @@ function totalHtml(S, got, dl) {
   };
   const c = [cell("active", "oyuncu, kullanıcı", int), dl ? big(dl.v === null ? null : int(dl.v), "indirme, 7 gün", { chip: diffChip(dl.diff), note: dl.note }) : big(null, "indirme, 7 gün", { wait: true }), cell("fresh", "yeni kişi", int), cell("usd", "satış", usd)];
   if (dl?.out?.length) all.push(`İndirmede yok: ${dl.out.map((o) => `${o.app.name} ${outText(o)}`).join(", ")}.`);
+  const own = apps.filter((a) => a.stats?.type !== "ops").map((a) => a.name), theirs = apps.filter((a) => a.stats?.type === "ops").map((a) => a.name);
+  if (theirs.length) all.push(`Test hesapları ${list3(own)} sayılarından çıkarıldı. ${list3(theirs)} sayıları kendi sunucusundan gelir, test ayrımı orada yapılır.`);
   return `<div class="p-card tot"><div class="nums xl">${c.join("")}</div>${all.length ? `<p class="p-note">${esc(all.join(" "))}</p>` : ""}</div>`;
 }
 async function totalBlock(S, emit) {
@@ -260,13 +262,12 @@ export const badge = (n) => (n ? `<em aria-label="${n} konu bekliyor">${n > 99 ?
 
 const REASON = { impersonation: "Taklit hesap", spam_or_scam: "Spam ya da dolandırıcılık", malicious_link: "Zararlı link", nudity_or_sexual: "Cinsel içerik", hate_or_harassment: "Nefret ya da taciz", violence: "Şiddet", copyright: "Telif hakkı", trademark: "Marka hakkı", minor: "Çocuk güvenliği (18 yaş altı)", misleading_perk: "Yanıltıcı ödül" };
 const TARGET = { profile: "Profil", avatar: "Profil resmi", banner: "Kapak resmi", display_name: "Görünen ad", bio: "Tanıtım yazısı", link: "Link", promo: "Tanıtım", perk: "Ödül", hashtag: "Etiket" };
-const SENDER = { review: "mağaza inceleme hesabı", test: "test hesabı" };
 // One report: what, why, when, and two buttons. The reported promo or creator opens on the public site.
 function reportCard(x) {
   const why = x.tag === "undisclosed_ai" ? "Yapay zeka belirtilmemiş" : REASON[x.reason] || x.reason, what = x.tag === "chain" ? "Zincir adı" : TARGET[x.target] || x.target;
   const who = [x.title, x.name || (x.handle ? "@" + x.handle : "")].filter(Boolean).join(", "), href = x.slug ? `/?v=${encodeURIComponent(x.slug)}` : x.handle && x.target !== "promo" ? `/@${encodeURIComponent(x.handle)}` : "";
   const form = (action, label) => `<form method="post" action="/admin/sikayet/${esc(x.id)}"><input type="hidden" name="action" value="${action}"><button type="submit" class="btn btn-small">${label}</button></form>`;
-  return `<div class="p-rep${x.urgent ? " urgent" : ""}"><div class="kv"><span>${x.urgent ? "ACİL: " : ""}${esc(why)}<small>${esc([what, who, SENDER[x.sender]].filter(Boolean).join(", "))}${href ? ` <a href="${href}" target="_blank" rel="noopener noreferrer">Aç</a>` : ""}</small></span><b>${esc(nyTime(x.at))}</b></div><div class="p-do">${form("ok", "Baktım, sorun yok")}${form("done", "İşlem yapıldı")}</div></div>`;
+  return `<div class="p-rep${x.urgent ? " urgent" : ""}"><div class="kv"><span>${x.urgent ? "ACİL: " : ""}${esc(why)}<small>${esc([what, who].filter(Boolean).join(", "))}${href ? ` <a href="${href}" target="_blank" rel="noopener noreferrer">Aç</a>` : ""}</small></span><b>${esc(nyTime(x.at))}</b></div><div class="p-do">${form("ok", "Baktım, sorun yok")}${form("done", "İşlem yapıldı")}</div></div>`;
 }
 const list = (l) => (l.length ? `<div class="p-card p-list">${l.map((i) => rowLink(i.href, i.lv, i.text, i.sub)).join("")}</div>` : "");
 function waitBlocks(S, emit) {
@@ -281,7 +282,7 @@ function waitBlocks(S, emit) {
     const r = await S.reportItems(), mine = r.ok ? r.items.filter((x) => x.sender === "person") : [], others = r.ok ? r.items.filter((x) => x.sender !== "person") : [];
     const cards = (l) => l.slice(0, 50).map(reportCard).join("") + (l.length > 50 ? `<p class="p-note">İlk 50 gösteriliyor, toplam ${int(l.length)}.</p>` : "");
     const own = !r.ok ? '<p class="p-warn">PromoVote şikayetleri okunamadı.</p>'
-      : `${mine.length ? `<div class="p-card"><h3>PromoVote: ${int(mine.length)} açık şikayet</h3>${cards(mine)}</div>` : '<p class="p-ok">PromoVote için açık şikayet yok.</p>'}${others.length ? `<details class="p-box"><summary><b>Mağaza inceleme ve test hesapları</b><span>${int(others.length)}</span></summary><div class="p-in"><p class="p-note">Bunlar gerçek kullanıcıdan değil, sayıya girmez.</p>${cards(others)}</div></details>` : ""}`;
+      : `${mine.length ? `<div class="p-card"><h3>PromoVote: ${int(mine.length)} açık şikayet</h3>${cards(mine)}</div>` : '<p class="p-ok">PromoVote için açık şikayet yok.</p>'}${others.length ? `<p class="p-note">${int(others.length)} test kaydı gizlendi.</p>` : ""}`;
     // Player reports and cheat flags of the games stand above the PromoVote list.
     return group("sikayet", "", { keep: (i) => !i.text.endsWith(", PromoVote"), extra: own });
   };
@@ -319,7 +320,7 @@ ${s.ok ? `${s.now === null || s.now === undefined ? "" : `<div class="p-card"><d
       return { "oyuncu-s": a.v === null ? "ölçülmüyor" : `günde ${int(a.v / n)}`,
         oyuncu: `${bars(win(s, "active"), { title: `Günlük ${per}` })}${s.days.some((d) => num(d.fresh) !== null) ? bars(win(s, "fresh"), { title: "Günlük yeni" }) : '<p class="p-note">Günlük yeni sayısı bu uygulamada ölçülmüyor. 7 ve 30 günlük sayı aşağıdaki kartta.</p>'}
 ${!s.days.some((d) => num(d.fresh) !== null) ? "" : kv(`${range} günde yeni`, f.v === null ? small("ölçülmüyor") : int(f.v), f.v !== null && f.missing ? `${f.missing} gün eksik` : "")}${kv("Ortalama oturum", ses.length ? (ses.reduce((x, y) => x + y.v, 0) / ses.length).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " dk" : small("ölçülmüyor"))}
-${app.stats.type === "promovote" ? `<p class="p-note">Hesap ya da cihaz sayılır, bizimkiler dahil olabilir. Sürümler: ${esc(S.env.RELEASED_VERSIONS || "hepsi")}.${s.version ? ` <b>${esc(s.version.v)} sürümünü 7 günde ${int(s.version.n)} hesap ya da cihaz kullandı ama bu sürüm yayındaki sürümler listesinde yok, sayılmadı.</b> Mağazada yayındaysa Claude'a "${esc(s.version.v)} sürümünü panelin listesine ekle" de.` : ""}</p>` : ""}` };
+${app.stats.type === "promovote" ? `<p class="p-note">Hesap ya da cihaz sayılır. Test, mağaza inceleme ve bizim hesaplar sayılmaz. Sürümler: ${esc(S.env.RELEASED_VERSIONS || "hepsi")}.${s.version ? ` <b>${esc(s.version.v)} sürümünü 7 günde ${int(s.version.n)} hesap ya da cihaz kullandı ama bu sürüm yayındaki sürümler listesinde yok, sayılmadı.</b> Mağazada yayındaysa Claude'a "${esc(s.version.v)} sürümünü panelin listesine ekle" de.` : ""}</p>` : ""}` };
     })],
     ["gercek", S.deps.realUsersBlock(S.env, app.id).then((h) => ({ gercek: h }))],
     ["magaza", Promise.all([S.store(), S.downloads(app), S.ratings()]).then(([r, dl, rt]) => {

@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { ADIM, BOZ, cacheClear, env, day } from "../yerel/veri.mjs";
 import { APPS, appPages, appOf, inStore, placeOf } from "../src/admin-apps.js";
 import { addDays, dayTotal, dollars, diffOf, dlPlan, dlSum, dlTake, lightOf, nyDay, nyTime, trendOf, windowOf, partSum, yesterday, storeLast, newer } from "../src/admin-calc.js";
+import { readPromovote } from "../src/admin-data.js";
 import { RETRY, productFeed } from "../src/admin-feeds.js";
 import { PART, dayValue, handlePanel, bars, spark } from "../src/admin-panel.js";
 import worker from "../src/index.js";
@@ -280,8 +281,8 @@ test("a child safety or harmful link report stands first and red; store review a
   cacheClear(); BOZ.reports = [RAP(0, { reason: "minor", urgent: true }), RAP(1), RAP(2, { sender: "review", reason: "malicious_link", urgent: true }), RAP(3, { sender: "test" })];
   try {
     const h = await full(env(), "/admin/bekleyen?tam=1"), t = plain(h);
-    assert.match(t, /ACİL: Çocuk güvenliği \(18 yaş altı\)/); assert.match(t, /PromoVote: 2 açık şikayet/); assert.match(t, /Mağaza inceleme ve test hesapları 2/);
-    assert.match(h, /class="p-rep urgent"/); assert.equal((h.match(/action="\/admin\/sikayet\/[a-f0-9-]{36}"/g) || []).length, 8);
+    assert.match(t, /ACİL: Çocuk güvenliği \(18 yaş altı\)/); assert.match(t, /PromoVote: 2 açık şikayet/); assert.match(t, /2 test kaydı gizlendi/);
+    assert.match(h, /class="p-rep urgent"/); assert.equal((h.match(/action="\/admin\/sikayet\/[a-f0-9-]{36}"/g) || []).length, 4);
     cacheClear(); const home = await full(env(), "/admin?tam=1"), first = home.indexOf("ACİL: 1 şikayet");
     assert.ok(first > 0 && first < home.indexOf("onay kartı"), "above the approval card"); assert.match(plain(home), /1 kullanıcı şikayeti, PromoVote/);
   } finally { delete BOZ.reports; cacheClear(); }
@@ -300,4 +301,13 @@ test("money is written one way on every admin page", () => {
   assert.equal(dollars(1234.56), "$1.234,56"); assert.equal(dollars(0), "$0,00"); assert.equal(dollars(9999999.999), "$10.000.000,00");
   const src = ["index.js", "admin-panel.js"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"));
   for (const s of src) assert.doesNotMatch(s, /"\$" \+ [^(\n]*toFixed|\$\$\{[^}]*toFixed/);
+});
+
+test("PromoVote people: no test device, no test, store review or own account, no version outside the stores", async () => {
+  const E = env(), x = (s) => E.APPDB.raw.exec(s), d = day(1), count = async () => (await readPromovote(E, 5, null)).days.find((r) => r.d === d).active;
+  const before = await count(), ev = (k, v = "1.1.0", t = 0) => x(`insert into app_events values ('app_open','${k}','${d}','${d}T10:00:00Z',${t},'${v}')`);
+  x(`insert into "user" values ('u1','person@x.test',0),('u2','robot@x.test',1),('u3','review@promovote.com',0),('u4','founder+a@promovote.com',0),('u5','r@cloudtestlabaccounts.com',0)`);
+  for (const i of [1, 2, 3, 4, 5]) { x(`insert into profiles values ('q${i}','u${i}')`); ev(`p:q${i}`); }
+  ev("d:phone"); ev("d:emulator"); ev("d:emulator", "1.3.0", 1); ev("d:early", "1.3.0");
+  assert.equal(await count(), before + 2, "one account and one guest phone");
 });

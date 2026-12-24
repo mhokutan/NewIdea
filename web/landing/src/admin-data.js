@@ -1,7 +1,7 @@
 // Readers of the admin panel. Every source is asked once per request (memo), all at the same time, and no reader
 // throws: a source that fails gives { ok: false } and only its own part of the page says so. Read only.
 import { APPS, liveApps } from "./admin-apps.js";
-import { addDays, num, nyDay, storeLast, timeOf, yesterday, newer } from "./admin-calc.js";
+import { NOT_PEOPLE, addDays, num, nyDay, storeLast, timeOf, yesterday, newer } from "./admin-calc.js";
 import { feedWhy, productFeed } from "./admin-feeds.js";
 
 const CACHE = (name) => new Request(`https://promovote.com/__cache/panel-v2-${name}`);
@@ -79,7 +79,7 @@ export async function readDropolis(env, days, now = Date.now()) {
   } catch (e) { console.error("panel_dropolis", e?.message); return { ok: false, reason: "failed", why: "Dropolis veritabanı okunamadı", days: [] }; }
 }
 
-// PromoVote: accounts or devices that opened a released version. viewer_key never leaves the database query.
+// PromoVote: accounts or devices of people that opened a released version (no test, store review or own ones). viewer_key never leaves the database query.
 export async function readPromovote(env, days, units, now = Date.now()) {
   const db = env.APPDB;
   if (!db) return { ok: false, reason: "no_db", why: "PromoVote veritabanı bağlı değil", days: [] };
@@ -87,9 +87,9 @@ export async function readPromovote(env, days, units, now = Date.now()) {
   try {
     const filter = vs.length ? ` and app_version in (${vs.map(() => "?").join(",")})` : "";
     const [act, first, others] = (await db.batch([
-      db.prepare(`select day d, count(distinct viewer_key) n from app_events where is_test = 0 and day >= ?${filter} group by day`).bind(from, ...vs),
+      db.prepare(`select day d, count(distinct viewer_key) n from app_events where is_test = 0 and viewer_key not in (${NOT_PEOPLE}) and day >= ?${filter} group by day`).bind(from, ...vs),
       db.prepare("select min(day) d, max(created_at) last from app_events"),
-      db.prepare("select app_version v, count(distinct viewer_key) n from app_events where is_test = 0 and day >= ? and app_version is not null group by 1").bind(addDays(today, -7)),
+      db.prepare(`select app_version v, count(distinct viewer_key) n from app_events where is_test = 0 and viewer_key not in (${NOT_PEOPLE}) and day >= ? and app_version is not null group by 1`).bind(addDays(today, -7)),
     ])).map((x) => x.results);
     const A = new Map(act.map((r) => [r.d, r.n])), top = vs.reduce((a, b) => (!a || newer(b, a) ? b : a), null);
     // A newer version than the released list is used by several devices: maybe the list (RELEASED_VERSIONS) is old.

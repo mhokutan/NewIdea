@@ -1,6 +1,7 @@
 // Reports people send from the app, for the founder's panel (promovote.com/admin, ADMIN_API_TOKEN). The list says what
 // was reported and why, never who reported it. Closing a report writes the decision and the time; nothing is deleted,
 // and nothing happens to the reported promo or profile by itself.
+import { NOT_PERSON } from "./real-users.js";
 const OPEN = "status in ('open', 'in_review')";
 const DONE = { ok: "dismissed", done: "actioned" }; // "looked, no problem" and "something was done"
 const TAG = /^\[(undisclosed_ai|chain)\]/;
@@ -10,10 +11,10 @@ export function mountReports(app, { adminOk, fail }) {
     if (!adminOk(c)) return fail(c, 401, "admin_only", "Not allowed.");
     const { results } = await c.env.DB.prepare(
       `select r.id, r.reason, r.details, r.target_type, r.priority, r.status, r.created_at, p.handle, p.display_name, pr.title, pr.slug, pr.status as promo_status,
-         case when u.email = ?1 then 'review' when u.is_test = 1 or u.email like 'founder+%@promovote.com' then 'test' else 'person' end as sender
+         case when u.email = ?1 then 'review' when ${NOT_PERSON} then 'test' else 'person' end as sender
        from reports r left join "user" u on u.id = r.reporter_user_id left join profiles p on p.id = r.target_profile_id
          left join promos pr on r.target_type = 'promo' and pr.id = r.target_id
-       where r.${OPEN} order by (case when u.email = ?1 or u.is_test = 1 or u.email like 'founder+%@promovote.com' then 1 else 0 end), r.priority, r.created_at limit 200`,
+       where r.${OPEN} order by (case when u.email = ?1 or ${NOT_PERSON} then 1 else 0 end), r.priority, r.created_at limit 200`,
     ).bind(c.env.REVIEW_EMAIL || "").all();
     const items = results.map((r) => ({
       id: r.id, reason: r.reason, tag: r.details?.match(TAG)?.[1] || null, target: r.target_type, urgent: r.priority <= 1, status: r.status, at: r.created_at, sender: r.sender,

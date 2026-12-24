@@ -141,7 +141,7 @@
     const c = d.counts || {};
     counts.textContent = DRO
       ? `Toplam ${d.total} (bu süzgeçte${d.capped ? ", en yeni 200" : ""}). Yeni ${c.new || 0}, cevaplandı ${c.answered || 0}, kapandı ${c.closed || 0}.${d.hiddenTest ? ` Test hesabı mesajı gizli: ${d.hiddenTest}.` : ""}${note ? " " + note : ""}`
-      : `Toplam ${d.total} (bu süzgeçte). Yeni ${c.new || 0}, okundu ${c.read || 0}, cevaplandı ${c.answered || 0}, kapandı ${c.closed || 0}.${note ? " " + note : ""}`;
+      : `Toplam ${d.total} (bu süzgeçte). Yeni ${c.new || 0}, okundu ${c.read || 0}, cevaplandı ${c.answered || 0}, kapandı ${c.closed || 0}.${d.hiddenTest ? ` ${d.hiddenTest} test kaydı gizlendi.` : ""}${note ? " " + note : ""}`;
     if (!d.items.length) list.append(el("p", { class: "empty", text: "Bu süzgeçte geri bildirim yok." }));
     for (const x of d.items) list.append(item(x));
     if (d.pages > 1) {

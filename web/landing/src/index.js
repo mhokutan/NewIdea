@@ -3,7 +3,7 @@ import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleInstagram, instagramCron, INSTAGRAM_CRON } from "./instagram.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { APPS, appHref, appPages, inStore, liveApps, nameOf, pairs, placeOf } from "./admin-apps.js";
-import { amount, dollars, nyTime } from "./admin-calc.js";
+import { NOT_PEOPLE, amount, dollars, nyTime } from "./admin-calc.js";
 import { forgetCounts, savedSummary } from "./admin-data.js";
 import { newSession, sessionOf } from "./admin-session.js";
 import { feedWhy, productFeed } from "./admin-feeds.js";
@@ -1390,7 +1390,7 @@ async function statusPage(env) {
     app ? safe(app.prepare("SELECT (SELECT ran_at FROM job_runs WHERE name = 'store_stats') ran, (SELECT ran_at FROM job_runs WHERE name = 'store_stats_note') note, (SELECT sum(value) FROM metrics_daily WHERE product_id = 'promovote' AND metric IN ('downloads', 'installs') AND date >= date('now', '-7 days')) dl").first()) : null,
     safe(heOps(env, 7)), safe(heStats(env)), safe(productFeed(env, "poleris", "feed=ops&days=7", 300)), safe(productFeed(env, "lovelet", "feed=ops&days=7", 300)), safe(dropolisSummary(env)),
     safe(reviewApi(env, "GET", "/v1/admin/review")),
-    app ? safe(app.prepare("SELECT count(*) n, count(DISTINCT viewer_key) v FROM duel_picks WHERE day >= date('now', '-6 days')").first()) : null,
+    app ? safe(app.prepare(`SELECT count(*) n, count(DISTINCT viewer_key) v FROM duel_picks WHERE day >= date('now', '-6 days') AND viewer_key NOT IN (${NOT_PEOPLE})`).first()) : null,
     safe(unityStats(env, `fields=revenue_sum,view_count&scale=all&start=${uaIso(new Date(uaEnd.getTime() - 6 * 864e5))}&end=${uaIso(uaNow)}`)),
     safe(levelPlayStats(env, `startDate=${uaIso(new Date(uaEnd.getTime() - 6 * 864e5)).slice(0, 10)}&endDate=${uaIso(uaEnd).slice(0, 10)}&metrics=revenue,impressions&breakdowns=date`)),
   ]);
@@ -1524,7 +1524,7 @@ async function chainsPage(env, url) {
   const flags = `<section class="st-card"><div class="st-head"><h2>Açık bayraklar</h2></div>${(d.flags || []).length ? (d.flags || []).map((f) => { const k = String(f.reason || "").split(":")[0]; return `<div class="st-row"><span>${esc(f.chain)}${f.handle ? ` <span class="dim">@${esc(f.handle)}</span>` : ""}</span><b class="st-v">${esc(FLAG_TR[k] || k)} <span class="dim">${esc(nyTime(f.created_at))}</span></b></div>`; }).join("") : '<p class="empty">Bayrak yok.</p>'}</section>`;
   const sum = {}; for (const f of d.funnel || []) sum[f.name] = (sum[f.name] || 0) + Number(f.n || 0);
   const funnel = `<section class="st-card"><div class="st-head"><h2>Son 14 gün</h2></div>${FUNNEL.map(([k, label]) => `<div class="st-row"><span>${label}</span><b class="st-v">${n(sum[k])}</b></div>`).join("")}<p class="dim" style="margin-top:8px">Kişi başına günde bir sayılır.</p></section>`;
-  return head + totals + top + flags + funnel;
+  return head + totals + top + flags + funnel + (d.hiddenTest > 0 ? `<p class="dim">${n(d.hiddenTest)} test zinciri gizlendi.</p>` : "");
 }
 
 // Review queue (founder decision 2026-10-16): creator uploads wait here until the founder approves or rejects them.

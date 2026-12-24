@@ -6,6 +6,10 @@ const NY = "America/New_York";
 const MON = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
 export const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
+// Viewer keys of promovote-db that are not people: test devices, and accounts that are test, store review, robot or our
+// own (every @promovote.com address). Same rule as services/api/src/real-users.js.
+export const NOT_PEOPLE = `select viewer_key from app_events where is_test = 1 union select 'p:' || p.id from profiles p join "user" u on u.id = p.owner_user_id
+  where u.is_test = 1 or lower(u.email) like '%@promovote.com' or lower(u.email) like '%@cloudtestlabaccounts.com'`;
 // Money is written one way on every admin page: "$1.234,56".
 export const amount = (v) => (Math.round(v * 100) / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
 export const dollars = (v) => "$" + amount(v);

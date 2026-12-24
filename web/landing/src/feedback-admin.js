@@ -51,7 +51,7 @@ function pageBody(prod, url) {
 <div id="fb-list" class="fb-list" data-product="${esc(prod)}" data-status="${esc(status)}" data-category="${esc(category)}" data-page="${page}"></div>
 <div class="fb-pager" id="fb-pager"></div>
 <noscript><p class="empty">Bu sayfa için JavaScript gerekli.</p></noscript>
-<script src="/admin-feedback.js?v=2" defer></script>`;
+<script src="/admin-feedback.js?v=3" defer></script>`;
 }
 
 const json = (o, status, headers) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
