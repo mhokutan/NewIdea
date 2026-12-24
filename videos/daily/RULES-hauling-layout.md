@@ -21,3 +21,7 @@ The "To do" note above is done.
 ### Addition (CEO, 2026-12-22): until the new PromoVote look ships
 PromoVote 1.1.1 and 1.2.0 cover the lower 35 to 40 percent. Key text, map source line and logo: between y=300 and y=1150.
 y=1150 to 1470: image or unimportant text only. Below 1470: no text.
+
+## Json "social" field (CEO, 2026-12-24)
+Every new video json gets "social": 1 or 2 short natural sentences in that language, at most 3 hashtags, under 280 characters,
+no link, not a string of slogans, like writing to a friend. Needed from 31 Dec on; older files stay as they are. See social.py.
