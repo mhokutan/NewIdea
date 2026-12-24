@@ -1,5 +1,6 @@
 // Drives the real app in the simulator: a short smoke test, then the store pictures in six languages.
 // It never fails the run on one step: every step is written as GECTI, KALDI or DENENMEDI, with a picture when it fails.
+import CoreImage
 import XCTest
 
 final class Cekim: XCTestCase {
@@ -23,6 +24,21 @@ final class Cekim: XCTestCase {
   }
   func log(_ m: String) { print(m); ask("/log", ["m": m]) }
   func shot(_ name: String) { ask("/shot", ["name": name], post: XCUIScreen.main.screenshot().pngRepresentation) }
+  /// How bright one part of the picture is, 0 to 1 (area in parts of the screen, from the top).
+  func light(_ s: XCUIScreenshot, _ a: CGRect) -> Double {
+    guard let i = CIImage(data: s.pngRepresentation) else { return 0 }
+    let e = i.extent, box = CGRect(x: a.minX * e.width, y: (1 - a.maxY) * e.height, width: a.width * e.width, height: a.height * e.height)
+    guard let f = CIFilter(name: "CIAreaAverage", parameters: [kCIInputImageKey: i, kCIInputExtentKey: CIVector(cgRect: box)]), let o = f.outputImage else { return 0 }
+    var p = [UInt8](repeating: 0, count: 4)
+    CIContext(options: [.workingColorSpace: NSNull()]).render(o, toBitmap: &p, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+    return (Double(p[0]) + Double(p[1]) + Double(p[2])) / 765
+  }
+  /// The videos open with a dark title: looks for some seconds and keeps the picture whose darkest video is brightest.
+  func bright(_ name: String, _ areas: [CGRect]) {
+    var best: (Double, XCUIScreenshot)?
+    for _ in 0..<9 { let s = XCUIScreen.main.screenshot(), l = areas.map { light(s, $0) }.min() ?? 0; if best == nil || l > best!.0 { best = (l, s) }; Thread.sleep(forTimeInterval: 0.7) }
+    ask("/shot", ["name": name], post: best!.1.pngRepresentation); log("NOT | \(name) isik \(String(format: "%.2f", best!.0))")
+  }
   func step(_ name: String, _ ok: Bool, _ note: String = "") { log("\(ok ? "GECTI" : "KALDI") | \(name)\(note.isEmpty ? "" : " | " + note)"); if !ok { see(name) } }
   /// What was on the screen: a picture and the list of elements.
   func see(_ name: String) { let n = "hata/" + name.replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: ":", with: ""); shot(n); ask("/shot", ["name": n, "ext": "txt"], post: app.debugDescription.data(using: .utf8)) }
@@ -148,8 +164,8 @@ final class Cekim: XCTestCase {
       ask("/scene", ["name": "akis", "lang": l]); start(l); Thread.sleep(forTimeInterval: 3); calm()
       var ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true)
       if !ok { see("01 \(l) ilk deneme"); start(l); Thread.sleep(forTimeInterval: 5); calm(); ok = tap(t("home_drop"), 15) && tap(t("home_new"), 6, begins: true) }
-      Thread.sleep(forTimeInterval: 3.4); let card = button(t("z_intro_later")).exists; shot("ekran/ios/\(l)/01-akis"); step("01 \(l)", ok && !card && button(t("will_blow_up")).exists)
-      ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); _ = like(t("d_pick")).waitForExistence(timeout: 12); Thread.sleep(forTimeInterval: 2.6); shot("ekran/ios/\(l)/03-duello"); step("03 \(l)", like(t("d_pick")).exists)
+      let card = button(t("z_intro_later")).waitForExistence(timeout: 1.5); bright("ekran/ios/\(l)/01-akis", [CGRect(x: 0.15, y: 0.14, width: 0.7, height: 0.42)]); step("01 \(l)", ok && !card && button(t("will_blow_up")).exists)
+      ask("/scene", ["name": "duello", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("duel"); _ = like(t("d_pick")).waitForExistence(timeout: 12); bright("ekran/ios/\(l)/03-duello", [CGRect(x: 0.1, y: 0.13, width: 0.8, height: 0.2), CGRect(x: 0.1, y: 0.59, width: 0.8, height: 0.2)]); step("03 \(l)", like(t("d_pick")).exists)
       ask("/scene", ["name": "kesfet", "lang": l]); start(l); Thread.sleep(forTimeInterval: 2); calm(); go("explore"); Thread.sleep(forTimeInterval: 3); shot("ekran/ios/\(l)/04-kesfet"); step("04 \(l)", like("Poleris").exists)
     }
     ask("/scene", ["name": "zincir", "lang": "en"])
