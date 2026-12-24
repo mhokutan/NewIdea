@@ -3,7 +3,7 @@ import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleInstagram, instagramCron, INSTAGRAM_CRON } from "./instagram.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { APPS, appHref, appPages, inStore, liveApps, nameOf, pairs, placeOf } from "./admin-apps.js";
-import { nyTime } from "./admin-calc.js";
+import { amount, dollars, nyTime } from "./admin-calc.js";
 import { forgetCounts, savedSummary } from "./admin-data.js";
 import { newSession, sessionOf } from "./admin-session.js";
 import { feedWhy, productFeed } from "./admin-feeds.js";
@@ -360,7 +360,7 @@ td a{color:#b394ff}.dim{color:var(--dim)}.center{text-align:center}.role{padding
 .rv-reject label{display:grid;gap:6px;font-size:14px;color:var(--muted)}.rv-reject select,.rv-reject textarea{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:#fff;font:inherit}
 .rv-reject .rv-check{display:flex;align-items:center;gap:8px}@media (max-width:700px){.rv-grid{grid-template-columns:1fr}.rv-video{max-height:70dvh}}
 .empty{padding:20px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.6}
-</style><link rel="stylesheet" href="/admin-panel.css?v=1"></head><body class="${opts.bare ? "of-bare" : "p"}"><main class="${opts.bare ? "of-fullpage" : "wrap admin"}">
+</style><link rel="stylesheet" href="/admin-panel.css?v=2"></head><body class="${opts.bare ? "of-bare" : "p"}"><main class="${opts.bare ? "of-fullpage" : "wrap admin"}">
 ${opts.bare ? "" : nav}
 ${body}
 </main><script src="/v-ignore.js"></script><script src="/admin-table.js?v=3" defer></script></body></html>`;
@@ -477,7 +477,7 @@ function daysTo100(series, todayKey) {
   const sum = done.filter((x) => new Date(x.d + "T00:00:00Z").getTime() >= from).reduce((a, x) => a + x.v, 0);
   return sum > 0 ? { days: Math.ceil(100 / (sum / days)), perDay: sum / days, n: days } : null;
 }
-const paceTile = (p) => p ? `${p.days} gün<span class="dim" style="display:block;font-size:13px;font-weight:500">günde ortalama $${p.perDay.toFixed(2)}, son ${p.n} gün</span>` : '<span class="dim" style="font-size:16px">veri yok</span>';
+const paceTile = (p) => p ? `${p.days} gün<span class="dim" style="display:block;font-size:13px;font-weight:500">günde ortalama ${dollars(p.perDay)}, son ${p.n} gün</span>` : '<span class="dim" style="font-size:16px">veri yok</span>';
 
 async function levelPlayPage(env, path, range) {
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
@@ -494,7 +494,7 @@ async function levelPlayPage(env, path, range) {
   // Not connected or failing: the caller falls back to the Unity stats, with a note when keys exist but fail.
   if (!daily.ok) return { html: null, note: daily.reason === "no_key" ? "" : `<div class="warnbar">${esc(lpWhy(daily.reason))} Unity Ads verisi gösteriliyor.</div>` };
   const n = (v) => { const x = Number(v); return isFinite(x) ? x : 0; };
-  const money = (v) => "$" + v.toFixed(2);
+  const money = dollars;
   const tot = (rows, k) => rows.reduce((a, r) => a + n(r[k]), 0);
   const rev = tot(daily.rows, "revenue"), imp = tot(daily.rows, "impressions");
   const revToday = daily.rows.filter((r) => String(r.date).slice(0, 10) === todayKey).reduce((a, r) => a + n(r.revenue), 0);
@@ -507,7 +507,7 @@ async function levelPlayPage(env, path, range) {
     ["100 dolar için gereken gösterim", imp && rev ? Math.round(100 / (rev / imp)) : '<span class="dim" style="font-size:16px">veri yok</span>'],
     ["Bu hızla 100 dolar", paceTile(daysTo100(series, todayKey))],
   ]);
-  const chart = series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük gelir ($)</h2>${dayChart(series.map((x) => ({ d: x.d, dim: x.d === todayKey, parts: [{ v: x.v, c: BRAND_A }] })), { fmt: (v) => (v >= 10 ? String(Math.round(v)) : v.toFixed(2)), aria: "Günlük reklam geliri" })}` : "";
+  const chart = series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük gelir ($)</h2>${dayChart(series.map((x) => ({ d: x.d, dim: x.d === todayKey, parts: [{ v: x.v, c: BRAND_A }] })), { fmt: (v) => (v >= 10 ? Math.round(v).toLocaleString("tr-TR") : amount(v)), aria: "Günlük reklam geliri" })}` : "";
   const PLAT = { ios: "iOS", android: "Android" };
   const split = (r, key, label, name = (x) => x) => {
     if (!r.ok || !r.rows.length) return "";
@@ -546,7 +546,7 @@ async function unityPage(env, path, range) {
   const tot = (rows, k) => rows.reduce((a, r) => a + n(r[k]), 0);
   const rev = tot(daily.rows, "revenue_sum"), views = tot(daily.rows, "view_count"), starts = tot(daily.rows, "start_count");
   const reqs = tot(daily.rows, "adrequest_count"), avail = tot(daily.rows, "available_sum");
-  const money = (v) => "$" + v.toFixed(2);
+  const money = dollars;
   const dayKey = (r) => String(r.timestamp || r.date || r.time || Object.values(r)[0] || "").slice(0, 10);
   const revToday = daily.rows.filter((r) => dayKey(r) === todayKey).reduce((a, r) => a + n(r.revenue_sum), 0);
   const series = daily.rows.map((r) => ({ d: dayKey(r), v: n(r.revenue_sum) })).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
@@ -561,7 +561,7 @@ async function unityPage(env, path, range) {
     ["100 dolar için gereken gösterim", views && rev ? Math.round(100 / (rev / views)) : '<span class="dim" style="font-size:16px">veri yok</span>'],
     ["Bu hızla 100 dolar", paceTile(daysTo100(series, todayKey))],
   ]);
-  const chart = series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük gelir ($)</h2>${dayChart(series.map((x) => ({ d: x.d, dim: x.d === todayKey, parts: [{ v: x.v, c: BRAND_A }] })), { fmt: (v) => (v >= 10 ? String(Math.round(v)) : v.toFixed(2)), aria: "Günlük Unity Ads geliri" })}` : "";
+  const chart = series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük gelir ($)</h2>${dayChart(series.map((x) => ({ d: x.d, dim: x.d === todayKey, parts: [{ v: x.v, c: BRAND_A }] })), { fmt: (v) => (v >= 10 ? Math.round(v).toLocaleString("tr-TR") : amount(v)), aria: "Günlük Unity Ads geliri" })}` : "";
   // The Unity organization holds Hauling Empire only (founder 2026-10-17): one game id per platform.
   const PLAT = { ios: "iOS", android: "Android" };
   const split = (r, key, label) => {
@@ -575,12 +575,12 @@ async function unityPage(env, path, range) {
 // local: [{currency: "GBP", amount: 4.99}] per product; dollars stay the converted total.
 const CUR = { USD: "$", GBP: "£", EUR: "€", TRY: "₺", JPY: "¥", CAD: "CA$", AUD: "A$" };
 const localPaid = (list) => (Array.isArray(list) && list.length
-  ? list.map((x) => `${esc(CUR[String(x.currency).toUpperCase()] || String(x.currency || "").toUpperCase() + " ")}${fnum(x.amount) === null ? "?" : fnum(x.amount).toFixed(2)}`).join(", ")
+  ? list.map((x) => `${esc(CUR[String(x.currency).toUpperCase()] || String(x.currency || "").toUpperCase() + " ")}${fnum(x.amount) === null ? "?" : amount(fnum(x.amount))}`).join(", ")
   : '<span class="dim">gelmiyor</span>');
 const heOps = (env, days) => productFeed(env, "haulingempire", `feed=ops&days=${days}`, 300);
 
 const fnum = (v) => (typeof v === "number" && isFinite(v) ? v : null);
-const usd = (v) => (fnum(v) === null ? null : "$" + fnum(v).toFixed(2));
+const usd = (v) => (fnum(v) === null ? null : dollars(fnum(v)));
 // level: "g" green, "y" yellow, "r" red, "" neutral
 const ctile = (label, value, level = "", note = "") => `<div class="tile${level ? " lv-" + level : ""}"><b>${value === null || value === undefined ? '<span class="dim" style="font-size:16px">Veri yok</span>' : value}</b><span>${esc(label)}</span>${note ? `<small class="dim" style="display:block;margin-top:4px">${note}</small>` : ""}</div>`;
 const ctiles = (items) => `<div class="tiles">${items.join("")}</div>`;
@@ -917,7 +917,7 @@ function heOpsPage(path, ops, range, name = "Hauling Empire", kind = "oyun") {
     ]));
     if (!noUsd) out.push(`<p class="countries">${fxNote(fx)}</p>`);
     if (sd.length && !noUsd) {
-      out.push(dayChart(sd.map((r) => ({ d: r.date, parts: [{ v: dayUsd(r, "apple", fx).v, c: BRAND_B, n: "Apple" }, { v: dayUsd(r, "google", fx).v, c: BRAND_A, n: "Google" }] })), { mode: "group", fmt: (v) => "$" + (v >= 10 ? Math.round(v) : v.toFixed(2)), aria: "Günlük satış", title: "Günlük satış (USD)", legend: [["Apple", BRAND_B], ["Google", BRAND_A]] }));
+      out.push(dayChart(sd.map((r) => ({ d: r.date, parts: [{ v: dayUsd(r, "apple", fx).v, c: BRAND_B, n: "Apple" }, { v: dayUsd(r, "google", fx).v, c: BRAND_A, n: "Google" }] })), { mode: "group", fmt: (v) => "$" + (v >= 10 ? Math.round(v).toLocaleString("tr-TR") : amount(v)), aria: "Günlük satış", title: "Günlük satış (USD)", legend: [["Apple", BRAND_B], ["Google", BRAND_A]] }));
     }
     // 4. Products (most dollars first) and the small test purchases label
     out.push(sec("Ürüne göre (30 gün)"));
@@ -1441,7 +1441,7 @@ async function statusPage(env) {
       row("Şu an oyunda", online === null || online === undefined ? '<span class="dim">veri yok</span>' : `${online}${Array.isArray(ops?.players?.online_now) ? ` <span class="dim">(${(() => { const c = Object.fromEntries(REGION_ORDER.map((k) => [k, 0])); ops.players.online_now.forEach((p) => { const k = regionKey(p.region); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).map(([k, v]) => `${regionLabel(k)} ${v}`).join(", "); })()})</span>` : ""}`),
       row("Oyuncu listesi", ops ? (Array.isArray(ops.players?.recent_7d) ? `${players7(ops.players)} oyuncu (7 gün)` : '<span class="dim">gelmiyor</span>') : '<span class="dim">-</span>'),
       row("Mağaza verisi", heS?.ok ? chip("g", "geliyor") : chip("r", "gelmiyor")),
-      row("Reklam geliri (7 gün)", lp?.ok ? `$${lp.rows.reduce((a, r) => a + (Number(r.revenue) || 0), 0).toFixed(2)}, ${Math.round(lp.rows.reduce((a, r) => a + (Number(r.impressions) || 0), 0))} gösterim <span class="dim">(LevelPlay)</span>` : ua?.ok ? `$${ua.rows.reduce((a, r) => a + (Number(r.revenue_sum) || 0), 0).toFixed(2)}, ${Math.round(ua.rows.reduce((a, r) => a + (Number(r.view_count) || 0), 0))} gösterim` : ua?.reason === "no_key" ? '<span class="dim">bağlı değil</span>' : chip("r", "gelmiyor")),
+      row("Reklam geliri (7 gün)", lp?.ok ? `${dollars(lp.rows.reduce((a, r) => a + (Number(r.revenue) || 0), 0))}, ${Math.round(lp.rows.reduce((a, r) => a + (Number(r.impressions) || 0), 0))} gösterim <span class="dim">(LevelPlay)</span>` : ua?.ok ? `${dollars(ua.rows.reduce((a, r) => a + (Number(r.revenue_sum) || 0), 0))}, ${Math.round(ua.rows.reduce((a, r) => a + (Number(r.view_count) || 0), 0))} gösterim` : ua?.reason === "no_key" ? '<span class="dim">bağlı değil</span>' : chip("r", "gelmiyor")),
     ], (he?.staleMin != null ? [`Canlı veri şu an gelmedi, ${he.staleMin} dk önceki veri gösteriliyor. Neden: ${feedWhy(he, "Hauling Empire", "HE_STATS_KEY")}`, ...notes] : notes).join("<br>")));
   }
 

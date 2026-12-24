@@ -4,13 +4,13 @@
 // so a slow source only holds its own block (never one request per app: /admin allows 20 requests a minute per IP).
 // Blocks are HTML made here and escaped here; the browser file public/admin-home.js only puts them in their place.
 import { APPS, OTHER, appHref, appOf, appPages, liveApps, nameOf } from "./admin-apps.js";
-import { FEW, SAME, addDays, agoText, lightOf, num, nyClock, nyTime, partSum, pctText, shortDay, sumOf, timeOf, trendOf, who, windowOf, yesterday } from "./admin-calc.js";
+import { dollars, FEW, SAME, addDays, agoText, dayTotal, diffOf, dlPlan, dlSum, dlTake, givesKey, lightOf, num, nyClock, nyTime, partSum, pctText, shortDay, sumOf, timeOf, trendOf, who, windowOf, yesterday } from "./admin-calc.js";
 import { hoursSince, savedSummary, saveSummary, sources } from "./admin-data.js";
 import { dropolisApi } from "./feedback-admin.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const int = (v) => Math.round(v).toLocaleString("tr-TR");
-const usd = (v) => "$" + (Math.round(v * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd = dollars;
 const small = (t) => `<span class="p-none">${esc(t)}</span>`;
 const ICON = {
   home: '<path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/>', list: '<path d="M4.5 6.5 6 8l3-3M4.5 13 6 14.5l3-3M4.5 19.5 6 21l3-3M12.5 7H20M12.5 13.5H20M12.5 20H20"/>',
@@ -44,7 +44,14 @@ export function bars(win, { title, fmt = int, unit = "" } = {}) {
 }
 const ARROW = { up: "▲", down: "▼", same: "=" };
 const trendChip = (t, app) => `<span class="tr tr-${t.kind}"${t.now !== null && t.before !== null ? ` title="${esc(`${who(app)} toplamı, son 7 gün ${int(t.now)}, önceki 7 gün ${int(t.before)}`)}"` : ""}>${ARROW[t.kind] ? `<span aria-hidden="true">${ARROW[t.kind]}</span> ` : ""}${esc(t.text)}</span>`;
-const stat = (v, label, note = "") => `<div class="stat"><b>${v}</b><span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ""}</div>`;
+// One big number: value (HTML or null), a word under it, then change and small print. null is a grey "yok", never 0.
+// --w is the width of the text in em: the size shrinks before a long value could wrap or be cut (admin-panel.css).
+const emOf = (t) => [...t].reduce((a, c) => a + (/[.,]/.test(c) ? 0.3 : c === "≈" ? 0.52 : c === " " ? 0.08 : 0.62), 0);
+export const big = (v, label, { chip = "", note = "", cls = "", wait = false } = {}) => {
+  const w = v === null ? 1.7 : emOf(v), say = wait ? '<b class="sk" aria-hidden="true"></b>' : v === null ? '<b class="yok">yok</b>' : `<b style="--w:${w.toFixed(2)}">${v.replace("≈ ", '<i>≈</i> ')}</b>`;
+  return `<div class="n${cls ? " " + cls : ""}${!wait && w > 3.9 ? " wide" : ""}">${say}<span>${esc(label)}</span>${chip}${note ? `<small>${esc(note)}</small>` : ""}</div>`;
+};
+const diffChip = (d) => (d ? `<span class="tr tr-${d.kind}"><span aria-hidden="true">${ARROW[d.kind]}</span> ${esc(d.text)}</span>` : "");
 const rowLink = (href, lv, text, sub = "") => `<a class="p-row" href="${esc(href)}">${lamp(lv, lv === "r" ? "Bozuk" : "Bekliyor")}<span>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${GO}</a>`;
 const kv = (k, v, note = "") => `<div class="kv"><span>${esc(k)}</span><b>${v}${note ? `<small>${esc(note)}</small>` : ""}</b></div>`;
 
@@ -60,21 +67,59 @@ const STORE_LABEL = { apple: "App Store", google: "Google Play" };
 const dlText = (dl) => (dl === null ? "Mağaza raporu okunamadı" : Object.entries(dl).map(([k, r]) => `${k === "apple" ? "App Store" : "Google"} ${r ? `${int(r.v)} (${shortDay(r.d)})` : "rapor yok"}`).join(", "));
 
 // ---------- blocks ----------
+// "13 ile 19 Ara"; a day in between that no report covers is named.
+const spanText = (days) => {
+  const a = days.at(-1), b = days[0], gap = []; for (let d = a; d < b; d = addDays(d, 1)) if (!days.includes(d)) gap.push(shortDay(d));
+  return `${a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8)) : shortDay(a)} ile ${shortDay(b)}${gap.length ? `, ${gap.length < 3 ? gap.join(", ") : gap.length + " gün"} eksik` : ""}`;
+};
+const STORE = { apple: "App Store", google: "Google" };
+const outText = (o) => `${STORE[o.k]} ${o.last ? `son rapor ${shortDay(o.last)}` : "rapor yok"}`;
+// Downloads of 7 days, both stores, the SAME days for every store and app: the reports end on different days.
+async function weekDl(S, app = null) {
+  const r = await S.store();
+  if (!r.ok) return { v: null, note: "mağaza raporu okunamadı", split: "Mağaza raporu okunamadı" };
+  const plan = dlPlan(liveApps(S.apps), r.rows, S.yest), days = dlTake(plan, 7), before = dlTake(plan, 14).slice(7);
+  const now = dlSum(plan, days, app), old = before.length === 7 ? dlSum(plan, before, app) : { v: null };
+  const out = plan.out.filter((o) => !app || o.app.id === app.id), split = [...Object.keys(app?.stores || {}).filter((k) => k in now.by).map((k) => `${STORE[k]} ${int(now.by[k])} (son rapor ${shortDay(plan.lastOf(app.id, k))})`), ...out.map(outText)].join(", ");
+  return { v: now.v, plan, days, out, split, diff: diffOf(now.v, old.v, int), note: now.v !== null ? spanText(days) : out.length ? "rapor yok" : "7 günlük rapor yok" };
+}
+const list3 = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} ve ${l.at(-1)}` : l[0] || "");
+// Home, first thing: yesterday's totals of all apps. An app that measures the number but did not send yesterday leaves
+// NO total ("yok", with what came written small). Apps that never measure it are named under the numbers.
+function totalHtml(S, got, dl) {
+  const apps = liveApps(S.apps), by = new Map(apps.map((a) => [a.id, got["app:" + a.id]])), week = addDays(S.yest, -7), all = [];
+  const cell = (key, label, fmt) => {
+    const t = dayTotal(apps, by, key, S.yest), o = dayTotal(apps, by, key, week), gives = apps.filter((a) => givesKey(a, key)), few = gives.length < apps.length ? `${gives.length} uygulama` : "";
+    if (few) all.push(`${label === "satış" ? "Satış" : "Yeni kişi"} toplamında ${list3(apps.filter((a) => !gives.includes(a)).map((a) => a.name))} yok, orada ölçülmüyor.`);
+    if (t.out.length) return big(null, label, { wait: true, note: `Bekleniyor: ${t.out.join(", ")}` });
+    if (t.missing.length) return big(null, label, { note: `${list3(t.missing)} gelmedi${t.part === null ? "" : `, ötekiler ${fmt(t.part)}`}` });
+    return big((t.approx ? "≈ " : "") + fmt(t.v), label, { chip: diffChip(diffOf(t.v, o.v, fmt)), note: [few, o.v === null ? "" : `${shortDay(week)}: ${fmt(o.v)}`].filter(Boolean).join(", ") });
+  };
+  const c = [cell("active", "oyuncu, kullanıcı", int), dl ? big(dl.v === null ? null : int(dl.v), "indirme, 7 gün", { chip: diffChip(dl.diff), note: dl.note }) : big(null, "indirme, 7 gün", { wait: true }), cell("fresh", "yeni kişi", int), cell("usd", "satış", usd)];
+  if (dl?.out?.length) all.push(`İndirmede yok: ${dl.out.map((o) => `${o.app.name} ${outText(o)}`).join(", ")}.`);
+  return `<div class="p-card tot"><div class="nums xl">${c.join("")}</div>${all.length ? `<p class="p-note">${esc(all.join(" "))}</p>` : ""}</div>`;
+}
+async function totalBlock(S, emit) {
+  const jobs = { ...Object.fromEntries(liveApps(S.apps).map((a) => ["app:" + a.id, S.stats(a)])), dl: weekDl(S) }, make = (g) => totalHtml(S, g, g.dl && (g.dl.broken ? { v: null, note: "okunamadı" } : g.dl));
+  return make(await follow(jobs, emit && ((g) => emit({ toplam: make(g) }))));
+}
 async function appState(S, app) {
   const s = await S.stats(app), trend = trendOf(s.days, S.yest);
   return { s, trend, light: lightOf(app, s, trend) };
 }
+// The four numbers stand at the same places as in the totals above: players, downloads, new, sales.
 export async function appRow(S, app) {
-  const [{ s, trend, light }, dl] = await Promise.all([appState(S, app), S.downloads(app)]);
-  // Number and word on one line, so all apps fit on the first screens and the columns can be compared.
-  const none = (label, wait) => `<div class="none">${label} ${wait ? "bekleniyor" : "ölçülmüyor"}</div>`;
-  const late = [], cell = (key, label, fmt) => { const r = dayValue(s.days, key, S.yest, fmt); if (r.late) late.push(`${label}: ${r.late}`); return r.html === null ? none(label, r.late) : `<div><b>${r.html}</b> <span>${label}</span></div>`; };
-  const money = s.days.some((d) => num(d.usd) !== null), units = !money && s.days.some((d) => num(d.units) !== null);
-  // Sales counts of PromoVote come from the store report, some days late, so they are not "yesterday" on this row.
-  const saleCell = money ? cell("usd", "satış", usd) : units && app.stats.type === "ops" ? cell("units", "satış") : '<div class="none">satış ölçülmüyor</div>';
+  const [{ s, trend, light }, dl] = await Promise.all([appState(S, app), weekDl(S, app)]);
+  const late = [], val = (key, label, fmt) => { const r = dayValue(s.days, key, S.yest, fmt); if (r.late) late.push(`${label}: ${r.late}`); return r.html; };
+  const per = who(app).toLowerCase(), [saleKey, saleWord, saleFmt] = saleOf(app, s);
   const why = light.lv === "g" || light.lv === "n" ? "" : `<p class="app-why w-${light.lv}">${esc(light.why.slice(0, 2).map((w) => w[1]).join(". "))}</p>`;
-  const body = !s.ok ? "" : `<div class="app-n">${cell("fresh", "yeni")}${cell("active", who(app).toLowerCase())}${saleCell}</div>`;
-  return `<a class="app" href="${appHref(app.id)}"><div class="app-h">${lamp(light.lv, light.label)}<b>${esc(app.name)}</b>${s.ok ? spark(trend.line, `Son 7 gün ${who(app).toLowerCase()}: ${trend.line.map((x) => x.v ?? "ölçülmedi").join(", ")}`) + trendChip(trend, app) : `<span class="tr tr-none">${esc(light.label)}</span>`}</div>${body}${why}${late.length ? `<p class="app-why">${esc(late[0])}</p>` : ""}<p class="app-d">İndirme: ${esc(dlText(dl))}</p></a>`;
+  const nums = [big(val("active", per, int), `${per}, dün`, { chip: s.ok ? trendChip(trend, app) : "", cls: "lg" }), big(dl.v === null ? null : int(dl.v), "indirme, 7 gün", { note: dl.note, cls: "lg" }), big(val("fresh", "yeni", int), "yeni, dün"), big(saleKey ? val(saleKey, "satış", saleFmt) : null, `${saleWord}, dün`)];
+  return `<a class="app" href="${appHref(app.id)}"><div class="app-h">${lamp(light.lv, light.label)}<b>${esc(app.name)}</b>${s.ok ? spark(trend.line, `Son 7 gün ${per}: ${trend.line.map((x) => x.v ?? "ölçülmedi").join(", ")}`) : `<span class="tr tr-none">${esc(light.label)}</span>`}</div>${why}<div class="nums">${nums.join("")}</div>${late.length ? `<p class="app-d">${esc(late[0])}</p>` : ""}<p class="app-d">İndirme: ${esc(dl.split)}</p></a>`;
+}
+// Which sales number an app has. Counts of PromoVote come from the store report, days late: never "yesterday".
+function saleOf(app, s) {
+  if (s.days.some((d) => num(d.usd) !== null)) return ["usd", "satış", usd];
+  return app.stats?.type === "ops" && s.days.some((d) => num(d.units) !== null) ? ["units", "satış adedi", int] : [null, "satış", usd];
 }
 
 // Waits for the named sources. While some are still out, "onPart" gets what came so far, at most every PART.waitMs, so one
@@ -98,7 +143,7 @@ function waitPlan(S, only = null) {
   const apps = liveApps(S.apps).filter((a) => !only || a.id === only.id), all = !only, pv = all || only.id === "promovote";
   const jobs = { ...stateJobs(S, apps), ...(all ? { office: S.office(), jobs: S.jobs() } : {}), ...(pv ? { videos: S.videos(), reports: S.reports(), chains: S.chains(), x: S.x() } : {}), reviews: S.reviews(), ...(apps.some((a) => a.feedback) ? { messages: S.messages() } : {}) };
   const build = ({ office, videos, reports, reviews, messages, chains, x, jobs: runs, ...rest }) => {
-    const items = [], unread = [];
+    const items = [], unread = [], warn = [];
     const add = (kind, order, lv, text, href, sub = "") => items.push({ kind, order, lv, text, href, sub });
     for (const a of apps) {
       const st = rest["app:" + a.id];
@@ -106,6 +151,7 @@ function waitPlan(S, only = null) {
       if (st.broken) { unread.push(a.name); continue; }
       const { light, s } = st, page = a.detail?.[0] || appHref(a.id);
       if (light.lv === "r") add("bozuk", 0, "r", light.why[0][1].startsWith(a.name) ? light.why[0][1] : `${a.name}: ${light.why[0][1]}`, appHref(a.id));
+      if (light.lv === "y") warn.push({ kind: "bozuk", lv: "y", text: `${a.name}: ${light.why.map((w) => w[1]).join(". ")}`, href: appHref(a.id) });
       if (s.reportsOpen) add("sikayet", 3, "y", `${s.reportsOpen} oyuncu şikayeti, ${a.name}`, page);
       if (s.cheatOpen) add("sikayet", 3, "y", `${s.cheatOpen} hile işareti, ${a.name}`, page);
     }
@@ -133,7 +179,7 @@ function waitPlan(S, only = null) {
     }
     if (runs) { const h = runs.ok ? hoursSince(runs.by.store_stats, S.now) : null; if (!runs.ok) unread.push(LABEL.jobs); else if (h === null || h > 26) add("diger", 5, "y", h === null ? "Mağaza raporu hiç okunmadı" : `Mağaza raporu ${Math.round(h)} saattir okunmadı`, "/admin/durum"); }
     items.sort((p, q) => p.order - q.order);
-    return { items, unread };
+    return { items, unread, warn };
   };
   const coming = (got, want = jobs) => Object.keys(want).filter((k) => !(k in got)).map((k) => (k.startsWith("app:") ? nameOf(k.slice(4), S.apps) : LABEL[k]));
   const only4 = (kind) => Object.fromEntries(Object.entries(jobs).filter(([k]) => KINDS[kind].includes(k.split(":")[0])));
@@ -146,11 +192,18 @@ function waitBlock({ items, unread }, { max = 4, app = null, coming = [] } = {})
   if (!items.length) return coming.length ? comingNote(coming) + unreadNote(unread) : unread.length ? unreadNote(unread) : '<p class="p-ok">Senden beklenen bir şey yok.</p>';
   return `<div class="p-card p-list">${items.slice(0, max).map((i) => rowLink(i.href, i.lv, i.text, i.sub)).join("")}${items.length > max ? `<a class="p-row all" href="/admin/bekleyen"><span>Hepsini gör (${items.length} konu)<small>${esc(items.slice(max).map((i) => i.text).join(". "))}</small></span>${GO}</a>` : ""}</div>${comingNote(coming)}${unreadNote(unread)}`;
 }
-const topics = (n) => (n ? `${n} konu` : "");
+const topics = (n) => (n ? `<b class="cnt">${n}</b> konu` : "");
+// The slim line at the very top of the home page: how much is wrong, how much waits. It opens the full list.
+function alertLine({ items, unread, warn }, coming = []) {
+  const red = items.filter((i) => i.lv === "r").length, urgent = items.some((i) => i.order < 0), yel = warn.length + unread.length, todo = items.length - red, lv = red ? "r" : yel ? "y" : todo || coming.length ? "n" : "g";
+  const bad = [urgent ? "ACİL şikayet var" : "", red ? `${red} sorun` : "", yel ? `${yel} uyarı` : ""].filter(Boolean).join(", "), rest = todo ? `${todo} iş seni bekliyor` : "";
+  const text = bad || rest ? [bad && `<b>${bad}</b>`, rest].filter(Boolean).join(", ") : coming.length ? "Sorunlara bakılıyor" : "Sorun yok, bekleyen iş yok";
+  return `<a class="p-alert a-${lv}" href="/admin/bekleyen">${lamp(lv, { r: "Bozuk", y: "Dikkat", n: "Bilgi", g: "İyi" }[lv])}<span>${text}</span>${GO}</a>`;
+}
 async function waitingBlock(S, app, emit) {
   const w = waitPlan(S, app), max = app ? 20 : 4;
-  const r = w.build(await follow(w.jobs, emit && ((got) => emit({ bekleyen: waitBlock(w.build(got), { max, app, coming: w.coming(got) }) }))));
-  return { bekleyen: waitBlock(r, { max, app }), "bekleyen-n": topics(r.items.length), ...(app ? {} : { badge: badge(r.items.length) }) };
+  const r = w.build(await follow(w.jobs, emit && ((got) => { const b = w.build(got), coming = w.coming(got); emit({ bekleyen: waitBlock(b, { max, app, coming }), ...(app ? {} : { uyari: alertLine(b, coming) }) }); })));
+  return { bekleyen: waitBlock(r, { max, app }), "bekleyen-n": topics(r.items.length), ...(app ? {} : { badge: badge(r.items.length), uyari: alertLine(r) }) };
 }
 
 const cellSum = (p, fmt = usd) => (p.v === null ? small("yok") : `${fmt(p.v)}${p.missing ? "*" : ""}`);
@@ -172,7 +225,10 @@ function moneyHtml(S, stats, ads, out) {
   const tot = adv && !bad.length && !less ? row("Toplam", add([sale, adv]), ' class="sum"') : "";
   const gaps = [...sale, ...(adv || [])].some((p) => p.missing && p.v !== null), approx = have.some(([, s]) => s.days.some((d) => d.approx && d.d > addDays(S.yest, -14)));
   const notes = [out.length || !ads ? `Bekleniyor: ${[...out.map((a) => a.name), ...(ads ? [] : ["reklam geliri"])].join(", ")}.` : "", bad.length ? `Okunamadı, toplama girmedi: ${bad.join(", ")}.` : "", ads && !ads.ok ? "Reklam geliri okunamadı." : "", none.length ? `Tutar gelmiyor: ${none.join(", ")}.` : "", gaps ? "* bazı günler eksik." : "", approx ? "Bazı satışlarda yerel fiyat gelmedi, ABD liste fiyatı kullanıldı." : "", "Satış, alıcının ödediği tutardır (mağaza payı düşülmedi)."].filter(Boolean);
-  return `<div class="p-card"><table class="money"><thead><tr><th scope="col"><span class="sr">Tür</span></th><th scope="col">Dün</th><th scope="col">Son 7 gün</th><th scope="col">Önceki 7 gün</th></tr></thead><tbody>${less && !have.length ? "" : row(less ? "Satış<small>şu ana kadar gelenler</small>" : "Satış", sale)}${adv ? row(`Reklam<small>${esc(ads.src)}, HE</small>`, adv) : ""}${tot}</tbody></table><p class="p-note">${esc(notes.join(" "))}</p></div>`;
+  // The two big numbers are full sums only: one missing day, app or source and there is none.
+  const sums = adv && !bad.length && !less ? add([sale, adv]) : null, wait = out.length > 0 || !ads;
+  const top = (i, l) => { const p = sums?.[i], v = p && p.v !== null && !p.missing ? usd(p.v) : null; return big(v, l, { cls: "lg", wait: wait && !sums, note: v === null && !wait ? "bazı veriler eksik" : "" }); };
+  return `<div class="p-card"><div class="nums money-n">${top(0, "satış ve reklam, dün")}${top(1, "satış ve reklam, 7 gün")}</div><table class="money"><thead><tr><th scope="col"><span class="sr">Tür</span></th><th scope="col">Dün</th><th scope="col">Son 7 gün</th><th scope="col">Önceki 7 gün</th></tr></thead><tbody>${less && !have.length ? "" : row(less ? "Satış<small>şu ana kadar gelenler</small>" : "Satış", sale)}${adv ? row(`Reklam<small>${esc(ads.src)}, HE</small>`, adv) : ""}${tot}</tbody></table><p class="p-note">${esc(notes.join(" "))}</p></div>`;
 }
 export async function systemBlock(S, emit) {
   const ops = liveApps(S.apps).filter((a) => a.stats), make = (got) => systemHtml(S, ops, got);
@@ -188,12 +244,13 @@ function systemHtml(S, ops, got) {
   return `<div class="p-card">${ln(bad.length ? "r" : out.length ? "n" : old.length ? "y" : "g", "Veri gelen uygulama", `${states.length - bad.length} / ${ops.length}`, out.length ? `Bekleniyor: ${out.join(", ")}` : bad.length ? `Gelmiyor: ${bad.map((b) => b.a.name).join(", ")}` : old.length ? `Eski veri: ${old.map((b) => b.a.name).join(", ")}` : "")}
 ${ln(jobs.wait ? "n" : !jobs.ok || h === null || h > 26 ? "y" : "g", "Mağaza raporu", !jobs.ok ? no(jobs) : nyTime(jobs.by.store_stats) || "hiç okunmadı")}
 ${ln("n", "Çökmesiz oturum, 7 gün", crash.join(", ") || (out.length ? "bekleniyor" : "ölçülmüyor"), "Öteki uygulamalarda ölçülmüyor")}
-${ln(x.wait ? "n" : !x.ok || !x.queued || left < 3 ? "y" : "g", "X sırası", !x.ok ? no(x) : `${x.queued} post${left !== null ? `, ${left} gün yeter` : ""}`)}
+${ln(x.wait ? "n" : !x.ok || x.paid_out || !x.queued || left < 3 ? "y" : "g", "X sırası", !x.ok ? no(x) : x.paid_out ? "X kredisi bitti, otomatik paylaşım durdu" : `${x.queued} post${left !== null ? `, ${left} gün yeter` : ""}`)}
 ${ln("n", "PromoVote sitesi, dün", site.ok ? `${int(site.v || 0)} ziyaretçi` : no(site), site.ok ? `Bekleme listesi ${int(site.w || 0)} kişi` : "")}</div>`;
 }
 
 // ---------- pages as lists of blocks: [block name, promise of { place: html }] ----------
 const homeBlocks = (S, emit) => [
+  ["toplam", totalBlock(S, emit).then((h) => ({ toplam: h }))],
   ...liveApps(S.apps).map((a) => ["app-" + a.id, appRow(S, a).then((h) => ({ ["app-" + a.id]: h }))]),
   ["bekleyen", waitingBlock(S, null, emit)],
   ["para", moneyBlock(S, emit).then((h) => ({ para: h }))],
@@ -216,7 +273,7 @@ function waitBlocks(S, emit) {
   const w = waitPlan(S);
   // Every part waits only for its own sources; a part with several says what is still out.
   const group = async (k, empty, { keep = () => true, extra = "" } = {}) => {
-    const need = w.only4(k), rows = (got) => list(w.build(got).items.filter((i) => i.kind === k && keep(i)));
+    const need = w.only4(k), rows = (got) => { const b = w.build(got); return list([...b.items, ...b.warn].filter((i) => i.kind === k && keep(i))); };
     const got = await follow(need, emit && ((g) => emit({ [k]: rows(g) + extra + comingNote(w.coming(g, need)) })));
     return (rows(got) || (w.build(got).unread.length ? unreadNote(w.build(got).unread) : empty ? `<p class="p-ok">${esc(empty)}</p>` : "")) + extra;
   };
@@ -245,12 +302,13 @@ function appBlocks(S, app, range, emit) {
   const st = S.stats(app, 30), long = range > 30 ? S.stats(app, range) : st, state = appState(S, app);
   const per = who(app).toLowerCase(), win = (s, k) => windowOf(s.days, k, S.yest, range);
   const out = [
-    ["ozet", Promise.all([state, S.downloads(app)]).then(([{ s, trend, light }, dl]) => {
-      const c = (key, label, fmt) => { const r = dayValue(s.days, key, S.yest, fmt); return stat(r.html ?? small("ölçülmüyor"), label, r.late); };
-      const money = s.days.some((d) => num(d.usd) !== null), units = s.days.some((d) => num(d.units) !== null) && app.stats?.type === "ops";
-      const notMeasured = [app.crash ? "" : "Çökme", s.days.some((d) => num(d.active) !== null) ? "" : `Günlük ${per}`].filter(Boolean);
-      return { ozet: `<div class="p-card"><div class="light">${lamp(light.lv, light.label)}<div><b>${esc(light.label)}</b>${light.why.length ? `<ul>${light.why.map((w) => `<li>${esc(w[1])}</li>`).join("")}</ul>` : '<p>Beklenen veriler geldi, bilinen bir sorun yok.</p>'}${notMeasured.length ? `<p class="p-dim">Bu uygulamada ölçülmüyor: ${esc(notMeasured.join(", "))}</p>` : ""}</div></div></div>
-${s.ok ? `<div class="stats">${c("fresh", "dün yeni")}${c("active", `dün ${per}`)}${stat(s.now === null || s.now === undefined ? small("ölçülmüyor") : int(s.now), "şu an içeride")}${money ? c("usd", "dün satış", usd) : units ? c("units", "dün satış adedi") : ""}</div>
+    ["ozet", Promise.all([state, S.downloads(app), weekDl(S, app), S.store()]).then(async ([{ s, trend, light }, dl, wk, st0]) => {
+      const c = (key, label, fmt) => { const r = key ? dayValue(s.days, key, S.yest, fmt) : { html: null, late: "" }, day = addDays(S.yest, -7), at = (d) => windowOf(s.days, key, d, 1)[0].v, old = key ? at(day) : null; return big(r.html, label, { chip: key ? diffChip(diffOf(at(S.yest), old, fmt)) : "", note: r.late || (old === null || r.html === null ? "" : `${shortDay(day)}: ${fmt(old)}`) }); };
+      const [saleKey, saleWord, saleFmt] = saleOf(app, s), month = wk.plan && dlTake(wk.plan, 30, app), mo = month?.length === 30 ? dlSum(wk.plan, month, app) : { v: null }, tot = wk.plan?.end && st0.ok ? await S.dlTotal(app, wk.plan) : null;
+      const notMeasured = [app.crash ? "" : "Çökme", s.days.some((d) => num(d.active) !== null) ? "" : `Günlük ${per}`].filter(Boolean), bad = light.lv === "r" || light.lv === "y";
+      return { ozet: `${bad ? `<a class="p-alert a-${light.lv}" href="#durum">${lamp(light.lv, light.label)}<span><b>${light.why.length} ${light.lv === "r" ? "sorun" : "uyarı"}</b>: ${esc(light.why[0][1])}</span>${GO}</a>` : ""}<div class="p-card tot"><div class="nums xl">${c("active", `${per}, dün`, int)}${big(wk.v === null ? null : int(wk.v), "indirme, 7 gün", { chip: diffChip(wk.diff), note: wk.note })}${c("fresh", "yeni kişi, dün", int)}${c(saleKey, `${saleWord}, dün`, saleFmt)}${big(mo.v === null ? null : int(mo.v), "indirme, 30 gün", { note: mo.v === null ? "30 günlük rapor yok" : spanText(month) })}${big(tot ? int(tot.v) : null, "indirme, toplam", { note: tot ? `${shortDay(tot.from)} ile ${shortDay(wk.plan.end)}${tot.gaps ? ", eksik günler var" : ""}` : "rapor yok" })}</div><p class="p-note">İndirme 7 gün: ${esc(wk.split)}. Toplam, panelin kayıt tuttuğu ilk günden sayılır.</p></div>
+<div class="p-card" id="durum"><div class="light">${lamp(light.lv, light.label)}<div><b>${esc(light.label)}</b>${light.why.length ? `<ul>${light.why.map((w) => `<li>${esc(w[1])}</li>`).join("")}</ul>` : '<p>Beklenen veriler geldi, bilinen bir sorun yok.</p>'}${notMeasured.length ? `<p class="p-dim">Bu uygulamada ölçülmüyor: ${esc(notMeasured.join(", "))}</p>` : ""}</div></div></div>
+${s.ok ? `${s.now === null || s.now === undefined ? "" : `<div class="p-card"><div class="nums">${big(int(s.now), "şu an içeride")}</div></div>`}
 <div class="p-card trendline"><div>${trendChip(trend, app)}<p>${trend.now !== null && trend.before !== null ? `Son 7 gün ${int(trend.now)}, önceki 7 gün ${int(trend.before)} (günlük ${per} toplamı)` : trend.kind === "gap" ? "14 günün bazıları ölçülmedi, karşılaştırma yapılmadı" : `Günlük ${per} sayısı yok`}</p></div>${spark(trend.line, "Son 7 gün")}</div>` : ""}
 <p class="p-note">Son mağaza indirmesi: ${esc(dlText(dl))}.${s.at ? ` Son veri: ${esc(nyTime(s.at))}.` : ""}</p>` };
     })],
@@ -304,10 +362,10 @@ ${err?.length ? `<h3>En sık hatalar, 7 gün</h3>${err.slice(0, 5).map((e) => kv
 export function blocksOf(S, view, app, range, emit = null) {
   const list = view === "app" ? appBlocks(S, app, range, emit) : view === "bekleyen" ? waitBlocks(S, emit) : homeBlocks(S, emit);
   // A block that breaks says so in its own place; the others go on.
-  return list.map(([k, p]) => p.catch((e) => { console.error("panel_block", k, e?.message); return { [k]: '<p class="p-warn">Bu bölüm okunamadı. Biraz sonra yenile.</p>' }; }).then((h) => h));
+  return list.map(([k, p]) => p.catch((e) => { console.error("panel_block", k, e?.message); const no = '<p class="p-warn">Bu bölüm okunamadı. Biraz sonra yenile.</p>'; return { [k]: no, ...(view === "home" && k === "bekleyen" ? { uyari: no } : {}) }; }).then((h) => h));
 }
 function makeSources(env, deps, { apps = APPS, range = 7, now = Date.now(), fresh = false } = {}) {
-  const S = sources(env, deps, { now, apps, storeDays: Math.max(20, range + 8, 38), fresh });
+  const S = sources(env, deps, { now, apps, storeDays: Math.max(range + 8, 52), fresh });
   return S;
 }
 function viewOf(url, apps) {
@@ -350,12 +408,14 @@ const FRESH_MS = 60000;
 export function homeBody(S, old, full, savedAt) {
   const live = liveApps(S.apps), soon = S.apps.filter((a) => !a.live);
   const age = savedAt ? Math.max(0, S.now - savedAt) : 0, note = savedAt ? (age < FRESH_MS ? nyClock(savedAt) : `${nyClock(savedAt)} verisi, yenileniyor`) : "Yükleniyor";
-  return `${head("Panel", note, "/admin/ozet.ndjson", full, { day: S.yest, ...(savedAt ? { saved: nyTime(savedAt), age } : {}) })}<div class="p-home"><div>
-${sect(`Senden beklenen ${hold("bekleyen-n", old, "", "span")}`, hold("bekleyen", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
+  return `${head("Panel", note, "/admin/ozet.ndjson", full, { day: S.yest, ...(savedAt ? { saved: nyTime(savedAt), age } : {}) })}${hold("uyari", old, '<div class="p-alert"><span class="sk"></span></div>')}
+${sect("Bütün uygulamalar", hold("toplam", old, `<div class="p-card tot"><div class="nums xl">${["oyuncu, kullanıcı", "indirme, 7 gün", "yeni kişi", "satış"].map((l) => big(null, l, { wait: true })).join("")}</div></div>`), `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
+<div class="p-home"><div>
 ${sect("Uygulamalar", `<div class="apps">${live.map((a) => hold("app-" + a.id, old, `<a href="${appHref(a.id)}" class="app sk-app"><span class="app-h"><i class="lamp lamp-n"></i><b>${esc(a.name)}</b></span><span class="sk"></span><span class="sk w70"></span></a>`)).join("")}
 ${soon.length ? `<a class="app soon" href="/admin/uygulama"><span class="app-h">${lamp("n", "Henüz çıkmadı")}<b>${esc(soon.map((a) => a.name).join(", "))}</b><span class="tr tr-none">Henüz çıkmadı</span></span></a>` : ""}</div>
-<p class="p-note">Çizgi son 7 biten günün ${"oyuncu ya da kullanıcı"} sayısı. Yüzde, son 7 günü önceki 7 günle karşılaştırır; %${SAME} altı "aynı", 7 günde ${FEW} altı "az veri".</p>`, `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
+<p class="p-note">Çizgi son 7 biten günün ${"oyuncu ya da kullanıcı"} sayısı. Yüzde, son 7 günü önceki 7 günle karşılaştırır; %${SAME} altı "aynı", 7 günde ${FEW} altı "az veri". Üstteki büyük sayılar bir hafta önceki aynı günle, indirme önceki 7 günle karşılaştırılır. Gri "yok": ölçülmüyor ya da daha gelmedi, sıfır demek değildir. Mağaza raporu geç gelir, bu yüzden indirme dünün değil, iki mağazanın da rapor verdiği son 7 günün sayısıdır.</p>`, "")}
 </div><div>
+${sect(`Senden beklenen ${hold("bekleyen-n", old, "", "span")}`, hold("bekleyen", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Para", hold("para", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span></div>'))}
 ${sect("Sistem", hold("sistem", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Mağaza durumu", `<div class="p-card"><p class="p-note" style="margin:0 0 6px">İnceleme durumunu ve yayın yüzdesini panel okuyamıyor. Mağazadan bak:</p><a class="p-more" href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener noreferrer">App Store Connect ${icon("out")}</a><a class="p-more" href="https://play.google.com/console/" target="_blank" rel="noopener noreferrer">Play Console ${icon("out")}</a></div>`)}
@@ -363,7 +423,7 @@ ${sect("Mağaza durumu", `<div class="p-card"><p class="p-note" style="margin:0 
 }
 const SAID = { "ok=sikayet": '<p class="p-ok" role="status">Şikayet kapatıldı.</p>', "err=sikayet": '<p class="p-warn" role="status">Şikayet kapatılamadı. Daha önce kapanmış olabilir.</p>' };
 const waitBody = (old, full, said = "") => `${head("Bekleyen", "Yükleniyor", "/admin/ozet.ndjson?v=bekleyen", full)}${said}<p class="p-lead">Senden beklenen her şey, türüne göre ${hold("bekleyen-n", old, "", "span")}</p>${hold("unread", old, "")}<div class="p-two">
-${[["Bozuk", "bozuk"], ["Evetini bekleyen", "evet"], ["Video onayı", "video"], ["Şikayet", "sikayet"], ["Mağaza yorumu", "yorum"], ["Uygulama içi mesaj", "mesaj"], ["Diğer", "diger"]].map(([t, k]) => sect(t, hold(k, old, '<div class="p-card"><span class="sk"></span></div>'), "", k)).join("")}</div>`;
+${[["Bozuk ya da dikkat", "bozuk"], ["Evetini bekleyen", "evet"], ["Video onayı", "video"], ["Şikayet", "sikayet"], ["Mağaza yorumu", "yorum"], ["Uygulama içi mesaj", "mesaj"], ["Diğer", "diger"]].map(([t, k]) => sect(t, hold(k, old, '<div class="p-card"><span class="sk"></span></div>'), "", k)).join("")}</div>`;
 function appBody(S, app, range, old, full) {
   const box = (k, title, more = "") => `<details class="p-box" id="${k}"><summary><b>${title}</b>${hold(k + "-s", old, "", "span")}</summary><div class="p-in">${hold(k, old, '<span class="sk"></span><span class="sk w70"></span>')}${more}</div></details>`;
   const src = `/admin/ozet.ndjson?v=app&a=${app.id}&range=${range}`;
@@ -409,7 +469,7 @@ export async function handlePanel(request, env, url, path, { adminPage, ADMIN_HE
   let all = null, full = "", savedAt = null;
   const S = makeSources(env, d, { apps, range, fresh: view === "bekleyen" });
   if (url.searchParams.get("tam") === "1") { all = Object.assign({}, ...(await Promise.all(blocksOf(S, view, app, range)))); full = nyClock(Date.now()); }
-  else if (view === "home") { const s = await savedSummary(); if (s?.h && s.day === S.yest && yesterday(s.at) === S.yest) { all = s.h; savedAt = s.at; } /* numbers of another day never stand under today's "Dün" */ }
+  else if (view === "home") { const s = await savedSummary(); if (s?.h?.toplam && s.day === S.yest && yesterday(s.at) === S.yest) { all = s.h; savedAt = s.at; } /* numbers of another day never stand under today's "Dün" */ }
   if (view === "home") return adminPage(path, "Panel", homeBody(S, all, full, savedAt), { badge: all?.badge });
   return view === "app" ? adminPage(path, app.name, appBody(S, app, range, all, full)) : adminPage(path, "Bekleyen", waitBody(all, full, SAID[url.searchParams.has("ok") ? `ok=${url.searchParams.get("ok")}` : `err=${url.searchParams.get("err")}`] || ""), { badge: all?.badge });
 }

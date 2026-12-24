@@ -26,6 +26,16 @@ test("no sideways scroll and touch areas of 40 px at 320, 390 and 1280", async (
     assert.ok(m.w <= w, `${u} ${w}: ${m.w}`); assert.deepEqual(m.small, [], `${u} ${w}`); await p.context().close();
   }
 });
+test("big numbers: large, on the first screen, never cut or wrapped, also with long values and at 200 percent zoom", async () => {
+  const look = (p) => p.evaluate(() => [...document.querySelectorAll(".n>b")].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(), c = e.parentElement.getBoundingClientRect(); return { t: e.textContent, top: !!e.closest(".xl"), fs: parseFloat(getComputedStyle(e).fontSize), cut: q.right > c.right + 1, bottom: q.bottom, yok: e.className === "yok" }; }));
+  for (const long of [0, 1]) for (const [w, h] of [[390, 844], [320, 640], [195, 422], [1280, 900]]) for (const u of ["/admin", "/admin/uygulama/haulingempire"]) {
+    const p = await open(u, w, h); await full(p);
+    if (long) await p.evaluate(() => document.querySelectorAll(".xl .n>b").forEach((e, i) => { e.textContent = ["12.345", "1.234", "12.345", "$1.234,56"][i % 4]; e.style.setProperty("--w", [3.4, 2.78, 3.4, 4.94][i % 4]); e.parentElement.classList.toggle("wide", i % 4 === 3); }));
+    const m = await look(p), top = m.filter((x) => x.top); assert.deepEqual(m.filter((x) => x.cut), [], `${u} ${w} ${long}`); assert.ok(top.length >= 4);
+    if (w === 390) for (const x of top.filter((y) => !y.yok)) assert.ok(x.fs >= 43, `${u} ${x.t} ${x.fs}`);
+    if (w === 390 && u === "/admin") assert.ok(top.slice(0, 4).every((x) => x.bottom < h - 58), "all four totals on the first screen"); await p.context().close();
+  }
+});
 test("app page: sections open from the link row, remember their state, charts answer to touch", async () => {
   const p = await open("/admin/uygulama/haulingempire"); await full(p);
   assert.equal(await p.locator("details.p-box[open]").count(), 0); await p.locator('.jump a[href="#para"]').tap(); await p.waitForFunction(() => document.getElementById("para").open);

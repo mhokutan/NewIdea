@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { ADIM, BOZ, cacheClear, env, day } from "../yerel/veri.mjs";
 import { APPS, appPages, appOf, inStore, placeOf } from "../src/admin-apps.js";
-import { addDays, lightOf, nyDay, nyTime, trendOf, windowOf, partSum, yesterday, storeLast, newer } from "../src/admin-calc.js";
+import { addDays, dayTotal, dollars, diffOf, dlPlan, dlSum, dlTake, lightOf, nyDay, nyTime, trendOf, windowOf, partSum, yesterday, storeLast, newer } from "../src/admin-calc.js";
 import { RETRY, productFeed } from "../src/admin-feeds.js";
 import { PART, dayValue, handlePanel, bars, spark } from "../src/admin-panel.js";
 import worker from "../src/index.js";
@@ -99,9 +99,37 @@ test("home: the skeleton asks no source, the stream brings every block", async (
   assert.ok(L[0].start && L.at(-1).end);
   for (const [, k] of h.matchAll(/data-k="([^"]+)"/g)) assert.ok(k in all, k + " gets a value");
   assert.match(plain(all.bekleyen), /1 onay kartı: Hauling Empire.*2 video onay bekliyor.*1 oyuncu şikayeti, Hauling Empire.*8 kullanıcı şikayeti, PromoVote.*Hepsini gör \(6 konu\) 3 yorum cevap bekliyor, Hauling Empire\. 1 yeni mesaj, PromoVote/);
-  assert.ok(!all["app-dropolis"].includes("App Store")); assert.match(all["app-promovote"], /yeni ölçülmüyor/);
+  assert.ok(!all["app-dropolis"].includes("App Store")); assert.match(plain(all["app-promovote"]), /yok yeni, dün yok satış, dün/);
   assert.match(plain(all.para), /Tutar gelmiyor: Poleris, PromoVote/);
   assert.doesNotMatch(plain(JSON.stringify(all)), /undefined|NaN|\[object/);
+});
+test("totals: a missing app leaves no total, an app that never measures is not missing", () => {
+  const apps = APPS.filter((a) => a.live), by = new Map(apps.map((a) => [a.id, { ok: true, days: [{ d: END, active: 10, fresh: a.id === "promovote" ? null : 2, usd: a.stats.money === "usd" || a.id === "dropolis" ? 1.5 : null, approx: a.id === "lovelet" }] }]));
+  assert.deepEqual([dayTotal(apps, by, "active", END).v, dayTotal(apps, by, "fresh", END).v, dayTotal(apps, by, "usd", END).v, dayTotal(apps, by, "usd", END).approx], [50, 8, 4.5, true]);
+  by.set("poleris", { ok: false, days: [] }); let t = dayTotal(apps, by, "active", END); assert.deepEqual([t.v, t.part, t.missing], [null, 40, ["Poleris"]]); assert.equal(dayTotal(apps, by, "usd", END).v, 4.5, "Poleris never sends amounts");
+  by.set("poleris", undefined); t = dayTotal(apps, by, "active", END); assert.deepEqual([t.v, t.out], [null, ["Poleris"]]);
+  by.set("poleris", { ok: true, days: [{ d: END, active: 3, partial: true }] }); assert.equal(dayTotal(apps, by, "active", END).v, null, "a running day is not a finished one");
+});
+test("change of a big number: percentage from 20 up, below that the plain difference", () => {
+  const d = (a, b) => diffOf(a, b, String); assert.equal(d(5, null), null); assert.equal(d(null, 5), null);
+  assert.deepEqual([d(5, 3).text, d(3, 5).text, d(4, 4).text, d(120, 100).text, d(80, 100).text, d(105, 100).text], ["2 fazla", "2 az", "aynı", "%20 arttı", "%20 düştü", "aynı"]);
+});
+test("downloads: only days every store reported are added; old or absent stores are named, not counted as 0", () => {
+  const he = appOf("haulingempire"), po = appOf("poleris"), rows = [], put = (p, k, from, to, v, skip) => { for (let d = from; d <= to; d = addDays(d, 1)) if (d !== skip) rows.push({ product_id: p, source: k, metric: k === "app_store" ? "downloads" : "installs", date: d, value: v }); };
+  put("haulingempire", "app_store", "2026-11-20", "2026-12-22", 2); put("haulingempire", "google_play", "2026-11-20", "2026-12-19", 1, "2026-12-16"); put("poleris", "app_store", "2026-11-20", "2026-12-22", 5); put("poleris", "google_play", "2026-11-01", "2026-11-30", 9);
+  const p = dlPlan([he, po], rows, END), days = dlTake(p, 7); assert.equal(p.end, "2026-12-19"); assert.deepEqual(p.out.map((o) => [o.app.id, o.k, o.last]), [["poleris", "google", "2026-11-30"]]);
+  assert.equal(days.length, 7); assert.ok(!days.includes("2026-12-16")); assert.equal(days.at(-1), "2026-12-12");
+  assert.deepEqual(dlSum(p, days), { v: 7 * 8, by: { apple: 49, google: 7 } }); assert.equal(dlSum(p, days, he).v + dlSum(p, days, po).v, dlSum(p, days).v, "the cards add up to the total");
+  const none = dlPlan([he], [], END); assert.equal(none.end, null); assert.deepEqual(dlTake(none, 7), []); assert.equal(dlSum(none, []).v, null);
+});
+test("home: big totals first, honest when an app is slow or down; long values stay in one piece", async () => {
+  const E = env(), h = await text(E, "/admin"); assert.ok(h.indexOf('data-k="uyari"') < h.indexOf('data-k="toplam"') && h.indexOf('data-k="toplam"') < h.indexOf('data-k="app-haulingempire"') && h.indexOf('data-k="app-promovote"') < h.indexOf('data-k="bekleyen"'));
+  let a = await merged(E, "/admin/ozet.ndjson"); assert.match(plain(a.toplam), /^ ?\d+ oyuncu, kullanıcı .*\d+ indirme, 7 gün .*\d+ yeni kişi .*satış/); assert.match(plain(a.toplam), /indirme, 7 gün .*\d+ (\S+ )?ile \d+ \S+ \d+ \S+ eksik/); assert.match(plain(a.uyari), /6 iş seni bekliyor/);
+  assert.match(plain((await merged(E, "/admin/ozet.ndjson?v=app&a=haulingempire")).ozet), /indirme, 30 gün .*indirme, toplam/);
+  cacheClear(); BOZ.feed.haulingempire = 502; a = await merged(env(), "/admin/ozet.ndjson"); assert.match(plain(a.toplam), /yok oyuncu, kullanıcı Hauling Empire gelmedi, ötekiler \d+/); assert.match(plain(a.toplam), /yok satış Hauling Empire gelmedi/); assert.match(a.uyari, /a-r/); assert.match(plain(a.uyari), /1 sorun/);
+  cacheClear(); BOZ.feed = {}; BOZ.crash = 0.98; a = await merged(env(), "/admin/ozet.ndjson"); assert.match(plain(a.uyari), /1 uyarı/); assert.match(plain((await merged(env(), "/admin/ozet.ndjson?v=bekleyen")).bozuk), /Çökme var/); BOZ.crash = undefined;
+  cacheClear(); const N = env(); N.APPDB.raw.exec("delete from metrics_daily"); a = await merged(N, "/admin/ozet.ndjson"); assert.match(plain(a.toplam), /yok indirme, 7 gün/); assert.match(plain(a["app-dropolis"]), /Google rapor yok/);
+  cacheClear(); PART.waitMs = 20; BOZ.hang.haulingempire = 500; const L = await timed(env(), "/admin/ozet.ndjson"); PART.waitMs = 400; const p = L.filter((l) => l.p?.toplam).map((l) => plain(l.p.toplam)); assert.ok(p.length); for (const t of p) assert.match(t, /oyuncu, kullanıcı Bekleniyor: .*Hauling Empire/);
 });
 test("one opening makes one feed call per app and never the heavy or odd day counts", async () => {
   const E = env(); await text(E, "/admin/ozet.ndjson");
@@ -159,7 +187,7 @@ test("limit reached: Turkish page for a person, the old short answer for scripts
 test("small faults: broken error row, no measured sales, no double new count, plain words", async () => {
   const real = globalThis.fetch; globalThis.fetch = async (u, i) => { const x = await real(u, i); if (!String(u.url || u).includes("feed=ops")) return x; const o = await x.json(); o.health.top_errors_7d = [null, 5, { group: "saglam", count: 2 }]; o.sales.days = o.sales.days.slice(0, 1); return Response.json(o); };
   const E = env(), a = await merged(E, "/admin/ozet.ndjson?v=app&a=haulingempire&range=7"); globalThis.fetch = real;
-  assert.match(a.saglik, /saglam/); assert.doesNotMatch(a["para-s"], /\$0\.00 satış/);
+  assert.match(a.saglik, /saglam/); assert.doesNotMatch(a["para-s"], /\$0,00 satış/);
   const p = plain(JSON.stringify(await merged(E, "/admin/ozet.ndjson?v=app&a=promovote"))); assert.doesNotMatch(p, /30 günde yeni|RELEASED_VERSIONS|Worker|_KEY/);
   E.HE_STATS_KEY = ""; cacheClear(); assert.doesNotMatch(plain(JSON.stringify(await merged(E, "/admin/ozet.ndjson"))), /Worker|_KEY/);
 });
@@ -171,6 +199,11 @@ test("broken sources: red row, no false 'nothing to do', totals say what is miss
   cacheClear(); BOZ.feed = {}; BOZ.api = 500; BOZ.sakin = true; const E = env(); E.APPDB = undefined;
   assert.doesNotMatch(plain((await merged(E, "/admin/ozet.ndjson")).bekleyen), /Senden beklenen bir şey yok/);
 });
+test("X credits used up (402): the system row is yellow and says so; an old or another error does not", async () => {
+  const E = env(), x = (id, err, d) => E.APPDB.raw.exec(`insert into social_posts (id, scheduled_at, status, error) values ('${id}', '${day(d)}T14:00:00.000Z', 'failed', '${err}')`), row = async () => (await merged(E, "/admin/ozet.ndjson")).sistem.split('<div class="kv">').find((r) => r.includes("X sırası"));
+  x("a", "403 forbidden", 1); x("b", "402 no credits", 9); assert.match(await row(), /lamp-g/); assert.match(plain(await row()), /gün yeter/);
+  x("c", "402 no credits", 1); const r = await row(); assert.match(r, /lamp-y/); assert.match(plain(r), /X kredisi bitti, otomatik paylaşım durdu/); assert.doesNotMatch(r, /yeter/);
+});
 test("a calm day says so", async () => {
   BOZ.sakin = true; const E = env(); E.APPDB.raw.exec("delete from reports; update store_reviews set reply = 'x'");
   const a = await merged(E, "/admin/ozet.ndjson"); assert.match(a.bekleyen, /Senden beklenen bir şey yok/); assert.equal(a.badge, "");
@@ -181,7 +214,7 @@ test("PromoVote: a newer version outside RELEASED_VERSIONS is pointed out", asyn
 test("Dropolis money: real sales only, deleted accounts kept", async () => {
   const E = env(), d = day(2), q = (s) => E.DROPOLIS_DB.raw.exec(s);
   q(`insert into purchases values ('u1','granted',0,0,4.99,'${d}T10:00:00Z'),('u1','granted',1,0,50,'${d}T10:00:00Z'),('u1','granted',0,1,50,'${d}T10:00:00Z'),('u1','refunded',0,0,50,'${d}T10:00:00Z')`); q(`insert into purchase_deleted_totals values ('${d}',0,0,1,1.01),('${d}',1,0,1,99)`);
-  assert.match((await merged(E, "/admin/ozet.ndjson?v=app&a=dropolis"))["para-s"], /\$6\.00 satış/);
+  assert.match((await merged(E, "/admin/ozet.ndjson?v=app&a=dropolis"))["para-s"], /\$6,00 satış/);
 });
 test("a new app needs one entry in the list", async () => {
   const E = env(); E.YENI_KEY = "sahte"; const neu = { id: "yeni1", name: "Yeni oyun 1", kind: "oyun", live: true, stores: { google: "x" }, stats: { type: "ops", url: "https://yeni.example/poleris/store-stats", key: "YENI_KEY", isNew: "new_accounts", money: "usd", skip: ["players", "online", "funnel"] }, crash: null, feedback: null, detail: null, more: [] };
@@ -261,4 +294,10 @@ test("closing a report: same origin only, two actions, one API call, then back w
   const r = await post("action=done"); assert.equal(r.status, 303); assert.match(r.headers.get("Location"), /\/admin\/bekleyen\?ok=sikayet#sikayet$/);
   assert.deepEqual(ADIM.posts, [[`/v1/admin/reports/${id}`, '{"action":"done"}']]);
   assert.match(await full(E, "/admin/bekleyen?tam=1&ok=sikayet"), /Şikayet kapatıldı/); assert.doesNotMatch(await full(E, "/admin/bekleyen?tam=1&ok=<b>"), /<b><\/b>|ok=<b>/);
+});
+
+test("money is written one way on every admin page", () => {
+  assert.equal(dollars(1234.56), "$1.234,56"); assert.equal(dollars(0), "$0,00"); assert.equal(dollars(9999999.999), "$10.000.000,00");
+  const src = ["index.js", "admin-panel.js"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"));
+  for (const s of src) assert.doesNotMatch(s, /"\$" \+ [^(\n]*toFixed|\$\$\{[^}]*toFixed/);
 });

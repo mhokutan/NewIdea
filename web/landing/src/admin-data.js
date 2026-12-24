@@ -113,6 +113,14 @@ export function sources(env, deps, { now = Date.now(), apps = APPS, storeDays = 
       return { ok: true, rows: results };
     }),
     downloads: async (app) => { const r = await S.store(); return r.ok ? storeLast(app, r.rows.filter((x) => x.metric === "downloads" || x.metric === "installs")) : null; },
+    // Everything the panel has on record for one app, up to the last day all stores reported ("from": first day on record).
+    dlTotal: async (app, plan) => {
+      const st = plan.ok.filter((x) => x.app.id === app.id).map((x) => (x.k === "apple" ? "app_store" : "google_play"));
+      if (!st.length) return null;
+      const { results } = await db.prepare("SELECT source s, SUM(value) v, MIN(date) a, COUNT(*) n FROM metrics_daily WHERE product_id = ?1 AND date <= ?2 AND ((source = 'app_store' AND metric = 'downloads') OR (source = 'google_play' AND metric = 'installs')) GROUP BY source").bind(app.id, plan.end).all();
+      const r = results.filter((x) => st.includes(x.s));
+      return r.length ? { v: r.reduce((t, x) => t + x.v, 0), from: r.map((x) => x.a).sort()[0], gaps: r.some((x) => x.n < (timeOf(plan.end) - timeOf(x.a)) / 864e5 + 1) } : null;
+    },
     stats: (app, days = 30) => once(`stats:${app.id}:${days}`, async () => {
       if (!app.live || !app.stats) return { ok: false, reason: "none", days: [] };
       if (app.stats.type === "ops") return readOps(env, app, days, deps, apps);
@@ -124,7 +132,7 @@ export function sources(env, deps, { now = Date.now(), apps = APPS, storeDays = 
       return { ok: false, reason: "unknown_type", why: "Bilinmeyen kaynak türü", days: [] };
     }),
     jobs: () => once("jobs", async () => { if (!db) return { ok: false }; const { results } = await db.prepare("SELECT name, ran_at FROM job_runs WHERE name = 'store_stats' OR name = 'store_stats_note' OR name LIKE 'reviews_%'").all(); return { ok: true, by: Object.fromEntries(results.map((r) => [r.name, r.ran_at])) }; }),
-    x: () => once("x", async () => (db ? { ok: true, ...(await db.prepare("SELECT (SELECT count(*) FROM social_posts WHERE status = 'queued') queued, (SELECT max(scheduled_at) FROM social_posts WHERE status = 'queued') until, (SELECT max(posted_at) FROM social_posts WHERE status = 'posted') last, (SELECT count(*) FROM social_posts WHERE status = 'failed' AND scheduled_at > datetime('now', '-3 days')) failed").first()) } : { ok: false })),
+    x: () => once("x", async () => (db ? { ok: true, ...(await db.prepare("SELECT (SELECT count(*) FROM social_posts WHERE status = 'queued') queued, (SELECT max(scheduled_at) FROM social_posts WHERE status = 'queued') until, (SELECT max(posted_at) FROM social_posts WHERE status = 'posted') last, (SELECT count(*) FROM social_posts WHERE status = 'failed' AND scheduled_at > datetime('now', '-3 days')) failed, (SELECT count(*) FROM social_posts WHERE status = 'failed' AND error LIKE '402%' AND scheduled_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days')) paid_out").first()) } : { ok: false })),
     site: () => once("site", async () => ({ ok: true, ...(await env.DB.prepare("SELECT (SELECT COUNT(DISTINCT visitor) FROM visits WHERE day = ?1) v, (SELECT COUNT(*) FROM waitlist) w").bind(S.yest).first()) })),
     // A review waits when it has a text and no answer. Star only reviews are not work.
     reviews: () => once("reviews", async () => { if (!db) return { ok: false }; const { results } = await db.prepare("SELECT product_id p, store s, COUNT(*) n, MIN(reviewed_at) old, SUM(rating <= 2) low FROM store_reviews WHERE (reply IS NULL OR reply = '') AND body IS NOT NULL AND body <> '' GROUP BY 1, 2").all(); return { ok: true, rows: results.filter((r) => { const a = apps.find((x) => x.id === r.p); return a?.live && a.stores[r.s === "app_store" ? "apple" : "google"]; }) }; }),

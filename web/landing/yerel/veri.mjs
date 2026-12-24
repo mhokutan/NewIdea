@@ -68,7 +68,7 @@ export function env() {
   const APPDB = d1(`create table metrics_daily (product_id text, source text, date text, metric text, value real, updated_at text, primary key (product_id, source, date, metric));
     create table store_reviews (store text, review_id text, product_id text, country text, rating integer, title text, body text, version text, reviewed_at text, reply text, collected_at text);
     create table job_runs (name text primary key, ran_at text, info text);
-    create table social_posts (id text, body text, scheduled_at text, status text, posted_at text, external_id text, media_url text, impressions int, likes int, reposts int, replies int, bookmarks int);
+    create table social_posts (id text, body text, scheduled_at text, status text, posted_at text, external_id text, media_url text, impressions int, likes int, reposts int, replies int, bookmarks int, error text);
     create table duel_picks (day text, a text, b text, pick text, viewer_key text);
     create table app_events (name text, viewer_key text, day text, created_at text, is_test int default 0, app_version text);
     create table reports (id text, reporter_user_id text, target_type text, target_id text, reason text, details text, status text, priority int, created_at text);`);
@@ -79,7 +79,7 @@ export function env() {
   }
   for (let i = 0; i < 22; i++) x(`insert into store_reviews values ('${i % 2 ? "app_store" : "google_play"}','r${i}','haulingempire','tr',${1 + (i % 5)},'Örnek','Örnek yorum metni','1.0','${day(i * 2)}T10:00:00Z',${i < 3 ? "null" : "'Teşekkürler'"},'')`);
   x(`insert into job_runs values ('store_stats','${now}',null),('store_stats_note','ok',null)`);
-  for (let i = 0; i < 40; i++) x(`insert into social_posts values ('s${i}','Örnek post ${i}','${day(i - 8)}T14:00:00Z','${i < 8 ? "queued" : "posted"}',${i < 8 ? "null" : `'${day(i - 8)}T14:00:00Z'`},null,null,10,1,0,0,0)`);
+  for (let i = 0; i < 40; i++) x(`insert into social_posts values ('s${i}','Örnek post ${i}','${day(i - 8)}T14:00:00Z','${i < 8 ? "queued" : "posted"}',${i < 8 ? "null" : `'${day(i - 8)}T14:00:00Z'`},null,null,10,1,0,0,0,null)`);
   for (let i = 0; i < 40; i++) for (let k = 0; k < 14 + ((i * 5) % 6); k++) x(`insert into app_events values ('app_open','GIZLI-ANAHTAR-${k}','${day(i)}','${day(i)}T10:00:00Z',0,'${k % 5 === 4 ? "1.1.1" : "1.1.0"}')`);
   for (let i = 0; i < 8; i++) x(`insert into reports values ('s${i}','GIZLI-KISI','${["promo", "profile", "link"][i % 3]}','t','spam_or_scam','GIZLI-METIN','open',3,'${day(11 + i * 7)}T15:20:00Z')`);
   const DROPOLIS_DB = d1(`create table purchases (user_id text, status text, sandbox int, restored int, price_usd real, created_at text); create table purchase_deleted_totals (day text, sandbox int, is_test int, purchases int, usd real);

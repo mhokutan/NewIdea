@@ -6,6 +6,9 @@ const NY = "America/New_York";
 const MON = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
 export const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
+// Money is written one way on every admin page: "$1.234,56".
+export const amount = (v) => (Math.round(v * 100) / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
+export const dollars = (v) => "$" + amount(v);
 export const nyDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: NY, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
 // "Dün" is the New York calendar day before today. The feeds count UTC days; the UTC day with the same date has always
 // ended by then (New York is behind UTC), so a half day is never shown as yesterday.
@@ -51,6 +54,53 @@ export function trendOf(days, end) {
   const raw = (100 * (now - before)) / before, pct = Math.round(raw);
   if (Math.abs(raw) < SAME) return { kind: "same", text: "aynı", pct, line, now, before };
   return raw > 0 ? { kind: "up", text: `%${pct} arttı`, pct, line, now, before } : { kind: "down", text: `%${-pct} düştü`, pct, line, now, before };
+}
+
+// ---------- big numbers ----------
+// Does this app measure the number at all? By the app list, not by the data: a section that failed is "missing".
+export const givesKey = (app, key) => !!app.stats && (key === "active" || (key === "fresh" ? app.stats.type !== "promovote" : app.stats.money === "usd" || app.stats.type === "dropolis"));
+// Sum of one finished day over all apps that measure it. v is null as long as one of them is missing.
+//  by: Map(app id -> reader's answer, undefined while it is still out)
+export function dayTotal(apps, by, key, day) {
+  const missing = [], out = []; let part = null, approx = false;
+  for (const a of apps.filter((x) => givesKey(x, key))) {
+    const s = by.get(a.id);
+    if (!s) { out.push(a.name); continue; }
+    const r = (s.days || []).find((x) => x.d === day && !x.partial), v = r ? num(r[key]) : null;
+    if (v === null) missing.push(a.name); else { part = (part || 0) + v; if (key === "usd" && r.approx) approx = true; }
+  }
+  return { v: missing.length || out.length ? null : part, part, missing, out, approx };
+}
+// Change of one number: a percentage from FEW up, below that the plain difference (3 to 5 is not "%67").
+export function diffOf(now, before, fmt) {
+  if (now === null || before === null) return null;
+  const d = now - before, pct = before >= FEW ? Math.round((100 * d) / before) : null;
+  if (Math.abs(d) < 0.005 || (pct !== null && Math.abs((100 * d) / before) < SAME)) return { kind: "same", text: "aynı" };
+  const t = pct === null ? fmt(Math.abs(d)) : `%${Math.abs(pct)}`;
+  return d > 0 ? { kind: "up", text: pct === null ? `${t} fazla` : `${t} arttı` } : { kind: "down", text: pct === null ? `${t} az` : `${t} düştü` };
+}
+// Store reports end on different days (Apple about 2, Google up to 5 days back). Downloads are only added for days that
+// EVERY store in the sum has reported. A store without a report in the last OLD days is left out and named ("out").
+export const OLD = 10;
+export function dlPlan(apps, rows, yest) {
+  const all = apps.flatMap((app) => [["apple", "app_store", "downloads"], ["google", "google_play", "installs"]].filter(([k]) => app.stores?.[k]).map(([k, src, m]) => {
+    const by = new Map(rows.filter((x) => x.product_id === app.id && x.source === src && x.metric === m && num(x.value) !== null && x.date <= yest).map((x) => [x.date, x.value]));
+    return { app, k, by, last: [...by.keys()].sort().at(-1) || null };
+  }));
+  const ok = all.filter((x) => x.last && x.last >= addDays(yest, -OLD)), end = ok.map((x) => x.last).sort()[0] || null;
+  return { ok, out: all.filter((x) => !ok.includes(x)), end, lastOf: (id, k) => all.find((x) => x.app.id === id && x.k === k)?.last || null };
+}
+// The last n days reported by all stores (of one app, when given), newest first; at most 7 days may be missing in between.
+export function dlTake(plan, n, app = null) {
+  const st = plan.ok.filter((x) => !app || x.app.id === app.id), out = [];
+  if (st.length) for (let i = 0; i < n + 7 && out.length < n; i++) { const d = addDays(plan.end, -i); if (st.every((x) => x.by.has(d))) out.push(d); }
+  return out;
+}
+export function dlSum(plan, days, app = null) {
+  const st = plan.ok.filter((x) => !app || x.app.id === app.id), by = {};
+  if (!st.length || days.length < 7) return { v: null, by };
+  for (const x of st) by[x.k] = (by[x.k] || 0) + days.reduce((a, d) => a + x.by.get(d), 0);
+  return { v: Object.values(by).reduce((a, b) => a + b, 0), by };
 }
 
 // Traffic light. The worst signal wins and every signal says why. Things that are never measured do not change the
