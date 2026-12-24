@@ -1,5 +1,6 @@
 import { extraLinks } from "./admin-links.js";
 import { handleTiktok, tiktokCron } from "./tiktok.js";
+import { handleInstagram, instagramCron, INSTAGRAM_CRON } from "./instagram.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
 import { NOBODY, askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
@@ -235,7 +236,7 @@ const ROLE_LABELS = { creator: "Creator / Streamer", developer: "Game developer"
 // Admin navigation: one row of product groups, then the pages of the chosen group (founder: flat tabs were confusing).
 const ADMIN_GROUPS = [
   ["Durum", "Hepsi tek bakışta", [["/admin", "Genel durum"], ["/admin/office", "Ofis"], ["/admin/geri-bildirim", "Geri bildirim"], ["/admin/gercek-kullanicilar", "Gerçek kullanıcılar"]]],
-  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"], ["/admin/geri-bildirim?p=promovote", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=promovote", "Gerçek kullanıcılar"]]],
+  ["PromoVote", "Site, X, mağazalar", [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/bekleme", "Bekleme listesi"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/instagram", "Instagram"], ["/admin/app-store?p=promovote", "App Store"], ["/admin/google-play?p=promovote", "Google Play"], ["/admin/yorumlar?p=promovote", "Yorumlar"], ["/admin/geri-bildirim?p=promovote", "Geri bildirim"], ["/admin/gercek-kullanicilar?p=promovote", "Gerçek kullanıcılar"]]],
   ["Hauling Empire", "Oyun ve mağazalar", [["/admin/hauling-empire/oyun", "Oyun"], ["/admin/app-store?p=haulingempire", "App Store"], ["/admin/google-play?p=haulingempire", "Google Play"], ["/admin/yorumlar?p=haulingempire", "Yorumlar"], ["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"], ["/admin/gercek-kullanicilar?p=haulingempire", "Gerçek kullanıcılar"]]],
   ["Poleris", "Uygulama ve mağazalar", [["/admin/poleris/uygulama", "Uygulama"], ["/admin/app-store?p=poleris", "App Store"], ["/admin/google-play?p=poleris", "Google Play"], ["/admin/yorumlar?p=poleris", "Yorumlar"], ["/admin/gercek-kullanicilar?p=poleris", "Gerçek kullanıcılar"]]],
   ["Dovelet", "Uygulama ve mağazalar", [["/admin/lovelet/uygulama", "Uygulama"], ["/admin/app-store?p=lovelet", "App Store"], ["/admin/google-play?p=lovelet", "Google Play"], ["/admin/yorumlar?p=lovelet", "Yorumlar"], ["/admin/gercek-kullanicilar?p=lovelet", "Gerçek kullanıcılar"]]],
@@ -1673,6 +1674,11 @@ async function handleAdmin(request, env, url) {
     if (r) return r;
   }
 
+  if (path === "/admin/instagram" || path.startsWith("/admin/instagram/")) {
+    const r = await handleInstagram(request, env, url, path, { adminPage, ADMIN_HEADERS });
+    if (r) return r;
+  }
+
   // Geri bildirim (in-app feedback, 2026-12-09): src/feedback-admin.js, docs/geri-bildirim.md.
   if (path.startsWith("/admin/geri-bildirim")) {
     const r = await handleFeedbackAdmin(request, env, url, path, { adminPage, ADMIN_HEADERS, reviewApi });
@@ -2063,6 +2069,8 @@ const ASSET_LINKS = [{
 export default {
   // Daily TikTok drafts (founder 2026-11-17), see src/tiktok.js tiktokCron.
   async scheduled(event, env, ctx) {
+    // Instagram Reels, every 5 minutes, one step per run: src/instagram.js. Every other cron stays the TikTok one.
+    if (event.cron === INSTAGRAM_CRON) return ctx.waitUntil(instagramCron(env).catch((e) => console.error("instagram_cron", e?.message)));
     ctx.waitUntil(tiktokCron(env).catch((e) => console.error("tiktok_cron", e?.message)));
   },
   async fetch(request, env) {

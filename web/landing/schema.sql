@@ -53,3 +53,13 @@ CREATE TABLE IF NOT EXISTS tiktok_auth (id TEXT PRIMARY KEY, mode TEXT NOT NULL,
   connected_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS tiktok_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')),
   kind TEXT NOT NULL, video_path TEXT NOT NULL, caption TEXT, privacy TEXT, publish_id TEXT, status TEXT, error TEXT);
+
+-- Instagram Reels (PromoVote's own account), created on first use by src/instagram.js. Off until the owner presses Start.
+CREATE TABLE IF NOT EXISTS instagram_auth (id TEXT PRIMARY KEY, ig_id TEXT NOT NULL, username TEXT, token_enc TEXT NOT NULL,
+  expires_at INTEGER NOT NULL DEFAULT 0, refresh_try_at INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0, connected_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS instagram_settings (id TEXT PRIMARY KEY, running INTEGER NOT NULL DEFAULT 0, hour INTEGER NOT NULL DEFAULT 18, note TEXT);
+CREATE TABLE IF NOT EXISTS instagram_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, r2_key TEXT NOT NULL UNIQUE, sha256 TEXT UNIQUE,
+  cover_key TEXT, caption TEXT NOT NULL, is_ai INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  status TEXT NOT NULL DEFAULT 'waiting', manual INTEGER NOT NULL DEFAULT 0, post_day TEXT, wait_until INTEGER NOT NULL DEFAULT 0,
+  tries INTEGER NOT NULL DEFAULT 0, container_id TEXT, container_at INTEGER, publish_at INTEGER, media_id TEXT, permalink TEXT,
+  done_at INTEGER, error TEXT);
