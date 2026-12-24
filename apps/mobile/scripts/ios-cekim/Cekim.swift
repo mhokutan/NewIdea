@@ -70,12 +70,20 @@ final class Cekim: XCTestCase {
   func go(_ path: String) { app.open(URL(string: "promovote://" + path)!); Thread.sleep(forTimeInterval: 2); if app.state != .runningForeground { app.activate() } }
   /// Cards that open by themselves: the race intro, a reminder question.
   func calm() { for k in ["z_intro_later", "not_now", "ok"] where button(t(k)).exists && button(t(k)).isHittable { button(t(k)).tap(); Thread.sleep(forTimeInterval: 1) } }
+  func paste(_ f: XCUIElement, _ text: String) {
+    UIPasteboard.general.string = text; f.press(forDuration: 1.2)
+    let item = app.menuItems["Paste"]; if item.waitForExistence(timeout: 4) { item.tap() }
+    let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"]; if ask.waitForExistence(timeout: 3) { ask.tap() }
+    Thread.sleep(forTimeInterval: 1)
+  }
   /// Types and looks: the simulator sometimes loses letters while its keyboard comes up. A wrong text is typed again.
   func fill(_ f: XCUIElement, _ text: String, enter: Bool = false) -> Bool {
     for i in 1...4 {
       f.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 0.8)
       if let v = f.value as? String, !v.isEmpty, v != f.placeholderValue { f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count + 2)) }
-      f.typeText(text); Thread.sleep(forTimeInterval: 0.4)
+      // First at full speed, then letter by letter, then from the clipboard.
+      if i == 1 { f.typeText(text) } else if i < 4 { for c in text { f.typeText(String(c)); Thread.sleep(forTimeInterval: 0.08) } } else { paste(f, text) }
+      Thread.sleep(forTimeInterval: 0.4)
       if f.value as? String == text { if i > 1 { log("NOT | klavye \(i). denemede dogru yazdi") }; if enter { f.typeText("\n") }; return true }
     }
     log("NOT | alana yazilamadi: \(f.value as? String ?? "?")"); return false
