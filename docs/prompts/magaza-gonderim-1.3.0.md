@@ -26,9 +26,9 @@ Uygulamanın adı PromoVote, değişmez.
 |---|---|---|
 | Yenilikler | Aşağıda, 6 dil | Hazır |
 | Ad | Mağazada bugün duran | DEĞİŞMEZ |
-| Kısa ve tam açıklama | nakliye-patronu `627eea25`, `docs/pazarlama/PROMOVOTE-1.3.0-MAGAZA-METNI.md` | Hazır, 6 dil. Kısa açıklama yalnız Google Play |
-| Alt başlık, anahtar kelimeler (App Store) | Aynı dosya | Hazır, 6 dil. **Önce mağazada bugün duranı not et** (geri dönüş için), sonra değiştir |
-| Tanıtım yazısı (App Store) | Aynı dosya | Hazır, 6 dil. Önce bugün duranı not et |
+| Kısa ve tam açıklama | store-aso, commit CEO'dan | BEKLENİYOR, eski metin (627eea25) YÜKLENMEZ. 6 dil. Kısa açıklama yalnız Google Play |
+| Alt başlık, anahtar kelimeler (App Store) | Aynı dosya | BEKLENİYOR, 6 dil. **Önce mağazada bugün duranı not et** (geri dönüş için), sonra değiştir |
+| Tanıtım yazısı (App Store) | Aynı dosya | BEKLENİYOR, 6 dil. Önce bugün duranı not et |
 | Ekran resimleri | Ham: dal `store/1.3.0-ekran`. Yerleşimi CEO yapar | BEKLENİYOR, 5 ekran, 6 dil, önce Android. Yarım set yüklenmez, eski 1.1.0 seti kullanılmaz |
 | Özellik grafiği (Play) | Mağazada bugün duran | Değişmez |
 
