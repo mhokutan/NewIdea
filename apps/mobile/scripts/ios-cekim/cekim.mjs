@@ -27,6 +27,8 @@ const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const useOf = (t) => (t[lang] ? lang : lang === "de" ? "en" : null); // Almanca 3 video var, geri kalanı İngilizce
 const have = P.filter((p) => useOf(p[3])).map(([h, k, day, t]) => ({ h, k, t, use: useOf(t), day: dayOf(k, useOf(t), day) })).sort((a, b) => (b.use === lang) - (a.use === lang)).map(({ h, k, t, use, day }) => ({ h, k, use, title: t[use], slug: `cekim-${h}-${k}-${use}`, base: `${process.env.MEDIA || 'http://localhost:8789/daily'}/${day}/${h === "haulingempire" ? "hauling" : h}-${k}.${use}` }));
 const pick = (h, k) => have.find((p) => p.h === h && p.k === k);
+// 24 Aralık dosyalarında ekran yazısı aşağıda, düelloda başlığın altına giriyor. Orada aynı görüntülerin İngilizce dosyası oynar.
+if (scene === "duello") for (const p of have) if (p.base.includes("/2026-12-24/")) p.base = p.base.replace("2026-12-24", P.find((x) => x[0] === p.h && x[1] === p.k)[2]).replace(/\.[a-z]{2}$/, ".en");
 const show = scene === "duello" ? [pick("poleris", "lockscreen"), pick("haulingempire", "paint") || pick("poleris", "reminders")]
   : scene === "akis" ? [pick("poleris", "week"), ...have.filter((p) => p.k !== "week")].slice(0, 7) : have;
 const out = ["-- YALNIZ YEREL. " + scene + " " + lang];
@@ -37,7 +39,7 @@ if (scene !== "zincir") {
     const cta = scene === "akis" ? "null, null" : p.h === "dropolis" ? "'google_play', 'https://play.google.com/store/apps/details?id=com.promovote.dropolis'" : `'app_store', 'https://apps.apple.com/app/id${p.h === "poleris" ? "6792844860" : "6815224121"}'`;
     out.push(`insert into promos (id, creator_profile_id, slug, lang, title, status, cta_kind, cta_url, cta_safety_status, live_at) select ${q(p.slug)}, id, ${q(p.slug)}, ${q(p.use)}, ${q(p.title)}, 'live', ${cta}, 'safe', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${i} hours') from profiles where handle = ${q(p.h)}
   on conflict (id) do update set status = 'live', cta_kind = excluded.cta_kind, cta_url = excluded.cta_url, live_at = excluded.live_at;`);
-    out.push(`insert or ignore into promo_videos (id, promo_id, mp4_url, poster_url, duration_ms, width, height) values (${q(p.slug)}, ${q(p.slug)}, ${q(p.base + ".mp4")}, ${q(p.base + ".jpg")}, 22400, 720, 1280);`);
+    out.push(`insert into promo_videos (id, promo_id, mp4_url, poster_url, duration_ms, width, height) values (${q(p.slug)}, ${q(p.slug)}, ${q(p.base + ".mp4")}, ${q(p.base + ".jpg")}, 22400, 720, 1280) on conflict (id) do update set mp4_url = excluded.mp4_url, poster_url = excluded.poster_url;`);
   }
   out.push(`delete from calls where scout_profile_id in (select id from profiles where handle = ${q(scout)}) and outcome = 'pending';`);
 } else {
