@@ -1,0 +1,50 @@
+{
+  "week": "2026-w52-games-2",
+  "note": "First promo of an account opened by migration 0046.",
+  "creators": {
+    "otherleft": {
+      "name": "Other Left",
+      "category": "games",
+      "avatar": {
+        "img": "/media/otherleft-icon.jpg"
+      },
+      "kind": {
+        "en": "Indie game",
+        "es": "Juego indie",
+        "tr": "Bağımsız oyun"
+      },
+      "banner": "otherleft-coming-soon-poster.jpg",
+      "status": "soon",
+      "disclosure": "founder_made",
+      "bio": {
+        "en": "Official account of the game Other Left. You are the GPS: Grandpa hears you late, Auntie takes her OTHER left. Two buttons, 100 levels, one very opinionated uncle. Coming soon.",
+        "es": "Cuenta oficial del juego Other Left. Tú eres el GPS: el abuelo te oye tarde y la tía va a la OTRA izquierda. Dos botones, 100 niveles y un tío que opina de todo. Muy pronto.",
+        "tr": "Other Left oyununun resmi hesabı. Navigasyon sensin: dede geç duyar, teyze öbür sola döner. İki düğme, 100 bölüm ve arkadan karışan bir akraba. Çok yakında."
+      }
+    }
+  },
+  "promos": [
+    {
+      "id": "otherleft-coming-soon",
+      "creator": "otherleft",
+      "lang": "en",
+      "video": "otherleft-coming-soon",
+      "dur": 23,
+      "tags": [
+        "funnygames",
+        "driving",
+        "indiegame"
+      ],
+      "title": {
+        "en": "You say left. She goes right.",
+        "es": "Dices izquierda. Ella va a la otra.",
+        "tr": "Sol dedin. Teyze öbür sola döndü."
+      },
+      "desc": {
+        "en": "You are the GPS and nobody listens. Grandpa hears you late, Auntie takes her OTHER left, and the pond does not wait. 100 levels of wrong turns. Coming soon.",
+        "es": "Tú eres el GPS y nadie te hace caso. El abuelo te oye tarde, la tía va a la OTRA izquierda y el lago no espera. 100 niveles de giros equivocados. Muy pronto.",
+        "tr": "Navigasyon sensin ama kimse dinlemiyor. Dede geç duyar, teyze öbür sola döner, göl ise beklemez. 100 bölüm yanlış dönüş. Çok yakında."
+      }
+    }
+  ]
+}
