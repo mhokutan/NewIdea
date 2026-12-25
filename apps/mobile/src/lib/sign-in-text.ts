@@ -16,3 +16,13 @@ export function signInFailKey(provider: 'apple' | 'google', p: { google: boolean
   if (p.email) return 'apple_failed_email';
   return 'apple_failed';
 }
+
+export type CodeFailKey = 'email_wrong' | 'email_soon' | 'code_wrong' | 'code_old' | 'err_wait' | 'error';
+/** What a failed email code sign in says: Better Auth's code, never its English sentence ("Invalid OTP"). */
+export function codeFailKey(e: { code?: string; status?: number }): CodeFailKey {
+  if (e.code === 'INVALID_OTP') return 'code_wrong';
+  if (e.code === 'OTP_EXPIRED' || e.code === 'TOO_MANY_ATTEMPTS') return 'code_old';
+  if (e.code === 'INVALID_EMAIL') return 'email_wrong';
+  if (e.code === 'EMAIL_LOGIN_SOON') return 'email_soon';
+  return e.status === 429 ? 'err_wait' : 'error';
+}

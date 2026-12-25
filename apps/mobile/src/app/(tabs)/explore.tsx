@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, type Creator, type Promo } from '@/lib/api';
 import { EXPLORE_CATEGORIES } from '@/lib/categories';
+import { searchCreators } from '@/lib/creator-search';
 import { t } from '@/lib/i18n';
 import { C, F, themed, TYPE } from '@/lib/theme';
 import { useRoom } from '@/lib/use-room';
@@ -46,6 +47,8 @@ export default function Explore() {
   // The grid request failed (no connection, server error, a broken answer): the shared error view, never "Nothing
   // matches yet." (UI review 1.1.2, PV-16). "Try again" asks for everything on this screen again.
   const [failed, setFailed] = useState(false);
+  // The words the promos on screen answer, so the creators change together with the grid and not one letter earlier.
+  const [asked, setAsked] = useState('');
   const [attempt, setAttempt] = useState(0);
   const retry = () => { setFailed(false); setPromos(null); setAttempt((n) => n + 1); };
 
@@ -63,14 +66,15 @@ export default function Explore() {
     let alive = true;
     const id = setTimeout(() => {
       api.explore({ q, cat: cat === 'all' ? '' : cat, tag })
-        .then((r) => { if (alive) { setFailed(false); setPromos(r.promos); } })
-        .catch(() => { if (alive) { setFailed(true); setPromos(null); } });
+        .then((r) => { if (alive) { setFailed(false); setPromos(r.promos); setAsked(q); } })
+        .catch(() => { if (alive) { setFailed(true); setPromos(null); setAsked(q); } });
     }, 200);
     return () => { alive = false; clearTimeout(id); };
   }, [q, cat, tag, attempt]);
 
   // Two columns on a phone, three or four on a wide window (lib/window-shape); every third image in a column is tall, so the grid feels like Instagram Explore. The text sits under
   // the image, so a column's height is the image plus the text block.
+  const who = useMemo(() => searchCreators(creators, asked, promos), [creators, asked, promos]);
   const count = gridColumns(width), colW = (width - GAP * (count - 1)) / count;
   const columns = useMemo(() => {
     const cols: { p: Promo; h: number }[][] = Array.from({ length: count }, () => []);
@@ -105,8 +109,8 @@ export default function Explore() {
       </View>
 
       {mode === 'creators' ? (<>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {creators.map((c) => (
+      {who.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {who.map((c) => (
           <Link key={c.handle} href={`/creator/${c.handle}`} asChild>
             <Pressable style={fontScale > 1.15 ? styles.storyBig : styles.story} accessibilityRole="link" accessibilityLabel={c.name}>
               <Avatar uri={c.avatar} mono={c.mono} size={72} radius={20} />
@@ -114,7 +118,7 @@ export default function Explore() {
             </Pressable>
           </Link>
         ))}
-      </ScrollView>
+      </ScrollView> : null}
 
       <Words items={tags.map((k) => ({ id: k, label: `#${k}` }))} on={tag} onPick={(k) => setTag(tag === k ? '' : k)} />
 
