@@ -15,7 +15,7 @@ import { dropWaitingTap } from '@/lib/gate';
 import { t } from '@/lib/i18n';
 import { appleAvailable, EMAIL_LOGIN, googleAvailable, type Result, signInWithApple, signInWithGoogle } from '@/lib/social-sign-in';
 import { C, F, field, themed, theme } from '@/lib/theme';
-import { signInFailKey } from '@/lib/sign-in-text';
+import { codeFailKey, signInFailKey } from '@/lib/sign-in-text';
 import { refreshMe } from '@/lib/use-me';
 import { Icon } from '@/ui/Icon';
 import { KeyboardGroup, KeyboardSafeScroll } from '@/ui/KeyboardSafe';
@@ -121,14 +121,18 @@ function EmailCode({ onDone }: { onDone: (r: Result) => void }) {
   const [sending, setSending] = useState(false);
   const once = (fn: () => Promise<void>) => async () => { if (busy.current) return; busy.current = true; setSending(true); try { await fn(); } catch { setErr(t('net_err_p')); } finally { busy.current = false; setSending(false); } };
   const send = once(async () => {
-    if (!/^\S+@\S+\.\S+$/.test(clean)) return setErr(t('email'));
+    if (!/^\S+@\S+\.\S+$/.test(clean)) return setErr(t('email_wrong'));
     const r = await authClient.emailOtp.sendVerificationOtp({ email: clean, type: 'sign-in' });
-    if (r.error) return setErr(r.error.code === 'EMAIL_LOGIN_SOON' ? t('email_soon') : r.error.message || t('error'));
+    if (r.error) return setErr(t(codeFailKey(r.error)));
     setErr(''); setStep('code');
   });
   const verify = once(async () => {
     const r = await authClient.signIn.emailOtp({ email: clean, otp: code.trim() });
-    onDone(r.error ? { ok: false, message: r.error.message } : { ok: true });
+    if (!r.error) { setErr(''); return onDone({ ok: true }); }
+    const key = codeFailKey(r.error);
+    // This code can not work any more: back to the address, one tap from a new one.
+    if (key === 'code_old') { setCode(''); setStep('email'); }
+    setErr(t(key));
   });
   return (
     <KeyboardGroup style={{ gap: 12, marginTop: 8 }}>
@@ -141,7 +145,7 @@ function EmailCode({ onDone }: { onDone: (r: Result) => void }) {
           keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} accessibilityLabel={t('code')}
           returnKeyType="done" onSubmitEditing={() => { if (code.trim().length === 6) verify(); }} />
       )}
-      {err ? <Text style={styles.err}>{err}</Text> : null}
+      {err ? <Text style={styles.err} accessibilityLiveRegion="polite">{err}</Text> : null}
       <Button label={sending ? '...' : step === 'email' ? t('send_code') : t('verify')} onPress={step === 'email' ? send : verify} disabled={sending || (step === 'code' && code.trim().length !== 6)} ghost />
     </KeyboardGroup>
   );

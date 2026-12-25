@@ -33,25 +33,31 @@ test('goes to internal testing and asks Play to hold everything', () => {
   assert.match(r.commits[0], /ERROR_IF_IN_REVIEW&changesNotSentForReview=true/);
 });
 test('when Play cannot hold, nothing is committed without the hold', () => {
-  const r = run('nohold');
-  assert.notEqual(r.code, 0);
-  assert.equal(r.commits.length, 1);
-  assert.match(r.out, /nothing was saved/);
+  for (const extra of [{}, { MANAGED_PUBLISHING: 'on' }, { OVERVIEW_EMPTY: '' }, { OVERVIEW_EMPTY: 'false' }]) {
+    const r = run('nohold', extra);
+    assert.notEqual(r.code, 0);
+    assert.equal(r.commits.length, 1);
+    assert.match(r.out, /nothing was saved/);
+  }
 });
-test('with managed publishing checked by a person it may continue', () => {
-  const r = run('nohold', { MANAGED_PUBLISHING: 'on' });
+test('with Publishing overview checked by a person it may continue', () => {
+  const r = run('nohold', { OVERVIEW_EMPTY: 'yes' });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.commits.length, 2);
   assert.doesNotMatch(r.commits[1], /changesNotSentForReview/);
 });
 test('a running review is never cancelled', () => {
-  const r = run('busy', { MANAGED_PUBLISHING: 'on' });
+  const r = run('busy', { OVERVIEW_EMPTY: 'yes' });
   assert.notEqual(r.code, 0);
   assert.equal(r.commits.length, 1);
 });
 test('the build workflow uploads to internal testing only', () => {
   const y = readFileSync(root + '.github/workflows/android-build.yml', 'utf8');
   assert.match(y, /play-upload\.mjs "\$RUNNER_TEMP\/promovote\.aab" internal\n/);
+  assert.match(y, /overview_empty:[\s\S]*?type: boolean\s+default: false/);
+  assert.equal(y.match(/OVERVIEW_EMPTY: \$\{\{ inputs\.overview_empty && 'yes' \|\| '' \}\}/g).length, 2);
+  assert.ok(y.indexOf('exit 1; }') < y.indexOf('actions/checkout'), 'stops before anything is built');
+  assert.doesNotMatch(y, /MANAGED_PUBLISHING/);
 });
 test('the release tool stops for this app before it talks to Play; status still works', () => {
   const admin = (...args) => spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(fake), root + '.github/scripts/play-admin.mjs', ...args],
