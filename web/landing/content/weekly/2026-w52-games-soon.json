@@ -1,0 +1,44 @@
+{
+  "note": "Accounts opened before their approved pictures: app only, no page on the website yet.",
+  "creators": {
+    "otherleft": {
+      "name": "Other Left",
+      "category": "games",
+      "avatar": {
+        "mono": "O"
+      },
+      "kind": {
+        "en": "Indie game",
+        "es": "Juego indie",
+        "tr": "Bağımsız oyun"
+      },
+      "status": "soon",
+      "disclosure": "founder_made",
+      "bio": {
+        "en": "Official account of the game Other Left. Coming soon.",
+        "es": "Cuenta oficial del juego Other Left. Muy pronto.",
+        "tr": "Other Left oyununun resmi hesabı. Çok yakında."
+      }
+    },
+    "sneakymug": {
+      "name": "Sneaky Mug",
+      "category": "games",
+      "avatar": {
+        "mono": "S"
+      },
+      "kind": {
+        "en": "Indie game",
+        "es": "Juego indie",
+        "tr": "Bağımsız oyun"
+      },
+      "status": "soon",
+      "disclosure": "founder_made",
+      "bio": {
+        "en": "Official account of the game Sneaky Mug. Coming soon.",
+        "es": "Cuenta oficial del juego Sneaky Mug. Muy pronto.",
+        "tr": "Sneaky Mug oyununun resmi hesabı. Çok yakında."
+      }
+    }
+  },
+  "promos": []
+}

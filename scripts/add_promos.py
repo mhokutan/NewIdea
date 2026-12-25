@@ -20,7 +20,7 @@ def creator(h, c):
     langs = list(c["bio"])
     out += [f'        "{k}": {J(c["bio"][k])}' + ("," if k != langs[-1] else "") for k in langs]
     out.append("      },")
-    for k in ("link", "cta"):
+    for k in ("link", "cta", "status"):
         if k in c:
             out.append(f'      "{k}": {J(c[k])},')
     out += [f'      "disclosure": {J(c["disclosure"])}', "    }"]

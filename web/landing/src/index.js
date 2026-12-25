@@ -2002,6 +2002,10 @@ export function withChainBanner(res, env, url, request) {
   return new HTMLRewriter().on("[data-chain-link]", { element: (el) => el.removeAttribute("hidden") }).transform(res);
 }
 
+// Pages marked <meta name="page-scripts" content="none"> say in their text that they have no scripts, so they are
+// served as they are: no visit counter. Only plain text pages of our games use it.
+export const noScriptPage = (html) => /<meta name="page-scripts" content="none">/.test(html);
+
 function withCounter(res) {
   if (!(res.headers.get("Content-Type") || "").includes("text/html")) return res;
   return new HTMLRewriter()
@@ -2207,6 +2211,11 @@ export default {
     const res = await env.ASSETS.fetch(assetReq);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+    if (/^\/[a-z0-9]+\/(privacy|support)(\.html)?\/?$/.test(url.pathname) && out.status === 200 && request.method === "GET") {
+      const html = await out.text();
+      const page = new Response(html, out);
+      return noScriptPage(html) ? page : withCounter(page);
+    }
     return withCounter(withChainBanner(out, env, url, request));
   },
 };

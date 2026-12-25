@@ -25,7 +25,8 @@ def creator_sql(handle, c):
     android = (c.get("cta") or {}).get("android")
     play = android if android and android.startswith("https://") else None
     avatar = SITE + c["avatar"]["img"] if c["avatar"].get("img") else None
-    banner = SITE + "/media/" + c["banner"]
+    banner = SITE + "/media/" + c["banner"] if c.get("banner") else None
+    release = "soon" if c.get("status") == "soon" else "live"  # "Coming soon" on the profile until a store link exists
     i18n = j({"bio": c["bio"], "kind": c["kind"], "mono": c["avatar"].get("mono")})
     out = [f"-- Creator @{handle} (founder account)."]
     out.append(f"insert into \"user\" (id, name, email, emailVerified, createdAt, updatedAt) select {q(user_id)}, {q(c['name'])}, {q('founder+' + handle + '@promovote.com')}, 1, {NOW}, {NOW} "
@@ -39,7 +40,7 @@ def creator_sql(handle, c):
                f"bio = coalesce(bio, {q(c['bio']['en'])}), i18n = coalesce(i18n, {i18n}) where handle = {q(handle)};")
     out.append(f"insert into profile_settings (profile_id) select id from profiles where handle = {q(handle)} on conflict do nothing;")
     out.append(f"insert into creator_details (profile_id, kind, category, primary_cta, founding_creator, founder_owned, release_status, android_status, ios_status) "
-               f"select id, {q(KIND[c['category']])}, {q(c['category'])}, {q('google_play' if play else None)}, 1, 1, 'live', {q('live' if play else None)}, null "
+               f"select id, {q(KIND[c['category']])}, {q(c['category'])}, {q('google_play' if play else None)}, 1, 1, {q(release)}, {q('live' if play else None)}, null "
                f"from profiles where handle = {q(handle)} on conflict do nothing;")
     if play:
         out.append(f"update creator_details set primary_cta = coalesce(primary_cta, 'google_play') where profile_id = (select id from profiles where handle = {q(handle)});")
