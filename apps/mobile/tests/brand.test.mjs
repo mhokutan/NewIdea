@@ -13,6 +13,7 @@ const KEPT = [
   /promovote\.com\/@/g, // the profile link shown at sign up
   /promovote:(\\?\/)?/gi, // the app's link scheme (and its pattern in lib/scheme-link.ts)
   /(scheme|storagePrefix): 'promovote'/g, // sign in: scheme and storage keys (a change would sign everyone out)
+  /'promovote_(cookie|session_data)'/g, // the same storage keys, read by lib/name-card
   /X-PromoVote-Test/g, // header the server knows
 ];
 test("no name is written by hand in the app's code: only addresses and technical names stay", () => {
