@@ -58,13 +58,13 @@ export async function turnOnRaceNews(me: string): Promise<RaceNewsResult> {
 /** Off: the server forgets this phone. Returns false when the server could not be told (the switch stays on).
  * `force` (sign out): the phone stops treating it as on in any case, and keeps the token to tell the server at the
  * next start, so it is never sent for the next account and never left on the server. */
-export async function turnOffRaceNews(force = false): Promise<boolean> {
+export async function turnOffRaceNews(force = false, quiet = false): Promise<boolean> {
   const stored = readRaceNews(await getLocal(RACE_NEWS_KEY));
   if (!stored) { await setLocal(RACE_NEWS_KEY, ''); return true; }
   try {
     await api.deletePush(stored.token);
     await setLocal(RACE_NEWS_KEY, '');
-    api.event('race_news_off');
+    if (!quiet) api.event('race_news_off');
     return true;
   } catch {
     if (force) { await setLocal(PENDING_DELETE, stored.token); await setLocal(RACE_NEWS_KEY, ''); }

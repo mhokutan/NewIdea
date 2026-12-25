@@ -26,7 +26,7 @@ let seq = 0;
 let signingOut = false;
 
 // The phone keeps the session cookie in SecureStore (Better Auth Expo); the web build uses the browser's cookies.
-async function hasSession(): Promise<boolean> {
+export async function hasSession(): Promise<boolean> {
   if (Platform.OS === 'web') return true;
   try { return !!(await authClient.getCookie()); } catch { return false; }
 }

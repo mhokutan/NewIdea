@@ -14,6 +14,7 @@ import { keepReminder } from '@/lib/reminder';
 import { GateHost } from '@/lib/gate';
 import { C, onThemeChange, theme } from '@/lib/theme';
 import { ChainIntroHost } from '@/ui/chain/ChainIntro';
+import { AgeGate } from '@/ui/AgeGate';
 import { NameCard } from '@/ui/NameCard';
 import { APP_FONTS } from '@/ui/app-fonts';
 import { clockColor } from '@/lib/clock-color';
@@ -28,7 +29,12 @@ SplashScreen.preventAutoHideAsync();
 if (Platform.OS !== 'web') Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }) });
 
 
+// The gate is outside: nothing below runs, not even the first counter, while the app is closed (lib/age-signal).
 export default function RootLayout() {
+  return <AgeGate><App /></AgeGate>;
+}
+
+function App() {
   // The app font, before the splash hides (a chain screen opened cold from a link draws
   // its tabs in the right font; Mac mini test 2, bug 2). If loading fails the app still opens with the system font.
   // One family since UI 1.2: Instrument Sans 400, 600, 700 (ui/app-fonts); the chain screens use the same files.

@@ -51,5 +51,7 @@ export default (ctx: ConfigContext): ExpoConfig => {
   const plugins = [...(config.plugins || [])];
   const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
   if (iosUrlScheme) plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme }]);
+  // Age signal (lib/age-signal): the iPhone needs this entitlement, so it is only there when the switch is on.
+  if (process.env.EXPO_PUBLIC_AGE_SIGNAL === '1') config.ios = { ...config.ios, entitlements: { ...config.ios?.entitlements, 'com.apple.developer.declared-age-range': true } };
   return withWindowBackground(withPushSetup({ ...(config as ExpoConfig), plugins }));
 };

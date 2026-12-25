@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.promovote.agesignal'
+version = '1.0.0'
+
+android {
+  namespace "com.promovote.agesignal"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // expo-age-range 58 asks for 0.0.4, which has no getApplicableAgeFeatures; Gradle takes the newer one for both.
+  implementation 'com.google.android.play:age-signals:0.0.6'
+}

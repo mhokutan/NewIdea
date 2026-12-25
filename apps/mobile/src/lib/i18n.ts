@@ -5,6 +5,7 @@ import { pluralKey } from './chain-text';
 
 const en = {
   email_wrong: "That email address does not look right. Check it and try again.", code_wrong: "That code is not right. Check the 6 digits in the email and try again.", code_old: "That code no longer works. Tap “Send code” to get a new one.",
+  age_closed_t: "{app} is for people 18 and older", age_closed_p: "Your phone's account says you are under 18, so the app stays closed. If that is not right, correct the age in your phone's account and open the app again.",
   name_card_t: "{old} is now {app}", name_card_p: "Same app, same account. Your score, calls and chain are just as you left them.",
   z_drop_line: "Your chain {name}: {n} live links. Calls today keep you live.", z_drop_line_one: "Your chain {name}: {n} live link. Calls today keep you live.", z_drop_start: "Chain race: invite 5 friends and grow a chain together.", z_names_shown: "Members of your chain see your display name and handle.", z_counting_starts: "Counting starts after 3 calls on 2 days. {n} joined so far.", z_counting_starts_one: "Counting starts after 3 calls on 2 days. {n} joined so far.",
   // Chain race (Zincir Yarışı, direction 1, founder 2026-12-08)
@@ -157,6 +158,7 @@ const en = {
 type Key = keyof typeof en;
 const es: Partial<Record<Key, string>> = {
   email_wrong: "Ese email no parece correcto. Revísalo e inténtalo de nuevo.", code_wrong: "Ese código no es correcto. Revisa los 6 dígitos del email e inténtalo de nuevo.", code_old: "Ese código ya no sirve. Toca «Enviar código» para recibir otro.",
+  age_closed_t: "{app} es para mayores de 18 años", age_closed_p: "La cuenta de tu teléfono indica que tienes menos de 18 años, así que la app queda cerrada. Si no es correcto, corrige la edad en la cuenta de tu teléfono y vuelve a abrir la app.",
   name_card_t: "{old} ahora es {app}", name_card_p: "La misma app y la misma cuenta. Tus puntos, tus predicciones y tu cadena siguen igual.",
   z_drop_line: "Tu cadena {name}: {n} eslabones activos. Tus predicciones de hoy te mantienen activo.", z_drop_line_one: "Tu cadena {name}: {n} eslabón activo. Tus predicciones de hoy te mantienen activo.", z_drop_start: "Carrera de cadenas: invita a 5 amigos y hagan crecer una cadena juntos.", z_names_shown: "Los miembros de tu cadena ven tu nombre visible y tu usuario.", z_counting_starts: "El conteo empieza tras 3 predicciones en 2 días. {n} se unieron hasta ahora.", z_counting_starts_one: "El conteo empieza tras 3 predicciones en 2 días. {n} se unió hasta ahora.",
   z_entry: "Carrera de cadenas", z_entry_p: "Invita a 5 amigos. ¿Qué cadena llega primero a {k}?", z_rules: "Reglas de la carrera",
@@ -307,6 +309,7 @@ const es: Partial<Record<Key, string>> = {
 };
 const tr: Partial<Record<Key, string>> = {
   email_wrong: "Bu e-posta adresi doğru görünmüyor. Kontrol edip tekrar dene.", code_wrong: "Bu kod doğru değil. E-postadaki 6 haneye bakıp tekrar dene.", code_old: "Bu kod artık geçerli değil. Yeni kod için “Kod gönder”e dokun.",
+  age_closed_t: "{app} 18 yaş ve üstü için", age_closed_p: "Telefonundaki hesap 18 yaşından küçük olduğunu söylüyor, bu yüzden uygulama kapalı. Bu yanlışsa telefonundaki hesapta yaşını düzelt ve uygulamayı yeniden aç.",
   name_card_t: "{old} artık {app}", name_card_p: "Uygulama da hesabın da aynı. Puanın, tahminlerin ve zincirin bıraktığın gibi.",
   z_drop_line: "Zincirin {name}: {n} canlı halka. Bugünkü tahminlerin seni canlı tutar.", z_drop_start: "Zincir yarışı: 5 arkadaşını davet et, birlikte bir zincir büyütün.", z_names_shown: "Zincirindeki üyeler görünen adını ve kullanıcı adını görür.", z_counting_starts: "Sayım 2 günde 3 tahminden sonra başlar. Şimdiye kadar {n} kişi katıldı.",
   z_entry: "Zincir yarışı", z_entry_p: "5 arkadaşını davet et. Hangi zincir önce {k}'e ulaşacak?", z_rules: "Yarış kuralları",
@@ -459,6 +462,7 @@ const tr: Partial<Record<Key, string>> = {
 // Brazilian Portuguese (2026-11-17, translated from en with the es choices for game terms).
 const pt: Partial<Record<Key, string>> = {
   email_wrong: "Esse e-mail não parece correto. Confira e tente de novo.", code_wrong: "Esse código não está certo. Confira os 6 dígitos no e-mail e tente de novo.", code_old: "Esse código não vale mais. Toque em “Enviar código” para receber outro.",
+  age_closed_t: "O {app} é para maiores de 18 anos", age_closed_p: "A conta do seu celular indica que você tem menos de 18 anos, por isso o app fica fechado. Se não estiver certo, corrija a idade na conta do celular e abra o app de novo.",
   name_card_t: "{old} agora é {app}", name_card_p: "O mesmo app, a mesma conta. Seus pontos, previsões e corrente continuam iguais.",
   z_drop_line: "Sua corrente {name}: {n} elos ativos. Suas previsões de hoje mantêm você ativo.", z_drop_line_one: "Sua corrente {name}: {n} elo ativo. Suas previsões de hoje mantêm você ativo.", z_drop_start: "Corrida de correntes: convide 5 amigos e façam uma corrente crescer juntos.", z_names_shown: "Os membros da sua corrente veem seu nome de exibição e seu usuário.", z_counting_starts: "A contagem começa após 3 previsões em 2 dias. {n} entraram até agora.", z_counting_starts_one: "A contagem começa após 3 previsões em 2 dias. {n} entrou até agora.",
   z_entry: "Corrida de correntes", z_entry_p: "Convide 5 amigos. Qual corrente chega primeiro a {k}?", z_rules: "Regras da corrida",
@@ -658,6 +662,7 @@ const pt: Partial<Record<Key, string>> = {
 // German (2026-11-17, translated from en with the es choices for game terms).
 const de: Partial<Record<Key, string>> = {
   email_wrong: "Diese E-Mail-Adresse sieht nicht richtig aus. Prüfe sie und versuch es nochmal.", code_wrong: "Der Code stimmt nicht. Prüfe die 6 Ziffern in der E-Mail und versuch es nochmal.", code_old: "Der Code gilt nicht mehr. Tippe auf „Code senden“ für einen neuen.",
+  age_closed_t: "{app} ist ab 18 Jahren", age_closed_p: "Laut dem Konto deines Handys bist du unter 18, deshalb bleibt die App geschlossen. Wenn das nicht stimmt, korrigiere das Alter im Konto deines Handys und öffne die App neu.",
   name_card_t: "{old} heißt jetzt {app}", name_card_p: "Gleiche App, gleiches Konto. Deine Punkte, Vorhersagen und deine Kette sind unverändert.",
   z_drop_line: "Deine Kette {name}: {n} aktive Glieder. Vorhersagen von heute halten dich aktiv.", z_drop_line_one: "Deine Kette {name}: {n} aktives Glied. Vorhersagen von heute halten dich aktiv.", z_drop_start: "Kettenrennen: Lade 5 Freunde ein und lasst gemeinsam eine Kette wachsen.", z_names_shown: "Mitglieder deiner Kette sehen deinen Anzeigenamen und Benutzernamen.", z_counting_starts: "Gezählt wird nach 3 Vorhersagen an 2 Tagen. Bisher {n} beigetreten.", z_counting_starts_one: "Gezählt wird nach 3 Vorhersagen an 2 Tagen. Bisher {n} beigetreten.",
   z_entry: "Kettenrennen", z_entry_p: "Lade 5 Freunde ein. Welche Kette erreicht zuerst {k}?", z_rules: "Regeln des Rennens",
@@ -863,6 +868,7 @@ const de: Partial<Record<Key, string>> = {
 // French (2026-11-17, translated from en with the es choices for game terms).
 const fr: Partial<Record<Key, string>> = {
   email_wrong: "Cette adresse e-mail ne semble pas correcte. Vérifie-la et réessaie.", code_wrong: "Ce code n'est pas bon. Vérifie les 6 chiffres dans l'e-mail et réessaie.", code_old: "Ce code n'est plus valable. Touche « Envoyer le code » pour en recevoir un autre.",
+  age_closed_t: "{app} est réservé aux 18 ans et plus", age_closed_p: "Le compte de ton téléphone indique que tu as moins de 18 ans, donc l'app reste fermée. Si c'est une erreur, corrige l'âge dans le compte de ton téléphone et rouvre l'app.",
   name_card_t: "{old} devient {app}", name_card_p: "Même app, même compte. Tes points, tes prédictions et ta chaîne n'ont pas bougé.",
   z_drop_line: "Ta chaîne {name} : {n} maillons actifs. Tes prédictions du jour te gardent actif.", z_drop_line_one: "Ta chaîne {name} : {n} maillon actif. Tes prédictions du jour te gardent actif.", z_drop_start: "Course des chaînes : invite 5 amis et faites grandir une chaîne ensemble.", z_names_shown: "Les membres de ta chaîne voient ton nom affiché et ton identifiant.", z_counting_starts: "Le comptage commence après 3 prédictions sur 2 jours. {n} inscrits pour le moment.", z_counting_starts_one: "Le comptage commence après 3 prédictions sur 2 jours. {n} inscrit pour le moment.",
   z_entry: "Course des chaînes", z_entry_p: "Invite 5 amis. Quelle chaîne atteindra {k} en premier ?", z_rules: "Règles de la course",
