@@ -1,11 +1,11 @@
 # iPhone simulator run: a short smoke test and the store pictures, on GitHub's free standard Mac (public repository).
 # Never uploads anything to a store, uses no secret, and the app talks only to a local copy of the API with sample data.
-# Starts on a push to ci/ios-cekim or ci/ios-cekim-ad. Never use xcode-27-xlarge: that one is billed.
+# Starts on a push to ci/ios-cekim or ci/ios-cekim-ad. ci/ad-karti takes no store pictures: smoke test and update only. Never use xcode-27-xlarge: that one is billed.
 name: iOS simulator pictures
 
 on:
   push:
-    branches: [ci/ios-cekim, ci/ios-cekim-ad]
+    branches: [ci/ios-cekim, ci/ios-cekim-ad, ci/ad-karti]
 
 permissions:
   contents: read
@@ -17,10 +17,10 @@ concurrency:
 jobs:
   cekim:
     runs-on: xcode-27
-    timeout-minutes: 110
+    timeout-minutes: 150
     env:
       API_REF: claude/gracious-pasteur-nu8ssc
-      OLD_JS_REF: dff469db
+      OLD_REF: 8243c12f # the commit version 1.1.1 in the store was built from
       EXPO_PUBLIC_TEST_DEVICE: "1"
       EXPO_PUBLIC_EMAIL_LOGIN: "1"
       EXPO_PUBLIC_API_URL: http://localhost:8788
@@ -79,6 +79,22 @@ jobs:
           WS=$(ls -d ios/*.xcworkspace); SCHEME=$(basename "$WS" .xcworkspace)
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" | head -30; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
           mkdir -p "$RUNNER_TEMP/app"; cp -R "$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)" "$RUNNER_TEMP/app/"
+      # The real 1.1.1, native part included, for the update test. Kept too.
+      - id: old
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/old
+          key: ios-old-${{ env.OLD_REF }}
+      - name: Build 1.1.1 for the simulator
+        if: steps.old.outputs.cache-hit != 'true'
+        run: |
+          rm -rf "$RUNNER_TEMP/dd"; git fetch -q --depth 1 origin 8243c12f6cb363d9d6c04ec13911733aa388ddeb && git worktree add -q --detach "$RUNNER_TEMP/src111" FETCH_HEAD
+          cd "$RUNNER_TEMP/src111/apps/mobile"; grep -q '"version": "1.1.1"' app.json; npm ci --no-audit --no-fund > /dev/null 2>&1
+          export $(node -e 'const e=require("./eas.json").build.production.env;console.log(Object.entries(e).filter(([k])=>/GOOGLE/.test(k)).map(([k,v])=>k+"="+v).join(" "))')
+          npx expo prebuild -p ios --clean > "$RUNNER_TEMP/prebuild111.log" 2>&1 || { tail -40 "$RUNNER_TEMP/prebuild111.log"; exit 1; }
+          WS=$(ls -d ios/*.xcworkspace); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build111.log" 2>&1 || { grep -E "error:|BUILD" "$RUNNER_TEMP/build111.log" | head -30; tail -30 "$RUNNER_TEMP/build111.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/old"; cp -R "$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)" "$RUNNER_TEMP/old/"
       - name: Path of the app
         run: APP=$(ls -d "$RUNNER_TEMP"/app/*.app | head -1); echo "APP=$APP" >> "$GITHUB_ENV"; ls "$APP" | wc -l
 
@@ -117,21 +133,19 @@ jobs:
           run test1Smoke
           # A fresh phone for the pictures: the invite the test opened is offered again at every start, as it should be.
           xcrun simctl uninstall "$UDID" com.miapera.promovote; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" "$APP"
-          run test2Pictures
-          if [ -f apps/mobile/src/lib/name-card.ts ]; then
-            # The version before, made from the same native app with the older JavaScript, then the new one over it.
-            git fetch -q --depth 1 origin feat/1.3.0 || true; git fetch -q --deepen 60 origin feat/1.3.0 || true
-            git worktree add -q --detach _old "$OLD_JS_REF" && ln -s "$PWD/apps/mobile/node_modules" _old/apps/mobile/node_modules
-            cp -R "$APP" "$RUNNER_TEMP/Old.app"
-            (cd _old/apps/mobile && npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js --bundle-output "$RUNNER_TEMP/Old.app/main.jsbundle" --assets-dest "$RUNNER_TEMP/Old.app" > "$RUNNER_TEMP/old.log" 2>&1) || tail -15 "$RUNNER_TEMP/old.log"
-            codesign -d --entitlements "$RUNNER_TEMP/ent.plist" --xml "$APP" 2>/dev/null || true
-            if [ -s "$RUNNER_TEMP/ent.plist" ]; then codesign -f -s - --entitlements "$RUNNER_TEMP/ent.plist" "$RUNNER_TEMP/Old.app"; else codesign -f -s - "$RUNNER_TEMP/Old.app"; fi
-            xcrun simctl uninstall "$UDID" com.miapera.promovote; xcrun simctl keychain "$UDID" reset
-            xcrun simctl install "$UDID" "$RUNNER_TEMP/Old.app"; xcrun simctl launch "$UDID" com.miapera.promovote; sleep 25; xcrun simctl terminate "$UDID" com.miapera.promovote || true
-            xcrun simctl install "$UDID" "$APP"
-          fi
+          if [ "$GITHUB_REF_NAME" != ci/ad-karti ]; then run test2Pictures; fi
+          # A real update: 1.1.1 opened once by a guest, then the new app over it.
+          OLD=$(ls -d "$RUNNER_TEMP"/old/*.app | head -1)
+          ver() { plutil -extract CFBundleShortVersionString raw "$(xcrun simctl get_app_container "$UDID" com.miapera.promovote app)/Info.plist"; }
+          xcrun simctl uninstall "$UDID" com.miapera.promovote; xcrun simctl keychain "$UDID" reset
+          xcrun simctl install "$UDID" "$OLD"; echo "installed first: $(ver)"; xcrun simctl launch "$UDID" com.miapera.promovote; sleep 30; xcrun simctl io "$UDID" screenshot cikti/duman/8-eski-1.1.1.png || true
+          xcrun simctl terminate "$UDID" com.miapera.promovote || true
+          xcrun simctl install "$UDID" "$APP"; echo "installed over it: $(ver)"
           run test3NameCard
           grep -q "ad karti" cikti/sonuc.txt || { echo "app did not start, once more"; run test3NameCard; }
+          # A new person: no card on the first start and none on the second.
+          xcrun simctl uninstall "$UDID" com.miapera.promovote; xcrun simctl keychain "$UDID" reset; xcrun simctl install "$UDID" "$APP"
+          run test4NewPerson
           echo "== local API: sign in, sign up and chain requests, and errors"; grep -vE "OTP for" "$RUNNER_TEMP/api.log" | grep -E "(POST|PUT) /(api/auth|v1/onboarding|v1/chains)|rror|reload|restart" | tail -60
           echo "== RESULT"; cat cikti/sonuc.txt; find cikti/ekran -name '*.png' | wc -l; sips -g pixelWidth -g pixelHeight "$(find cikti -name '01-akis.png' | head -1)" || true
 

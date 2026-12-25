@@ -44,7 +44,7 @@ final class Cekim: XCTestCase {
   /// What was on the screen: a picture and the list of elements.
   func see(_ name: String) { let n = "hata/" + name.replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: ":", with: ""); shot(n); ask("/shot", ["name": n, "ext": "txt"], post: app.debugDescription.data(using: .utf8)) }
 
-  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back", "net_err_p", "loading"]
+  static let keys = ["will_blow_up", "not_for_me", "called", "home_drop", "home_new", "d_title", "d_pick", "d_called", "tab_feed", "tab_explore", "tab_chain", "tab_me", "sign_in", "email", "send_code", "code", "verify", "scout", "name", "handle", "birth", "next", "create", "games", "z_intro_later", "not_now", "ok", "z_name", "z_start_btn", "z_seats_t", "z_inv_take", "z_inv_done", "tab_results", "outcome_wrong", "name_card_t", "back", "net_err_p", "loading", "email_wrong", "code_wrong"]
   func read(_ lang: String) { s = ask("/strings", ["lang": lang, "keys": Cekim.keys.joined(separator: ",")]) as? [String: String] ?? [:] }
   func t(_ k: String) -> String { s[k] ?? "?\(k)?" }
 
@@ -192,5 +192,20 @@ final class Cekim: XCTestCase {
     read("en"); guard !t("name_card_t").isEmpty else { log("DENENMEDI | ad karti: bu surumde yok"); return }
     start("en"); let first = any(t("name_card_t")).waitForExistence(timeout: 25); shot("duman/8-ad-karti"); step("guncellemeden sonra ad karti cikiyor", first); calm()
     start("en"); step("ad karti ikinci acilista cikmiyor", !any(t("name_card_t")).waitForExistence(timeout: 15))
+  }
+
+  // MARK: 4. a new person never sees that card
+  func test4NewPerson() {
+    read("en"); start("en"); let feed = button(t("will_blow_up")).waitForExistence(timeout: 90)
+    step("yeni kisi, ilk acilis: ad karti yok", feed && !any(t("name_card_t")).waitForExistence(timeout: 20)); calm()
+    start("en"); let again = button(t("will_blow_up")).waitForExistence(timeout: 60)
+    step("yeni kisi, ikinci acilis: ad karti yok", again && !any(t("name_card_t")).waitForExistence(timeout: 20)); shot("duman/9-yeni-kisi")
+    // Wrong address, then a wrong code: both say what to do, here in Turkish.
+    calm(); start("tr"); Thread.sleep(forTimeInterval: 4); calm(); go("sign-in"); let box = app.textFields[t("email")]; guard box.waitForExistence(timeout: 15) else { step("yanlis e-posta yazisi", false); return }
+    _ = fill(box, "nova.example"); _ = tap(t("send_code")); step("yanlis e-posta yazisi", any(t("email_wrong")).waitForExistence(timeout: 6)); shot("duman/10-yanlis-eposta")
+    start("tr"); Thread.sleep(forTimeInterval: 4); calm(); go("sign-in"); guard box.waitForExistence(timeout: 15), fill(box, "yeni@example.test"), tap(t("send_code")) else { step("yanlis kod yazisi", false); return }
+    let code = app.textFields[t("code")]; guard code.waitForExistence(timeout: 20), fill(code, "000000") else { step("yanlis kod yazisi", false); return }
+    Thread.sleep(forTimeInterval: 0.5); app.buttons.matching(NSPredicate(format: "label == %@", t("verify"))).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+    step("yanlis kod yazisi", any(t("code_wrong")).waitForExistence(timeout: 15)); shot("duman/11-yanlis-kod")
   }
 }

@@ -1,0 +1,53 @@
+# Two Android packages for the update test on our own phone: 1.1.1 as it is in the store, and the new app over it.
+# Both are signed with the same test key, so one installs over the other (never over the app from Google Play).
+# Uploads nothing to a store and uses no secret. Google sign in and push do not work in these packages.
+name: Android test packages
+on:
+  push:
+    branches: [ci/ad-karti]
+permissions:
+  contents: read
+concurrency:
+  group: android-deneme
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - { name: eski-1.1.1, ref: 8243c12f6cb363d9d6c04ec13911733aa388ddeb, version: 1.1.1 }
+          - { name: yeni-1.3.0, ref: feat/1.3.0, version: 1.3.0 }
+    env:
+      EXPO_PUBLIC_TEST_DEVICE: "1"
+      EXPO_PUBLIC_EMAIL_LOGIN: "1"
+      EXPO_NO_TELEMETRY: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ matrix.ref }}
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Build
+        working-directory: apps/mobile
+        run: |
+          grep -q '"version": "${{ matrix.version }}"' app.json; git log --oneline -1
+          npm ci --no-audit --no-fund > /dev/null 2>&1
+          export $(node -e 'const e=require("./eas.json").build.production.env||{};console.log(Object.entries(e).filter(([k])=>/^EXPO_PUBLIC/.test(k)&&!/TEST_DEVICE|EMAIL_LOGIN/.test(k)).map(([k,v])=>k+"="+v).join(" "))')
+          npx expo prebuild -p android --clean > "$RUNNER_TEMP/pre.log" 2>&1 || { tail -40 "$RUNNER_TEMP/pre.log"; exit 1; }
+          (cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64 > "$RUNNER_TEMP/g.log" 2>&1) || { grep -E "error|FAILED|What went wrong" -A6 "$RUNNER_TEMP/g.log" | head -60; tail -20 "$RUNNER_TEMP/g.log"; exit 1; }
+          mkdir -p out; cp android/app/build/outputs/apk/release/*.apk out/willhype-${{ matrix.name }}.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1); "$BT/aapt2" dump badging out/*.apk | head -1; "$BT/apksigner" verify --print-certs out/*.apk | grep SHA-256 | head -1; ls -l out; sha256sum out/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: willhype-${{ matrix.name }}
+          path: apps/mobile/out/*.apk
+          retention-days: 7
