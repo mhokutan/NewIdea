@@ -12,7 +12,7 @@ APPS = {"dropolis": ("Dropolis","#0a1a3a","#ffffff"), "dovelet": ("Dovelet","#fb
 OV = """const {chromium}=require('playwright');const fs=require('fs');const J=JSON.parse(fs.readFileSync('ov.json'));
 const b=f=>fs.readFileSync(f).toString('base64');
 const css=`<style>@font-face{font-family:G;src:url(data:font/woff2;base64,${b('geist-latin.woff2')}) format('woff2');font-weight:100 900}html,body{margin:0;width:1080px;height:1920px;font-family:G;background:transparent}
-.t{position:absolute;left:70px;right:70px;top:320px;text-align:center}.t span{display:inline;padding:6px 26px;border-radius:22px;background:#ffc233;color:#0b1220;font-size:82px;font-weight:820;letter-spacing:-.035em;line-height:1.55;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.t{position:absolute;left:70px;right:70px;top:120px;text-align:center}.t span{display:inline;padding:6px 26px;border-radius:22px;background:#ffc233;color:#0b1220;font-size:82px;font-weight:820;letter-spacing:-.035em;line-height:1.55;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .e{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:460px}.e img{width:320px;border-radius:72px}.e b{margin-top:56px;font-size:118px;letter-spacing:-.04em}
 .r{position:absolute;border:14px solid #d92b2f;border-radius:50%;box-sizing:border-box}</style>`;
 (async()=>{const br=await chromium.launch();const p=await br.newPage({viewport:{width:1080,height:1920}});
@@ -196,7 +196,7 @@ for vid in sys.argv[2:]:
         parts, total = [], 0.0
         for i,(cut, _, _) in enumerate(cuts):
             inp, flt, sec = anim(cut[1], cut[2], cut[3]) if cut[0] == "ANIM" else cut
-            sh("ffmpeg","-loglevel","error","-y",*inp,"-i",f"t{i}.png","-filter_complex",(f"[0]scale=1080:1920,crop=1080:960:0:420,trim=end_frame={flt[5:]},setpts=PTS-STARTPTS[a];[1]scale=1080:1920,crop=1080:960:0:520,trim=end_frame={flt[5:]},setpts=PTS-STARTPTS[b];[a][b]vstack,setsar=1[v];[v][2]overlay=0:0" if flt.startswith("SPLIT") else (f"[0]{flt},setsar=1[v];[v][1]overlay=0:'if(lt(t,0.35),440+(0.35-t)*1400,440-22*(t-0.35))':eval=frame" if flt=="null" else f"[0]{flt},setsar=1[v];[v][1]overlay=0:0:shortest=0")),"-t",f"{sec:.3f}",*ENC,f"p{i}.mp4")
+            sh("ffmpeg","-loglevel","error","-y",*inp,"-i",f"t{i}.png","-filter_complex",(f"[0]scale=1080:1920,crop=1080:960:0:420,trim=end_frame={flt[5:]},setpts=PTS-STARTPTS[a];[1]scale=1080:1920,crop=1080:960:0:520,trim=end_frame={flt[5:]},setpts=PTS-STARTPTS[b];[a][b]vstack,setsar=1[v];[v][2]overlay=0:0" if flt.startswith("SPLIT") else (f"[0]{flt},setsar=1[v];[v][1]overlay=0:'if(lt(t,0.35),150+(0.35-t)*1400,150-22*(t-0.35))':eval=frame" if flt=="null" else f"[0]{flt},setsar=1[v];[v][1]overlay=0:0:shortest=0")),"-t",f"{sec:.3f}",*ENC,f"p{i}.mp4")
             parts.append(f"p{i}.mp4"); total += sec
         sh("ffmpeg","-loglevel","error","-y","-loop","1","-t","1.2","-i","end.png",*ENC,"pe.mp4")
         (W/"l.txt").write_text("".join(f"file {p}\n" for p in parts+["pe.mp4"]))

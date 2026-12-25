@@ -112,7 +112,7 @@ html, body {{ width:1080px; height:1920px; overflow:hidden; background:var(--gro
 .fg {{ position:absolute; left:0; top:0; width:1080px; height:1920px; transform-origin:50% 22%; }}
 .credit {{ position:absolute; left:0; right:0; top:{SAFE_TOP+6}px; text-align:center; }}
 .credit span {{ display:inline-block; padding:8px 22px; border-radius:999px; background:rgba(0,0,0,0.72); color:#fff; font-size:30px; font-weight:600; }}
-.cap {{ position:absolute; left:60px; right:60px; top:320px; text-align:center; font-size:92px; font-weight:740; letter-spacing:-0.04em; line-height:1.05; color:var(--acc); }}
+.cap {{ position:absolute; left:60px; right:60px; top:120px; text-align:center; font-size:92px; font-weight:740; letter-spacing:-0.04em; line-height:1.05; color:var(--acc); }}
 .card {{ position:absolute; left:160px; top:470px; width:760px; height:1500px; object-fit:cover; object-position:top; border-radius:56px 56px 0 0; }}
 .list {{ display:flex; flex-direction:column; gap:48px; text-align:left; align-items:flex-start; }}
 .item {{ font-size:70px; font-weight:720; letter-spacing:-0.035em; line-height:1.08; }}

@@ -25,3 +25,10 @@ y=1150 to 1470: image or unimportant text only. Below 1470: no text.
 ## Json "social" field (CEO, 2026-12-24)
 Every new video json gets "social": 1 or 2 short natural sentences in that language, at most 3 hashtags, under 280 characters,
 no link, not a string of slogans, like writing to a friend. Needed from 31 Dec on; older files stay as they are. See social.py.
+
+## Caption at the very top (CEO, 2026-12-25, new videos only)
+Screen text sits at the very top of the frame (y about 120), like the old videos. The app duel screen shows
+each video from its own top and covers the lower part, so lower captions were not readable there.
+This replaces the "nothing in the top 300 px" rule for the caption. Map and data source lines stay as before.
+Check every new batch with a duel mock (two videos stacked, header on top). Sample: safe-area/duello-ornek.jpg.
+Set in build.py (.cap), gunde3/yap.py and gunde3/dovelet_sahne.py.

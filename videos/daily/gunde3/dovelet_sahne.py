@@ -11,7 +11,7 @@ def render(kind, out, seconds):
     src = Image.open(ST / f"{SHOT[kind]}.jpg").convert("RGB")
     W, H = src.size
     y0 = 0 if kind == "loc" else int(0.19 * H)
-    top = 430 if kind == "loc" else 500
+    top = 320 if kind == "loc" else 340
     f = 1000 / W
     bg = src.getpixel((8, 8))
     X = lambda x: 40 + x * f
