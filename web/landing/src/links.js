@@ -4,9 +4,10 @@
 // iPhone sees only the App Store and Android only Google Play (the same rule as everywhere on the site); a computer sees both.
 
 // Order (founder and CEO 2026-12-26): Hauling Empire, the new games, then the rest. A new game waits here without a store id
-// and is not on the page until one is filled in. youtube: the channel address, "https://www.youtube.com/@name".
+// and is not on the page until one is filled in. youtube: one channel for everything, on the
+// WillHype card only (founder 2026-12-26), "https://www.youtube.com/@name". Its final address is still to come.
 export const ALL_LINK_APPS = [
-  { id: "hauling-empire", name: "Hauling Empire", icon: "/media/hauling-empire-icon.jpg", line: "Truck tycoon game. Grow one van into a fleet.", apple: "6815224121", google: "com.mhokutan.haulingempire", youtube: "https://www.youtube.com/@HaulingEmpire" },
+  { id: "hauling-empire", name: "Hauling Empire", icon: "/media/hauling-empire-icon.jpg", line: "Truck tycoon game. Grow one van into a fleet.", apple: "6815224121", google: "com.mhokutan.haulingempire" },
   { id: "cakelane", name: "Cake Lane", icon: "/media/cakelane-icon.jpg", line: "Drive a wedding cake across town. Don't shake it.", google: "com.mhokutan.cakelane" },
   { id: "slidelow", name: "Slidelow", icon: "/media/slidelow-icon.jpg", line: "Drift through the city, lose the cops, then hide.", google: "com.mhokutan.slidelow" },
   { id: "otherleft", name: "Other Left", icon: "/media/otherleft-icon.jpg", line: "You are the GPS and nobody listens." },
