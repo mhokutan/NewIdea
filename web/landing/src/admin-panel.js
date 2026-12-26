@@ -233,7 +233,7 @@ export function salesHtml(S, apps, got) {
   const tot = (i) => { const l = sums[i]; return out.length || bad.length || !l.length || l.some((c) => c.v === null) ? null : l.reduce((t, c) => t + c.v, 0); };
   const top = ["bugün", "dün", "7 gün", "30 gün"].map((l, i) => big(tot(i) === null ? null : usd(tot(i)), l, { cls: "lg", wait: out.length > 0, note: !out.length && bad.length ? `${list3(bad)} gelmedi` : "" })).join("");
   const notes = [out.length ? `Bekleniyor: ${out.join(", ")}.` : "", none.length ? `Satış gelmeyen: ${none.join(", ")}.` : "", gaps ? "* bazı günler eksik." : "", approx ? "Bazı satışlarda ABD liste fiyatı kullanıldı." : "", "7 ve 30 gün bugünü de sayar. Gün New York saatiyle 19:00'da değişir, 19:00 sonrası satış ertesi gün de Bugün altında görünür. Abonelik yenilemesi de satıştır. Tutar alıcının ödediğidir, mağaza payı düşülmedi."].filter(Boolean);
-  return `<div class="p-card"><div class="nums xl sales-top">${top}</div>${rows.length ? `<table class="money sales"><thead><tr><th scope="col"><span class="sr">Uygulama</span></th><th scope="col">Bugün</th><th scope="col">Dün</th><th scope="col">7 gün</th><th scope="col">30 gün</th></tr></thead><tbody>${rows.join("")}</tbody></table>` : ""}<p class="p-note">${esc(notes.join(" "))}</p></div>`;
+  return `<div class="p-card"><div class="nums xl">${top}</div>${rows.length ? `<table class="money sales"><thead><tr><th scope="col"><span class="sr">Uygulama</span></th><th scope="col">Bugün</th><th scope="col">Dün</th><th scope="col">7 gün</th><th scope="col">30 gün</th></tr></thead><tbody>${rows.join("")}</tbody></table>` : ""}<p class="p-note">${esc(notes.join(" "))}</p></div>`;
 }
 
 const cellSum = (p, fmt = usd) => (p.v === null ? small("yok") : `${fmt(p.v)}${p.missing ? "*" : ""}`);
