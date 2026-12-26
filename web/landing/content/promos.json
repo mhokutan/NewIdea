@@ -111,6 +111,19 @@
       },
       "status": "soon",
       "disclosure": "founder_made"
+    },
+    "sneakymug": {
+      "name": "Sneaky Mug", "category": "games",
+      "avatar": {"img": "/media/sneakymug-icon.jpg"},
+      "kind": {"en": "Indie game", "es": "Juego indie", "tr": "Bağımsız oyun"},
+      "banner": "sneakymug-freeze-poster.jpg",
+      "bio": {
+        "en": "Official account of the game Sneaky Mug. You are a coffee mug on the run: walk while nobody looks, freeze when they turn around. 100 levels of getting away with it. Coming soon.",
+        "es": "Cuenta oficial del juego Sneaky Mug. Eres una taza de café a la fuga: camina cuando nadie mira y congélate cuando voltean. 100 niveles para escaparte. Muy pronto.",
+        "tr": "Sneaky Mug oyununun resmi hesabı. Kaçak bir kahve kupasısın: kimse bakmazken yürü, dönerlerse donup kal. 100 bölüm boyunca belli etme. Çok yakında."
+      },
+      "status": "soon",
+      "disclosure": "founder_made"
     }
   },
   "promos": [
@@ -301,6 +314,11 @@
      "title": {"en": "You say left. She goes right.", "es": "Dices izquierda. Ella va a la otra.", "tr": "Sol dedin. Teyze öbür sola döndü."},
      "desc": {"en": "You are the GPS and nobody listens. Grandpa hears you late, Auntie takes her OTHER left, and the pond does not wait. 100 levels of wrong turns. Coming soon.",
               "es": "Tú eres el GPS y nadie te hace caso. El abuelo te oye tarde, la tía va a la OTRA izquierda y el lago no espera. 100 niveles de giros equivocados. Muy pronto.",
-              "tr": "Navigasyon sensin ama kimse dinlemiyor. Dede geç duyar, teyze öbür sola döner, göl ise beklemez. 100 bölüm yanlış dönüş. Çok yakında."}}
+              "tr": "Navigasyon sensin ama kimse dinlemiyor. Dede geç duyar, teyze öbür sola döner, göl ise beklemez. 100 bölüm yanlış dönüş. Çok yakında."}},
+    {"id": "sneakymug-freeze", "creator": "sneakymug", "lang": "en", "video": "sneakymug-freeze", "dur": 23, "tags": ["funnygames", "stealth", "indiegame"],
+     "title": {"en": "They look? Freeze!", "es": "¿Te miran? ¡Congélate!", "tr": "Bakıyorlar mı? Donup kal!"},
+     "desc": {"en": "You are a coffee mug and you have had enough of the dishwasher. Walk while nobody looks, blend in with the other mugs and sneak out of the diner. Coming soon.",
+              "es": "Eres una taza de café y ya no soportas el lavavajillas. Camina cuando nadie mira, escóndete entre las otras tazas y escapa. Muy pronto.",
+              "tr": "Sen bir kahve kupasısın ve bulaşık makinesinden bıktın. Kimse bakmazken yürü, öteki kupaların arasına karış ve kaç. Çok yakında."}}
   ]
 }

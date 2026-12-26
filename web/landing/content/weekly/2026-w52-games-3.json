@@ -1,0 +1,50 @@
+{
+  "week": "2026-w52-games-3",
+  "note": "First promo of an account opened by migration 0046.",
+  "creators": {
+    "sneakymug": {
+      "name": "Sneaky Mug",
+      "category": "games",
+      "avatar": {
+        "img": "/media/sneakymug-icon.jpg"
+      },
+      "kind": {
+        "en": "Indie game",
+        "es": "Juego indie",
+        "tr": "Bağımsız oyun"
+      },
+      "banner": "sneakymug-freeze-poster.jpg",
+      "status": "soon",
+      "disclosure": "founder_made",
+      "bio": {
+        "en": "Official account of the game Sneaky Mug. You are a coffee mug on the run: walk while nobody looks, freeze when they turn around. 100 levels of getting away with it. Coming soon.",
+        "es": "Cuenta oficial del juego Sneaky Mug. Eres una taza de café a la fuga: camina cuando nadie mira y congélate cuando voltean. 100 niveles para escaparte. Muy pronto.",
+        "tr": "Sneaky Mug oyununun resmi hesabı. Kaçak bir kahve kupasısın: kimse bakmazken yürü, dönerlerse donup kal. 100 bölüm boyunca belli etme. Çok yakında."
+      }
+    }
+  },
+  "promos": [
+    {
+      "id": "sneakymug-freeze",
+      "creator": "sneakymug",
+      "lang": "en",
+      "video": "sneakymug-freeze",
+      "dur": 23,
+      "tags": [
+        "funnygames",
+        "stealth",
+        "indiegame"
+      ],
+      "title": {
+        "en": "They look? Freeze!",
+        "es": "¿Te miran? ¡Congélate!",
+        "tr": "Bakıyorlar mı? Donup kal!"
+      },
+      "desc": {
+        "en": "You are a coffee mug and you have had enough of the dishwasher. Walk while nobody looks, blend in with the other mugs and sneak out of the diner. Coming soon.",
+        "es": "Eres una taza de café y ya no soportas el lavavajillas. Camina cuando nadie mira, escóndete entre las otras tazas y escapa. Muy pronto.",
+        "tr": "Sen bir kahve kupasısın ve bulaşık makinesinden bıktın. Kimse bakmazken yürü, öteki kupaların arasına karış ve kaç. Çok yakında."
+      }
+    }
+  ]
+}
