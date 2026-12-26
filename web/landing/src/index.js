@@ -2006,6 +2006,13 @@ export function withChainBanner(res, env, url, request) {
 // served as they are: no visit counter. Only plain text pages of our games use it.
 export const noScriptPage = (html) => /<meta name="page-scripts" content="none">/.test(html);
 
+// An iPhone or iPad never sees a Google Play link: taken out of the page before it is sent.
+export const isApplePhone = (ua) => /iPhone|iPad|iPod/.test(ua || "");
+function withoutPlay(res, request) {
+  if (!isApplePhone(request.headers.get("User-Agent")) || !(res.headers.get("Content-Type") || "").includes("text/html")) return res;
+  return new HTMLRewriter().on('[data-store="android"], a[href^="https://play.google.com/"]', { element: (el) => el.remove() }).transform(res);
+}
+
 function withCounter(res) {
   if (!(res.headers.get("Content-Type") || "").includes("text/html")) return res;
   return new HTMLRewriter()
@@ -2140,7 +2147,7 @@ export default {
       const res = await env.ASSETS.fetch(new Request(new URL(`/creators/${profile[1]}`, url), request));
       const out = new Response(res.body, res);
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-      return withCounter(out);
+      return withCounter(withoutPlay(out, request));
     }
 
     if (url.pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
@@ -2214,7 +2221,7 @@ export default {
     if (/^\/[a-z0-9]+\/(privacy|support)(\.html)?\/?$/.test(url.pathname) && out.status === 200 && request.method === "GET") {
       const html = await out.text();
       const page = new Response(html, out);
-      return noScriptPage(html) ? page : withCounter(page);
+      return noScriptPage(html) ? withoutPlay(page, request) : withCounter(page);
     }
     return withCounter(withChainBanner(out, env, url, request));
   },

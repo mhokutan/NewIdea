@@ -77,11 +77,12 @@
       "kind": {"en": "Indie game", "es": "Juego indie", "tr": "Bağımsız oyun"},
       "banner": "cakelane-banner.jpg",
       "bio": {
-        "en": "Official account of the game Cake Lane. A wedding cake rides on your passenger seat: hold to drive, slide to steer, stay smooth. 5 delicate loads, 4 roads, 30 orders. Coming soon.",
-        "es": "Cuenta oficial del juego Cake Lane. Llevas un pastel de bodas de copiloto: mantén para avanzar, desliza para girar y maneja con suavidad. 5 cargas delicadas, 4 caminos, 30 pedidos. Muy pronto.",
-        "tr": "Cake Lane oyununun resmi hesabı. Yan koltukta düğün pastası var: basılı tut sür, kaydır dön, sakın sarsma. 5 narin yük, 4 yol, 30 sipariş. Çok yakında."
+        "en": "Official account of the game Cake Lane. A wedding cake rides on your passenger seat: hold to drive, slide to steer, stay smooth. 5 delicate loads, 4 roads, 30 orders.",
+        "es": "Cuenta oficial del juego Cake Lane. Llevas un pastel de bodas de copiloto: mantén para avanzar, desliza para girar y maneja con suavidad. 5 cargas delicadas, 4 caminos, 30 pedidos.",
+        "tr": "Cake Lane oyununun resmi hesabı. Yan koltukta düğün pastası var: basılı tut sür, kaydır dön, sakın sarsma. 5 narin yük, 4 yol, 30 sipariş."
       },
-      "status": "soon",
+      "cta": {"android": "https://play.google.com/store/apps/details?id=com.mhokutan.cakelane"},
+      "status": "ios_soon",
       "disclosure": "founder_made"
     },
     "slidelow": {
@@ -285,11 +286,11 @@
      "desc": {"en": "A rental tax tracker where you pick a category and Schedule E adds up, monthly pages that start in any month, and E-Ink planners with tap to navigate.",
               "es": "Un control de impuestos de alquiler donde eliges una categoría y el Schedule E se suma solo, páginas mensuales que empiezan en cualquier mes y planificadores E-Ink con navegación por toque.",
               "tr": "Kategori seçtiğin ve Schedule E toplamının kendiliğinden çıktığı kiralama vergi takibi, istediğin ayda başlayan aylık sayfalar ve dokunarak gezilen E-Ink planlayıcılar."}},
-    {"id": "cakelane-coming-soon", "creator": "cakelane", "lang": "en", "video": "cakelane-coming-soon", "dur": 23, "tags": ["driving", "cozygames", "indiegame"],
+    {"id": "cakelane-coming-soon", "creator": "cakelane", "lang": "en", "video": "cakelane-steady-thumb", "dur": 23, "tags": ["driving", "cozygames", "indiegame"],
      "title": {"en": "A wedding cake rides shotgun", "es": "Un pastel de bodas de copiloto", "tr": "Yan koltukta düğün pastası var"},
-     "desc": {"en": "Don't drop the groom. Hold to drive, slide to steer and stay smooth. A sleeping cat, a fish tank and nine balloons need a ride too. Coming soon.",
-              "es": "Que no se caiga el novio. Mantén para avanzar, desliza para girar y maneja con suavidad. También llevas un gato dormido, una pecera y nueve globos. Muy pronto.",
-              "tr": "Damadı düşürme. Basılı tut sür, kaydır dön, sakın sarsma. Uyuyan kedi, akvaryum ve dokuz balon da yolcu. Çok yakında."}},
+     "desc": {"en": "Don't drop the groom. Hold to drive, slide to steer and stay smooth. A sleeping cat, a fish tank and nine balloons need a ride too.",
+              "es": "Que no se caiga el novio. Mantén para avanzar, desliza para girar y maneja con suavidad. También llevas un gato dormido, una pecera y nueve globos.",
+              "tr": "Damadı düşürme. Basılı tut sür, kaydır dön, sakın sarsma. Uyuyan kedi, akvaryum ve dokuz balon da yolcu."}},
     {"id": "slidelow-coming-soon", "creator": "slidelow", "lang": "en", "video": "slidelow-coming-soon", "dur": 23, "tags": ["drift", "racing", "indiegame"],
      "title": {"en": "Lose the cops. Hide in plain sight.", "es": "Pierde a la policía. Escóndete.", "tr": "Polisi atlat. Göz önünde saklan."},
      "desc": {"en": "Drift every corner, smash the roadblock, jump the open bridge, then slip into a tight spot and hide. Five bosses, three cars. Coming soon.",
