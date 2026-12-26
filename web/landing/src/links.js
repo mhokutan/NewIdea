@@ -5,14 +5,14 @@
 
 // Order (founder and CEO 2026-12-26): Hauling Empire, the new games, then the rest. A new game waits here without a store id
 // and is not on the page until one is filled in. youtube: one channel for everything, on the
-// WillHype card only (founder 2026-12-26), "https://www.youtube.com/@name". Its final address is still to come.
+// WillHype card only (founder 2026-12-26), "https://www.youtube.com/@name".
 export const ALL_LINK_APPS = [
   { id: "hauling-empire", name: "Hauling Empire", icon: "/media/hauling-empire-icon.jpg", line: "Truck tycoon game. Grow one van into a fleet.", apple: "6815224121", google: "com.mhokutan.haulingempire" },
   { id: "cakelane", name: "Cake Lane", icon: "/media/cakelane-icon.jpg", line: "Drive a wedding cake across town. Don't shake it.", google: "com.mhokutan.cakelane" },
   { id: "slidelow", name: "Slidelow", icon: "/media/slidelow-icon.jpg", line: "Drift through the city, lose the cops, then hide.", google: "com.mhokutan.slidelow" },
   { id: "otherleft", name: "Other Left", icon: "/media/otherleft-icon.jpg", line: "You are the GPS and nobody listens." },
   { id: "sneakymug", name: "Sneaky Mug", icon: "/media/sneakymug-icon.jpg", line: "A coffee mug on the run. They look? Freeze!" },
-  { id: "willhype", name: "WillHype", icon: "/favicon.svg", line: "Watch short promos and call which one blows up.", adult: true, note: "Still listed as PromoVote in the stores.", apple: "6819894584", google: "com.miapera.promovote" },
+  { id: "willhype", name: "WillHype", icon: "/favicon.svg", line: "Watch short promos and call which one blows up.", adult: true, note: "Still listed as PromoVote in the stores.", apple: "6819894584", google: "com.miapera.promovote", youtube: "https://www.youtube.com/@willhypeapp" },
   { id: "dropolis", name: "Dropolis", icon: "/media/dropolis-icon.jpg", line: "Deliver parcels and grow a tiny town into a city.", google: "com.promovote.dropolis" },
   { id: "dovelet", name: "Dovelet", icon: "/media/dovelet-icon.jpg", line: "Couple widget with notes and photos for two.", adult: true, apple: "6824002542", google: "com.mhokutan.coupleapp" },
   { id: "poleris", name: "Poleris", icon: "/media/poleris-icon.jpg", line: "A calm two minute ritual for every day.", apple: "6792844860", google: "com.miapera.poleris" },

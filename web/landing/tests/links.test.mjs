@@ -54,3 +54,7 @@ test("YouTube button: only a real channel address, on every phone, and its taps 
   for (const bad of [undefined, "", "javascript:alert(1)", "https://evil.example/@some", url + '"><script>']) assert.doesNotMatch(card({ ...app, youtube: bad }, "yt", "ios"), /class="yt"/);
   assert.deepEqual(linkStats([{ k: "/links/yt/tap/dovelet/youtube", n: 2 }]), [{ from: "yt", visitors: 0, taps: 2, apps: { Dovelet: 2 } }]);
 });
+
+test("one YouTube button on the page, on the WillHype card", async () => {
+  for (const ua of [IOS, ANDROID, MAC]) { const [, h] = await get("/links?from=ig", ua); assert.deepEqual(h.match(/href="https:\/\/www\.youtube\.com[^"]*" data-tap="[^"]*"/g), ['href="https://www.youtube.com/@willhypeapp" data-tap="willhype/youtube"']); }
+});
