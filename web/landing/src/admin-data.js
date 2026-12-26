@@ -40,9 +40,9 @@ export async function readOps(env, app, days, deps, apps) {
   const plus = (a, b) => (num(a) === null && num(b) === null ? null : (num(a) || 0) + (num(b) || 0));
   const out = (Array.isArray(o.days) ? o.days : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x?.date))).map((x) => {
     const s = sales.get(x.date), units = s ? plus(s.apple_count, s.google_count) : null;
-    let usd = null, approx = false;
-    if (s && app.stats.money === "usd") { const a = deps.dayUsd(s, "apple", fx), g = deps.dayUsd(s, "google", fx); if (plus(s.apple_usd, s.google_usd) !== null || a.v || g.v) { usd = a.v + g.v; approx = a.approx || g.approx; } }
-    return { d: x.date, partial: !!x.partial, active: plus(x.dau_ios, x.dau_android), fresh: num(x[app.stats.isNew]), usd, approx, units, refunds: num(s?.refunds_usd), session: num(x.avg_session_min) };
+    let usd = null, approx = false, by = null;
+    if (s && app.stats.money === "usd") { const a = deps.dayUsd(s, "apple", fx), g = deps.dayUsd(s, "google", fx); if (plus(s.apple_usd, s.google_usd) !== null || a.v || g.v) { usd = a.v + g.v; approx = a.approx || g.approx; by = { apple: a.v, google: g.v, appleN: num(s.apple_count) || 0, googleN: num(s.google_count) || 0 }; } }
+    return { d: x.date, partial: !!x.partial, active: plus(x.dau_ios, x.dau_android), fresh: num(x[app.stats.isNew]), usd, approx, by, units, refunds: num(s?.refunds_usd), session: num(x.avg_session_min) };
   }).sort((a, b) => (a.d < b.d ? -1 : 1));
   const st = o.status || {};
   const failed = [...(st.ok === false && Array.isArray(st.failed) ? st.failed.filter((f) => f !== "stale").map((f) => (typeof f === "string" ? f : "bilinmeyen")) : []), ...deps.opsMissing(o, app.stats.skip || [])];

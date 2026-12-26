@@ -33,7 +33,7 @@ test("big numbers: large, on the first screen, never cut or wrapped, also with l
     if (long) await p.evaluate(() => document.querySelectorAll(".xl .n>b").forEach((e, i) => { e.textContent = ["12.345", "1.234", "12.345", "$1.234,56"][i % 4]; e.style.setProperty("--w", [3.4, 2.78, 3.4, 4.94][i % 4]); e.parentElement.classList.toggle("wide", i % 4 === 3); }));
     const m = await look(p), top = m.filter((x) => x.top); assert.deepEqual(m.filter((x) => x.cut), [], `${u} ${w} ${long}`); assert.ok(top.length >= 4);
     if (w === 390) for (const x of top.filter((y) => !y.yok)) assert.ok(x.fs >= 43, `${u} ${x.t} ${x.fs}`);
-    if (w === 390 && u === "/admin") assert.ok(top.slice(0, 4).every((x) => x.bottom < h - 58), "all four totals on the first screen"); await p.context().close();
+    if (w === 390 && u === "/admin") assert.ok(await p.evaluate((max) => { const l = [...document.querySelectorAll(".s-now b,.s-past b,.s-store b")]; return l.length === 6 && l.every((e) => e.getBoundingClientRect().bottom < max && e.scrollWidth <= e.clientWidth + 1); }, h - 58), "today, the past and both stores on the first screen"); await p.context().close();
   }
 });
 test("app page: sections open from the link row, remember their state, charts answer to touch", async () => {
