@@ -1,7 +1,7 @@
 // Run: node --test tests/links.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deviceOf, googleLink, LINK_APPS, linksPage, linkSource, linkStats } from "../src/links.js";
+import { ALL_LINK_APPS, card, deviceOf, googleLink, LINK_APPS, linksPage, linkSource, linkStats } from "../src/links.js";
 import worker from "../src/index.js";
 
 globalThis.HTMLRewriter = class { on() { return this; } transform(r) { return r; } };
@@ -39,4 +39,18 @@ test("other addresses under /links are not this page", async () => {
 test("admin table: visitors and taps per source", () => {
   const s = linkStats([{ k: "/links/ig", n: 10 }, { k: "/links/ig/tap/dovelet/ios", n: 2 }, { k: "/links/ig/tap/dovelet/android", n: 1 }, { k: "/links/x", n: 12 }, { k: "/links/ig/tap/<b>/ios", n: 9 }]);
   assert.deepEqual(s, [{ from: "x", visitors: 12, taps: 0, apps: {} }, { from: "ig", visitors: 10, taps: 3, apps: { Dovelet: 3 } }]);
+});
+
+test("order: Hauling Empire, new games, the rest; a game that is in no store is not on the page", async () => {
+  const [, html] = await get("/links?from=yt", ANDROID), at = (n) => html.indexOf("<h2>" + n);
+  const l = ["Hauling Empire", "Cake Lane", "Slidelow", "WillHype", "Dropolis", "Dovelet", "Poleris"].map(at); assert.ok(l.every((x) => x > 0)); assert.deepEqual(l, [...l].sort((a, b) => a - b));
+  for (const a of ALL_LINK_APPS) assert.equal(at(a.name) > 0, !!(a.apple || a.google), a.name);
+  assert.match(html, /id=com\.mhokutan\.cakelane&amp;referrer=utm_source%3Dyt/);
+});
+
+test("YouTube button: only a real channel address, on every phone, and its taps are counted", () => {
+  const app = { id: "x", name: "X", icon: "/x", line: "x", apple: "1", google: "a.b" }, url = "https://www.youtube.com/@some.channel";
+  for (const d of ["ios", "android", "other"]) assert.match(card({ ...app, youtube: url }, "yt", d), /href="https:\/\/www\.youtube\.com\/@some\.channel" data-tap="x\/youtube" aria-label="X on YouTube"/);
+  for (const bad of [undefined, "", "javascript:alert(1)", "https://evil.example/@some", url + '"><script>']) assert.doesNotMatch(card({ ...app, youtube: bad }, "yt", "ios"), /class="yt"/);
+  assert.deepEqual(linkStats([{ k: "/links/yt/tap/dovelet/youtube", n: 2 }]), [{ from: "yt", visitors: 0, taps: 2, apps: { Dovelet: 2 } }]);
 });
