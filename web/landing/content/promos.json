@@ -91,11 +91,12 @@
       "kind": {"en": "Indie game", "es": "Juego indie", "tr": "Bağımsız oyun"},
       "banner": "slidelow-banner.jpg",
       "bio": {
-        "en": "Official account of the game Slidelow. Drift through the city, hit back at the cops, then hide. 5 districts, 50 jobs, 5 bosses, 3 cars. Coming soon.",
-        "es": "Cuenta oficial del juego Slidelow. Derrapa por la ciudad, devuélvele el golpe a la policía y escóndete. 5 zonas, 50 trabajos, 5 jefes, 3 carros. Muy pronto.",
-        "tr": "Slidelow oyununun resmi hesabı. Köşede drift yap, polise karşı vur, sonra saklan. 5 bölge, 50 iş, 5 şef, 3 araba. Çok yakında."
+        "en": "Official account of the game Slidelow. Drift through the city, hit back at the cops, then hide. 5 districts, 50 jobs, 5 bosses, 3 cars.",
+        "es": "Cuenta oficial del juego Slidelow. Derrapa por la ciudad, devuélvele el golpe a la policía y escóndete. 5 zonas, 50 trabajos, 5 jefes, 3 carros.",
+        "tr": "Slidelow oyununun resmi hesabı. Köşede drift yap, polise karşı vur, sonra saklan. 5 bölge, 50 iş, 5 şef, 3 araba."
       },
-      "status": "soon",
+      "cta": {"android": "https://play.google.com/store/apps/details?id=com.mhokutan.slidelow"},
+      "status": "ios_soon",
       "disclosure": "founder_made"
     },
     "otherleft": {
@@ -291,11 +292,11 @@
      "desc": {"en": "Don't drop the groom. Hold to drive, slide to steer and stay smooth. A sleeping cat, a fish tank and nine balloons need a ride too.",
               "es": "Que no se caiga el novio. Mantén para avanzar, desliza para girar y maneja con suavidad. También llevas un gato dormido, una pecera y nueve globos.",
               "tr": "Damadı düşürme. Basılı tut sür, kaydır dön, sakın sarsma. Uyuyan kedi, akvaryum ve dokuz balon da yolcu."}},
-    {"id": "slidelow-coming-soon", "creator": "slidelow", "lang": "en", "video": "slidelow-coming-soon", "dur": 23, "tags": ["drift", "racing", "indiegame"],
+    {"id": "slidelow-coming-soon", "creator": "slidelow", "lang": "en", "video": "slidelow-lose-the-cops", "dur": 23, "tags": ["drift", "racing", "indiegame"],
      "title": {"en": "Lose the cops. Hide in plain sight.", "es": "Pierde a la policía. Escóndete.", "tr": "Polisi atlat. Göz önünde saklan."},
-     "desc": {"en": "Drift every corner, smash the roadblock, jump the open bridge, then slip into a tight spot and hide. Five bosses, three cars. Coming soon.",
-              "es": "Derrapa en cada curva, rompe el control, salta el puente abierto y escóndete. Cinco jefes, tres carros. Muy pronto.",
-              "tr": "Her köşede kay, barikatı kır, açık köprüden atla, sonra bir köşeye girip saklan. Beş şef, üç araba. Çok yakında."}},
+     "desc": {"en": "Drift every corner, smash the roadblock, jump the open bridge, then slip into a tight spot and hide. Five bosses, three cars.",
+              "es": "Derrapa en cada curva, rompe el control, salta el puente abierto y escóndete. Cinco jefes, tres carros.",
+              "tr": "Her köşede kay, barikatı kır, açık köprüden atla, sonra bir köşeye girip saklan. Beş şef, üç araba."}},
     {"id": "otherleft-coming-soon", "creator": "otherleft", "lang": "en", "video": "otherleft-coming-soon", "dur": 23, "tags": ["funnygames", "driving", "indiegame"],
      "title": {"en": "You say left. She goes right.", "es": "Dices izquierda. Ella va a la otra.", "tr": "Sol dedin. Teyze öbür sola döndü."},
      "desc": {"en": "You are the GPS and nobody listens. Grandpa hears you late, Auntie takes her OTHER left, and the pond does not wait. 100 levels of wrong turns. Coming soon.",
