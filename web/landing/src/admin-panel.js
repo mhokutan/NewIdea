@@ -208,6 +208,34 @@ async function waitingBlock(S, app, emit) {
   return { bekleyen: waitBlock(r, { max, app }), "bekleyen-n": topics(r.items.length), ...(app ? {} : { badge: badge(r.items.length), uyari: alertLine(r) }) };
 }
 
+// Sales of every app at a glance, today included. The feeds count UTC days, so "today" is every day after yesterday: in the
+// evening that is the New York day and the UTC day that already began (19:00 New York), so a sale shows as soon as it is made.
+export async function salesBlock(S, emit) {
+  const apps = liveApps(S.apps).filter((a) => a.stats), make = (got) => salesHtml(S, apps, got);
+  return make(await follow(Object.fromEntries(apps.map((a) => ["app:" + a.id, S.stats(a)])), emit && ((got) => emit({ satis: make(got) }))));
+}
+export function salesHtml(S, apps, got) {
+  const sums = [[], [], [], []], out = [], bad = [], none = [], rows = []; let approx = false, gaps = false;
+  for (const a of apps) {
+    const s = got["app:" + a.id], paid = givesKey(a, "usd");
+    if (!s) { out.push(a.name); continue; }
+    if (!s.ok || (paid && !s.days.some((d) => num(d.usd) !== null))) { if (paid) bad.push(a.name); else none.push(a.name); continue; }
+    const [key, , fmt] = paid ? ["usd", "", usd] : saleOf(a, s);
+    if (!key) { none.push(a.name); continue; }
+    const now = s.days.filter((d) => d.d > S.yest), today = { v: now.length && now.some((d) => num(d[key]) !== null) ? now.reduce((t, d) => t + (num(d[key]) || 0), 0) : null, missing: 0 };
+    const plus = (p) => (today.v === null ? p : { v: (p.v || 0) + today.v, missing: p.missing }), past = (n) => partSum(windowOf(s.days, key, S.yest, n));
+    const cells = [today, past(1), plus(past(6)), plus(past(29))], n = now.reduce((t, d) => t + (num(d.units) || 0), 0);
+    if (paid) { cells.forEach((c, i) => sums[i].push(c)); approx ||= now.some((d) => d.approx) || s.days.some((d) => d.approx); }
+    gaps ||= cells.some((c) => c.missing && c.v !== null);
+    const say = (c, i) => `<td${c.v ? ' class="has"' : ""}>${c.v === null ? small("yok") : `${key === "units" ? `${int(c.v)} adet` : fmt(c.v)}${c.missing ? "*" : ""}`}${!i && paid && c.v && n ? `<small>${n} satış</small>` : ""}</td>`;
+    rows.push(`<tr><th scope="row"><a href="${appHref(a.id)}#para">${esc(a.name)}</a></th>${cells.map(say).join("")}</tr>`);
+  }
+  const tot = (i) => { const l = sums[i]; return out.length || bad.length || !l.length || l.some((c) => c.v === null) ? null : l.reduce((t, c) => t + c.v, 0); };
+  const top = ["bugün", "dün", "7 gün", "30 gün"].map((l, i) => big(tot(i) === null ? null : usd(tot(i)), l, { cls: "lg", wait: out.length > 0, note: !out.length && bad.length ? `${list3(bad)} gelmedi` : "" })).join("");
+  const notes = [out.length ? `Bekleniyor: ${out.join(", ")}.` : "", none.length ? `Satış gelmeyen: ${none.join(", ")}.` : "", gaps ? "* bazı günler eksik." : "", approx ? "Bazı satışlarda ABD liste fiyatı kullanıldı." : "", "7 ve 30 gün bugünü de sayar. Gün New York saatiyle 19:00'da değişir, 19:00 sonrası satış ertesi gün de Bugün altında görünür. Abonelik yenilemesi de satıştır. Tutar alıcının ödediğidir, mağaza payı düşülmedi."].filter(Boolean);
+  return `<div class="p-card"><div class="nums xl">${top}</div>${rows.length ? `<table class="money sales"><thead><tr><th scope="col"><span class="sr">Uygulama</span></th><th scope="col">Bugün</th><th scope="col">Dün</th><th scope="col">7 gün</th><th scope="col">30 gün</th></tr></thead><tbody>${rows.join("")}</tbody></table>` : ""}<p class="p-note">${esc(notes.join(" "))}</p></div>`;
+}
+
 const cellSum = (p, fmt = usd) => (p.v === null ? small("yok") : `${fmt(p.v)}${p.missing ? "*" : ""}`);
 export async function moneyBlock(S, emit) {
   const apps = liveApps(S.apps).filter((a) => a.stats), jobs = { ...Object.fromEntries(apps.map((a) => ["app:" + a.id, S.stats(a)])), ads: S.ads() };
@@ -252,6 +280,7 @@ ${ln("n", "PromoVote sitesi, dün", site.ok ? `${int(site.v || 0)} ziyaretçi` :
 
 // ---------- pages as lists of blocks: [block name, promise of { place: html }] ----------
 const homeBlocks = (S, emit) => [
+  ["satis", salesBlock(S, emit).then((h) => ({ satis: h }))],
   ["toplam", totalBlock(S, emit).then((h) => ({ toplam: h }))],
   ...liveApps(S.apps).map((a) => ["app-" + a.id, appRow(S, a).then((h) => ({ ["app-" + a.id]: h }))]),
   ["bekleyen", waitingBlock(S, null, emit)],
@@ -410,6 +439,7 @@ export function homeBody(S, old, full, savedAt) {
   const live = liveApps(S.apps), soon = S.apps.filter((a) => !a.live);
   const age = savedAt ? Math.max(0, S.now - savedAt) : 0, note = savedAt ? (age < FRESH_MS ? nyClock(savedAt) : `${nyClock(savedAt)} verisi, yenileniyor`) : "Yükleniyor";
   return `${head("Panel", note, "/admin/ozet.ndjson", full, { day: S.yest, ...(savedAt ? { saved: nyTime(savedAt), age } : {}) })}${hold("uyari", old, '<div class="p-alert"><span class="sk"></span></div>')}
+${sect("Satışlar", hold("satis", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Bütün uygulamalar", hold("toplam", old, `<div class="p-card tot"><div class="nums xl">${["oyuncu, kullanıcı", "indirme, 7 gün", "yeni kişi", "satış"].map((l) => big(null, l, { wait: true })).join("")}</div></div>`), `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
 <div class="p-home"><div>
 ${sect("Uygulamalar", `<div class="apps">${live.map((a) => hold("app-" + a.id, old, `<a href="${appHref(a.id)}" class="app sk-app"><span class="app-h"><i class="lamp lamp-n"></i><b>${esc(a.name)}</b></span><span class="sk"></span><span class="sk w70"></span></a>`)).join("")}

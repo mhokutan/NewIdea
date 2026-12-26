@@ -7,7 +7,7 @@ import { APPS, appPages, appOf, inStore, placeOf } from "../src/admin-apps.js";
 import { addDays, dayTotal, dollars, diffOf, dlPlan, dlSum, dlTake, lightOf, nyDay, nyTime, trendOf, windowOf, partSum, yesterday, storeLast, newer } from "../src/admin-calc.js";
 import { readPromovote } from "../src/admin-data.js";
 import { RETRY, productFeed } from "../src/admin-feeds.js";
-import { PART, dayValue, handlePanel, bars, spark } from "../src/admin-panel.js";
+import { PART, dayValue, handlePanel, bars, salesHtml, spark } from "../src/admin-panel.js";
 import worker from "../src/index.js";
 
 RETRY.waitMs = 5;
@@ -110,6 +110,14 @@ test("totals: a missing app leaves no total, an app that never measures is not m
   by.set("poleris", { ok: false, days: [] }); let t = dayTotal(apps, by, "active", END); assert.deepEqual([t.v, t.part, t.missing], [null, 40, ["Poleris"]]); assert.equal(dayTotal(apps, by, "usd", END).v, 4.5, "Poleris never sends amounts");
   by.set("poleris", undefined); t = dayTotal(apps, by, "active", END); assert.deepEqual([t.v, t.out], [null, ["Poleris"]]);
   by.set("poleris", { ok: true, days: [{ d: END, active: 3, partial: true }] }); assert.equal(dayTotal(apps, by, "active", END).v, null, "a running day is not a finished one");
+});
+test("sales: a sale of this evening shows at once, per app and in the total; an app that is out or down leaves no total", () => {
+  const apps = APPS.filter((x) => x.live && x.stats), S = { yest: END }, mk = (usd, units, extra = [{ d: addDays(END, 1), partial: true, usd, units: 0 }]) => ({ ok: true, days: [...Array.from({ length: 30 }, (_, i) => ({ d: addDays(END, i - 29), partial: false, usd, units: usd === null ? units : 0 })), ...extra] });
+  const got = Object.fromEntries(apps.map((x) => ["app:" + x.id, x.id === "poleris" ? mk(null, 1) : x.id === "promovote" ? { ok: true, days: [] } : mk(0, 0)]));
+  got["app:haulingempire"] = mk(0, 0, [{ d: addDays(END, 1), partial: false, usd: 0, units: 0 }, { d: addDays(END, 2), partial: true, usd: 1.99, units: 1 }]); // the running UTC day, after 19:00 in New York
+  let h = plain(salesHtml(S, apps, got)); assert.match(h, /^ ?\$1[.,]99 bugün \$0[^ ]* dün \$1[.,]99 7 gün \$1[.,]99 30 gün/); assert.match(h, /Hauling Empire \$1[.,]99 1 satış \$0[^ ]* \$1[.,]99 \$1[.,]99/); assert.match(h, /Poleris 0 adet 1 adet 6 adet\*? 29 adet/); assert.match(h, /Satış gelmeyen: PromoVote/);
+  const { "app:haulingempire": gone, ...rest } = got; h = plain(salesHtml(S, apps, rest)); assert.match(h, /Bekleniyor: Hauling Empire/); assert.doesNotMatch(h, /^ ?\$/); assert.ok(gone);
+  h = plain(salesHtml(S, apps, { ...got, "app:haulingempire": { ok: false, days: [] } })); assert.match(h, /^ ?yok bugün Hauling Empire gelmedi/); assert.doesNotMatch(h, /undefined|NaN/);
 });
 test("change of a big number: percentage from 20 up, below that the plain difference", () => {
   const d = (a, b) => diffOf(a, b, String); assert.equal(d(5, null), null); assert.equal(d(null, 5), null);
