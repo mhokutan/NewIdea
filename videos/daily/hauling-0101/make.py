@@ -63,22 +63,23 @@ def render(name, parts, hook, question, attr, hz, meta, band=True, qsec=1.8):
     print(name, round(D, 1))
 
 H = "hauling-empire"
-render("h1-fleet", [hold(seq("us32")[60], 1.2), seq("us1", 6, 36), seq("us4", 10, 31), seq("us9", 10, 31), seq("us18", 10, 34), seq("us32", 0, 75)],
-       "1 truck. Then 30.", "How many would you run?", OSM, 55, (H, "2027-01-01", "It starts with one truck. How big would your fleet get?", ["#HaulingEmpire", "#TruckTycoon"]))
+TL = "Time-lapse of a test career · "
+render("h1-fleet", [hold(seq("rus30")[60], 1.2), seq("rus1", 6, 36), seq("rus4", 10, 31), seq("rus9", 10, 31), seq("rus18", 10, 34), seq("rus30", 0, 75)],
+       "1 truck. Then 30.", "How many would you run?", TL + OSM, 55, (H, "2027-01-01", "It starts with one truck. How big would your fleet get?", ["#HaulingEmpire", "#TruckTycoon"]))
 c = lambda tier, sec: stretch(seq(f"city_{tier}", 14, 51), sec)
 render("h2-city", [c("holding", 1.2), c("sofor", 1.2), c("sahis", 0.8), c("filo", 0.8), c("sirket", 0.8), c("holding", 1.4)],
        "Empty lot to tower.", "Which one is yours?", "", 62, (H, "2027-01-02", "Your company building starts as an empty lot.", ["#HaulingEmpire", "#TycoonGame"]))
 m = lambda d, sec: stretch(seq(d, 6, 36), sec)
 render("h3-money", [m("d116", 1.2), m("d1", 1.0), m("d6", 0.6), m("d16", 0.6), m("d36", 0.6), m("d61", 0.6), m("d91", 0.6), m("d116", 0.8)],
        "Day 3 to day 279.", "What would you buy first?", "Time-lapse of a test career · " + OSM, 68, (H, "2027-01-03", "One truck, one test career, from day 3 to day 279.", ["#HaulingEmpire", "#TruckTycoon"]))
-render("h4-europe", [hold(seq("euzoom")[-1], 1.2), stretch(seq("eu1", 6, 54), 1.4), seq("euzoom")],
-       "One city. Then Europe.", "Which country next?", OSM, 50, (H, "2027-01-04", "Start around one city and grow across the map.", ["#HaulingEmpire", "#LogisticsGame"]))
+render("h4-europe", [hold(seq("reuzoom")[-1], 1.2), stretch(seq("reu1", 6, 54), 1.4), seq("reuzoom")],
+       "One city. Then Europe.", "Which country next?", TL + OSM, 50, (H, "2027-01-04", "Start around one city and grow across the map.", ["#HaulingEmpire", "#LogisticsGame"]))
 render("h5-payday", [hold(seq("pay")[100], 1.0), seq("pay", 0, 120)],
        "Watch the load pay.", "Which load is next?", OSM, 72, (H, "2027-01-05", "Truck arrived. One tap and the money is in.", ["#HaulingEmpire", "#TruckGame"]))
 render("h6-night", [stretch(seq("night", 60, 105), 1.2), seq("night"), seq("night", 0, 45)],
-       "Night on the road.", "Day shift or night shift?", OSM, 44, (H, "2027-01-06", "Thirty trucks and the lights on the map.", ["#HaulingEmpire", "#NightDrive"]))
+       "Night on the road.", "Day shift or night shift?", OSM, 44, (H, "2027-01-06", "Thirty trucks and the lights on the map. Shown on a demo save.", ["#HaulingEmpire", "#NightDrive"]))
 render("h7-zoom", [hold(seq("zoom")[-1], 1.0), seq("zoom")],
-       "Coast to coast.", "Where would you start?", OSM, 58, (H, "2027-01-07", "Zoom out from one city and see how far the fleet goes.", ["#HaulingEmpire", "#TruckTycoon"]))
+       "Coast to coast.", "Where would you start?", OSM, 58, (H, "2027-01-07", "Zoom out from one city and see how far the fleet goes. Shown on a demo save.", ["#HaulingEmpire", "#TruckTycoon"]))
 
 # Dovelet test: quiet home screen, then the note arrives
 dv = W / "dv_note"; dovelet_sahne.render("note", dv, 3.2)
