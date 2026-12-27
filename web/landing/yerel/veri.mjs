@@ -25,7 +25,7 @@ const GROW = { haulingempire: 0.012, poleris: -0.035, lovelet: 0 };
 function ops(prod, n) {
   const b = { haulingempire: 90, poleris: 24, lovelet: 8 }[prod], he = prod === "haulingempire";
   const D = days(n), g = (i) => 1 + GROW[prod] * (i - D.length + 15);
-  return { generated_at: new Date(Date.now() - 24e4).toISOString(), now: he ? { players_online_5min: 7, online_mode_live: 2 } : { users_online_5min: 1 },
+  return { generated_at: new Date(Date.now() - 24e4).toISOString(), now: he ? { players_online_5min: 7, online_mode_live: 2 } : { users_online_5min: prod === "poleris" ? null : 1 },
     players: he ? { online_now: Array.from({ length: 7 }, (_, i) => ({ company: "Örnek Şirket " + i, username: "ornek" + i, platform: i % 2 ? "ios" : "android", region: ["tr", "eu", "sam", "usa"][i % 4], mode: "solo", last_seen: new Date().toISOString() })),
       recent_7d: Array.from({ length: 200 }, (_, i) => ({ company: "Örnek Şirket " + i, username: "ornek" + i, platform: i % 2 ? "ios" : "android", region: ["tr", "eu", "sam", "usa"][i % 4], first_seen: day(6) + "T10:00:00Z", last_seen: day(i % 7) + "T10:00:00Z", days_active: 3, sessions: 5, playtime_min: 40 })) } : undefined,
     days: D.map((d, i) => ({ date: d, partial: i === D.length - 1, dau_ios: Math.round(seq(i, b * .6) * g(i)), dau_android: Math.round(seq(i + 1, b * .4) * g(i)), sessions: seq(i, b * 3), new_accounts: seq(i, b * .2), installs: prod === "poleris" ? seq(i, 3) : undefined, avg_session_min: 6.4, ad_rewards: he ? 30 : undefined, ad_taps: he ? 40 : undefined })),

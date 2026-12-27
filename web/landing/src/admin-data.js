@@ -29,6 +29,14 @@ export async function saveSummary(o) {
 
 const released = (env) => String(env.RELEASED_VERSIONS || "").split(",").map((x) => x.trim()).filter((x) => /^\d{1,3}(\.\d{1,3}){1,3}$/.test(x));
 
+// People online now per game map, counts only. A list cut at 200 or absent gives nothing: half a split would mislead.
+const REGIONS = { tr: "Türkiye", eu: "Avrupa", us: "ABD", usa: "ABD", sam: "Güney Amerika" };
+export function regionsNow(list) {
+  if (!Array.isArray(list) || !list.length || list.length >= 200) return null;
+  const c = {}; for (const p of list) { const k = REGIONS[String(p?.region || "").trim().toLowerCase()] || "Bilinmiyor"; c[k] = (c[k] || 0) + 1; }
+  return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"));
+}
+
 // ---------- the three readers, one shape ----------
 // { ok, reason, why, staleMin, at, days: [{ d, partial, active, fresh, usd, approx, units, refunds }], now, health, failed, raw }
 export async function readOps(env, app, days, deps, apps) {
@@ -46,7 +54,7 @@ export async function readOps(env, app, days, deps, apps) {
   }).sort((a, b) => (a.d < b.d ? -1 : 1));
   const st = o.status || {};
   const failed = [...(st.ok === false && Array.isArray(st.failed) ? st.failed.filter((f) => f !== "stale").map((f) => (typeof f === "string" ? f : "bilinmeyen")) : []), ...deps.opsMissing(o, app.stats.skip || [])];
-  return { ok: true, reason: r.reason, staleMin: r.staleMin ?? null, at: o.generated_at || null, days: out, now: num(o.now?.players_online_5min ?? o.now?.users_online_5min),
+  return { ok: true, reason: r.reason, staleMin: r.staleMin ?? null, at: o.generated_at || null, days: out, now: num(o.now?.players_online_5min ?? o.now?.users_online_5min), regions: regionsNow(o.players?.online_now),
     health: o.health && typeof o.health === "object" ? o.health : {}, failed: [...new Set(failed)], reportsOpen: num(o.online?.reports_open), cheatOpen: num(o.online?.cheat_flags_open), subs: num(o.sales?.subscriptions_30d?.active_now), products: Array.isArray(o.sales?.by_product_30d) ? o.sales.by_product_30d : null };
 }
 

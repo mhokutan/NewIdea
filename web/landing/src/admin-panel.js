@@ -215,15 +215,15 @@ export async function nowBlock(S, emit) {
   return make(await follow(Object.fromEntries(apps.map((a) => ["app:" + a.id, S.stats(a)])), emit && ((got) => emit({ simdi: make(got) }))));
 }
 export function nowHtml(apps, got) {
-  const on = [], out = [], bad = [];
-  for (const a of apps) {
+  const on = [], out = [], bad = [], none = apps.filter((a) => a.stats.noNow).map((a) => a.name);
+  for (const a of apps.filter((x) => !x.stats.noNow)) {
     const s = got["app:" + a.id], old = s?.staleMin !== null && s?.staleMin !== undefined;
-    if (!s) out.push(a.name); else if (!s.ok || old || (a.stats.type !== "promovote" && num(s.now) === null)) bad.push(a.name); else if (num(s.now) !== null) on.push({ a, v: num(s.now) });
+    if (!s) out.push(a.name); else if (!s.ok || old || (a.stats.type !== "promovote" && num(s.now) === null)) bad.push(a.name); else if (num(s.now) !== null) on.push({ a, v: num(s.now), regions: s.regions });
   }
   const notes = [out.length ? `Bekleniyor: ${out.join(", ")}.` : "", bad.length ? `Okunamadı, toplama girmedi: ${bad.join(", ")}.` : ""].filter(Boolean);
   if (!on.length) return `<div class="p-card">${out.length ? '<span class="sk"></span><span class="sk w70"></span>' : `<p class="p-warn">Online sayısı okunamadı${bad.length ? `: ${esc(list3(bad))}` : ""}.</p>`}</div>`;
   return `<div class="p-card s-card"><div class="s-now"><b>${int(on.reduce((t, x) => t + x.v, 0))}</b><span>kişi şu an online</span></div>${notes.length ? `<p class="p-warn">${esc(notes.join(" "))}</p>` : ""}
-<div class="s-apps s-on">${on.sort((x, y) => y.v - x.v).map((x) => `<a class="s-app" href="${appHref(x.a.id)}"><span>${esc(x.a.name)}</span><b>${int(x.v)}</b></a>`).join("")}</div><p class="p-note">Son 5 dakikada içeride olanlar. Sayı en fazla 5 dakika eski olabilir.</p></div>`;
+<div class="s-apps s-on">${on.sort((x, y) => y.v - x.v).map((x) => `<a class="s-app" href="${appHref(x.a.id)}"><span>${esc(x.a.name)}</span><b>${int(x.v)}</b></a>${x.regions?.length ? `<ul class="s-where" aria-label="${esc(x.a.name)}, haritaya göre">${x.regions.map(([k, n]) => `<li>${esc(k)} <b>${int(n)}</b></li>`).join("")}</ul>` : ""}`).join("")}</div><p class="p-note">Son 5 dakikada içeride olanlar, en fazla 5 dakika eski. Bölge, oyuncunun oynadığı haritadır.${none.length ? ` Online sayısı ölçülmüyor: ${esc(none.join(", "))}.` : ""}</p></div>`;
 }
 
 // Sales of every app at a glance, today included. The feeds count UTC days, so "today" is every day after yesterday: in the

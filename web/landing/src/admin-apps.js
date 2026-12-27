@@ -22,7 +22,7 @@ export const APPS = [
     more: [["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]] },
   { id: "poleris", name: "Poleris", kind: "uygulama", live: true,
     stores: { apple: "6792844860", google: "com.miapera.poleris" },
-    stats: { type: "ops", url: HQ + "store-stats", key: "POLERIS_STATS_KEY", isNew: "installs", money: "count", skip: ["players", "sales.by_product_30d", "sales.test_purchases_30d"] },
+    stats: { type: "ops", url: HQ + "store-stats", key: "POLERIS_STATS_KEY", isNew: "installs", money: "count", noNow: true, skip: ["players", "sales.by_product_30d", "sales.test_purchases_30d"] },
     crash: null, ads: null, real: { url: "POLERIS_REAL_URL", key: "POLERIS_REAL_KEY" }, feedback: null,
     feedbackNote: "Poleris uygulamasında henüz bu sayfaya bağlı bir geri bildirim ucu yok. Bağlama önerisi docs/geri-bildirim.md içinde.",
     detail: ["/admin/poleris/uygulama", "Uygulama"], more: [] },
