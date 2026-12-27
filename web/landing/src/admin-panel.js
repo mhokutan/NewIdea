@@ -208,6 +208,24 @@ async function waitingBlock(S, app, emit) {
   return { bekleyen: waitBlock(r, { max, app }), "bekleyen-n": topics(r.items.length), ...(app ? {} : { badge: badge(r.items.length), uyari: alertLine(r) }) };
 }
 
+// Who is inside right now, first on the home page (owner, 27 Dec). An app that does not count this is left out, one that did
+// not answer is named: the total is only the apps listed under it.
+export async function nowBlock(S, emit) {
+  const apps = liveApps(S.apps).filter((a) => a.stats), make = (got) => nowHtml(apps, got);
+  return make(await follow(Object.fromEntries(apps.map((a) => ["app:" + a.id, S.stats(a)])), emit && ((got) => emit({ simdi: make(got) }))));
+}
+export function nowHtml(apps, got) {
+  const on = [], out = [], bad = [];
+  for (const a of apps) {
+    const s = got["app:" + a.id], old = s?.staleMin !== null && s?.staleMin !== undefined;
+    if (!s) out.push(a.name); else if (!s.ok || old || (a.stats.type !== "promovote" && num(s.now) === null)) bad.push(a.name); else if (num(s.now) !== null) on.push({ a, v: num(s.now) });
+  }
+  const notes = [out.length ? `Bekleniyor: ${out.join(", ")}.` : "", bad.length ? `Okunamadı, toplama girmedi: ${bad.join(", ")}.` : ""].filter(Boolean);
+  if (!on.length) return `<div class="p-card">${out.length ? '<span class="sk"></span><span class="sk w70"></span>' : `<p class="p-warn">Online sayısı okunamadı${bad.length ? `: ${esc(list3(bad))}` : ""}.</p>`}</div>`;
+  return `<div class="p-card s-card"><div class="s-now"><b>${int(on.reduce((t, x) => t + x.v, 0))}</b><span>kişi şu an online</span></div>${notes.length ? `<p class="p-warn">${esc(notes.join(" "))}</p>` : ""}
+<div class="s-apps s-on">${on.sort((x, y) => y.v - x.v).map((x) => `<a class="s-app" href="${appHref(x.a.id)}"><span>${esc(x.a.name)}</span><b>${int(x.v)}</b></a>`).join("")}</div><p class="p-note">Son 5 dakikada içeride olanlar. Sayı en fazla 5 dakika eski olabilir.</p></div>`;
+}
+
 // Sales of every app at a glance, today included. The feeds count UTC days, so "today" is every day after yesterday: in the
 // evening that is the New York day and the UTC day that already began (19:00 New York), so a sale shows as soon as it is made.
 export async function salesBlock(S, emit) {
@@ -290,6 +308,7 @@ ${ln("n", "PromoVote sitesi, dün", site.ok ? `${int(site.v || 0)} ziyaretçi` :
 
 // ---------- pages as lists of blocks: [block name, promise of { place: html }] ----------
 const homeBlocks = (S, emit) => [
+  ["simdi", nowBlock(S, emit).then((h) => ({ simdi: h }))],
   ["satis", salesBlock(S, emit).then((h) => ({ satis: h }))],
   ["toplam", totalBlock(S, emit).then((h) => ({ toplam: h }))],
   ...liveApps(S.apps).map((a) => ["app-" + a.id, appRow(S, a).then((h) => ({ ["app-" + a.id]: h }))]),
@@ -449,6 +468,7 @@ export function homeBody(S, old, full, savedAt) {
   const live = liveApps(S.apps), soon = S.apps.filter((a) => !a.live);
   const age = savedAt ? Math.max(0, S.now - savedAt) : 0, note = savedAt ? (age < FRESH_MS ? nyClock(savedAt) : `${nyClock(savedAt)} verisi, yenileniyor`) : "Yükleniyor";
   return `${head("Panel", note, "/admin/ozet.ndjson", full, { day: S.yest, ...(savedAt ? { saved: nyTime(savedAt), age } : {}) })}${hold("uyari", old, '<div class="p-alert"><span class="sk"></span></div>')}
+${sect("Şu an online", hold("simdi", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Satışlar", hold("satis", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Bütün uygulamalar", hold("toplam", old, `<div class="p-card tot"><div class="nums xl">${["oyuncu, kullanıcı", "indirme, 7 gün", "yeni kişi", "satış"].map((l) => big(null, l, { wait: true })).join("")}</div></div>`), `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
 <div class="p-home"><div>

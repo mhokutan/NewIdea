@@ -7,7 +7,7 @@ import { APPS, appPages, appOf, inStore, placeOf } from "../src/admin-apps.js";
 import { addDays, dayTotal, dollars, diffOf, dlPlan, dlSum, dlTake, lightOf, nyDay, nyTime, trendOf, windowOf, partSum, yesterday, storeLast, newer } from "../src/admin-calc.js";
 import { readPromovote } from "../src/admin-data.js";
 import { RETRY, productFeed } from "../src/admin-feeds.js";
-import { PART, dayValue, handlePanel, bars, salesHtml, spark } from "../src/admin-panel.js";
+import { PART, dayValue, handlePanel, bars, nowHtml, salesHtml, spark } from "../src/admin-panel.js";
 import worker from "../src/index.js";
 
 RETRY.waitMs = 5;
@@ -120,6 +120,13 @@ test("sales: a sale of this evening shows at once, Apple and Google apart; an ap
   const { "app:dropolis": gone, ...rest } = got; h = plain(salesHtml(S, apps, rest)); assert.ok(gone); assert.match(h, /^ ?\$1[.,]99 bugün/); assert.match(h, /Bekleniyor: Dropolis/);
   h = plain(salesHtml(S, apps, { ...got, "app:haulingempire": { ok: false, days: [] } })); assert.match(h, /Okunamadı, toplama girmedi: Hauling Empire/); assert.doesNotMatch(h, /undefined|NaN/);
   assert.doesNotMatch(plain(salesHtml(S, apps, {})), /\$/, "nothing came yet: no 0");
+});
+test("online now: people of every app that counts them, first on the page; an app that did not answer is named, never a 0", () => {
+  const apps = APPS.filter((x) => x.live && x.stats), got = Object.fromEntries(apps.map((x) => ["app:" + x.id, { ok: true, staleMin: null, days: [], now: x.id === "promovote" ? null : x.id === "haulingempire" ? 8 : 1 }]));
+  let h = plain(nowHtml(apps, got)); assert.match(h, new RegExp(`^ ?${8 + apps.length - 2} ?kişi şu an online Hauling Empire 8`)); assert.doesNotMatch(h, /PromoVote|Okunamadı/);
+  h = plain(nowHtml(apps, { ...got, "app:haulingempire": { ok: true, staleMin: 40, days: [], now: 8 } })); assert.match(h, /toplama girmedi: Hauling Empire/); assert.doesNotMatch(h, /Hauling Empire 8/);
+  assert.match(plain(nowHtml(apps, Object.fromEntries(apps.map((x) => ["app:" + x.id, { ok: false, days: [] }])))), /Online sayısı okunamadı/);
+  assert.doesNotMatch(plain(nowHtml(apps, {})), /\d/, "nothing came yet: no 0");
 });
 test("change of a big number: percentage from 20 up, below that the plain difference", () => {
   const d = (a, b) => diffOf(a, b, String); assert.equal(d(5, null), null); assert.equal(d(null, 5), null);

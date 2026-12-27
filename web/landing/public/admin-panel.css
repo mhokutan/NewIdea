@@ -124,3 +124,4 @@
 .s-past{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.s-past span{display:block;color:var(--muted);font-size:14px}.s-past b{font-size:22px;color:#fff}
 .s-stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}.s-stores:empty{display:none}.s-store{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px}.s-store span,.s-store small{display:block;color:var(--muted);font-size:14px}.s-store b{font-size:22px;color:#fff}
 .s-app{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:inherit;text-decoration:none;border-top:1px solid rgba(255,255,255,.1)}.s-app b{color:#fff}.s-more summary{min-height:44px;display:flex;align-items:center;color:var(--muted);cursor:pointer}
+.s-on{margin-top:12px}
