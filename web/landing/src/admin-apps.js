@@ -19,6 +19,7 @@ export const APPS = [
     crash: "ops", ads: "levelplay", real: { url: "HE_REAL_URL", key: "HE_REAL_KEY" }, feedback: null,
     feedbackNote: "Hauling Empire geri bildirimleri kendi Supabase tablosunda (public.feedback) ve oyunun kendi yönetim ekranında duruyor. Buraya salt okunur bağlama önerisi docs/geri-bildirim.md içinde.",
     detail: ["/admin/hauling-empire/oyun", "Oyun"],
+    players: ["/admin/hauling-empire/oyun#tbl-recent", "Oyuncu listesi", "Kaç gün oynadı, kaç kez açtı, toplam süre, son görülme"],
     more: [["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]] },
   { id: "poleris", name: "Poleris", kind: "uygulama", live: true,
     stores: { apple: "6792844860", google: "com.miapera.poleris" },

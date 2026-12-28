@@ -330,3 +330,12 @@ test("PromoVote people: no test device, no test, store review or own account, no
   ev("d:phone"); ev("d:emulator"); ev("d:emulator", "1.3.0", 1); ev("d:early", "1.3.0");
   assert.equal(await count(), before + 2, "one account and one guest phone");
 });
+
+test("the player table is one tap away: on the home page and on the page of its app", async () => {
+  const { homeBody } = await import("../src/admin-panel.js");
+  const he = appOf("haulingempire");
+  const page = homeBody({ apps: APPS, now: Date.now(), yest: "2026-12-27" }, null, false, null);
+  assert.equal(page.split(`href="${he.players[0]}"`).length - 1, 1);
+  assert.ok(page.indexOf(he.players[0]) < page.indexOf(">Satışlar<"));
+  assert.ok(appPages(he).some(([h]) => h === he.players[0].split("#")[0]), "the link opens a page the panel has");
+});

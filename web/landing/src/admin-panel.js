@@ -464,11 +464,14 @@ const rowSk = '<div class="app sk-app" aria-hidden="true"><span class="sk w40"><
 
 // Opened again within a minute: the saved numbers are enough, the page asks nothing (data-age, public/admin-home.js).
 const FRESH_MS = 60000;
+// The player table (days played, sessions, total time) was three taps away in the new panel (owner, 28 Dec: "it is gone").
+const playersLink = (a, label) => `<div class="p-card p-list p-players"><a class="p-row" href="${a.players[0]}"><span>${esc(label)}<small>${esc(a.players[2])}</small></span>${GO}</a></div>`;
 export function homeBody(S, old, full, savedAt) {
   const live = liveApps(S.apps), soon = S.apps.filter((a) => !a.live);
   const age = savedAt ? Math.max(0, S.now - savedAt) : 0, note = savedAt ? (age < FRESH_MS ? nyClock(savedAt) : `${nyClock(savedAt)} verisi, yenileniyor`) : "Yükleniyor";
   return `${head("Panel", note, "/admin/ozet.ndjson", full, { day: S.yest, ...(savedAt ? { saved: nyTime(savedAt), age } : {}) })}${hold("uyari", old, '<div class="p-alert"><span class="sk"></span></div>')}
 ${sect("Şu an online", hold("simdi", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
+${live.filter((a) => a.players).map((a) => playersLink(a, `${a.name}: ${a.players[1].toLocaleLowerCase("tr-TR")}`)).join("")}
 ${sect("Satışlar", hold("satis", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Bütün uygulamalar", hold("toplam", old, `<div class="p-card tot"><div class="nums xl">${["oyuncu, kullanıcı", "indirme, 7 gün", "yeni kişi", "satış"].map((l) => big(null, l, { wait: true })).join("")}</div></div>`), `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
 <div class="p-home"><div>
@@ -491,6 +494,7 @@ function appBody(S, app, range, old, full) {
   const pages = appPages(app);
   return `${head(esc(app.name), "Yükleniyor", src, full, { day: S.yest })}
 <nav class="jump" aria-label="Bölümler">${[["ozet", "Özet"], ["bekleyen", "Bekleyen"], ["oyuncu", who(app) + "lar"], ["magaza", "Mağaza"], ["para", "Para"], ["saglik", "Sağlık"], ["yorum", "Yorum"], ["ozel", "Sayfalar"]].map(([k, l]) => `<a href="#${k}">${l === "Kullanıcılar" ? l : l === "Oyuncular" ? l : l}</a>`).join("")}</nav>
+${app.players ? playersLink(app, app.players[1]) : ""}
 <div class="p-app"><div><section class="p-sec" id="ozet"><h2>Özet<span class="p-day" data-k="gun">${dayText(S.yest)}</span></h2>${hold("ozet", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>')}</section>
 ${sect(`Bekleyen ${hold("bekleyen-n", old, "", "span")}`, hold("bekleyen", old), "", "bekleyen")}</div>
 <div><div class="p-range"><span>Grafikler</span>${[7, 30, 90].map((r) => `<a href="?range=${r}"${r === range ? ' class="on" aria-current="true"' : ""}>${r} gün</a>`).join("")}</div>
