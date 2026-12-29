@@ -26,12 +26,12 @@ APPS = {
     "haulingempire": ("app_store", "https://apps.apple.com/us/app/hauling-empire-truck-tycoon/id6815224121"),
     "poleris": ("app_store", "https://apps.apple.com/us/app/poleris-manifest-rituals/id6792844860"),
     "dovelet": ("app_store", "https://apps.apple.com/us/app/dovelet-for-couples/id6824002542"),  # Android gets Google Play from the profile link
-    "dropolis": ("google_play", "https://play.google.com/store/apps/details?id=com.promovote.dropolis"),
+    "dropolis": ("app_store", "https://apps.apple.com/app/id6829947695"),  # on the App Store since 2026-12-29
     "promovote": None,  # TikTok and X only
 }
 ALIASES = {"hauling-empire": "haulingempire", "hauling": "haulingempire"}  # names the video session uses
 TIKTOK_ON = False  # founder 2026-11-18: no TikTok posting; the connection is paused (tiktok_auth id paused-2026-11-18)
-GOOGLE_ONLY = {"dropolis"}  # not on the App Store (Dovelet is since 2026-11-16)
+GOOGLE_ONLY = set()  # apps that are not on the App Store
 X_ROTATION = ["haulingempire", "dropolis", "poleris", "dovelet", "promovote"]
 q = lambda v: "null" if v is None else "'" + str(v).replace("'", "''") + "'"
 LINK = re.compile(r"https?://|www\.|\.com\b|\.app\b", re.I)
@@ -234,7 +234,7 @@ def main():
         pick_key, meta = next((k, m) for k, a, lang, m, _ in ok if a == pick and lang == "en")
         tags = " ".join(f"#{str(t).lstrip('#')}" for t in (meta.get("hashtags") or []))
         store = {"haulingempire": "Search Hauling Empire on the App Store or Google Play.", "poleris": "Search Poleris on the App Store or Google Play.",
-                 "dovelet": "Search Dovelet on the App Store or Google Play.", "dropolis": "Search Dropolis on Google Play.", "promovote": "Search PromoVote on the App Store."}[pick]
+                 "dovelet": "Search Dovelet on the App Store or Google Play.", "dropolis": "Search Dropolis on the App Store or Google Play.", "promovote": "Search PromoVote on the App Store."}[pick]
         head, desc = meta['title'].strip().rstrip('.!?'), meta['description'].strip()
         # The video session often starts the caption with the title already: do not say it twice.
         body = desc if desc.lower().startswith(head.lower()) else f"{head}. {desc}"

@@ -12,7 +12,7 @@ export const ALL_LINK_APPS = [
   { id: "otherleft", name: "Other Left", icon: "/media/otherleft-icon.jpg", line: "You are the GPS and nobody listens." },
   { id: "sneakymug", name: "Sneaky Mug", icon: "/media/sneakymug-icon.jpg", line: "A coffee mug on the run. They look? Freeze!" },
   { id: "willhype", name: "WillHype", icon: "/favicon.svg", line: "Watch short promos and call which one blows up.", adult: true, note: "Still listed as PromoVote in the stores.", apple: "6819894584", google: "com.miapera.promovote" },
-  { id: "dropolis", name: "Dropolis", icon: "/media/dropolis-icon.jpg", line: "Deliver parcels and grow a tiny town into a city.", google: "com.promovote.dropolis" },
+  { id: "dropolis", name: "Dropolis", icon: "/media/dropolis-icon.jpg", line: "Deliver parcels and grow a tiny town into a city.", apple: "6829947695", google: "com.promovote.dropolis" },
   { id: "dovelet", name: "Dovelet", icon: "/media/dovelet-icon.jpg", line: "Couple widget with notes and photos for two.", adult: true, apple: "6824002542", google: "com.mhokutan.coupleapp" },
   { id: "poleris", name: "Poleris", icon: "/media/poleris-icon.jpg", line: "A calm two minute ritual for every day.", apple: "6792844860", google: "com.miapera.poleris" },
 ];

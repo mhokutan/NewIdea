@@ -35,7 +35,7 @@ export const APPS = [
     feedbackNote: "Dovelet uygulamasında henüz bu sayfaya bağlı bir geri bildirim ucu yok. Bağlama önerisi docs/geri-bildirim.md içinde.",
     detail: ["/admin/lovelet/uygulama", "Uygulama"], more: [] },
   { id: "dropolis", name: "Dropolis", kind: "oyun", live: true,
-    stores: { google: "com.promovote.dropolis" }, // Google Play only
+    stores: { apple: "6829947695", google: "com.promovote.dropolis" }, // App Store since 2026-12-29
     stats: { type: "dropolis" }, crash: null, ads: null, real: "dropolis", feedback: "dropolis",
     detail: ["/admin/dropolis/oyun", "Oyun"], more: [] },
   { id: "promovote", name: "PromoVote", kind: "uygulama", live: true,

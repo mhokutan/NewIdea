@@ -100,7 +100,7 @@ test("overview page: login, Diğer in the nav, PromoVote from the API with the s
   const dro = section(html, "Dropolis");
   assert.match(dro, /<b>2<\/b><span>Yeni gerçek hesap, 30 gün/);
   assert.match(dro, /Test: <b>2<\/b><\/span><span>Mağaza inceleme: <b>ölçülmüyor<\/b>/);
-  assert.doesNotMatch(dro, /Apple indirme/, "Dropolis is on Google Play only");
+  assert.match(dro, /Apple indirme/, "Dropolis is in both stores since 2026-12-29");
   assert.match(dro, /<b>11<\/b><span>Google Play edinme, 7 gün/);
   for (const n of ["Hauling Empire", "Poleris", "Dovelet"]) {
     const s = section(html, n);

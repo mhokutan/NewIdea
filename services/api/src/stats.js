@@ -8,8 +8,7 @@ export const APPS = [
   { product: "poleris", apple: "6792844860", play: "com.miapera.poleris" },
   { product: "haulingempire", apple: "6815224121", play: "com.mhokutan.haulingempire" },
   { product: "lovelet", apple: "6824002542", play: "com.mhokutan.coupleapp" },
-  // Dropolis (2026-11-14): on Google Play only; add the App Store id here once it is live there.
-  { product: "dropolis", apple: null, play: "com.promovote.dropolis" },
+  { product: "dropolis", apple: "6829947695", play: "com.promovote.dropolis" },
 ];
 const ASC_VENDOR = "94642380"; // Sales report vendor number (not a secret)
 

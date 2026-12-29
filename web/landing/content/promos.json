@@ -55,7 +55,8 @@
         "es": "Un juego de construir ciudades a base de repartos. Prepara pedidos, envía repartidores a cada puerta, traza tus calles y convierte un pueblo en una ciudad y luego en una colonia en Marte.",
         "tr": "Teslimatla büyüyen bir şehir kurma oyunu. Siparişleri paketle, kuryeleri her kapıya gönder, sokaklarını kendin çiz ve küçük bir kasabayı şehre, sonra Mars'ta bir koloniye dönüştür."
       },
-      "cta": {"android": "https://play.google.com/store/apps/details?id=com.promovote.dropolis"},
+      "link": {"url": "https://apps.apple.com/app/id6829947695", "label": "App Store"},
+      "cta": {"type": "store", "android": "https://play.google.com/store/apps/details?id=com.promovote.dropolis"},
       "disclosure": "founder_made"
     },
     "dovelet": {
@@ -255,6 +256,7 @@
               "es": "Empieza con una furgoneta, planifica rutas por tierra y mar y contrata a tu equipo. Sin gemas ni barras de energía.",
               "tr": "Tek bir kamyonetle başla, karada ve denizde rota planla, ekibini kur. Elmas yok, enerji barı yok."}},
     {"id": "dropolis-parcel-to-mars", "creator": "dropolis", "lang": "en", "video": "dropolis-parcel-to-mars", "dur": 22, "tags": ["citybuilder", "mobilegame", "tycoon"],
+     "link": "https://apps.apple.com/app/id6829947695", "linkKind": "appstore",
      "title": {"en": "One parcel shop. One day, Mars.", "es": "Una tienda de paquetes. Algún día, Marte.", "tr": "Tek bir kargo dükkanı. Bir gün, Mars."},
      "desc": {"en": "Pack orders, send couriers to every door, build your own streets and launch a colony on Mars.",
               "es": "Prepara pedidos, envía repartidores a cada puerta, traza tus calles y lanza una colonia en Marte.",

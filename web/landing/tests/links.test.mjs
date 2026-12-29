@@ -26,7 +26,7 @@ test("the source goes into both stores' links", async () => {
 test("iPhone sees no Google Play link, Android no App Store link", async () => {
   const [, ios] = await get("/links?from=ig", IOS), [, android] = await get("/links?from=tiktok", ANDROID);
   assert.ok(!ios.includes("play.google.com") && ios.includes("apps.apple.com")); assert.ok(!android.includes("apps.apple.com") && android.includes("play.google.com"));
-  assert.ok(ios.indexOf("<h2>Dropolis") > ios.indexOf("<h2>Poleris"), "no button on iPhone, so it is last");
+  assert.ok(ios.indexOf("<h2>Cake Lane") > ios.indexOf("<h2>Poleris"), "no button on iPhone, so it is last");
   assert.match(ios, /On Android only for now/); assert.doesNotMatch(android, /On Android only/);
   assert.equal(deviceOf(MAC), "other");
 });

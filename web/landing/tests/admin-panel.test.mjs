@@ -74,8 +74,10 @@ test("traffic light: the worst signal wins and says why", () => {
 });
 test("a store the app is not in is never shown", () => {
   const rows = [{ product_id: "dropolis", source: "app_store", date: END, value: 0 }, { product_id: "dropolis", source: "google_play", date: "2026-12-19", value: 0 }];
-  assert.deepEqual(storeLast(appOf("dropolis"), rows), { google: { d: "2026-12-19", v: 0 } });
-  assert.equal(inStore("dropolis", "app_store"), false); assert.ok(!appPages(appOf("dropolis")).some(([h]) => h.includes("app-store")));
+  const one = APPS.map((a) => (a.id === "dropolis" ? { ...a, stores: { google: a.stores.google } } : a)), d = appOf("dropolis", one);
+  assert.deepEqual(storeLast(d, rows), { google: { d: "2026-12-19", v: 0 } });
+  assert.equal(inStore("dropolis", "app_store", one), false); assert.ok(!appPages(d).some(([h]) => h.includes("app-store")));
+  assert.equal(inStore("dropolis", "app_store"), true, "on the App Store since 2026-12-29"); assert.ok(appPages(appOf("dropolis")).some(([h]) => h.includes("app-store")));
   assert.equal(storeLast(HE, []).apple, null);
   assert.ok(newer("1.10.0", "1.9.9")); assert.ok(!newer("1.1.0", "1.1"));
 });
@@ -100,7 +102,7 @@ test("home: the skeleton asks no source, the stream brings every block", async (
   assert.ok(L[0].start && L.at(-1).end);
   for (const [, k] of h.matchAll(/data-k="([^"]+)"/g)) assert.ok(k in all, k + " gets a value");
   assert.match(plain(all.bekleyen), /1 onay kartı: Hauling Empire.*2 video onay bekliyor.*1 oyuncu şikayeti, Hauling Empire.*8 kullanıcı şikayeti, PromoVote.*Hepsini gör \(6 konu\) 3 yorum cevap bekliyor, Hauling Empire\. 1 yeni mesaj, PromoVote/);
-  assert.ok(!all["app-dropolis"].includes("App Store")); assert.match(plain(all["app-promovote"]), /yok yeni, dün yok satış, dün/);
+  assert.ok(all["app-dropolis"].includes("App Store"), "Dropolis is in both stores since 2026-12-29"); assert.match(plain(all["app-promovote"]), /yok yeni, dün yok satış, dün/);
   assert.match(plain(all.para), /Tutar gelmiyor: Poleris, PromoVote/);
   assert.doesNotMatch(plain(JSON.stringify(all)), /undefined|NaN|\[object/);
 });
