@@ -22,14 +22,14 @@ test("every game has what the format promises", () => {
   l.games.forEach((g, i) => {
     assert.equal(g.order, i + 1); assert.match(g.id, /^[a-z]{3,20}$/); assert.ok(g.name && g.name.length <= 20); assert.ok(g.ios || g.android, g.id + " is in a store");
     assert.deepEqual(Object.keys(g.line).sort(), [...LANGS].sort()); for (const [k, v] of Object.entries(g.line)) assert.ok(v.length > 5 && v.length <= 34 && !/[\u2013\u2014]/.test(v), `${g.id} ${k}`);
-    if (g.ios) assert.match(g.ios.url, /^https:\/\/apps\.apple\.com\/app\/apple-store\/id\d{9,10}\?pt=\d+&ct=game-\{from\}&mt=8$/);
+    if (g.ios) assert.match(g.ios.url, /^https:\/\/apps\.apple\.com\/app\/id\d{9,10}$/);
     if (g.android) assert.match(g.android.url, /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.[a-z.]+&referrer=utm_source%3D\{from\}%26/);
   });
 });
 
 test("the source id fits both stores", () => {
   for (const from of GAMES.map((g) => g.id)) for (const g of gamesList().games) {
-    if (g.ios) assert.ok(new URL(g.ios.url.replace("{from}", from)).searchParams.get("ct").length <= 40);
+    if (g.ios) assert.equal(new URL(g.ios.url.replace("{from}", from)).search, "", "no unchecked campaign number");
     if (g.android) assert.equal(new URL(g.android.url.replace("{from}", from)).searchParams.get("referrer"), `utm_source=${from}&utm_medium=game&utm_campaign=our-games`);
   }
 });

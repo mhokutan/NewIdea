@@ -31,7 +31,7 @@ Ids: `haulingempire`, `dropolis`, `cakelane`, `slidelow`. A game that is not in 
 
 ## Counting
 The address carries only the name of the game the player came from. Installs by source: Google Play Console (install referrer
-`utm_source`), App Store Connect (Campaigns, `game-<id>`; Apple shows a campaign only after a few installs). Nothing about the player
+`utm_source`). App Store links are plain for now, so Apple installs are not split by source. Nothing about the player
 is sent, and this file sets no cookie.
 
 ## Changing the list

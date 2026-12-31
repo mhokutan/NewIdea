@@ -3,9 +3,9 @@
 // A store is listed only while the game can be opened there; a game in no store is not in this file at all.
 
 export const LANGS = ["en", "tr", "es", "de", "fr", "pt", "ar", "ru"];
-const SITE = "https://promovote.com", PROVIDER = "118111111"; // the App Store Connect provider id, public in every campaign link
-// The game puts its own id in place of {from}. Google: install referrer. Apple: campaign (ct, at most 40 characters).
-const ios = (id) => ({ url: `https://apps.apple.com/app/apple-store/id${id}?pt=${PROVIDER}&ct=game-{from}&mt=8` });
+const SITE = "https://promovote.com";
+// The game puts its own id in place of {from}. Google: install referrer. Apple: a plain link; a campaign (pt, ct) comes back only with a provider id checked in App Store Connect.
+const ios = (id) => ({ url: `https://apps.apple.com/app/id${id}` });
 const android = (id) => ({ url: `https://play.google.com/store/apps/details?id=${id}&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games` });
 
 export const GAMES = [
