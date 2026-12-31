@@ -18,10 +18,12 @@
       },
       "icon": "https://promovote.com/games/icons/haulingempire-1.jpg",
       "ios": {
-        "url": "https://apps.apple.com/app/id6815224121"
+        "url": "https://apps.apple.com/app/id6815224121",
+        "age": 13
       },
       "android": {
-        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.haulingempire&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.haulingempire&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
+        "rating": "everyone"
       }
     },
     {
@@ -40,10 +42,12 @@
       },
       "icon": "https://promovote.com/games/icons/dropolis-1.jpg",
       "ios": {
-        "url": "https://apps.apple.com/app/id6829947695"
+        "url": "https://apps.apple.com/app/id6829947695",
+        "age": 4
       },
       "android": {
-        "url": "https://play.google.com/store/apps/details?id=com.promovote.dropolis&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+        "url": "https://play.google.com/store/apps/details?id=com.promovote.dropolis&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
+        "rating": "everyone"
       }
     },
     {
@@ -63,7 +67,8 @@
       "icon": "https://promovote.com/games/icons/cakelane-1.jpg",
       "ios": null,
       "android": {
-        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.cakelane&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.cakelane&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
+        "rating": "everyone"
       }
     },
     {
@@ -83,7 +88,8 @@
       "icon": "https://promovote.com/games/icons/slidelow-1.jpg",
       "ios": null,
       "android": {
-        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.slidelow&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.slidelow&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
+        "rating": "everyone10"
       }
     }
   ]

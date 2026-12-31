@@ -5,17 +5,19 @@
 export const LANGS = ["en", "tr", "es", "de", "fr", "pt", "ar", "ru"];
 const SITE = "https://promovote.com";
 // The game puts its own id in place of {from}. Google: install referrer. Apple: a plain link; a campaign (pt, ct) comes back only with a provider id checked in App Store Connect.
-const ios = (id) => ({ url: `https://apps.apple.com/app/id${id}` });
-const android = (id) => ({ url: `https://play.google.com/store/apps/details?id=${id}&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games` });
+// Ages are read from the store pages (US, 2026-12-31), never guessed: null when unknown, and games then hide it.
+const ios = (id, age = null) => ({ url: `https://apps.apple.com/app/id${id}`, age });
+export const RATINGS = ["everyone", "everyone10", "teen", "mature17"]; // Google Play, youngest first
+const android = (id, rating = null) => ({ url: `https://play.google.com/store/apps/details?id=${id}&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games`, rating });
 
 export const GAMES = [
-  { id: "haulingempire", name: "Hauling Empire", icon: "haulingempire-1.jpg", ios: ios("6815224121"), android: android("com.mhokutan.haulingempire"),
+  { id: "haulingempire", name: "Hauling Empire", icon: "haulingempire-1.jpg", ios: ios("6815224121", 13), android: android("com.mhokutan.haulingempire", "everyone"),
     line: { en: "Grow one van into a fleet", tr: "Tek araçla başla, filonu kur", es: "De una camioneta a una flota", de: "Vom kleinen Van zur Flotte", fr: "D'une camionnette à une flotte", pt: "De uma van a uma frota", ar: "من شاحنة صغيرة إلى أسطول", ru: "От фургона до автопарка" } },
-  { id: "dropolis", name: "Dropolis", icon: "dropolis-1.jpg", ios: ios("6829947695"), android: android("com.promovote.dropolis"),
+  { id: "dropolis", name: "Dropolis", icon: "dropolis-1.jpg", ios: ios("6829947695", 4), android: android("com.promovote.dropolis", "everyone"),
     line: { en: "Deliver parcels, build a city", tr: "Kargo dağıt, şehrini kur", es: "Reparte paquetes, crea tu ciudad", de: "Pakete liefern, Stadt bauen", fr: "Livre des colis, bâtis ta ville", pt: "Entregue pedidos, crie a cidade", ar: "وصّل الطرود وابنِ مدينتك", ru: "Доставляй посылки, строй город" } },
-  { id: "cakelane", name: "Cake Lane", icon: "cakelane-1.jpg", ios: null, android: android("com.mhokutan.cakelane"),
+  { id: "cakelane", name: "Cake Lane", icon: "cakelane-1.jpg", ios: null, android: android("com.mhokutan.cakelane", "everyone"),
     line: { en: "Steady hands, fragile cargo", tr: "Devirme, dökme, uyandırma!", es: "Equilibrio y carga delicada", de: "Fahren, balancieren, liefern", fr: "Conduite, équilibre, livraison", pt: "Equilíbrio e carga delicada", ar: "أوصل الطلبات الهشة بهدوء", ru: "Спокойная езда и баланс" } },
-  { id: "slidelow", name: "Slidelow", icon: "slidelow-1.jpg", ios: null, android: android("com.mhokutan.slidelow"),
+  { id: "slidelow", name: "Slidelow", icon: "slidelow-1.jpg", ios: null, android: android("com.mhokutan.slidelow", "everyone10"),
     line: { en: "Beat traffic, slide in, hide", tr: "Sıyrıl, park et, saklan", es: "Esquiva, estaciona, escóndete", de: "Ausweichen, parken, Licht aus", fr: "Esquive, dérape, cache-toi", pt: "Desvie, derrape e se esconda", ar: "راوغ وانزلق ثم اختبئ", ru: "Уходи, скользи, прячься" } },
 ];
 

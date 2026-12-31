@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { GAMES, LANGS, gamesList } from "../src/games.js";
+import { GAMES, LANGS, RATINGS, gamesList } from "../src/games.js";
 import worker from "../src/index.js";
 
 const ASSETS = { fetch: async (r) => { const f = new URL("../public" + new URL(r.url).pathname, import.meta.url); return existsSync(f) ? new Response(readFileSync(f)) : new Response("", { status: 404 }); } };
@@ -25,6 +25,16 @@ test("every game has what the format promises", () => {
     if (g.ios) assert.match(g.ios.url, /^https:\/\/apps\.apple\.com\/app\/id\d{9,10}$/);
     if (g.android) assert.match(g.android.url, /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.[a-z.]+&referrer=utm_source%3D\{from\}%26/);
   });
+});
+
+test("every store entry has its age, so a game can hide what is rated above it", () => {
+  for (const g of gamesList().games) { if (g.ios) assert.ok([4, 9, 13, 16, 18].includes(g.ios.age), g.id); if (g.android) assert.ok(RATINGS.includes(g.android.rating), g.id); }
+  const seen = (own) => gamesList().games.filter((g) => g.ios && Number.isInteger(g.ios.age) && g.ios.age <= own).map((g) => g.id);
+  assert.ok(!seen(4).includes("haulingempire")); assert.ok(seen(13).includes("dropolis"));
+});
+
+test("any origin may read the list, also when it is off or asked without an origin", async () => {
+  for (const Origin of ["https://localhost", "capacitor://localhost", "https://example.com", "null", null]) for (const env of [{}, { GAMES_LIST: "off" }]) assert.equal((await get("/games/v1.json", Origin ? { headers: { Origin } } : {}, env)).headers.get("Access-Control-Allow-Origin"), "*");
 });
 
 test("the source id fits both stores", () => {
