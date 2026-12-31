@@ -64,6 +64,17 @@ export function dayValue(days, key, end, fmt = int) {
   return { html: null, late: `${shortDay(end)} henüz gelmedi, son gün ${shortDay(measured.d)}: ${fmt(measured[key])}` };
 }
 const STORE_LABEL = { apple: "App Store", google: "Google Play" };
+// The store's own word for a version that is not out yet, in Turkish.
+const STATE = { WAITING_FOR_REVIEW: "inceleme bekliyor", IN_REVIEW: "incelemede", PENDING_DEVELOPER_RELEASE: "onaylandı, yayın bekliyor", PENDING_APPLE_RELEASE: "onaylandı, yayın bekliyor", PROCESSING_FOR_DISTRIBUTION: "yayına hazırlanıyor", PROCESSING_FOR_APP_STORE: "yayına hazırlanıyor", ACCEPTED: "onaylandı", REJECTED: "reddedildi", METADATA_REJECTED: "reddedildi", INVALID_BINARY: "paket geçersiz", DEVELOPER_REJECTED: "geri çekildi", PREPARE_FOR_SUBMISSION: "hazırlanıyor, gönderilmedi", READY_FOR_REVIEW: "hazır, gönderilmedi", WAITING_FOR_EXPORT_COMPLIANCE: "ihracat sorusu bekliyor" };
+// { short, note } of one store: what is out, what comes next. Never guesses: a state that was not read is said to be so.
+export function storeState(app, k, info) {
+  const src = k === "apple" ? "app_store" : "google_play", r = info?.ok ? info.rows.find((x) => x.p === app.id && x.s === src) : null, out = !!app.stores[k];
+  const next = r?.next ? `${r.next} ${STATE[r.state] || "durumu bilinmiyor"}` : "";
+  if (!out && !r) return null;
+  return { short: [out || r.live ? `yayında${r?.live ? `, ${r.live}` : ""}` : "", next].filter(Boolean).join("; ") || "yayında değil", note: r?.at ? `${nyTime(r.at)} okundu` : k === "google" ? "Google sürümü panele vermiyor" : "Sürüm henüz okunmadı" };
+}
+const stateLine = (app, info) => ["google", "apple"].map((k) => { const s = storeState(app, k, info); return s ? `${STORE_LABEL[k]}: ${s.short}` : ""; }).filter(Boolean).join(". ");
+const noData = (s) => (s.reason === "none" ? `<p class="p-empty">${esc(s.why)}</p>` : `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`), noWord = (s) => (s.reason === "none" ? "henüz veri yok" : "okunamadı");
 const dlText = (dl) => (dl === null ? "Mağaza raporu okunamadı" : Object.entries(dl).map(([k, r]) => `${k === "apple" ? "App Store" : "Google"} ${r ? `${int(r.v)} (${shortDay(r.d)})` : "rapor yok"}`).join(", "));
 
 // ---------- blocks ----------
@@ -111,7 +122,12 @@ async function appState(S, app) {
 }
 // The four numbers stand at the same places as in the totals above: players, downloads, new, sales.
 export async function appRow(S, app) {
-  const [{ s, trend, light }, dl] = await Promise.all([appState(S, app), weekDl(S, app)]);
+  const [{ s, trend, light }, dl, info] = await Promise.all([appState(S, app), weekDl(S, app), app.stats ? null : S.storeInfo()]);
+  // An app that sends no numbers yet: the same card, with what the stores know. "Henüz veri yok" is not a 0.
+  if (!app.stats) {
+    const no = (label) => `<div class="n"><b class="yok bos">henüz veri yok</b><span>${esc(label)}</span></div>`, per = who(app).toLowerCase();
+    return `<a class="app" href="${appHref(app.id)}"><div class="app-h">${lamp("n", light.label)}<b>${esc(app.name)}</b><span class="tr tr-none">yalnız mağaza</span></div><div class="nums">${no(`${per}, dün`)}${dl.v === null ? no("indirme, 7 gün") : big(int(dl.v), "indirme, 7 gün", { note: dl.note, cls: "lg" })}</div><p class="app-d">${esc(stateLine(app, info))}</p><p class="app-d">İndirme: ${esc(dl.split)}</p></a>`;
+  }
   const late = [], val = (key, label, fmt) => { const r = dayValue(s.days, key, S.yest, fmt); if (r.late) late.push(`${label}: ${r.late}`); return r.html; };
   const per = who(app).toLowerCase(), [saleKey, saleWord, saleFmt] = saleOf(app, s);
   const why = light.lv === "g" || light.lv === "n" ? "" : `<p class="app-why w-${light.lv}">${esc(light.why.slice(0, 2).map((w) => w[1]).join(". "))}</p>`;
@@ -373,7 +389,7 @@ ${s.ok ? `${s.now === null || s.now === undefined ? "" : `<div class="p-card"><d
     })],
     ["bekleyen", waitingBlock(S, app, emit)],
     ["oyuncu", long.then((s) => {
-      if (!s.ok) return { oyuncu: `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`, "oyuncu-s": "okunamadı" };
+      if (!s.ok) return { oyuncu: noData(s), "oyuncu-s": noWord(s) };
       const a = partSum(win(s, "active")), n = win(s, "active").filter((x) => x.v !== null).length, f = partSum(win(s, "fresh")), ses = win(s, "session").filter((x) => x.v !== null);
       return { "oyuncu-s": a.v === null ? "ölçülmüyor" : `günde ${int(a.v / n)}`,
         oyuncu: `${bars(win(s, "active"), { title: `Günlük ${per}` })}${s.days.some((d) => num(d.fresh) !== null) ? bars(win(s, "fresh"), { title: "Günlük yeni" }) : '<p class="p-note">Günlük yeni sayısı bu uygulamada ölçülmüyor. 7 ve 30 günlük sayı aşağıdaki kartta.</p>'}
@@ -381,18 +397,19 @@ ${!s.days.some((d) => num(d.fresh) !== null) ? "" : kv(`${range} günde yeni`, f
 ${app.stats.type === "promovote" ? `<p class="p-note">Hesap ya da cihaz sayılır. Test, mağaza inceleme ve bizim hesaplar sayılmaz. Sürümler: ${esc(S.env.RELEASED_VERSIONS || "hepsi")}.${s.version ? ` <b>${esc(s.version.v)} sürümünü 7 günde ${int(s.version.n)} hesap ya da cihaz kullandı ama bu sürüm yayındaki sürümler listesinde yok, sayılmadı.</b> Mağazada yayındaysa Claude'a "${esc(s.version.v)} sürümünü panelin listesine ekle" de.` : ""}</p>` : ""}` };
     })],
     ["gercek", S.deps.realUsersBlock(S.env, app.id).then((h) => ({ gercek: h }))],
-    ["magaza", Promise.all([S.store(), S.downloads(app), S.ratings()]).then(([r, dl, rt]) => {
+    ["magaza", Promise.all([S.store(), S.downloads(app), S.ratings(), S.storeInfo()]).then(([r, dl, rt, info]) => {
       if (!r.ok) return { magaza: '<p class="p-warn">Mağaza raporu okunamadı.</p>', "magaza-s": "okunamadı" };
       const parts = Object.keys(dl).map((k) => {
         const src = k === "apple" ? "app_store" : "google_play", m = k === "apple" ? "downloads" : "installs";
         const days = r.rows.filter((x) => x.product_id === app.id && x.source === src && x.metric === m).map((x) => ({ d: x.date, v: x.value })), end = dl[k]?.d;
         const w = end ? windowOf(days, "v", end, range) : [], sum = partSum(w), rate = rt.ok ? rt.rows.find((x) => x.p === app.id && x.s === src) : null;
-        return { k, sum, html: `<div class="store"><h3>${STORE_LABEL[k]}</h3>${end ? bars(w, { title: "İndirme" }) : '<p class="p-empty">Henüz rapor yok. Mağaza ilk indirmeden sonra rapor yapar.</p>'}${kv(`${range} günde indirme`, sum.v === null ? small("yok") : int(sum.v), end ? `son gün ${shortDay(end)}` : "")}${kv("Yazılı yorum puanı", rate?.n ? `${Number(rate.avg).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ★` : small("yok"), rate?.n ? `${rate.n} yorum` : "")}<a class="p-more" href="/admin/${k === "apple" ? "app-store" : "google-play"}?p=${app.id}">Ayrıntı: kaynaklar, günlük tablo ${GO}</a><a class="p-more" href="${k === "apple" ? `https://appstoreconnect.apple.com/apps/${esc(app.stores.apple)}` : "https://play.google.com/console/"}" target="_blank" rel="noopener noreferrer">${k === "apple" ? "App Store Connect" : "Play Console"} ${icon("out")}</a></div>` };
+        const st = storeState(app, k, info), star = r.rows.filter((x) => x.product_id === app.id && x.metric === "rating_avg").sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        return { k, sum, html: `<div class="store"><h3>${STORE_LABEL[k]}</h3>${kv("Durum", esc(st.short), st.note)}${end ? bars(w, { title: "İndirme" }) : '<p class="p-empty">Henüz rapor yok. Mağaza ilk indirmeden sonra rapor yapar.</p>'}${kv(`${range} günde indirme`, sum.v === null ? small("yok") : int(sum.v), end ? `son gün ${shortDay(end)}` : "")}${kv("Yazılı yorum puanı", rate?.n ? `${Number(rate.avg).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ★` : small("yok"), rate?.n ? `${rate.n} yorum` : "")}${k === "google" ? kv("Google ortalama puanı", star ? `${Number(star.value).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ★` : small("yok"), star ? shortDay(star.date) : "") : ""}<a class="p-more" href="/admin/${k === "apple" ? "app-store" : "google-play"}?p=${app.id}">Ayrıntı: kaynaklar, günlük tablo ${GO}</a><a class="p-more" href="${k === "apple" ? `https://appstoreconnect.apple.com/apps/${esc(app.stores.apple)}` : "https://play.google.com/console/"}" target="_blank" rel="noopener noreferrer">${k === "apple" ? "App Store Connect" : "Play Console"} ${icon("out")}</a></div>` };
       });
-      return { magaza: `<div class="stores">${parts.map((p) => p.html).join("")}</div><p class="p-note">Mağaza raporu 1 ile 5 gün geriden gelir. İnceleme durumunu ve yayın yüzdesini panel okuyamıyor, mağaza panelinden bak.</p>`, "magaza-s": parts.map((p) => `${p.k === "apple" ? "App Store" : "Google"} ${p.sum.v === null ? "yok" : int(p.sum.v)}`).join(", ") };
+      return { magaza: `<div class="stores">${parts.map((p) => p.html).join("")}${!app.stores.apple && storeState(app, "apple", info) ? `<div class="store"><h3>App Store</h3>${kv("Durum", esc(storeState(app, "apple", info).short), storeState(app, "apple", info).note)}<p class="p-empty">Daha yayında değil, indirme raporu yayından sonra başlar.</p></div>` : ""}</div><p class="p-note">Mağaza raporu 1 ile 5 gün geriden gelir. Google inceleme durumunu ve yayın yüzdesini panele vermiyor, Play Console'dan bak.</p>`, "magaza-s": parts.map((p) => `${p.k === "apple" ? "App Store" : "Google"} ${p.sum.v === null ? "yok" : int(p.sum.v)}`).join(", ") };
     })],
     ["para", Promise.all([long, app.ads ? S.ads(range) : null]).then(([s, ads]) => {
-      if (!s.ok) return { para: `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`, "para-s": "okunamadı" };
+      if (!s.ok) return { para: noData(s), "para-s": noWord(s) };
       const money = s.days.some((d) => num(d.usd) !== null), u = win(s, "units"), un = partSum(u), m = partSum(win(s, "usd")), ref = partSum(win(s, "refunds")), ad = ads?.ok ? partSum(windowOf(ads.days, "usd", S.yest, range)) : null;
       const head = money ? (m.v === null ? "satış ölçülmüyor" : usd(m.v) + " satış") : un.v !== null ? `${int(un.v)} satış` : "ölçülmüyor";
       return { "para-s": head + (ad?.v != null ? `, ${usd(ad.v)} reklam` : ""), para: `${money ? bars(win(s, "usd"), { title: "Günlük satış", fmt: usd }) : un.v !== null ? bars(u, { title: "Günlük satış adedi" }) + '<p class="p-note">Bu uygulamada satış tutarı gelmiyor, yalnız adet.</p>' : '<p class="p-empty">Satış bu uygulamada ölçülmüyor.</p>'}${money || un.v !== null ? kv(`${range} günde satış`, un.v === null ? small("ölçülmüyor") : `${int(un.v)} adet`) : ""}${app.stats.type === "promovote" ? '<p class="p-note">Yalnız Apple raporundan. Google satış adedi gelmiyor.</p>' : ""}${money ? kv("İade", ref.v === null ? small("ölçülmüyor") : usd(ref.v)) : ""}${num(s.subs) !== null && s.subs !== undefined ? kv("Etkin abonelik", int(s.subs)) : ""}
@@ -400,11 +417,12 @@ ${s.products?.length ? `<h3>En çok satanlar, 30 gün</h3>${s.products.slice().s
 ${!app.ads ? '<p class="p-note">Bu uygulamada reklam geliri ölçülmüyor.</p>' : !ads.ok ? '<p class="p-warn">Reklam geliri okunamadı.</p>' : bars(windowOf(ads.days, "usd", S.yest, range), { title: `Günlük reklam geliri (${ads.src})`, fmt: usd })}${app.ads ? `<a class="p-more" href="/admin/unity-ads">Reklam ayrıntısı ${GO}</a>` : ""}${app.detail ? `<a class="p-more" href="${app.detail[0]}">Satış ayrıntısı ${GO}</a>` : ""}` };
     })],
     ["saglik", Promise.all([st, S.store()]).then(([s, r]) => {
-      if (!s.ok) return { saglik: `<p class="p-warn">${esc(s.why || "Okunamadı")}</p>`, "saglik-s": "okunamadı" };
       const h = s.health || {}, cf = app.crash === "ops" ? num(h.crash_free_sessions_7d) : null, err = Array.isArray(h.top_errors_7d) ? h.top_errors_7d.filter((e) => e && typeof e === "object") : null, cron = Array.isArray(h.cron_failures_24h) ? h.cron_failures_24h : null;
       const cr = r.ok ? r.rows.filter((x) => x.product_id === app.id && x.metric === "crashes" && x.date >= addDays(S.today, -30)) : [], val = (v, f = int) => (num(v) === null ? small("ölçülmüyor") : f(num(v)));
+      const play = app.stores.google ? kv("Google Play çökme raporu", cr.length ? `${int(cr.reduce((a, x) => a + x.value, 0))} çökme` : small("rapor yok"), cr.length ? "son 30 gün" : "") : "";
+      if (!s.ok) return { saglik: (s.reason === "none" ? play : "") + noData(s), "saglik-s": s.reason === "none" && cr.length ? "mağaza raporu" : noWord(s) };
       return { "saglik-s": cf !== null ? `${pctText(cf)} çökmesiz` : "çökme ölçülmüyor",
-        saglik: `${kv("Çökmesiz oturum, 7 gün", cf === null ? small("ölçülmüyor") : pctText(cf))}${app.stores.google ? kv("Google Play çökme raporu", cr.length ? `${int(cr.reduce((a, x) => a + x.value, 0))} çökme` : small("rapor yok"), cr.length ? "son 30 gün" : "") : ""}${kv("Açık olay", val(h.incidents_open))}${kv("Gönderilmemiş uyarı", val(h.alerts_unsent))}${kv("Hatalı zamanlanmış iş, 24 saat", cron ? int(cron.length) : small("ölçülmüyor"))}${kv("Veritabanı", val(h.db_size_mb, (v) => int(v) + " MB"))}
+        saglik: `${kv("Çökmesiz oturum, 7 gün", cf === null ? small("ölçülmüyor") : pctText(cf))}${play}${kv("Açık olay", val(h.incidents_open))}${kv("Gönderilmemiş uyarı", val(h.alerts_unsent))}${kv("Hatalı zamanlanmış iş, 24 saat", cron ? int(cron.length) : small("ölçülmüyor"))}${kv("Veritabanı", val(h.db_size_mb, (v) => int(v) + " MB"))}
 ${err?.length ? `<h3>En sık hatalar, 7 gün</h3>${err.slice(0, 5).map((e) => kv(e.group ?? "?", val(e.count))).join("")}` : ""}${app.detail ? `<a class="p-more" href="${app.detail[0]}">Bütün ayrıntılar ${GO}</a>` : ""}` };
     })],
     ["yorum", Promise.all([S.reviews(), S.env.APPDB ? S.env.APPDB.prepare("SELECT store, rating, title, body, reviewed_at, reply FROM store_reviews WHERE product_id = ? ORDER BY reviewed_at DESC LIMIT 3").bind(app.id).all().catch(() => null) : null, app.feedback ? S.messages() : null]).then(([w, l, m]) => {
@@ -413,6 +431,8 @@ ${err?.length ? `<h3>En sık hatalar, 7 gün</h3>${err.slice(0, 5).map((e) => kv
         yorum: `${!l ? '<p class="p-warn">Yorumlar okunamadı.</p>' : l.results.length ? l.results.map((r) => `<article class="rev"><p class="rev-h"><b aria-label="${r.rating} yıldız">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></b><span>${r.store === "app_store" ? "App Store" : "Google Play"}, ${esc(nyTime(r.reviewed_at))}</span></p>${r.title ? `<p><b>${esc(r.title)}</b></p>` : ""}<p>${r.body ? esc(String(r.body).slice(0, 240)) + (r.body.length > 240 ? "..." : "") : small("Yazı yok, yalnız puan")}</p><p class="p-dim">${r.reply ? "Cevaplandı" : r.body ? "Cevap bekliyor" : ""}</p></article>`).join("") : '<p class="p-empty">Henüz yorum yok.</p>'}<a class="p-more" href="/admin/yorumlar?p=${app.id}">Bütün yorumlar ${GO}</a>${app.feedback ? `<a class="p-more" href="/admin/geri-bildirim?p=${app.id}">Uygulama içi mesajlar${mn === null ? "" : ` (${int(mn)} yeni)`} ${GO}</a>` : '<p class="p-note">Uygulama içi mesajlar bu panele bağlı değil.</p>'}` };
     })],
   ];
+  // An app that sends no numbers yet says so in words.
+  if (!app.stats) out[0][1] = out[0][1].then((h) => ({ ozet: h.ozet.replaceAll('<b class="yok">yok</b>', '<b class="yok bos">henüz veri yok</b>') }));
   return out;
 }
 

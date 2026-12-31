@@ -4,11 +4,14 @@
 // Google: monthly overview CSVs in the Play reports bucket (service account GOOGLE_PLAY_SA_JSON, bucket PLAY_REPORTS_BUCKET).
 
 export const APPS = [
-  { product: "promovote", apple: "6819894584", play: "com.miapera.promovote" },
-  { product: "poleris", apple: "6792844860", play: "com.miapera.poleris" },
-  { product: "haulingempire", apple: "6815224121", play: "com.mhokutan.haulingempire" },
-  { product: "lovelet", apple: "6824002542", play: "com.mhokutan.coupleapp" },
-  { product: "dropolis", apple: "6829947695", play: "com.promovote.dropolis" },
+  { product: "promovote", apple: "6819894584", play: "com.miapera.promovote", bundle: "com.miapera.promovote" },
+  { product: "poleris", apple: "6792844860", play: "com.miapera.poleris", bundle: "com.miapera.poleris" },
+  { product: "haulingempire", apple: "6815224121", play: "com.mhokutan.haulingempire", bundle: "com.mhokutan.haulingempire" },
+  { product: "lovelet", apple: "6824002542", play: "com.mhokutan.coupleapp", bundle: "com.mhokutan.coupleapp" },
+  { product: "dropolis", apple: "6829947695", play: "com.promovote.dropolis", bundle: "com.promovote.dropolis" },
+  // On Google Play since 2026-12-26. apple: the App Store id once the game is live there; bundle: read its review state.
+  { product: "cakelane", apple: null, play: "com.mhokutan.cakelane", bundle: "com.mhokutan.cakelane" },
+  { product: "slidelow", apple: null, play: "com.mhokutan.slidelow", bundle: "com.mhokutan.slidelow" },
 ];
 const ASC_VENDOR = "94642380"; // Sales report vendor number (not a secret)
 
@@ -71,7 +74,7 @@ async function appleDay(token, date) {
   const skuToProduct = {};
   for (const row of rows) { const app = APPS.find((a) => a.apple === row[cId]); if (app) skuToProduct[row[cSku]] = app.product; }
   const out = {};
-  for (const app of APPS) out[app.product] = { downloads: 0, redownloads: 0, updates: 0, iap_units: 0 };
+  for (const app of APPS.filter((a) => a.apple)) out[app.product] = { downloads: 0, redownloads: 0, updates: 0, iap_units: 0 };
   for (const row of rows) {
     const type = row[cType], units = Number(row[cUnits]) || 0;
     const app = APPS.find((a) => a.apple === row[cId]);
@@ -150,7 +153,8 @@ export async function collectStoreStats(env) {
           add("updates", r["daily device upgrades"]);
           add("active_devices", r["active device installs"]);
         }
-        const rat = await playFile(token, env.PLAY_REPORTS_BUCKET, `stats/ratings/ratings_${app.play}_${ym}_overview.csv`);
+        // At most 50 requests in one run on this plan: early in a month the old month's rating file is skipped.
+        const rat = ym !== months[0] ? null : await playFile(token, env.PLAY_REPORTS_BUCKET, `stats/ratings/ratings_${app.play}_${ym}_overview.csv`);
         for (const r of rat || []) {
           const d = r["date"]; if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) continue;
           if (num(r["total average rating"]) !== null && num(r["total average rating"]) > 0) rows.push([app.product, "google_play", d, "rating_avg", num(r["total average rating"])]);

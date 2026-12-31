@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { collectStoreStats } from "./stats.js";
 import { runCron } from "./cron.js";
 import { collectReviews } from "./reviews.js";
+import { collectStoreInfo } from "./store-info.js";
 import { mountChains, countChains } from "./chains.js";
 import { mountPush, sendRacePush } from "./push.js";
 import { mountReports } from "./report-queue.js";
@@ -2294,6 +2295,7 @@ export function cronJobs(env) {
       ["social", () => postDueSocial(env)],
       ["store_stats", () => collectStoreStats(env)],
       ["store_reviews", () => collectReviews(env)],
+      ["store_info", () => collectStoreInfo(env)],
     ],
     seven_past: [
       ["resolve_calls", () => resolveCalls(env.DB, env)],

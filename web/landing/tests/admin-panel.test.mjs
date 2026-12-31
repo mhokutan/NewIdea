@@ -107,7 +107,7 @@ test("home: the skeleton asks no source, the stream brings every block", async (
   assert.doesNotMatch(plain(JSON.stringify(all)), /undefined|NaN|\[object/);
 });
 test("totals: a missing app leaves no total, an app that never measures is not missing", () => {
-  const apps = APPS.filter((a) => a.live), by = new Map(apps.map((a) => [a.id, { ok: true, days: [{ d: END, active: 10, fresh: a.id === "promovote" ? null : 2, usd: a.stats.money === "usd" || a.id === "dropolis" ? 1.5 : null, approx: a.id === "lovelet" }] }]));
+  const apps = APPS.filter((a) => a.live), by = new Map(apps.map((a) => [a.id, { ok: true, days: [{ d: END, active: 10, fresh: a.id === "promovote" ? null : 2, usd: a.stats?.money === "usd" || a.id === "dropolis" ? 1.5 : null, approx: a.id === "lovelet" }] }]));
   assert.deepEqual([dayTotal(apps, by, "active", END).v, dayTotal(apps, by, "fresh", END).v, dayTotal(apps, by, "usd", END).v, dayTotal(apps, by, "usd", END).approx], [50, 8, 4.5, true]);
   by.set("poleris", { ok: false, days: [] }); let t = dayTotal(apps, by, "active", END); assert.deepEqual([t.v, t.part, t.missing], [null, 40, ["Poleris"]]); assert.equal(dayTotal(apps, by, "usd", END).v, 4.5, "Poleris never sends amounts");
   by.set("poleris", undefined); t = dayTotal(apps, by, "active", END); assert.deepEqual([t.v, t.out], [null, ["Poleris"]]);
@@ -239,23 +239,23 @@ test("Dropolis money: real sales only, deleted accounts kept", async () => {
   assert.match((await merged(E, "/admin/ozet.ndjson?v=app&a=dropolis"))["para-s"], /\$6,00 satış/);
 });
 test("a new app needs one entry in the list", async () => {
-  const E = env(); E.YENI_KEY = "sahte"; const neu = { id: "yeni1", name: "Yeni oyun 1", kind: "oyun", live: true, stores: { google: "x" }, stats: { type: "ops", url: "https://yeni.example/poleris/store-stats", key: "YENI_KEY", isNew: "new_accounts", money: "usd", skip: ["players", "online", "funnel"] }, crash: null, feedback: null, detail: null, more: [] };
-  const apps = APPS.map((a) => (a.id === "yeni1" ? neu : a)); let page;
+  const E = env(); E.YENI_KEY = "sahte"; const neu = { id: "otherleft", name: "Other Left", kind: "oyun", live: true, stores: { google: "x" }, stats: { type: "ops", url: "https://yeni.example/poleris/store-stats", key: "YENI_KEY", isNew: "new_accounts", money: "usd", skip: ["players", "online", "funnel"] }, crash: null, feedback: null, detail: null, more: [] };
+  const apps = APPS.map((a) => (a.id === "otherleft" ? neu : a)); let page;
   const deps = { adminPage: (p, t, b) => new Response((page = b)), ADMIN_HEADERS: {}, extra: [], reviewApi: async () => ({ ok: true, data: {} }), officeWaiting: async () => ({ ok: true, items: [] }), fxRates: async () => null, dayUsd: () => ({ v: 1, approx: false }), opsMissing: () => [], levelPlayStats: async () => ({ ok: true, rows: [] }), unityStats: async () => ({ ok: false }), realUsersBlock: async () => "" };
   const go = (u) => { const url = new URL("https://promovote.com" + u); return handlePanel(new Request(url), E, url, url.pathname, deps, { apps }); };
-  await go("/admin"); assert.match(page, /data-k="app-yeni1"/); await go("/admin/uygulama/yeni1"); assert.match(page, /id="magaza"/); await go("/admin/uygulama"); assert.match(page, /yorumlar\?p=yeni1/);
-  const s = await (await go("/admin/ozet.ndjson")).text(); assert.match(s, /app-yeni1/); assert.ok(ADIM.calls.some((c) => c.startsWith("yeni.example")));
-  assert.equal(placeOf("/admin/google-play?p=yeni1", apps).app.id, "yeni1");
+  await go("/admin"); assert.match(page, /data-k="app-otherleft"/); await go("/admin/uygulama/otherleft"); assert.match(page, /id="magaza"/); await go("/admin/uygulama"); assert.match(page, /yorumlar\?p=otherleft/);
+  const s = await (await go("/admin/ozet.ndjson")).text(); assert.match(s, /app-otherleft/); assert.ok(ADIM.calls.some((c) => c.startsWith("yeni.example")));
+  assert.equal(placeOf("/admin/google-play?p=otherleft", apps).app.id, "otherleft");
 });
-test("unreleased apps: neutral names, nothing is read", async () => {
-  const E = env(), h = await text(E, "/admin/uygulama/yeni2"); assert.match(h, /Henüz çıkmadı/); assert.equal(ADIM.calls.length, 0);
-  assert.equal((await get(E, "/admin/ozet.ndjson?v=app&a=yeni2")).status, 404); assert.equal((await get(E, "/admin/uygulama/yokboyle")).status, 404);
+test("unreleased apps: nothing is read", async () => {
+  const E = env(), h = await text(E, "/admin/uygulama/sneakymug"); assert.match(h, /Henüz çıkmadı/); assert.equal(ADIM.calls.length, 0);
+  assert.equal((await get(E, "/admin/ozet.ndjson?v=app&a=sneakymug")).status, 404); assert.equal((await get(E, "/admin/uygulama/yokboyle")).status, 404);
 });
 
 const OLD = ["/admin", "/admin/office", "/admin/office/full", "/admin/office.json", "/admin/office/messages.json", "/admin/geri-bildirim", "/admin/geri-bildirim.json", "/admin/geri-bildirim?p=dropolis", "/admin/geri-bildirim?p=promovote", "/admin/gercek-kullanicilar", "/admin/onay", "/admin/zincir", "/admin/bekleme", "/admin/export.csv", "/admin/visitors", "/admin/visitors?s=mia&range=7", "/admin/x", "/admin/tiktok", "/admin/unity-ads", "/admin/hauling-empire/oyun", "/admin/hauling-empire/oyun?range=90", "/admin/hauling-empire/rapor", "/admin/hauling-empire/rapor.json?feed=reports", "/admin/poleris/uygulama", "/admin/lovelet/uygulama", "/admin/dropolis/oyun", ...["promovote", "haulingempire", "poleris", "lovelet", "dropolis"].flatMap((p) => ["app-store", "google-play", "yorumlar", "gercek-kullanicilar"].map((k) => `/admin/${k}?p=${p}`))];
 test("every old address still opens, without long dashes or UTC clocks", async () => {
   const E = env();
-  for (const p of [...OLD, "/admin/durum", "/admin/bekleyen", "/admin/uygulama", "/admin/diger", "/admin?tam=1", "/admin/bekleyen?tam=1", ...["haulingempire", "poleris", "lovelet", "dropolis", "promovote", "yeni1"].map((x) => `/admin/uygulama/${x}?tam=1&range=90`)]) {
+  for (const p of [...OLD, "/admin/durum", "/admin/bekleyen", "/admin/uygulama", "/admin/diger", "/admin?tam=1", "/admin/bekleyen?tam=1", ...["haulingempire", "poleris", "lovelet", "dropolis", "promovote", "cakelane", "slidelow", "otherleft"].map((x) => `/admin/uygulama/${x}?tam=1&range=90`)]) {
     const r = await get(E, p), t = await r.text(); assert.equal(r.status, 200, p); assert.doesNotMatch(t.replace(/<style>[\s\S]*?<\/style>/g, ""), /[–—]/, p); assert.doesNotMatch(t, /Sayfa bulunamadı|\d\d:\d\d UTC/, p);
     if ((r.headers.get("Content-Type") || "").includes("html")) { assert.equal(r.headers.get("Cache-Control"), "no-store"); assert.match(r.headers.get("X-Robots-Tag"), /noindex/); if (!p.includes("full")) assert.equal((t.match(/class="tabbar"/g) || []).length, 1, p); }
   }
@@ -290,7 +290,8 @@ test("reviews can be filtered to the ones that wait", async () => {
 });
 test("texts of the panel files: simple dashes only, no real names of unreleased apps, no app names in browser files", () => {
   for (const f of ["src/admin-apps.js", "src/admin-calc.js", "src/admin-data.js", "src/admin-feeds.js", "src/admin-panel.js", "public/admin-home.js", "public/admin-panel.css"]) assert.doesNotMatch(readFileSync(new URL("../" + f, import.meta.url), "utf8"), /[–—]/, f);
-  for (const a of APPS.filter((x) => !x.live)) assert.match(a.name, /^Yeni oyun \d$/);
+  const open = Object.values(JSON.parse(readFileSync(new URL("../content/promos.json", import.meta.url), "utf8")).creators).map((c) => c.name);
+  for (const a of APPS.filter((x) => !x.live)) assert.ok(open.includes(a.name), a.name + " is not public yet: write a neutral name");
   assert.doesNotMatch(readFileSync(new URL("../public/admin-home.js", import.meta.url), "utf8"), /hauling|poleris|dovelet|lovelet|dropolis/i);
   for (const f of readdirSync(new URL("../public/", import.meta.url))) if (/panel/.test(f)) assert.match(f, /^admin-/);
 });
@@ -340,4 +341,26 @@ test("the player table is one tap away: on the home page and on the page of its 
   assert.equal(page.split(`href="${he.players[0]}"`).length - 1, 1);
   assert.ok(page.indexOf(he.players[0]) < page.indexOf(">Satışlar<"));
   assert.ok(appPages(he).some(([h]) => h === he.players[0].split("#")[0]), "the link opens a page the panel has");
+});
+
+test("a game that sends no numbers: the same card with what the stores know, never a 0 and never an error", async () => {
+  const E = env(), x = (s) => E.APPDB.raw.exec(s);
+  let h = (await merged(E, "/admin/ozet.ndjson"))["app-cakelane"];
+  assert.match(plain(h), /Cake Lane yalnız mağaza henüz veri yok oyuncu, dün henüz veri yok indirme, 7 gün Google Play: yayında/); assert.doesNotMatch(plain(h), /App Store:/, "nothing was read about Apple");
+  assert.doesNotMatch(plain(h), /\b0\b|okunamadı|undefined/);
+  x("create table store_info (product_id text, store text, live_version text, next_version text, next_state text, checked_at text)");
+  x(`insert into store_info values ('cakelane','app_store',null,'1.0.0','WAITING_FOR_REVIEW','${day(0)}T01:00:00Z')`);
+  for (let i = 5; i < 25; i++) x(`insert into metrics_daily values ('cakelane','google_play','${day(i)}','installs',3,'')`);
+  x(`insert into metrics_daily values ('cakelane','google_play','${day(5)}','crashes',2,''),('cakelane','google_play','${day(5)}','rating_avg',4.5,'')`);
+  const all = await merged(E, "/admin/ozet.ndjson"); assert.match(plain(all["app-cakelane"]), /21 indirme, 7 gün/); assert.match(plain(all["app-cakelane"]), /App Store: 1\.0\.0 inceleme bekliyor/);
+  assert.match(plain(all["app-slidelow"]), /henüz veri yok indirme/); assert.doesNotMatch(plain(all.bekleyen + all.uyari + all.simdi + all.satis), /Cake Lane|Slidelow/, "no numbers is not a problem to solve");
+  const a = await merged(E, "/admin/ozet.ndjson?v=app&a=cakelane&range=30"); assert.match(plain(a.magaza), /App Store ?Durum 1\.0\.0 inceleme bekliyor/); assert.match(plain(a.magaza), /Google ortalama puanı 4,5/); assert.match(plain(a.saglik), /2 çökme/);
+  assert.match(plain(a.oyuncu + a.para), /Henüz veri yok/); assert.match(plain(a.ozet), /henüz veri yok oyuncu, dün/); assert.match(plain(a.gercek), /daha sayı göndermiyor/); assert.doesNotMatch(plain(JSON.stringify(a)), /undefined|NaN|\[object/);
+});
+
+test("a game that came out three days ago does not take the total of the others away", () => {
+  const apps = [{ id: "a", stores: { google: "a" } }, { id: "b", stores: { google: "b" } }], row = (p, i, v) => ({ product_id: p, source: "google_play", metric: "installs", date: addDays(END, -i), value: v });
+  const plan = dlPlan(apps, [...Array.from({ length: 20 }, (_, i) => row("a", i, 2)), row("b", 0, 5), row("b", 1, 5), row("b", 2, 5)], END), days = dlTake(plan, 7);
+  assert.equal(days.length, 7); assert.equal(dlSum(plan, days).v, 29); assert.equal(dlSum(plan, days, apps[1]).v, 15);
+  const gap = dlPlan(apps, [...Array.from({ length: 20 }, (_, i) => row("a", i, 2)), row("b", 0, 5), row("b", 3, 5)], END); assert.ok(!dlTake(gap, 7).includes(addDays(END, -1)), "a hole after the first day is still a hole");
 });

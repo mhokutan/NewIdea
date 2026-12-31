@@ -89,21 +89,24 @@ export const OLD = 10;
 export function dlPlan(apps, rows, yest) {
   const all = apps.flatMap((app) => [["apple", "app_store", "downloads"], ["google", "google_play", "installs"]].filter(([k]) => app.stores?.[k]).map(([k, src, m]) => {
     const by = new Map(rows.filter((x) => x.product_id === app.id && x.source === src && x.metric === m && num(x.value) !== null && x.date <= yest).map((x) => [x.date, x.value]));
-    return { app, k, by, last: [...by.keys()].sort().at(-1) || null };
+    const ds = [...by.keys()].sort();
+    return { app, k, by, first: ds[0] || null, last: ds.at(-1) || null };
   }));
   const ok = all.filter((x) => x.last && x.last >= addDays(yest, -OLD)), end = ok.map((x) => x.last).sort()[0] || null;
   return { ok, out: all.filter((x) => !ok.includes(x)), end, lastOf: (id, k) => all.find((x) => x.app.id === id && x.k === k)?.last || null };
 }
+// A game that came out this week has no rows before its first day: that is 0 downloads, not a missing report, so a new
+// game never takes the total of the others away.
 // The last n days reported by all stores (of one app, when given), newest first; at most 7 days may be missing in between.
 export function dlTake(plan, n, app = null) {
   const st = plan.ok.filter((x) => !app || x.app.id === app.id), out = [];
-  if (st.length) for (let i = 0; i < n + 7 && out.length < n; i++) { const d = addDays(plan.end, -i); if (st.every((x) => x.by.has(d))) out.push(d); }
+  if (st.length) for (let i = 0; i < n + 7 && out.length < n; i++) { const d = addDays(plan.end, -i); if (st.every((x) => x.by.has(d) || d < x.first)) out.push(d); }
   return out;
 }
 export function dlSum(plan, days, app = null) {
   const st = plan.ok.filter((x) => !app || x.app.id === app.id), by = {};
   if (!st.length || days.length < 7) return { v: null, by };
-  for (const x of st) by[x.k] = (by[x.k] || 0) + days.reduce((a, d) => a + x.by.get(d), 0);
+  for (const x of st) by[x.k] = (by[x.k] || 0) + days.reduce((a, d) => a + (x.by.get(d) || 0), 0);
   return { v: Object.values(by).reduce((a, b) => a + b, 0), by };
 }
 
@@ -113,7 +116,7 @@ export function dlSum(plan, days, app = null) {
 const ORDER = { r: 3, y: 2, g: 1, n: 0 };
 export function lightOf(app, s, trend) {
   if (!app.live) return { lv: "n", label: "Henüz çıkmadı", why: [] };
-  if (!app.stats) return { lv: "n", label: "Bağlı değil", why: [["n", "Bu uygulamanın sayıları panele bağlı değil"]] };
+  if (!app.stats) return { lv: "n", label: "Henüz veri yok", why: [["n", "Oyun henüz sayı göndermiyor, yalnız mağaza raporu var"]] };
   if (!s || !s.ok) {
     if (s?.reason === "no_key") return { lv: "n", label: "Bağlı değil", why: [["n", s.why || "Bağlantı anahtarı yok"]] };
     return { lv: "r", label: "Veri gelmiyor", why: [["r", s?.why || "Veri okunamadı"]] };

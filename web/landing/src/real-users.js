@@ -68,6 +68,7 @@ export async function dropolisRealUsers(db, now = Date.now()) {
 // the page. Answers are cached for 15 minutes so admin views never hammer the app's server.
 async function feedRealUsers(env, prod) {
   const f = REAL_FEEDS[prod];
+  if (!f) return { ok: false, reason: "none" };
   const url = env[f.url], key = env[f.key];
   if (!url || !key) return { ok: false, reason: "not_connected", missing: [!url && f.url, !key && f.key].filter(Boolean) };
   let u;
@@ -123,6 +124,7 @@ export async function storeDownloads(env, prod, now = Date.now()) {
 }
 
 const WHY = {
+  none: () => "Henüz veri yok. Bu oyun daha sayı göndermiyor.",
   not_connected: (prod, r) => `bağlanmadı. ${esc(REAL_PRODUCTS.find(([k]) => k === prod)[1])} ekibi gerçek kullanıcı ucunu kurup bağlantı bilgilerini panele girince burada görünür.`,
   not_ready: () => "PromoVote veritabanı güncellemesi (migration 0043) henüz uygulanmadı. Uygulanınca sayılar burada görünür.",
   no_admin_token: () => "PromoVote sunucusunun bağlantı anahtarı girilmemiş.",
