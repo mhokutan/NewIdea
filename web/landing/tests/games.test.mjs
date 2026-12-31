@@ -33,6 +33,11 @@ test("every store entry has its age, so a game can hide what is rated above it",
   assert.ok(!seen(4).includes("haulingempire")); assert.ok(seen(13).includes("dropolis"));
 });
 
+test("ages as read in the stores on 2026-12-31; a store where the game is not out is null, a game in no store is not in the file", () => {
+  assert.deepEqual(gamesList().games.map((g) => [g.id, g.ios && g.ios.age, g.android && g.android.rating]), [["haulingempire", 13, "everyone"], ["dropolis", 4, "everyone"], ["cakelane", null, "everyone"], ["slidelow", null, "everyone10"]]);
+  for (const id of ["cakelane", "slidelow"]) assert.equal(gamesList().games.find((g) => g.id === id).ios, null);
+});
+
 test("any origin may read the list, also when it is off or asked without an origin", async () => {
   for (const Origin of ["https://localhost", "capacitor://localhost", "https://example.com", "null", null]) for (const env of [{}, { GAMES_LIST: "off" }]) assert.equal((await get("/games/v1.json", Origin ? { headers: { Origin } } : {}, env)).headers.get("Access-Control-Allow-Origin"), "*");
 });
