@@ -514,7 +514,7 @@ ${soon.length ? `<a class="app soon" href="/admin/uygulama"><span class="app-h">
 ${sect(`Senden beklenen ${hold("bekleyen-n", old, "", "span")}`, hold("bekleyen", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Para", hold("para", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span></div>'))}
 ${sect("Sistem", hold("sistem", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
-${sect("Mağaza durumu", `<div class="p-card"><p class="p-note" style="margin:0 0 6px">İnceleme durumunu ve yayın yüzdesini panel okuyamıyor. Mağazadan bak:</p><a class="p-more" href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener noreferrer">App Store Connect ${icon("out")}</a><a class="p-more" href="https://play.google.com/console/" target="_blank" rel="noopener noreferrer">Play Console ${icon("out")}</a></div>`)}
+${sect("Mağaza durumu", `<div class="p-card"><p class="p-note" style="margin:0 0 6px">Google'ın inceleme durumunu ve yayın yüzdesini panel okuyamıyor. Mağazadan bak:</p><a class="p-more" href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener noreferrer">App Store Connect ${icon("out")}</a><a class="p-more" href="https://play.google.com/console/" target="_blank" rel="noopener noreferrer">Play Console ${icon("out")}</a></div>`)}
 </div></div>`;
 }
 const SAID = { "ok=sikayet": '<p class="p-ok" role="status">Şikayet kapatıldı.</p>', "err=sikayet": '<p class="p-warn" role="status">Şikayet kapatılamadı. Daha önce kapanmış olabilir.</p>' };

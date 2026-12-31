@@ -67,3 +67,4 @@ test("in the panel: home card, page and app page agree; apps without ads take no
 test("in the panel: a failing LevelPlay never shows as $0", async () => {
   BOZ.lp = BOZ.lpApp = 500; const E = env(), h = await block(E, "/admin/ozet.ndjson", "reklam"); assert.match(h, /okunamadı/); assert.doesNotMatch(h, /\$/); assert.match(await block(E, "/admin/ozet.ndjson?v=app&a=haulingempire", "para"), /Reklam geliri okunamadı/);
 });
+test("the detailed status page names the ad row for all games, as plain text", async () => { const h = await page(env(), "/admin/durum"); assert.match(h, /<span>Reklam geliri, bütün oyunlar \(7 gün\)<\/span>/); assert.doesNotMatch(h, /&lt;a href/); });
