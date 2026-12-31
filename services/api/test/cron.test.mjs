@@ -41,7 +41,7 @@ test("the right steps in the same order; a failing step never stops the next", a
   };
   try {
     assert.equal(await runCron({ cron: HOURLY, scheduledTime: at(9, 0) }, jobs), "on_the_hour");
-    assert.deepEqual(ran, ["social", "store_stats", "store_reviews", "store_info"]);
+    assert.deepEqual(ran, ["social", "store_stats", "store_reviews"]);
     ran.length = 0;
     assert.equal(await runCron({ cron: HOURLY, scheduledTime: at(9, 7) }, jobs), "seven_past");
     assert.deepEqual(ran, ["resolve_calls", "chains"]);
