@@ -166,18 +166,8 @@ export function sources(env, deps, { now = Date.now(), apps = APPS, storeDays = 
       }));
       return bad.length ? { ok: false, partial: out, bad } : { ok: true, by: out };
     })),
-    ads: (days = 15) => once(`ads:${days}`, async () => {
-      if (!liveApps(apps).some((a) => a.ads === "levelplay")) return { ok: false, reason: "none" };
-      const end = new Date(now).toISOString().slice(0, 10), from = addDays(end, -days);
-      const lp = await deps.levelPlayStats(env, `startDate=${from}&endDate=${end}&metrics=revenue,impressions&breakdowns=date`);
-      const make = (rows, src) => { const m = new Map(); for (const r of rows) { const d = String(r.date || r.timestamp || "").slice(0, 10); if (!/^\d{4}-/.test(d)) continue; const o = m.get(d) || { rev: 0, imp: 0 }; o.rev += Number(r.revenue ?? r.revenue_sum) || 0; o.imp += Number(r.impressions ?? r.view_count) || 0; m.set(d, o); }
-        // The report leaves out days without ads: 0, but only after the first day with a row.
-        const first = [...m.keys()].sort()[0]; return { ok: true, src, days: fill(from, end, first, (d) => ({ d, partial: d === end, usd: m.get(d)?.rev || 0, imp: m.get(d)?.imp || 0 })) }; };
-      if (lp.ok) return make(lp.rows, "LevelPlay");
-      const hour = new Date(now); hour.setUTCMinutes(0, 0, 0);
-      const ua = await deps.unityStats(env, `fields=revenue_sum,view_count&scale=day&start=${from}T00:00:00Z&end=${hour.toISOString().slice(0, 19)}Z`);
-      return ua.ok ? make(ua.rows, "Unity") : { ok: false, reason: lp.reason };
-    }),
+    // Every app's ad revenue, one read for the home card, the money table and the app pages (src/ads-data.js).
+    ads: () => once("ads", async () => deps.adRevenue(env, apps, now)),
   };
   return S;
 }

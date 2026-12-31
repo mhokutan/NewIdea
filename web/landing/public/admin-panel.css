@@ -128,3 +128,8 @@
 .s-where{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}.s-where li{padding:4px 10px;border:1px solid rgba(255,255,255,.14);border-radius:999px;color:var(--muted);font-size:14px}.s-where b{color:#fff}
 .admin .n>b.yok.bos{font-size:16px;line-height:1.25;white-space:normal;min-height:40px;display:flex;align-items:flex-end}
 .p-in .p-empty{padding:10px 12px}
+.ad-card{display:block;color:inherit;text-decoration:none}.ad-card:hover .p-more{color:var(--lime)}.ad-card>.p-more{margin-top:12px}.ad-n{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-n .n:last-child{grid-column:auto}
+.ad-list{padding-top:4px;padding-bottom:8px}.admin .ad-row,.admin .ad-row[open]{margin:0;border:0;border-radius:0;background:none;border-top:1px solid var(--line)}.ad-list>.ad-row:first-child{border-top:0}
+.admin .ad-row summary{position:static;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0;cursor:pointer;list-style:none;font:600 15.5px/1.3 var(--body)}.ad-row summary::-webkit-details-marker{display:none}.admin .ad-row summary::after{display:none}
+.ad-row summary>span{flex:1;min-width:0;overflow-wrap:anywhere}.ad-row small{display:block;color:var(--muted);font-size:12.5px;font-weight:500}.ad-row summary>b{font-size:17px;font-variant-numeric:tabular-nums}.ad-row .kv{padding-left:14px}.ad-more{margin-top:18px}
+@media (min-width:1000px){.ad-n{grid-template-columns:repeat(3,minmax(0,1fr))}}

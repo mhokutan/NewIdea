@@ -10,6 +10,8 @@ import { forgetCounts, savedSummary } from "./admin-data.js";
 import { newSession, sessionOf } from "./admin-session.js";
 import { feedWhy, productFeed } from "./admin-feeds.js";
 import { badge as navBadge, handlePanel, icon, tooMany } from "./admin-panel.js";
+import { adRevenue } from "./ads-data.js";
+import { adsHtml } from "./admin-ads.js";
 import { realUsersPage, realUsersBlock } from "./real-users.js";
 import { NOBODY, askView, normalizeAgents, peopleView, summaryOf, summaryView, toHtml, waitView, waitingItems } from "../public/office-track.js";
 const ROLES = new Set(["creator", "developer", "brand", "viewer", "api"]);
@@ -362,7 +364,7 @@ td a{color:#b394ff}.dim{color:var(--dim)}.center{text-align:center}.role{padding
 .rv-reject label{display:grid;gap:6px;font-size:14px;color:var(--muted)}.rv-reject select,.rv-reject textarea{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:#fff;font:inherit}
 .rv-reject .rv-check{display:flex;align-items:center;gap:8px}@media (max-width:700px){.rv-grid{grid-template-columns:1fr}.rv-video{max-height:70dvh}}
 .empty{padding:20px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.6}
-</style><link rel="stylesheet" href="/admin-panel.css?v=2"></head><body class="${opts.bare ? "of-bare" : "p"}"><main class="${opts.bare ? "of-fullpage" : "wrap admin"}">
+</style><link rel="stylesheet" href="/admin-panel.css?v=3"></head><body class="${opts.bare ? "of-bare" : "p"}"><main class="${opts.bare ? "of-fullpage" : "wrap admin"}">
 ${opts.bare ? "" : nav}
 ${body}
 </main><script src="/v-ignore.js"></script><script src="/admin-table.js?v=3" defer></script></body></html>`;
@@ -430,148 +432,57 @@ async function levelPlayToken(env, fresh = false) {
   await cache.put(key, new Response(token, { headers: { "Cache-Control": "max-age=3000" } }));
   return token;
 }
-async function levelPlayStats(env, query) {
+// One read of LevelPlay: cached answer with the time it was read, one new token on a 401, never throws.
+async function levelPlayGet(env, name, seconds, read) {
   if (!env.LEVELPLAY_SECRET_KEY || !env.LEVELPLAY_REFRESH_TOKEN) return { ok: false, reason: "no_key" };
-  const cache = caches.default;
-  const cacheKey = new Request(`https://promovote.com/__cache/levelplay-v1-${encodeURIComponent(query)}`);
+  const cache = caches.default, cacheKey = new Request(`https://promovote.com/__cache/${name}`);
   const hit = await cache.match(cacheKey);
-  if (hit) return { ok: true, rows: await hit.json() };
+  if (hit) return { ok: true, ...(await hit.json()) };
   try {
-    let token = await levelPlayToken(env);
-    let retried = false;
-    const rows = [];
-    for (let page = 1; page <= 5; page++) {
-      const url = `https://platform.ironsrc.com/levelPlay/reporting/v1?${query}&page=${page}&resultsPerPage=5000`;
+    let token = await levelPlayToken(env), retried = false;
+    const get = async (url) => {
       let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
       if (res.status === 401 && !retried) {
-        // The cached token expired early: drop it, get a new one and try this page once more.
-        retried = true;
-        console.error("levelplay_status", 401, "retry");
+        retried = true; console.error("levelplay_status", 401, "retry");
         token = await levelPlayToken(env, true);
         res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
       }
-      if (!res.ok) { console.error("levelplay_status", res.status); return { ok: false, reason: "http_" + res.status }; }
-      const j = await res.json();
-      rows.push(...(Array.isArray(j.data) ? j.data : []));
-      if (!j.totalResults || rows.length >= j.totalResults || !(j.data || []).length) break;
-    }
-    // 15 min: LevelPlay updates during the day, and the limit is 8,000 calls an hour.
-    await cache.put(cacheKey, new Response(JSON.stringify(rows), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=900" } }));
-    return { ok: true, rows };
+      if (!res.ok) { console.error("levelplay_status", res.status); throw Object.assign(new Error("status"), { reason: "http_" + res.status }); }
+      return res.json();
+    };
+    const out = { rows: await read(get), at: new Date().toISOString() };
+    await cache.put(cacheKey, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${seconds}` } }));
+    return { ok: true, ...out };
   } catch (err) {
-    console.error("levelplay_error", err?.message);
+    if (!err?.reason) console.error("levelplay_error", err?.message);
     return { ok: false, reason: err?.reason || "fetch_failed" };
   }
 }
-const lpWhy = (reason) => reason === "no_key" ? "LevelPlay bağlı değil."
-  : /^auth_/.test(reason || "") ? "LevelPlay anahtarları kabul etmedi. LEVELPLAY_SECRET_KEY ve LEVELPLAY_REFRESH_TOKEN değerlerini kontrol et."
-  : "LevelPlay verisi şu an alınamadı.";
-
-// Days to $100 at the recent pace: average of the last 7 finished days, counted from the first day with revenue
-// (dividing by the whole range made it look 4x slower while ads were only live for part of it).
-function daysTo100(series, todayKey) {
-  const done = series.filter((x) => x.d < todayKey);
-  const first = done.find((x) => x.v > 0);
-  if (!first) return null;
-  const yest = new Date(todayKey + "T00:00:00Z").getTime() - 864e5;
-  const from = Math.max(new Date(first.d + "T00:00:00Z").getTime(), yest - 6 * 864e5);
-  const days = Math.round((yest - from) / 864e5) + 1;
-  const sum = done.filter((x) => new Date(x.d + "T00:00:00Z").getTime() >= from).reduce((a, x) => a + x.v, 0);
-  return sum > 0 ? { days: Math.ceil(100 / (sum / days)), perDay: sum / days, n: days } : null;
-}
-const paceTile = (p) => p ? `${p.days} gün<span class="dim" style="display:block;font-size:13px;font-weight:500">günde ortalama ${dollars(p.perDay)}, son ${p.n} gün</span>` : '<span class="dim" style="font-size:16px">veri yok</span>';
-
-async function levelPlayPage(env, path, range) {
-  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
-  const d = (t) => t.toISOString().slice(0, 10);
-  const todayKey = d(today);
-  const base = `startDate=${d(new Date(today.getTime() - (range - 1) * 864e5))}&endDate=${todayKey}&metrics=revenue,impressions,eCPM,activeUsers`;
-  const [daily, byPlat, byNet, byCountry] = await Promise.all([
-    levelPlayStats(env, `${base}&breakdowns=date`),
-    levelPlayStats(env, `${base}&breakdowns=platform`),
-    levelPlayStats(env, `${base}&breakdowns=adNetwork`),
-    levelPlayStats(env, `${base}&breakdowns=country`),
-  ]);
-  const head = `<div class="top"><h1>Reklam geliri: Hauling Empire</h1></div>${rangePills(path, range)}`;
-  // Not connected or failing: the caller falls back to the Unity stats, with a note when keys exist but fail.
-  if (!daily.ok) return { html: null, note: daily.reason === "no_key" ? "" : `<div class="warnbar">${esc(lpWhy(daily.reason))} Unity Ads verisi gösteriliyor.</div>` };
-  const n = (v) => { const x = Number(v); return isFinite(x) ? x : 0; };
-  const money = dollars;
-  const tot = (rows, k) => rows.reduce((a, r) => a + n(r[k]), 0);
-  const rev = tot(daily.rows, "revenue"), imp = tot(daily.rows, "impressions");
-  const revToday = daily.rows.filter((r) => String(r.date).slice(0, 10) === todayKey).reduce((a, r) => a + n(r.revenue), 0);
-  const series = daily.rows.map((r) => ({ d: String(r.date).slice(0, 10), v: n(r.revenue) })).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
-  const tiles = tilesHtml([
-    [`${range} günde gelir (bugün dahil)`, money(rev)],
-    ["Bugün (devam ediyor)", money(revToday)],
-    ["Gösterim", Math.round(imp)],
-    ["eCPM", imp ? money((rev / imp) * 1000) : '<span class="dim" style="font-size:16px">veri yok</span>'],
-    ["100 dolar için gereken gösterim", imp && rev ? Math.round(100 / (rev / imp)) : '<span class="dim" style="font-size:16px">veri yok</span>'],
-    ["Bu hızla 100 dolar", paceTile(daysTo100(series, todayKey))],
-  ]);
-  const chart = series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük gelir ($)</h2>${dayChart(series.map((x) => ({ d: x.d, dim: x.d === todayKey, parts: [{ v: x.v, c: BRAND_A }] })), { fmt: (v) => (v >= 10 ? Math.round(v).toLocaleString("tr-TR") : amount(v)), aria: "Günlük reklam geliri" })}` : "";
-  const PLAT = { ios: "iOS", android: "Android" };
-  const split = (r, key, label, name = (x) => x) => {
-    if (!r.ok || !r.rows.length) return "";
-    const rows = r.rows.map((x) => ({ k: name(x[key] ?? "?"), rev: n(x.revenue), imp: n(x.impressions) })).sort((a, b) => b.rev - a.rev);
-    return `<h2 style="font-size:20px;margin:28px 0 10px">${label}</h2><div class="tablewrap"><table data-sortable data-collapse="10"><thead><tr><th>${label}</th><th>Gelir</th><th>Gösterim</th><th>eCPM</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${esc(String(x.k))}</td><td data-v="${x.rev}">${money(x.rev)}</td><td data-v="${x.imp}">${Math.round(x.imp)}</td><td data-v="${x.imp ? (x.rev / x.imp) * 1000 : 0}">${x.imp ? money((x.rev / x.imp) * 1000) : "-"}</td></tr>`).join("")}</tbody></table></div>`;
-  };
-  return { html: head + `<p class="countries">Kaynak: LevelPlay (LevelPlay sitesindeki rakamların aynısı, bütün reklam ağları dahil). Günler UTC, bugün dahil (soluk çubuk). Veriler 15 dakikada bir yenilenir.</p>${tiles}${chart}${split(byNet, "networkName", "Reklam ağı")}${split(byPlat, "platform", "Platform", (x) => PLAT[String(x).toLowerCase()] || x)}${split(byCountry, "country", "Ülke")}` };
-}
-
-async function unityPage(env, path, range) {
-  // Today counts too (founder 2026-10-21: LevelPlay showed $3.05, the panel $2.60 because it stopped at yesterday).
-  // The range is the last `range` days including today; end is the current full hour so the 1 h cache key holds.
-  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
-  const start = new Date(today.getTime() - (range - 1) * 864e5);
-  const end = new Date(); end.setUTCMinutes(0, 0, 0);
-  const iso = (d) => d.toISOString().slice(0, 19) + "Z";
-  const todayKey = today.toISOString().slice(0, 10);
-  const base = `fields=adrequest_count,available_sum,start_count,view_count,revenue_sum&start=${iso(start)}&end=${iso(end)}`;
-  const [daily, byCountry, byPlatform, byGame] = await Promise.all([
-    unityStats(env, `${base}&scale=day`),
-    unityStats(env, `${base}&scale=all&groupBy=country`),
-    unityStats(env, `${base}&scale=all&groupBy=platform`),
-    unityStats(env, `${base}&scale=all&groupBy=game,platform`),
-  ]);
-  const head = `<div class="top"><h1>Reklam geliri (Unity): Hauling Empire</h1></div>${rangePills(path, range)}`;
-  if (!daily.ok) {
-    const why = daily.reason === "no_key"
-      ? "Bağlantı henüz kurulmadı. Unity Monetization paneli > Settings > API management bölümünden Monetization Stats API anahtarı alınıp organizasyon numarasıyla birlikte panele girilince veriler burada görünür."
-      : daily.reason === "http_401" || daily.reason === "http_400" ? "Unity anahtarı kabul etmedi. UNITY_ADS_KEY yanlış ya da süresi dolmuş olabilir."
-      : daily.reason === "http_404" ? "Unity bu organizasyonu bulamadı. UNITY_ORG_ID yanlış olabilir."
-      : daily.reason === "http_429" ? "Unity çok sık istek yapıldığını söyledi. Birkaç dakika sonra tekrar dene."
-      : "Unity verileri şu an alınamadı. Biraz sonra tekrar dene.";
-    return head + `<p class="empty">${esc(why)}</p>`;
+// 15 min: LevelPlay updates during the day, and the limit is 8,000 calls an hour. An answer that did not come whole is a failure.
+const levelPlayStats = (env, query) => levelPlayGet(env, `levelplay-v2-${encodeURIComponent(query)}`, 900, async (get) => {
+  const rows = [];
+  for (let page = 1; page <= 5; page++) {
+    const j = await get(`https://platform.ironsrc.com/levelPlay/reporting/v1?${query}&page=${page}&resultsPerPage=5000`);
+    if (!Array.isArray(j?.data) && !(j && j.totalResults === 0)) throw Object.assign(new Error("shape"), { reason: "shape" });
+    rows.push(...(j.data || []));
+    if (!j.totalResults || rows.length >= j.totalResults) return rows;
+    if (!j.data?.length) break;
   }
-  const n = (v) => { const x = Number(v); return isFinite(x) ? x : 0; };
-  const tot = (rows, k) => rows.reduce((a, r) => a + n(r[k]), 0);
-  const rev = tot(daily.rows, "revenue_sum"), views = tot(daily.rows, "view_count"), starts = tot(daily.rows, "start_count");
-  const reqs = tot(daily.rows, "adrequest_count"), avail = tot(daily.rows, "available_sum");
-  const money = dollars;
-  const dayKey = (r) => String(r.timestamp || r.date || r.time || Object.values(r)[0] || "").slice(0, 10);
-  const revToday = daily.rows.filter((r) => dayKey(r) === todayKey).reduce((a, r) => a + n(r.revenue_sum), 0);
-  const series = daily.rows.map((r) => ({ d: dayKey(r), v: n(r.revenue_sum) })).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
-  const tiles = tilesHtml([
-    [`${range} günde gelir (bugün dahil)`, money(rev)],
-    ["Bugün (devam ediyor)", money(revToday)],
-    ["Gösterim (izlenen)", Math.round(views)],
-    ["eCPM", views ? money((rev / views) * 1000) : '<span class="dim" style="font-size:16px">veri yok</span>'],
-    ["Doluluk (fill rate)", reqs ? `%${Math.round((avail / reqs) * 100)}` : '<span class="dim" style="font-size:16px">veri yok</span>'],
-    ["Başlayan reklam", Math.round(starts)],
-    // Rewarded video pays per completed view, not per click: views for $100 at this period's eCPM, and days at this pace.
-    ["100 dolar için gereken gösterim", views && rev ? Math.round(100 / (rev / views)) : '<span class="dim" style="font-size:16px">veri yok</span>'],
-    ["Bu hızla 100 dolar", paceTile(daysTo100(series, todayKey))],
+  throw Object.assign(new Error("cut"), { reason: "cut" });
+});
+// Every app of the LevelPlay account (key, name, bundle id, platform, status), read only.
+async function levelPlayApps(env) {
+  const r = await levelPlayGet(env, "levelplay-apps-v1", 21600, async (get) => { const j = await get("https://platform.ironsrc.com/partners/publisher/applications/v6"); const l = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : null; if (!l) throw Object.assign(new Error("shape"), { reason: "shape" }); return l.map((a) => ({ appKey: a.appKey, appName: a.appName, bundleId: a.bundleId, platform: a.platform, appStatus: a.appStatus })); });
+  return r;
+}
+// The page: the shared reader plus networks, countries and Unity's own total for the same finished days (a check, never added).
+async function adsPage(env, range) {
+  const d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), q = `startDate=${d(range - 1)}&endDate=${d(0)}&metrics=revenue,impressions`;
+  const [ad, net, country, unity] = await Promise.all([
+    adRevenue(env, { levelPlayStats, levelPlayApps, unityStats }, APPS), levelPlayStats(env, `${q}&breakdowns=adNetwork`), levelPlayStats(env, `${q}&breakdowns=country`),
+    unityStats(env, `fields=revenue_sum,view_count&scale=all&start=${d(range - 1)}T00:00:00Z&end=${d(0)}T00:00:00Z`),
   ]);
-  const chart = series.length ? `<h2 style="font-size:20px;margin:28px 0 10px">Günlük gelir ($)</h2>${dayChart(series.map((x) => ({ d: x.d, dim: x.d === todayKey, parts: [{ v: x.v, c: BRAND_A }] })), { fmt: (v) => (v >= 10 ? Math.round(v).toLocaleString("tr-TR") : amount(v)), aria: "Günlük Unity Ads geliri" })}` : "";
-  // The Unity organization holds Hauling Empire only (founder 2026-10-17): one game id per platform.
-  const PLAT = { ios: "iOS", android: "Android" };
-  const split = (r, key, label) => {
-    if (!r.ok || !r.rows.length) return "";
-    const rows = r.rows.map((x) => ({ k: key === "game" ? `Hauling Empire ${PLAT[String(x.platform).toLowerCase()] || x.platform || ""} (oyun no ${x.game || "?"})` : x[key] || "?", rev: n(x.revenue_sum), views: n(x.view_count) })).sort((a, b) => b.rev - a.rev);
-    return `<h2 style="font-size:20px;margin:28px 0 10px">${label}</h2><div class="tablewrap"><table data-sortable data-collapse="10"><thead><tr><th>${label}</th><th>Gelir</th><th>Gösterim</th><th>eCPM</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${esc(x.k)}</td><td data-v="${x.rev}">${money(x.rev)}</td><td data-v="${x.views}">${Math.round(x.views)}</td><td data-v="${x.views ? (x.rev / x.views) * 1000 : 0}">${x.views ? money((x.rev / x.views) * 1000) : "-"}</td></tr>`).join("")}</tbody></table></div>`;
-  };
-  return head + `<p class="countries">Hauling Empire reklam geliri (Unity Ads, iOS ve Android). Günler UTC, bugün de dahil (soluk çubuk, gün devam ediyor). Veriler 1 saatte bir yenilenir; Unity rakamları birkaç saat geriden gelebilir. LevelPlay paneli diğer reklam ağlarını da sayıyorsa toplam biraz farklı olur.</p>${tiles}${chart}${split(byGame, "game", "Uygulama")}${split(byPlatform, "platform", "Platform")}${split(byCountry, "country", "Ülke")}`;
+  return adsHtml(ad, { range, extra: { net, country, unity } });
 }
 // Sales paid in another currency (founder 2026-10-17: a £ purchase showed only as $6.63). The game feed may send
 // local: [{currency: "GBP", amount: 4.99}] per product; dollars stay the converted total.
@@ -1443,7 +1354,7 @@ async function statusPage(env) {
       row("Şu an oyunda", online === null || online === undefined ? '<span class="dim">veri yok</span>' : `${online}${Array.isArray(ops?.players?.online_now) ? ` <span class="dim">(${(() => { const c = Object.fromEntries(REGION_ORDER.map((k) => [k, 0])); ops.players.online_now.forEach((p) => { const k = regionKey(p.region); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).map(([k, v]) => `${regionLabel(k)} ${v}`).join(", "); })()})</span>` : ""}`),
       row("Oyuncu listesi", ops ? (Array.isArray(ops.players?.recent_7d) ? `${players7(ops.players)} oyuncu (7 gün)` : '<span class="dim">gelmiyor</span>') : '<span class="dim">-</span>'),
       row("Mağaza verisi", heS?.ok ? chip("g", "geliyor") : chip("r", "gelmiyor")),
-      row("Reklam geliri (7 gün)", lp?.ok ? `${dollars(lp.rows.reduce((a, r) => a + (Number(r.revenue) || 0), 0))}, ${Math.round(lp.rows.reduce((a, r) => a + (Number(r.impressions) || 0), 0))} gösterim <span class="dim">(LevelPlay)</span>` : ua?.ok ? `${dollars(ua.rows.reduce((a, r) => a + (Number(r.revenue_sum) || 0), 0))}, ${Math.round(ua.rows.reduce((a, r) => a + (Number(r.view_count) || 0), 0))} gösterim` : ua?.reason === "no_key" ? '<span class="dim">bağlı değil</span>' : chip("r", "gelmiyor")),
+      row('<a href="/admin/unity-ads">Reklam geliri, bütün oyunlar (7 gün)</a>', lp?.ok ? `${dollars(lp.rows.reduce((a, r) => a + (Number(r.revenue) || 0), 0))}, ${Math.round(lp.rows.reduce((a, r) => a + (Number(r.impressions) || 0), 0))} gösterim <span class="dim">(LevelPlay)</span>` : ua?.ok ? `${dollars(ua.rows.reduce((a, r) => a + (Number(r.revenue_sum) || 0), 0))}, ${Math.round(ua.rows.reduce((a, r) => a + (Number(r.view_count) || 0), 0))} gösterim` : ua?.reason === "no_key" ? '<span class="dim">bağlı değil</span>' : chip("r", "gelmiyor")),
     ], (he?.staleMin != null ? [`Canlı veri şu an gelmedi, ${he.staleMin} dk önceki veri gösteriliyor. Neden: ${feedWhy(he, "Hauling Empire", "HE_STATS_KEY")}`, ...notes] : notes).join("<br>")));
   }
 
@@ -1656,7 +1567,7 @@ async function handleAdmin(request, env, url) {
 
   // The panel's own pages (home, waiting list, app pages, other): src/admin-panel.js. The old status page moved to /admin/durum.
   {
-    const r = await handlePanel(request, env, url, path, { adminPage, ADMIN_HEADERS, extra, reviewApi, officeWaiting, fxRates, dayUsd, opsMissing, levelPlayStats, unityStats, realUsersBlock: (e, id) => realUsersBlock(e, id, { reviewApi }) });
+    const r = await handlePanel(request, env, url, path, { adminPage, ADMIN_HEADERS, extra, reviewApi, officeWaiting, fxRates, dayUsd, opsMissing, adRevenue: (e, a, n) => adRevenue(e, { levelPlayStats, levelPlayApps, unityStats }, a, n), realUsersBlock: (e, id) => realUsersBlock(e, id, { reviewApi }) });
     if (r) return r;
   }
   if (path === "/admin/durum") return adminPage(path, "Ayrıntılı durum", await statusPage(env));
@@ -1772,8 +1683,7 @@ ${tilesHtml([["Paylaşılan", sum.posted?.n || 0], ["Sırada", sum.queued?.n || 
 
   if (path === "/admin/unity-ads") {
     const range = rangeOf(url);
-    const lp = await levelPlayPage(env, path, range);
-    return adminPage(path, "Reklam geliri", lp.html ?? lp.note + (await unityPage(env, path, range)));
+    return adminPage(path, "Reklam geliri", await adsPage(env, range));
   }
 
   if (path.startsWith("/admin/office/task/") && path.endsWith("/answer")) {

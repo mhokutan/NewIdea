@@ -5,6 +5,8 @@
 // Blocks are HTML made here and escaped here; the browser file public/admin-home.js only puts them in their place.
 import { APPS, OTHER, appHref, appOf, appPages, liveApps, nameOf } from "./admin-apps.js";
 import { dollars, FEW, SAME, addDays, agoText, dayTotal, diffOf, dlPlan, dlSum, dlTake, givesKey, lightOf, num, nyClock, nyTime, partSum, pctText, shortDay, sumOf, timeOf, trendOf, who, windowOf, yesterday } from "./admin-calc.js";
+import { adCard } from "./admin-ads.js";
+import { adSum } from "./ads-data.js";
 import { hoursSince, savedSummary, saveSummary, sources } from "./admin-data.js";
 import { dropolisApi } from "./feedback-admin.js";
 
@@ -302,7 +304,7 @@ function moneyHtml(S, stats, ads, out) {
   // The two big numbers are full sums only: one missing day, app or source and there is none.
   const sums = adv && !bad.length && !less ? add([sale, adv]) : null, wait = out.length > 0 || !ads;
   const top = (i, l) => { const p = sums?.[i], v = p && p.v !== null && !p.missing ? usd(p.v) : null; return big(v, l, { cls: "lg", wait: wait && !sums, note: v === null && !wait ? "bazı veriler eksik" : "" }); };
-  return `<div class="p-card"><div class="nums money-n">${top(0, "satış ve reklam, dün")}${top(1, "satış ve reklam, 7 gün")}</div><table class="money"><thead><tr><th scope="col"><span class="sr">Tür</span></th><th scope="col">Dün</th><th scope="col">Son 7 gün</th><th scope="col">Önceki 7 gün</th></tr></thead><tbody>${less && !have.length ? "" : row(less ? "Satış<small>şu ana kadar gelenler</small>" : "Satış", sale)}${adv ? row(`Reklam<small>${esc(ads.src)}, HE</small>`, adv) : ""}${tot}</tbody></table><p class="p-note">${esc(notes.join(" "))}</p></div>`;
+  return `<div class="p-card"><div class="nums money-n">${top(0, "satış ve reklam, dün")}${top(1, "satış ve reklam, 7 gün")}</div><table class="money"><thead><tr><th scope="col"><span class="sr">Tür</span></th><th scope="col">Dün</th><th scope="col">Son 7 gün</th><th scope="col">Önceki 7 gün</th></tr></thead><tbody>${less && !have.length ? "" : row(less ? "Satış<small>şu ana kadar gelenler</small>" : "Satış", sale)}${adv ? row(`Reklam<small>${ads.src === "Unity" ? "yalnız Unity, yedek" : "LevelPlay, bütün oyunlar"}</small>`, adv) : ""}${tot}</tbody></table><p class="p-note">${esc(notes.join(" "))}</p></div>`;
 }
 export async function systemBlock(S, emit) {
   const ops = liveApps(S.apps).filter((a) => a.stats), make = (got) => systemHtml(S, ops, got);
@@ -326,6 +328,7 @@ ${ln("n", "PromoVote sitesi, dün", site.ok ? `${int(site.v || 0)} ziyaretçi` :
 const homeBlocks = (S, emit) => [
   ["simdi", nowBlock(S, emit).then((h) => ({ simdi: h }))],
   ["satis", salesBlock(S, emit).then((h) => ({ satis: h }))],
+  ["reklam", S.ads().then((ad) => ({ reklam: adCard(ad, S.now) }))],
   ["toplam", totalBlock(S, emit).then((h) => ({ toplam: h }))],
   ...liveApps(S.apps).map((a) => ["app-" + a.id, appRow(S, a).then((h) => ({ ["app-" + a.id]: h }))]),
   ["bekleyen", waitingBlock(S, null, emit)],
@@ -373,6 +376,13 @@ function waitBlocks(S, emit) {
 }
 const nameOfProject = (p) => { const x = String(p || ""); return x ? (appOf(x.toLowerCase())?.name || (/^hauling/i.test(x) ? "Hauling Empire" : /^dovelet/i.test(x) ? "Dovelet" : x)) : ""; };
 
+// The ad money of one app, the same source and the same days as the "Reklam geliri" page. v: finished days of the range.
+function adLines(S, app, ads, range) {
+  const link = `<a class="p-more" href="/admin/unity-ads">Reklam ayrıntısı ${GO}</a>`, g = ads.ok ? ads.apps?.find((x) => x.app?.id === app.id) : null;
+  if (g) { const s = adSum(g.days, addDays(S.yest, 1 - range), S.yest); return { v: s.v, html: `${bars(windowOf(g.days, "usd", S.yest, range), { title: "Günlük reklam geliri (LevelPlay)", fmt: usd })}${kv(`${range} günde reklam`, s.v === null ? small("veri yok") : usd(s.v), s.missing ? `${s.missing} gün eksik` : "tahmini, bugün hariç")}${link}` }; }
+  if (!app.ads) return { v: null, html: '<p class="p-note">Bu uygulamada reklam geliri ölçülmüyor.</p>' };
+  return { v: null, html: `<p class="${ads.ok && ads.apps ? "p-note" : "p-warn"}">${!ads.ok ? "Reklam geliri okunamadı." : ads.apps ? "LevelPlay'de bu oyun için daha reklam geliri görünmüyor." : "Reklam geliri oyunlara göre ayrılamadı. Toplam, Reklam geliri sayfasında."}</p>${link}` };
+}
 function appBlocks(S, app, range, emit) {
   const st = S.stats(app, 30), long = range > 30 ? S.stats(app, range) : st, state = appState(S, app);
   const per = who(app).toLowerCase(), win = (s, k) => windowOf(s.days, k, S.yest, range);
@@ -408,13 +418,14 @@ ${app.stats.type === "promovote" ? `<p class="p-note">Hesap ya da cihaz sayılı
       });
       return { magaza: `<div class="stores">${parts.map((p) => p.html).join("")}${!app.stores.apple && storeState(app, "apple", info) ? `<div class="store"><h3>App Store</h3>${kv("Durum", esc(storeState(app, "apple", info).short), storeState(app, "apple", info).note)}<p class="p-empty">Daha yayında değil, indirme raporu yayından sonra başlar.</p></div>` : ""}</div><p class="p-note">Mağaza raporu 1 ile 5 gün geriden gelir. Google inceleme durumunu ve yayın yüzdesini panele vermiyor, Play Console'dan bak.</p>`, "magaza-s": parts.map((p) => `${p.k === "apple" ? "App Store" : "Google"} ${p.sum.v === null ? "yok" : int(p.sum.v)}`).join(", ") };
     })],
-    ["para", Promise.all([long, app.ads ? S.ads(range) : null]).then(([s, ads]) => {
-      if (!s.ok) return { para: noData(s), "para-s": noWord(s) };
-      const money = s.days.some((d) => num(d.usd) !== null), u = win(s, "units"), un = partSum(u), m = partSum(win(s, "usd")), ref = partSum(win(s, "refunds")), ad = ads?.ok ? partSum(windowOf(ads.days, "usd", S.yest, range)) : null;
+    ["para", Promise.all([long, S.ads()]).then(([s, ads]) => {
+      const mine = adLines(S, app, ads, range);
+      if (!s.ok) return { para: (s.reason === "none" && mine.v !== null ? '<p class="p-note">Satış: henüz veri yok.</p>' : noData(s)) + mine.html, "para-s": mine.v === null ? noWord(s) : `${usd(mine.v)} reklam` };
+      const money = s.days.some((d) => num(d.usd) !== null), u = win(s, "units"), un = partSum(u), m = partSum(win(s, "usd")), ref = partSum(win(s, "refunds"));
       const head = money ? (m.v === null ? "satış ölçülmüyor" : usd(m.v) + " satış") : un.v !== null ? `${int(un.v)} satış` : "ölçülmüyor";
-      return { "para-s": head + (ad?.v != null ? `, ${usd(ad.v)} reklam` : ""), para: `${money ? bars(win(s, "usd"), { title: "Günlük satış", fmt: usd }) : un.v !== null ? bars(u, { title: "Günlük satış adedi" }) + '<p class="p-note">Bu uygulamada satış tutarı gelmiyor, yalnız adet.</p>' : '<p class="p-empty">Satış bu uygulamada ölçülmüyor.</p>'}${money || un.v !== null ? kv(`${range} günde satış`, un.v === null ? small("ölçülmüyor") : `${int(un.v)} adet`) : ""}${app.stats.type === "promovote" ? '<p class="p-note">Yalnız Apple raporundan. Google satış adedi gelmiyor.</p>' : ""}${money ? kv("İade", ref.v === null ? small("ölçülmüyor") : usd(ref.v)) : ""}${num(s.subs) !== null && s.subs !== undefined ? kv("Etkin abonelik", int(s.subs)) : ""}
+      return { "para-s": head + (mine.v !== null ? `, ${usd(mine.v)} reklam` : ""), para: `${money ? bars(win(s, "usd"), { title: "Günlük satış", fmt: usd }) : un.v !== null ? bars(u, { title: "Günlük satış adedi" }) + '<p class="p-note">Bu uygulamada satış tutarı gelmiyor, yalnız adet.</p>' : '<p class="p-empty">Satış bu uygulamada ölçülmüyor.</p>'}${money || un.v !== null ? kv(`${range} günde satış`, un.v === null ? small("ölçülmüyor") : `${int(un.v)} adet`) : ""}${app.stats.type === "promovote" ? '<p class="p-note">Yalnız Apple raporundan. Google satış adedi gelmiyor.</p>' : ""}${money ? kv("İade", ref.v === null ? small("ölçülmüyor") : usd(ref.v)) : ""}${num(s.subs) !== null && s.subs !== undefined ? kv("Etkin abonelik", int(s.subs)) : ""}
 ${s.products?.length ? `<h3>En çok satanlar, 30 gün</h3>${s.products.slice().sort((a, b) => (num(b.count) || 0) - (num(a.count) || 0)).slice(0, 5).map((p) => kv(p.product_id ?? "?", `${num(p.count) ?? "?"} adet`, { apple: "Apple", google: "Google" }[p.store] || "")).join("")}` : ""}
-${!app.ads ? '<p class="p-note">Bu uygulamada reklam geliri ölçülmüyor.</p>' : !ads.ok ? '<p class="p-warn">Reklam geliri okunamadı.</p>' : bars(windowOf(ads.days, "usd", S.yest, range), { title: `Günlük reklam geliri (${ads.src})`, fmt: usd })}${app.ads ? `<a class="p-more" href="/admin/unity-ads">Reklam ayrıntısı ${GO}</a>` : ""}${app.detail ? `<a class="p-more" href="${app.detail[0]}">Satış ayrıntısı ${GO}</a>` : ""}` };
+${mine.html}${app.detail ? `<a class="p-more" href="${app.detail[0]}">Satış ayrıntısı ${GO}</a>` : ""}` };
     })],
     ["saglik", Promise.all([st, S.store()]).then(([s, r]) => {
       const h = s.health || {}, cf = app.crash === "ops" ? num(h.crash_free_sessions_7d) : null, err = Array.isArray(h.top_errors_7d) ? h.top_errors_7d.filter((e) => e && typeof e === "object") : null, cron = Array.isArray(h.cron_failures_24h) ? h.cron_failures_24h : null;
@@ -493,6 +504,7 @@ export function homeBody(S, old, full, savedAt) {
 ${sect("Şu an online", hold("simdi", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${live.filter((a) => a.players).map((a) => playersLink(a, `${a.name}: ${a.players[1].toLocaleLowerCase("tr-TR")}`)).join("")}
 ${sect("Satışlar", hold("satis", old, '<div class="p-card"><span class="sk"></span><span class="sk"></span><span class="sk w70"></span></div>'))}
+${sect("Reklam geliri", hold("reklam", old, '<div class="p-card"><span class="sk"></span><span class="sk w70"></span></div>'))}
 ${sect("Bütün uygulamalar", hold("toplam", old, `<div class="p-card tot"><div class="nums xl">${["oyuncu, kullanıcı", "indirme, 7 gün", "yeni kişi", "satış"].map((l) => big(null, l, { wait: true })).join("")}</div></div>`), `<span class="p-day" data-k="gun">${dayText(S.yest)}</span>`)}
 <div class="p-home"><div>
 ${sect("Uygulamalar", `<div class="apps">${live.map((a) => hold("app-" + a.id, old, `<a href="${appHref(a.id)}" class="app sk-app"><span class="app-h"><i class="lamp lamp-n"></i><b>${esc(a.name)}</b></span><span class="sk"></span><span class="sk w70"></span></a>`)).join("")}

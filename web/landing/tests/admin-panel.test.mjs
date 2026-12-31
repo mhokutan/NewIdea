@@ -157,7 +157,7 @@ test("one opening makes one feed call per app and never the heavy or odd day cou
   const E = env(); await text(E, "/admin/ozet.ndjson");
   const c = ADIM.calls.filter((x) => x.includes("store-stats"));
   assert.equal(c.length, 3); assert.ok(c.every((x) => x.endsWith("feed=ops&days=30")));
-  assert.equal(ADIM.calls.filter((x) => x.includes("reporting/v1")).length, 1);
+  assert.equal(ADIM.calls.filter((x) => x.includes("reporting/v1")).length, 2, "the ad total and its split by app, once each");
   ADIM.calls.length = 0; await text(E, "/admin/ozet.ndjson"); assert.ok(ADIM.calls.every((x) => x === "d1"), "second opening uses the caches");
 });
 test("no player names, keys, person ids or message texts in the summary or its saved copy", async () => {
@@ -241,7 +241,7 @@ test("Dropolis money: real sales only, deleted accounts kept", async () => {
 test("a new app needs one entry in the list", async () => {
   const E = env(); E.YENI_KEY = "sahte"; const neu = { id: "otherleft", name: "Other Left", kind: "oyun", live: true, stores: { google: "x" }, stats: { type: "ops", url: "https://yeni.example/poleris/store-stats", key: "YENI_KEY", isNew: "new_accounts", money: "usd", skip: ["players", "online", "funnel"] }, crash: null, feedback: null, detail: null, more: [] };
   const apps = APPS.map((a) => (a.id === "otherleft" ? neu : a)); let page;
-  const deps = { adminPage: (p, t, b) => new Response((page = b)), ADMIN_HEADERS: {}, extra: [], reviewApi: async () => ({ ok: true, data: {} }), officeWaiting: async () => ({ ok: true, items: [] }), fxRates: async () => null, dayUsd: () => ({ v: 1, approx: false }), opsMissing: () => [], levelPlayStats: async () => ({ ok: true, rows: [] }), unityStats: async () => ({ ok: false }), realUsersBlock: async () => "" };
+  const deps = { adminPage: (p, t, b) => new Response((page = b)), ADMIN_HEADERS: {}, extra: [], reviewApi: async () => ({ ok: true, data: {} }), officeWaiting: async () => ({ ok: true, items: [] }), fxRates: async () => null, dayUsd: () => ({ v: 1, approx: false }), opsMissing: () => [], adRevenue: async () => ({ ok: false }), realUsersBlock: async () => "" };
   const go = (u) => { const url = new URL("https://promovote.com" + u); return handlePanel(new Request(url), E, url, url.pathname, deps, { apps }); };
   await go("/admin"); assert.match(page, /data-k="app-otherleft"/); await go("/admin/uygulama/otherleft"); assert.match(page, /id="magaza"/); await go("/admin/uygulama"); assert.match(page, /yorumlar\?p=otherleft/);
   const s = await (await go("/admin/ozet.ndjson")).text(); assert.match(s, /app-otherleft/); assert.ok(ADIM.calls.some((c) => c.startsWith("yeni.example")));

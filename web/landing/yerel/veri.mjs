@@ -37,6 +37,18 @@ function ops(prod, n) {
 const storeFeed = (prod) => ({ generated_at: new Date().toISOString(), sources: { apple: "ok", google: "ok", game_server: "ok" }, top_search_terms_7d: [], rows: days(90).slice(0, -1).flatMap((d, i) => ["ios", "android"].map((p) => ({ date: d, platform: p, new_players: seq(i, 8), downloads: prod === "haulingempire" ? seq(i, 9) : null, store_page_views: 50, d1: .3, d7: .1, crash_rate: p === "android" ? .006 : null, anr_rate: null, rating_avg: null }))) });
 const now = new Date().toISOString();
 const office = { agents: [{ id: "ceo", role: "CEO", status: "working", last_action: "Örnek iş", updated_at: now }], mail: [], tasks: [{ id: "ornekkart1", title: "Örnek onay isteği", project: "hauling", status: "waiting_owner", priority: 1, created_at: now, updated_at: now, log: [] }], notes: [], skill_use: [], messages: [] };
+// LevelPlay: made-up apps and money. BOZ.lp / BOZ.lpApp / BOZ.lpList: HTTP status of the total, the app split and the app list.
+export const LP_APPS = [["k1", "Hauling iOS", "com.mhokutan.haulingempire", "iOS"], ["k2", "Hauling Android", "com.mhokutan.haulingempire", "Android"], ["k3", "Kek", "com.mhokutan.cakelane", "Android"], ["k4", "Kayan", "com.mhokutan.slidelow", "Android"], ["k5", "Örnek Oyun", "com.ornek.yeni", "Android"], ["k6", "Deneme test", "unknown", "Android"]].map(([appKey, appName, bundleId, platform]) => ({ appKey, appName, bundleId, platform, appStatus: "active" }));
+function levelPlay(url, J) {
+  if (url.pathname.endsWith("/auth")) return J("sahte", GECIKME.lp);
+  if (url.pathname.includes("/applications/")) return BOZ.lpList ? new Response("{}", { status: BOZ.lpList }) : J(LP_APPS);
+  const by = url.searchParams.get("breakdowns"), bad = by.startsWith("date,") ? BOZ.lpApp : BOZ.lp; if (bad) return new Response("{}", { status: bad });
+  const D = days(40).filter((d) => d >= url.searchParams.get("startDate") && d <= url.searchParams.get("endDate")), W = [1, .7, .35, .2, .1, .02];
+  const rows = LP_APPS.flatMap((a, k) => D.slice(k < 2 ? 0 : -9).map((d) => { const i = Number(d.slice(8)); return { date: d, appKey: a.appKey, platform: a.platform, revenue: Math.round(W[k] * (120 + 50 * Math.sin(i))) / 100, impressions: Math.round(W[k] * (150 + 30 * Math.cos(i))) }; }));
+  const sum = (key, of) => { const m = new Map(); for (const r of rows) { const o = m.get(of(r)) || { [key]: of(r), revenue: 0, impressions: 0 }; o.revenue += r.revenue; o.impressions += r.impressions; m.set(of(r), o); } return [...m.values()]; };
+  const data = by.startsWith("date,") ? rows : by === "adNetwork" ? sum("networkName", (r) => (Number(r.date.slice(8)) % 3 ? "UnityAds" : "Örnek Ağ")) : by === "country" ? sum("country", (r) => ["US", "TR", "DE"][Number(r.date.slice(8)) % 3]) : sum("date", (r) => r.date);
+  return J({ data, totalResults: data.length }, GECIKME.lp);
+}
 export const GECIKME = { feed: 0, api: 0, lp: 0 };
 globalThis.fetch = async (u, init = {}) => {
   const url = new URL(typeof u === "string" ? u : u.url || u), J = async (o, ms = 0) => { if (ms) await new Promise((r) => setTimeout(r, ms)); return new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } }); };
@@ -44,7 +56,7 @@ globalThis.fetch = async (u, init = {}) => {
   if (url.pathname.includes("store-stats")) { const prod = url.host.startsWith("bcw") ? "haulingempire" : url.pathname.includes("lovelet") ? "lovelet" : "poleris"; if (BOZ.hang[prod]) return new Promise((_, no) => { const t = setTimeout(() => no(new Error("timeout")), BOZ.hang[prod]); init.signal?.addEventListener("abort", () => { clearTimeout(t); no(new Error("abort")); }); }); if (BOZ.feed[prod]) return new Response("x", { status: BOZ.feed[prod] }); const fd = url.searchParams.get("feed"), RP = [1, 2, 3].map((i) => ({ id: "00000000-0000-4000-8000-00000000010" + i, kind: "analysis", title: "Örnek rapor " + i, period_start: day(7 * i + 7), period_end: day(7 * i), created_at: day(7 * i) }));
     if (fd === "reports") return J({ reports: RP }); if (fd === "report") return J({ ...RP[0], body_md: "# Özet\n\nBu metin örnektir.\n\n## Bulgular\n\n- Birinci örnek madde\n- İkinci örnek madde\n\n## Öneri\n\nÖrnek öneri metni." });
     return J(url.searchParams.get("feed") === "ops" ? ops(prod, +url.searchParams.get("days")) : storeFeed(prod), GECIKME.feed); }
-  if (url.host === "platform.ironsrc.com") return url.pathname.endsWith("/auth") ? J("sahte", GECIKME.lp) : J({ data: days(29).map((d, i) => ({ date: d, revenue: 1.2 + 0.5 * Math.sin(i), impressions: 150, platform: "ios", networkName: "Örnek", country: "TR" })), totalResults: 7 }, GECIKME.lp);
+  if (url.host === "platform.ironsrc.com") return levelPlay(url, J);
   if (url.host === "open.er-api.com") return J({ result: "success", rates: { TRY: 40, EUR: .9 } });
   if (url.host === "api.promovote.com") {
     if (BOZ.api) return new Response("{}", { status: BOZ.api });

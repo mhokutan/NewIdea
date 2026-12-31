@@ -6,6 +6,7 @@
 //  stores  only the stores the app is really in: a store that is missing here is never drawn, even if rows exist
 //  stats   null, or { type: "ops" | "dropolis" | "promovote" }. For "ops": url + key (the NAME of the Worker secret),
 //          isNew (which day field means "new"), money ("usd" or "count"), skip (sections that never come)
+//  ads     "levelplay" when the app shows ads: only decides the words when LevelPlay has no money for it yet
 //  crash   "ops" when the feed measures crash free sessions, else null ("ölçülmüyor")
 //  feedback "api" (promovote-api), "dropolis" or null; feedbackNote explains null on the feedback page
 //  real    real user endpoint (names of the URL var and key secret), "api", "dropolis" or null
@@ -21,7 +22,7 @@ export const APPS = [
     feedbackNote: "Hauling Empire geri bildirimleri kendi Supabase tablosunda (public.feedback) ve oyunun kendi yönetim ekranında duruyor. Buraya salt okunur bağlama önerisi docs/geri-bildirim.md içinde.",
     detail: ["/admin/hauling-empire/oyun", "Oyun"],
     players: ["/admin/hauling-empire/oyun#tbl-recent", "Oyuncu listesi", "Kaç gün oynadı, kaç kez açtı, toplam süre, son görülme"],
-    more: [["/admin/unity-ads", "Reklam geliri"], ["/admin/hauling-empire/rapor", "Raporlar"]] },
+    more: [["/admin/hauling-empire/rapor", "Raporlar"]] },
   { id: "poleris", name: "Poleris", kind: "uygulama", live: true,
     stores: { apple: "6792844860", google: "com.miapera.poleris" },
     stats: { type: "ops", url: HQ + "store-stats", key: "POLERIS_STATS_KEY", isNew: "installs", money: "count", noNow: true, skip: ["players", "sales.by_product_30d", "sales.test_purchases_30d"] },
@@ -45,10 +46,10 @@ export const APPS = [
     more: [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/instagram", "Instagram"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/bekleme", "Bekleme listesi"]] },
   { id: "cakelane", name: "Cake Lane", kind: "oyun", live: true,
     stores: { google: "com.mhokutan.cakelane" }, // the App Store id goes here when it is live there
-    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Cake Lane oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
+    stats: null, crash: null, ads: "levelplay", real: null, feedback: null, feedbackNote: "Cake Lane oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
   { id: "slidelow", name: "Slidelow", kind: "oyun", live: true,
     stores: { google: "com.mhokutan.slidelow" }, // the App Store id goes here when it is live there
-    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Slidelow oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
+    stats: null, crash: null, ads: "levelplay", real: null, feedback: null, feedbackNote: "Slidelow oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
   { id: "otherleft", name: "Other Left", kind: "oyun", live: false, stores: {}, stats: null },
   { id: "sneakymug", name: "Sneaky Mug", kind: "oyun", live: false, stores: {}, stats: null },
 ];
@@ -77,7 +78,7 @@ export function appPages(a) {
 // Pages that are not about one app, shown under "Diğer" in this order.
 export const OTHER = [
   ["Her gün", [["/admin/office", "Ofis", "Ajanlar, onay kartları, notlar"], ["/admin/onay", "Onay kuyruğu", "Bekleyen videolar"], ["/admin/yorumlar", "Mağaza yorumları", "Hauling Empire açılır, uygulamayı üstten değiştir"], ["/admin/geri-bildirim", "Geri bildirim", "Uygulama içinden mesajlar"]]],
-  ["Sayılar", [["/admin/gercek-kullanicilar", "Gerçek kullanıcılar", "Test hesapları hariç"], ["/admin/unity-ads", "Reklam geliri", "Hauling Empire"], ["/admin/hauling-empire/rapor", "Hauling Empire raporları", "Yazılı analizler"], ["/admin/durum", "Ayrıntılı durum", "Uygulama başına bütün kaynaklar"]]],
+  ["Sayılar", [["/admin/gercek-kullanicilar", "Gerçek kullanıcılar", "Test hesapları hariç"], ["/admin/unity-ads", "Reklam geliri", "Bütün oyunlar"], ["/admin/hauling-empire/rapor", "Hauling Empire raporları", "Yazılı analizler"], ["/admin/durum", "Ayrıntılı durum", "Uygulama başına bütün kaynaklar"]]],
   ["PromoVote", [["/admin/x", "X paylaşımları", ""], ["/admin/tiktok", "TikTok", "Taslak gönder"], ["/admin/zincir", "Zincir yarışı", "Bayraklar"], ["/admin/visitors", "Ziyaretçiler", "İki site"], ["/admin/bekleme", "Bekleme listesi", "CSV indir"]]],
 ];
 
