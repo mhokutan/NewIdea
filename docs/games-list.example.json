@@ -1,0 +1,90 @@
+{
+  "v": 1,
+  "on": true,
+  "games": [
+    {
+      "id": "haulingempire",
+      "order": 1,
+      "name": "Hauling Empire",
+      "line": {
+        "en": "Grow one van into a fleet",
+        "tr": "Tek araçla başla, filonu kur",
+        "es": "De una furgoneta a una flota",
+        "de": "Vom Transporter zur Flotte",
+        "fr": "D'un fourgon à une flotte",
+        "pt": "De uma van a uma frota",
+        "ar": "من شاحنة صغيرة إلى أسطول",
+        "ru": "От фургона до автопарка"
+      },
+      "icon": "https://promovote.com/games/icons/haulingempire-1.jpg",
+      "ios": {
+        "url": "https://apps.apple.com/app/apple-store/id6815224121?pt=118111111&ct=game-{from}&mt=8"
+      },
+      "android": {
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.haulingempire&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+      }
+    },
+    {
+      "id": "dropolis",
+      "order": 2,
+      "name": "Dropolis",
+      "line": {
+        "en": "Deliver parcels, build a city",
+        "tr": "Kargo dağıt, şehrini kur",
+        "es": "Reparte paquetes, crea tu ciudad",
+        "de": "Pakete liefern, Stadt bauen",
+        "fr": "Livre des colis, bâtis ta ville",
+        "pt": "Entregue pacotes, crie a cidade",
+        "ar": "وصّل الطرود وابنِ مدينتك",
+        "ru": "Доставляй посылки, строй город"
+      },
+      "icon": "https://promovote.com/games/icons/dropolis-1.jpg",
+      "ios": {
+        "url": "https://apps.apple.com/app/apple-store/id6829947695?pt=118111111&ct=game-{from}&mt=8"
+      },
+      "android": {
+        "url": "https://play.google.com/store/apps/details?id=com.promovote.dropolis&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+      }
+    },
+    {
+      "id": "cakelane",
+      "order": 3,
+      "name": "Cake Lane",
+      "line": {
+        "en": "Steady hands, fragile cargo",
+        "tr": "Devirme, dökme, uyandırma!",
+        "es": "Equilibrio y carga delicada",
+        "de": "Fahren, balancieren, liefern",
+        "fr": "Conduite, équilibre, livraison",
+        "pt": "Equilíbrio e carga delicada",
+        "ar": "أوصل الطلبات الهشة بهدوء",
+        "ru": "Спокойная езда и баланс"
+      },
+      "icon": "https://promovote.com/games/icons/cakelane-1.jpg",
+      "ios": null,
+      "android": {
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.cakelane&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+      }
+    },
+    {
+      "id": "slidelow",
+      "order": 4,
+      "name": "Slidelow",
+      "line": {
+        "en": "Beat traffic, slide in, hide",
+        "tr": "Sıyrıl, park et, saklan",
+        "es": "Esquiva, estaciona, escóndete",
+        "de": "Ausweichen, parken, Licht aus",
+        "fr": "Esquive, dérape, cache-toi",
+        "pt": "Desvie, derrape e se esconda",
+        "ar": "راوغ وانزلق ثم اختبئ",
+        "ru": "Уходи, скользи, прячься"
+      },
+      "icon": "https://promovote.com/games/icons/slidelow-1.jpg",
+      "ios": null,
+      "android": {
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.slidelow&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games"
+      }
+    }
+  ]
+}

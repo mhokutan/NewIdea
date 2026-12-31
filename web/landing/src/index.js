@@ -1,5 +1,6 @@
 import { extraLinks } from "./admin-links.js";
 import { deviceOf, linksPage, linkSource, linkStats } from "./links.js";
+import { serveGames } from "./games.js";
 import { handleTiktok, tiktokCron } from "./tiktok.js";
 import { handleInstagram, instagramCron, INSTAGRAM_CRON } from "./instagram.js";
 import { handleFeedbackAdmin } from "./feedback-admin.js";
@@ -2148,6 +2149,12 @@ export default {
       const out = new Response(res.body, res);
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
       return withCounter(withoutPlay(out, request));
+    }
+
+    // The list of our games for the button inside the games (src/games.js, docs/games-list.md).
+    if (url.pathname.startsWith("/games/")) {
+      const res = await serveGames(request, env, url);
+      if (res) return res;
     }
 
     if (url.pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {

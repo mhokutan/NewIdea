@@ -1,0 +1,43 @@
+// promovote.com/games/v1.json: the one list behind the "our other games" button in our games. Format: docs/games-list.md.
+// Games in the stores keep reading v1 for years: only add fields, never rename or remove one (that is a v2 at a new address).
+// A store is listed only while the game can be opened there; a game in no store is not in this file at all.
+
+export const LANGS = ["en", "tr", "es", "de", "fr", "pt", "ar", "ru"];
+const SITE = "https://promovote.com", PROVIDER = "118111111"; // the App Store Connect provider id, public in every campaign link
+// The game puts its own id in place of {from}. Google: install referrer. Apple: campaign (ct, at most 40 characters).
+const ios = (id) => ({ url: `https://apps.apple.com/app/apple-store/id${id}?pt=${PROVIDER}&ct=game-{from}&mt=8` });
+const android = (id) => ({ url: `https://play.google.com/store/apps/details?id=${id}&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games` });
+
+export const GAMES = [
+  { id: "haulingempire", name: "Hauling Empire", icon: "haulingempire-1.jpg", ios: ios("6815224121"), android: android("com.mhokutan.haulingempire"),
+    line: { en: "Grow one van into a fleet", tr: "Tek araçla başla, filonu kur", es: "De una furgoneta a una flota", de: "Vom Transporter zur Flotte", fr: "D'un fourgon à une flotte", pt: "De uma van a uma frota", ar: "من شاحنة صغيرة إلى أسطول", ru: "От фургона до автопарка" } },
+  { id: "dropolis", name: "Dropolis", icon: "dropolis-1.jpg", ios: ios("6829947695"), android: android("com.promovote.dropolis"),
+    line: { en: "Deliver parcels, build a city", tr: "Kargo dağıt, şehrini kur", es: "Reparte paquetes, crea tu ciudad", de: "Pakete liefern, Stadt bauen", fr: "Livre des colis, bâtis ta ville", pt: "Entregue pacotes, crie a cidade", ar: "وصّل الطرود وابنِ مدينتك", ru: "Доставляй посылки, строй город" } },
+  { id: "cakelane", name: "Cake Lane", icon: "cakelane-1.jpg", ios: null, android: android("com.mhokutan.cakelane"),
+    line: { en: "Steady hands, fragile cargo", tr: "Devirme, dökme, uyandırma!", es: "Equilibrio y carga delicada", de: "Fahren, balancieren, liefern", fr: "Conduite, équilibre, livraison", pt: "Equilíbrio e carga delicada", ar: "أوصل الطلبات الهشة بهدوء", ru: "Спокойная езда и баланс" } },
+  { id: "slidelow", name: "Slidelow", icon: "slidelow-1.jpg", ios: null, android: android("com.mhokutan.slidelow"),
+    line: { en: "Beat traffic, slide in, hide", tr: "Sıyrıl, park et, saklan", es: "Esquiva, estaciona, escóndete", de: "Ausweichen, parken, Licht aus", fr: "Esquive, dérape, cache-toi", pt: "Desvie, derrape e se esconda", ar: "راوغ وانزلق ثم اختبئ", ru: "Уходи, скользи, прячься" } },
+];
+
+/** The file. off: the main switch (Worker var GAMES_LIST = "off"): the list is empty and every game hides its button. */
+export function gamesList(off = false) {
+  const games = off ? [] : GAMES.filter((g) => g.ios || g.android).map((g, i) => ({ id: g.id, order: i + 1, name: g.name, line: g.line, icon: `${SITE}/games/icons/${g.icon}`, ios: g.ios, android: g.android }));
+  return { v: 1, on: !off, games };
+}
+
+// Read from inside the games (capacitor://localhost, https://localhost, a test page), so any origin may read it. No
+// cookie, no login and nothing about the reader; 5 minutes in the cache, so the switch works within minutes.
+const CORS = { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin", "X-Content-Type-Options": "nosniff" };
+export async function serveGames(request, env, url) {
+  const icon = /^\/games\/icons\/[a-z]+-\d+\.jpg$/.test(url.pathname);
+  if (url.pathname !== "/games/v1.json" && !icon) return null;
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CORS, "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "*", "Access-Control-Max-Age": "86400" } });
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { ...CORS, Allow: "GET, HEAD, OPTIONS" } });
+  if (icon) {
+    const res = await env.ASSETS.fetch(new Request(new URL(url.pathname, url), { method: request.method }));
+    if (!res.ok) return new Response(null, { status: 404, headers: { ...CORS, "Cache-Control": "no-store" } });
+    return new Response(res.body, { headers: { ...CORS, "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=604800" } });
+  }
+  const body = JSON.stringify(gamesList(String(env.GAMES_LIST || "").trim().toLowerCase() === "off"));
+  return new Response(request.method === "HEAD" ? null : body, { headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+}
