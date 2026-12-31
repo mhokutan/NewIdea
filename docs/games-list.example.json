@@ -9,9 +9,9 @@
       "line": {
         "en": "Grow one van into a fleet",
         "tr": "Tek araçla başla, filonu kur",
-        "es": "De una furgoneta a una flota",
-        "de": "Vom Transporter zur Flotte",
-        "fr": "D'un fourgon à une flotte",
+        "es": "De una camioneta a una flota",
+        "de": "Vom kleinen Van zur Flotte",
+        "fr": "D'une camionnette à une flotte",
         "pt": "De uma van a uma frota",
         "ar": "من شاحنة صغيرة إلى أسطول",
         "ru": "От фургона до автопарка"
@@ -34,7 +34,7 @@
         "es": "Reparte paquetes, crea tu ciudad",
         "de": "Pakete liefern, Stadt bauen",
         "fr": "Livre des colis, bâtis ta ville",
-        "pt": "Entregue pacotes, crie a cidade",
+        "pt": "Entregue pedidos, crie a cidade",
         "ar": "وصّل الطرود وابنِ مدينتك",
         "ru": "Доставляй посылки, строй город"
       },

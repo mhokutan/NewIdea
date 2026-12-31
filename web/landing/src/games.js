@@ -10,9 +10,9 @@ const android = (id) => ({ url: `https://play.google.com/store/apps/details?id=$
 
 export const GAMES = [
   { id: "haulingempire", name: "Hauling Empire", icon: "haulingempire-1.jpg", ios: ios("6815224121"), android: android("com.mhokutan.haulingempire"),
-    line: { en: "Grow one van into a fleet", tr: "Tek araçla başla, filonu kur", es: "De una furgoneta a una flota", de: "Vom Transporter zur Flotte", fr: "D'un fourgon à une flotte", pt: "De uma van a uma frota", ar: "من شاحنة صغيرة إلى أسطول", ru: "От фургона до автопарка" } },
+    line: { en: "Grow one van into a fleet", tr: "Tek araçla başla, filonu kur", es: "De una camioneta a una flota", de: "Vom kleinen Van zur Flotte", fr: "D'une camionnette à une flotte", pt: "De uma van a uma frota", ar: "من شاحنة صغيرة إلى أسطول", ru: "От фургона до автопарка" } },
   { id: "dropolis", name: "Dropolis", icon: "dropolis-1.jpg", ios: ios("6829947695"), android: android("com.promovote.dropolis"),
-    line: { en: "Deliver parcels, build a city", tr: "Kargo dağıt, şehrini kur", es: "Reparte paquetes, crea tu ciudad", de: "Pakete liefern, Stadt bauen", fr: "Livre des colis, bâtis ta ville", pt: "Entregue pacotes, crie a cidade", ar: "وصّل الطرود وابنِ مدينتك", ru: "Доставляй посылки, строй город" } },
+    line: { en: "Deliver parcels, build a city", tr: "Kargo dağıt, şehrini kur", es: "Reparte paquetes, crea tu ciudad", de: "Pakete liefern, Stadt bauen", fr: "Livre des colis, bâtis ta ville", pt: "Entregue pedidos, crie a cidade", ar: "وصّل الطرود وابنِ مدينتك", ru: "Доставляй посылки, строй город" } },
   { id: "cakelane", name: "Cake Lane", icon: "cakelane-1.jpg", ios: null, android: android("com.mhokutan.cakelane"),
     line: { en: "Steady hands, fragile cargo", tr: "Devirme, dökme, uyandırma!", es: "Equilibrio y carga delicada", de: "Fahren, balancieren, liefern", fr: "Conduite, équilibre, livraison", pt: "Equilíbrio e carga delicada", ar: "أوصل الطلبات الهشة بهدوء", ru: "Спокойная езда и баланс" } },
   { id: "slidelow", name: "Slidelow", icon: "slidelow-1.jpg", ios: null, android: android("com.mhokutan.slidelow"),
