@@ -10,6 +10,7 @@
 //  feedback "api" (promovote-api), "dropolis" or null; feedbackNote explains null on the feedback page
 //  real    real user endpoint (names of the URL var and key secret), "api", "dropolis" or null
 //  more    pages only this app has, shown under "Özel"
+//  counter true: the anonymous play counts page (src/admin-counter.js), read through the service binding SAYAC
 //  stats null on a live app: it sends no numbers yet, only the store reports are shown ("henüz veri yok" elsewhere)
 // Only write the name of an unreleased app here when its own page is already public (test: admin-panel.test.mjs).
 const HQ = "https://gcbcaunmxznaixwnnfux.supabase.co/functions/v1/";
@@ -45,10 +46,10 @@ export const APPS = [
     more: [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/instagram", "Instagram"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/bekleme", "Bekleme listesi"]] },
   { id: "cakelane", name: "Cake Lane", kind: "oyun", live: true,
     stores: { google: "com.mhokutan.cakelane" }, // the App Store id goes here when it is live there
-    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Cake Lane oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
+    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Cake Lane oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, counter: true, more: [] },
   { id: "slidelow", name: "Slidelow", kind: "oyun", live: true,
     stores: { google: "com.mhokutan.slidelow" }, // the App Store id goes here when it is live there
-    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Slidelow oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
+    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Slidelow oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, counter: true, more: [] },
   { id: "otherleft", name: "Other Left", kind: "oyun", live: false, stores: {}, stats: null },
   { id: "sneakymug", name: "Sneaky Mug", kind: "oyun", live: false, stores: {}, stats: null },
 ];
@@ -71,6 +72,7 @@ export function appPages(a) {
     [`/admin/yorumlar?p=${a.id}`, "Yorumlar"],
     ...(a.feedback ? [[`/admin/geri-bildirim?p=${a.id}`, "Geri bildirim"]] : []),
     [`/admin/gercek-kullanicilar?p=${a.id}`, "Gerçek kullanıcılar"],
+    ...(a.counter ? [[`/admin/oyun-ici?p=${a.id}`, "Oyun içi sayılar"]] : []),
     ...(a.more || []),
   ];
 }

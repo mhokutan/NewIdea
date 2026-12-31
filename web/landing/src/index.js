@@ -1,3 +1,4 @@
+import { counterPage } from "./admin-counter.js";
 import { extraLinks } from "./admin-links.js";
 import { deviceOf, linksPage, linkSource, linkStats } from "./links.js";
 import { handleTiktok, tiktokCron } from "./tiktok.js";
@@ -1661,6 +1662,7 @@ async function handleAdmin(request, env, url) {
   if (path === "/admin/durum") return adminPage(path, "Ayrıntılı durum", await statusPage(env));
 
   // Gerçek kullanıcı (founder request 2026-12-11): src/real-users.js, docs/gercek-kullanici.md.
+  if (path === "/admin/oyun-ici") { const c = await counterPage(env, url); return adminPage(c.path, c.title, c.html); }
   if (path === "/admin/gercek-kullanicilar") {
     const r = await realUsersPage(env, url, { reviewApi });
     return adminPage(r.path, r.title, r.body);
