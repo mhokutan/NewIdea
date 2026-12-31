@@ -117,9 +117,11 @@ export function sources(env, deps, { now = Date.now(), apps = APPS, storeDays = 
     // Store report rows of all apps in one query.
     store: () => once("store", async () => {
       if (!db) return { ok: false, reason: "no_db", rows: [] };
-      const { results } = await db.prepare("SELECT product_id, source, date, metric, value FROM metrics_daily WHERE date >= ? AND ((source = 'app_store' AND metric IN ('downloads', 'iap_units')) OR (source = 'google_play' AND metric IN ('installs', 'crashes')))").bind(addDays(S.today, -storeDays)).all();
+      const { results } = await db.prepare("SELECT product_id, source, date, metric, value FROM metrics_daily WHERE date >= ? AND ((source = 'app_store' AND metric IN ('downloads', 'iap_units')) OR (source = 'google_play' AND metric IN ('installs', 'crashes', 'rating_avg')))").bind(addDays(S.today, -storeDays)).all();
       return { ok: true, rows: results };
     }),
+    // Store state and version, one row per app and store. Before migration 0052 there is no table: nothing is claimed.
+    storeInfo: () => once("storeInfo", async () => { if (!db) return { ok: false }; const { results } = await db.prepare("SELECT product_id p, store s, live_version live, next_version next, next_state state, checked_at at FROM store_info").all(); return { ok: true, rows: results }; }),
     downloads: async (app) => { const r = await S.store(); return r.ok ? storeLast(app, r.rows.filter((x) => x.metric === "downloads" || x.metric === "installs")) : null; },
     // Everything the panel has on record for one app, up to the last day all stores reported ("from": first day on record).
     dlTotal: async (app, plan) => {
@@ -130,7 +132,7 @@ export function sources(env, deps, { now = Date.now(), apps = APPS, storeDays = 
       return r.length ? { v: r.reduce((t, x) => t + x.v, 0), from: r.map((x) => x.a).sort()[0], gaps: r.some((x) => x.n < (timeOf(plan.end) - timeOf(x.a)) / 864e5 + 1) } : null;
     },
     stats: (app, days = 30) => once(`stats:${app.id}:${days}`, async () => {
-      if (!app.live || !app.stats) return { ok: false, reason: "none", days: [] };
+      if (!app.live || !app.stats) return { ok: false, reason: "none", why: "Henüz veri yok. Bu uygulama daha sayı göndermiyor.", days: [] };
       if (app.stats.type === "ops") return readOps(env, app, days, deps, apps);
       if (app.stats.type === "dropolis") return readDropolis(env, days, now);
       if (app.stats.type === "promovote") {

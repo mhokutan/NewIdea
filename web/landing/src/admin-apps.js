@@ -10,7 +10,8 @@
 //  feedback "api" (promovote-api), "dropolis" or null; feedbackNote explains null on the feedback page
 //  real    real user endpoint (names of the URL var and key secret), "api", "dropolis" or null
 //  more    pages only this app has, shown under "Özel"
-// Never write the real name of an unreleased app here: the repository is public.
+//  stats null on a live app: it sends no numbers yet, only the store reports are shown ("henüz veri yok" elsewhere)
+// Only write the name of an unreleased app here when its own page is already public (test: admin-panel.test.mjs).
 const HQ = "https://gcbcaunmxznaixwnnfux.supabase.co/functions/v1/";
 export const APPS = [
   { id: "haulingempire", name: "Hauling Empire", kind: "oyun", live: true,
@@ -42,8 +43,14 @@ export const APPS = [
     stores: { apple: "6819894584", google: "com.miapera.promovote" },
     stats: { type: "promovote" }, crash: null, ads: null, real: "api", feedback: "api", detail: null,
     more: [["/admin/onay", "Onay kuyruğu"], ["/admin/zincir", "Zincir yarışı"], ["/admin/x", "X"], ["/admin/tiktok", "TikTok"], ["/admin/instagram", "Instagram"], ["/admin/visitors", "Ziyaretçiler"], ["/admin/bekleme", "Bekleme listesi"]] },
-  { id: "yeni1", name: "Yeni oyun 1", kind: "oyun", live: false, stores: {}, stats: null },
-  { id: "yeni2", name: "Yeni oyun 2", kind: "oyun", live: false, stores: {}, stats: null },
+  { id: "cakelane", name: "Cake Lane", kind: "oyun", live: true,
+    stores: { google: "com.mhokutan.cakelane" }, // the App Store id goes here when it is live there
+    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Cake Lane oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
+  { id: "slidelow", name: "Slidelow", kind: "oyun", live: true,
+    stores: { google: "com.mhokutan.slidelow" }, // the App Store id goes here when it is live there
+    stats: null, crash: null, ads: null, real: null, feedback: null, feedbackNote: "Slidelow oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
+  { id: "otherleft", name: "Other Left", kind: "oyun", live: false, stores: {}, stats: null },
+  { id: "sneakymug", name: "Sneaky Mug", kind: "oyun", live: false, stores: {}, stats: null },
 ];
 
 export const appOf = (id, apps = APPS) => apps.find((a) => a.id === id) || null;

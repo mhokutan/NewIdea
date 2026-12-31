@@ -52,7 +52,7 @@ test("the right steps in the same order; a failing step never stops the next", a
 test("the real job lists keep the old steps and order", () => {
   const j = cronJobs({ DB: {} });
   assert.deepEqual(j.daily.map((s) => s[0]), ["daily", "streaks"]);
-  assert.deepEqual(j.on_the_hour.map((s) => s[0]), ["social", "store_stats", "store_reviews"]);
+  assert.deepEqual(j.on_the_hour.map((s) => s[0]), ["social", "store_stats", "store_reviews", "store_info"]);
   assert.deepEqual(j.seven_past.map((s) => s[0]), ["resolve_calls", "chains", "race_push", "social", "social_stats", "store_stats"]);
   assert.equal(typeof worker.scheduled, "function");
 });

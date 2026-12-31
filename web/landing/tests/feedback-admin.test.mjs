@@ -37,7 +37,7 @@ test("needs the admin login; nav has the page in Diğer and in PromoVote", async
   assert.match(durum, /<div class="crumb"><a href="\/admin\/diger">/, "the way back is Diğer");
   assert.match(html, /<script src="\/admin-feedback\.js\?v=3" defer><\/script>/);
   for (const n of ["PromoVote", "Hauling Empire", "Poleris", "Dovelet", "Dropolis"]) assert.match(html, new RegExp(`>${n}`), n);
-  assert.equal((html.match(/\(bağlanmadı\)/g) || []).length, 3, "PromoVote and Dropolis are connected");
+  assert.equal((html.match(/\(bağlanmadı\)/g) || []).length, 5, "PromoVote and Dropolis are connected");
   assert.match(r.headers.get("Cache-Control"), /no-store/);
 });
 
