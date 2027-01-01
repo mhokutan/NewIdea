@@ -50,7 +50,9 @@ export const APPS = [
   { id: "slidelow", name: "Slidelow", kind: "oyun", live: true,
     stores: { google: "com.mhokutan.slidelow" }, // the App Store id goes here when it is live there
     stats: null, crash: null, ads: "levelplay", real: null, feedback: null, feedbackNote: "Slidelow oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
-  { id: "otherleft", name: "Other Left", kind: "oyun", live: false, stores: {}, stats: null },
+  { id: "otherleft", name: "Other Left", kind: "oyun", live: true,
+    stores: { google: "com.mhokutan.otherleft" }, // the App Store id goes here when it is live there
+    stats: null, crash: null, ads: "levelplay", real: null, feedback: null, feedbackNote: "Other Left oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
   { id: "sneakymug", name: "Sneaky Mug", kind: "oyun", live: false, stores: {}, stats: null },
 ];
 

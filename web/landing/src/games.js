@@ -19,6 +19,8 @@ export const GAMES = [
     line: { en: "Steady hands, fragile cargo", tr: "Devirme, dökme, uyandırma!", es: "Equilibrio y carga delicada", de: "Fahren, balancieren, liefern", fr: "Conduite, équilibre, livraison", pt: "Equilíbrio e carga delicada", ar: "أوصل الطلبات الهشة بهدوء", ru: "Спокойная езда и баланс" } },
   { id: "slidelow", name: "Slidelow", icon: "slidelow-1.jpg", ios: null, android: android("com.mhokutan.slidelow", "everyone10"),
     line: { en: "Beat traffic, slide in, hide", tr: "Sıyrıl, park et, saklan", es: "Esquiva, estaciona, escóndete", de: "Ausweichen, parken, Licht aus", fr: "Esquive, dérape, cache-toi", pt: "Desvie, derrape e se esconda", ar: "راوغ وانزلق ثم اختبئ", ru: "Уходи, скользи, прячься" } },
+  { id: "otherleft", name: "Other Left", icon: "otherleft-1.jpg", ios: null, android: android("com.mhokutan.otherleft", "everyone10"),
+    line: { en: "Funny driving. You're the GPS!", tr: "Navigasyon sensin, dede sürer", es: "Tú eres el GPS del abuelo", de: "Du bist Opas Navi. Platsch!", fr: "Le GPS de papi, c'est toi", pt: "Você é o GPS do vovô", ar: "أنت صوت الملاحة والجد يقود", ru: "Ты навигатор, дед за рулём" } },
 ];
 
 /** The file. off: the main switch (Worker var GAMES_LIST = "off"): the list is empty and every game hides its button. */

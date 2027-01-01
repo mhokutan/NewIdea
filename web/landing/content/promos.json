@@ -106,11 +106,12 @@
       "kind": {"en": "Indie game", "es": "Juego indie", "tr": "Bağımsız oyun"},
       "banner": "otherleft-coming-soon-poster.jpg",
       "bio": {
-        "en": "Official account of the game Other Left. You are the GPS: Grandpa hears you late, Auntie takes her OTHER left. Two buttons, 100 levels, one very opinionated uncle. Coming soon.",
-        "es": "Cuenta oficial del juego Other Left. Tú eres el GPS: el abuelo te oye tarde y la tía va a la OTRA izquierda. Dos botones, 100 niveles y un tío que opina de todo. Muy pronto.",
-        "tr": "Other Left oyununun resmi hesabı. Navigasyon sensin: dede geç duyar, teyze öbür sola döner. İki düğme, 100 bölüm ve arkadan karışan bir akraba. Çok yakında."
+        "en": "Official account of the game Other Left. You are the GPS: Grandpa hears you late, Auntie takes her OTHER left. Two buttons, 100 levels, one very opinionated uncle.",
+        "es": "Cuenta oficial del juego Other Left. Tú eres el GPS: el abuelo te oye tarde y la tía va a la OTRA izquierda. Dos botones, 100 niveles y un tío que opina de todo.",
+        "tr": "Other Left oyununun resmi hesabı. Navigasyon sensin: dede geç duyar, teyze öbür sola döner. İki düğme, 100 bölüm ve arkadan karışan bir akraba."
       },
-      "status": "soon",
+      "cta": {"android": "https://play.google.com/store/apps/details?id=com.mhokutan.otherleft"},
+      "status": "ios_soon",
       "disclosure": "founder_made"
     },
     "sneakymug": {
@@ -312,11 +313,11 @@
      "desc": {"en": "Drift every corner, smash the roadblock, jump the open bridge, then slip into a tight spot and hide. Five bosses, three cars.",
               "es": "Derrapa en cada curva, rompe el control, salta el puente abierto y escóndete. Cinco jefes, tres carros.",
               "tr": "Her köşede kay, barikatı kır, açık köprüden atla, sonra bir köşeye girip saklan. Beş şef, üç araba."}},
-    {"id": "otherleft-coming-soon", "creator": "otherleft", "lang": "en", "video": "otherleft-coming-soon", "dur": 23, "tags": ["funnygames", "driving", "indiegame"],
+    {"id": "otherleft-coming-soon", "creator": "otherleft", "lang": "en", "video": "otherleft-wrong-turns", "dur": 23, "tags": ["funnygames", "driving", "indiegame"],
      "title": {"en": "You say left. She goes right.", "es": "Dices izquierda. Ella va a la otra.", "tr": "Sol dedin. Teyze öbür sola döndü."},
-     "desc": {"en": "You are the GPS and nobody listens. Grandpa hears you late, Auntie takes her OTHER left, and the pond does not wait. 100 levels of wrong turns. Coming soon.",
-              "es": "Tú eres el GPS y nadie te hace caso. El abuelo te oye tarde, la tía va a la OTRA izquierda y el lago no espera. 100 niveles de giros equivocados. Muy pronto.",
-              "tr": "Navigasyon sensin ama kimse dinlemiyor. Dede geç duyar, teyze öbür sola döner, göl ise beklemez. 100 bölüm yanlış dönüş. Çok yakında."}},
+     "desc": {"en": "You are the GPS and nobody listens. Grandpa hears you late, Auntie takes her OTHER left, and the pond does not wait. 100 levels of wrong turns.",
+              "es": "Tú eres el GPS y nadie te hace caso. El abuelo te oye tarde, la tía va a la OTRA izquierda y el lago no espera. 100 niveles de giros equivocados.",
+              "tr": "Navigasyon sensin ama kimse dinlemiyor. Dede geç duyar, teyze öbür sola döner, göl ise beklemez. 100 bölüm yanlış dönüş."}},
     {"id": "sneakymug-freeze", "creator": "sneakymug", "lang": "en", "video": "sneakymug-freeze", "dur": 23, "tags": ["funnygames", "stealth", "indiegame"],
      "title": {"en": "They look? Freeze!", "es": "¿Te miran? ¡Congélate!", "tr": "Bakıyorlar mı? Donup kal!"},
      "desc": {"en": "You are a coffee mug and you have had enough of the dishwasher. Walk while nobody looks, blend in with the other mugs and sneak out of the diner. Coming soon.",

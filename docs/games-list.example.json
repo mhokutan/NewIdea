@@ -91,6 +91,27 @@
         "url": "https://play.google.com/store/apps/details?id=com.mhokutan.slidelow&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
         "rating": "everyone10"
       }
+    },
+    {
+      "id": "otherleft",
+      "order": 5,
+      "name": "Other Left",
+      "line": {
+        "en": "Funny driving. You're the GPS!",
+        "tr": "Navigasyon sensin, dede sürer",
+        "es": "Tú eres el GPS del abuelo",
+        "de": "Du bist Opas Navi. Platsch!",
+        "fr": "Le GPS de papi, c'est toi",
+        "pt": "Você é o GPS do vovô",
+        "ar": "أنت صوت الملاحة والجد يقود",
+        "ru": "Ты навигатор, дед за рулём"
+      },
+      "icon": "https://promovote.com/games/icons/otherleft-1.jpg",
+      "ios": null,
+      "android": {
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.otherleft&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
+        "rating": "everyone10"
+      }
     }
   ]
 }
