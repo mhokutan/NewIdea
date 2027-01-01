@@ -2140,6 +2140,8 @@ export default {
       const page = new Response(html, out);
       return noScriptPage(html) ? withoutPlay(page, request) : withCounter(page);
     }
-    return withCounter(withChainBanner(out, env, url, request));
+    // Account pages list every store of an app: an iPhone gets them without Google Play.
+    const page = url.pathname.startsWith("/creators/") ? withoutPlay(out, request) : out;
+    return withCounter(withChainBanner(page, env, url, request));
   },
 };
