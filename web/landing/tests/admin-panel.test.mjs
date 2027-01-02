@@ -248,8 +248,10 @@ test("a new app needs one entry in the list", async () => {
   assert.equal(placeOf("/admin/google-play?p=otherleft", apps).app.id, "otherleft");
 });
 test("unreleased apps: nothing is read", async () => {
-  const E = env(), h = await text(E, "/admin/uygulama/sneakymug"); assert.match(h, /Henüz çıkmadı/); assert.equal(ADIM.calls.length, 0);
-  assert.equal((await get(E, "/admin/ozet.ndjson?v=app&a=sneakymug")).status, 404); assert.equal((await get(E, "/admin/uygulama/yokboyle")).status, 404);
+  const E = env(), apps = [...APPS, { id: "yenioyun", name: "Yeni Oyun", kind: "oyun", live: false, stores: {}, stats: null }], deps = { adminPage: (p, t, b) => new Response(b), ADMIN_HEADERS: {}, extra: [] };
+  const go = (u) => { const url = new URL("https://promovote.com" + u); return handlePanel(new Request(url), E, url, url.pathname, deps, { apps }); };
+  assert.match(await (await go("/admin/uygulama/yenioyun")).text(), /Henüz çıkmadı/); assert.equal((await go("/admin/ozet.ndjson?v=app&a=yenioyun")).status, 404); assert.equal(ADIM.calls.length, 0);
+  assert.equal((await get(E, "/admin/uygulama/yokboyle")).status, 404);
 });
 
 const OLD = ["/admin", "/admin/office", "/admin/office/full", "/admin/office.json", "/admin/office/messages.json", "/admin/geri-bildirim", "/admin/geri-bildirim.json", "/admin/geri-bildirim?p=dropolis", "/admin/geri-bildirim?p=promovote", "/admin/gercek-kullanicilar", "/admin/onay", "/admin/zincir", "/admin/bekleme", "/admin/export.csv", "/admin/visitors", "/admin/visitors?s=mia&range=7", "/admin/x", "/admin/tiktok", "/admin/unity-ads", "/admin/hauling-empire/oyun", "/admin/hauling-empire/oyun?range=90", "/admin/hauling-empire/rapor", "/admin/hauling-empire/rapor.json?feed=reports", "/admin/poleris/uygulama", "/admin/lovelet/uygulama", "/admin/dropolis/oyun", ...["promovote", "haulingempire", "poleris", "lovelet", "dropolis"].flatMap((p) => ["app-store", "google-play", "yorumlar", "gercek-kullanicilar"].map((k) => `/admin/${k}?p=${p}`))];

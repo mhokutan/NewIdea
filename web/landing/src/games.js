@@ -21,6 +21,8 @@ export const GAMES = [
     line: { en: "Beat traffic, slide in, hide", tr: "Sıyrıl, park et, saklan", es: "Esquiva, estaciona, escóndete", de: "Ausweichen, parken, Licht aus", fr: "Esquive, dérape, cache-toi", pt: "Desvie, derrape e se esconda", ar: "راوغ وانزلق ثم اختبئ", ru: "Уходи, скользи, прячься" } },
   { id: "otherleft", name: "Other Left", icon: "otherleft-1.jpg", ios: null, android: android("com.mhokutan.otherleft", "everyone10"),
     line: { en: "Funny driving. You're the GPS!", tr: "Navigasyon sensin, dede sürer", es: "Tú eres el GPS del abuelo", de: "Du bist Opas Navi. Platsch!", fr: "Le GPS de papi, c'est toi", pt: "Você é o GPS do vovô", ar: "أنت صوت الملاحة والجد يقود", ru: "Ты навигатор, дед за рулём" } },
+  { id: "sneakymug", name: "Sneaky Mug", icon: "sneakymug-1.jpg", ios: null, android: android("com.mhokutan.sneakymug", "everyone"),
+    line: { en: "Sneak while nobody's looking", tr: "Saklan, donakal, belli etme!", es: "Sigilo y escape en la cocina", de: "Schleichen, stillhalten, weg!", fr: "Jeu rigolo : fige-toi, file !", pt: "Disfarce, congele e escape!", ar: "تسلل ولا تدع أحدًا يراك!", ru: "Замри, притворись и удирай!" } },
 ];
 
 /** The file. off: the main switch (Worker var GAMES_LIST = "off"): the list is empty and every game hides its button. */

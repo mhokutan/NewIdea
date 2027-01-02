@@ -43,10 +43,10 @@ test("admin table: visitors and taps per source", () => {
 
 test("order: Hauling Empire, new games, the rest; a game that is in no store is not on the page", async () => {
   const [, html] = await get("/links?from=yt", ANDROID), at = (n) => html.indexOf("<h2>" + n);
-  const l = ["Hauling Empire", "Cake Lane", "Slidelow", "Other Left", "WillHype", "Dropolis", "Dovelet", "Poleris"].map(at); assert.ok(l.every((x) => x > 0)); assert.deepEqual(l, [...l].sort((a, b) => a - b));
+  const l = ["Hauling Empire", "Cake Lane", "Slidelow", "Other Left", "Sneaky Mug", "WillHype", "Dropolis", "Dovelet", "Poleris"].map(at); assert.ok(l.every((x) => x > 0)); assert.deepEqual(l, [...l].sort((a, b) => a - b));
   for (const a of ALL_LINK_APPS) assert.equal(at(a.name) > 0, !!(a.apple || a.google), a.name);
   assert.match(html, /id=com\.mhokutan\.cakelane&amp;referrer=utm_source%3Dyt/);
-  assert.match(html, /id=com\.mhokutan\.otherleft&amp;referrer=utm_source%3Dyt/); assert.ok(!html.includes("Sneaky Mug"));
+  assert.match(html, /id=com\.mhokutan\.otherleft&amp;referrer=utm_source%3Dyt/); assert.match(html, /id=com\.mhokutan\.sneakymug&amp;referrer/);
   const [, ios] = await get("/links?from=yt", IOS); assert.match(ios, /<h2>Other Left/); assert.ok(!ios.includes("com.mhokutan.otherleft"), "no Google address on iPhone");
 });
 

@@ -13,6 +13,7 @@ export const APPS = [
   { product: "cakelane", apple: null, play: "com.mhokutan.cakelane", bundle: "com.mhokutan.cakelane" },
   { product: "slidelow", apple: null, play: "com.mhokutan.slidelow", bundle: "com.mhokutan.slidelow" },
   { product: "otherleft", apple: null, play: "com.mhokutan.otherleft", bundle: "com.mhokutan.otherleft" }, // on Google Play since 2027-01-01
+  { product: "sneakymug", apple: null, play: "com.mhokutan.sneakymug", bundle: "com.mhokutan.sneakymug" }, // since 2027-01-02
 ];
 const ASC_VENDOR = "94642380"; // Sales report vendor number (not a secret)
 
@@ -110,8 +111,8 @@ async function playFile(token, bucket, name) {
 const num = (v) => (v === undefined || v === "" || v === null || isNaN(Number(v)) ? null : Number(v));
 
 // Google files of one app to read in this run. At most 50 requests in one run on this plan, so in the first days of a
-// month the old month is read for half of the apps in the morning run and for the other half in the evening run.
-export const playMonths = (index, months, hour) => (months.length > 1 && index % 2 !== (hour >= 12 ? 1 : 0) ? months.slice(0, 1) : months);
+// month (two runs a day) each run reads the old month of every third app: all of them within a day and a half.
+export const playMonths = (index, months, now = Date.now()) => (months.length > 1 && index % 3 !== Math.floor(now / 432e5) % 3 ? months.slice(0, 1) : months);
 export async function collectStoreStats(env) {
   const db = env.DB;
   const last = await db.prepare("select ran_at from job_runs where name = 'store_stats'").first();
@@ -145,7 +146,7 @@ export async function collectStoreStats(env) {
       if (Number(day(0).slice(8, 10)) <= 4) months.push(day(6).slice(0, 7).replace("-", ""));
       const noFile = [];
       // One app's bad report never stops the others.
-      for (const [i, app] of APPS.entries()) for (const ym of playMonths(i, months, new Date().getUTCHours())) try {
+      for (const [i, app] of APPS.entries()) for (const ym of playMonths(i, months)) try {
         const inst = await playFile(token, env.PLAY_REPORTS_BUCKET, `stats/installs/installs_${app.play}_${ym}_overview.csv`);
         // Google writes no report for an app it has no stats for yet; say so instead of skipping in silence.
         if (!inst && ym === months[0]) { noFile.push(app.product); continue; } // the three files of a month come together

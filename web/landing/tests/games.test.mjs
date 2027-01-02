@@ -33,9 +33,9 @@ test("every store entry has its age, so a game can hide what is rated above it",
   assert.ok(!seen(4).includes("haulingempire")); assert.ok(seen(13).includes("dropolis"));
 });
 
-test("ages as read in the stores on 2026-12-31 and 2027-01-01; a store where the game is not out is null, a game in no store is not in the file", () => {
-  assert.deepEqual(gamesList().games.map((g) => [g.id, g.ios && g.ios.age, g.android && g.android.rating]), [["haulingempire", 13, "everyone"], ["dropolis", 4, "everyone"], ["cakelane", null, "everyone"], ["slidelow", null, "everyone10"], ["otherleft", null, "everyone10"]]);
-  for (const id of ["cakelane", "slidelow", "otherleft"]) assert.equal(gamesList().games.find((g) => g.id === id).ios, null);
+test("ages as read in the stores on 2026-12-31 to 2027-01-02; a store where the game is not out is null, a game in no store is not in the file", () => {
+  assert.deepEqual(gamesList().games.map((g) => [g.id, g.ios && g.ios.age, g.android && g.android.rating]), [["haulingempire", 13, "everyone"], ["dropolis", 4, "everyone"], ["cakelane", null, "everyone"], ["slidelow", null, "everyone10"], ["otherleft", null, "everyone10"], ["sneakymug", null, "everyone"]]);
+  for (const id of ["cakelane", "slidelow", "otherleft", "sneakymug"]) assert.equal(gamesList().games.find((g) => g.id === id).ios, null);
 });
 
 test("any origin may read the list, also when it is off or asked without an origin", async () => {

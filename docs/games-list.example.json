@@ -112,6 +112,27 @@
         "url": "https://play.google.com/store/apps/details?id=com.mhokutan.otherleft&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
         "rating": "everyone10"
       }
+    },
+    {
+      "id": "sneakymug",
+      "order": 6,
+      "name": "Sneaky Mug",
+      "line": {
+        "en": "Sneak while nobody's looking",
+        "tr": "Saklan, donakal, belli etme!",
+        "es": "Sigilo y escape en la cocina",
+        "de": "Schleichen, stillhalten, weg!",
+        "fr": "Jeu rigolo : fige-toi, file !",
+        "pt": "Disfarce, congele e escape!",
+        "ar": "تسلل ولا تدع أحدًا يراك!",
+        "ru": "Замри, притворись и удирай!"
+      },
+      "icon": "https://promovote.com/games/icons/sneakymug-1.jpg",
+      "ios": null,
+      "android": {
+        "url": "https://play.google.com/store/apps/details?id=com.mhokutan.sneakymug&referrer=utm_source%3D{from}%26utm_medium%3Dgame%26utm_campaign%3Dour-games",
+        "rating": "everyone"
+      }
     }
   ]
 }

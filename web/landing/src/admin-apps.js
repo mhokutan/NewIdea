@@ -53,7 +53,9 @@ export const APPS = [
   { id: "otherleft", name: "Other Left", kind: "oyun", live: true,
     stores: { google: "com.mhokutan.otherleft" }, // the App Store id goes here when it is live there
     stats: null, crash: null, ads: "levelplay", real: null, feedback: null, feedbackNote: "Other Left oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
-  { id: "sneakymug", name: "Sneaky Mug", kind: "oyun", live: false, stores: {}, stats: null },
+  { id: "sneakymug", name: "Sneaky Mug", kind: "oyun", live: true,
+    stores: { google: "com.mhokutan.sneakymug" }, // the App Store id goes here when it is live there
+    stats: null, crash: null, ads: "levelplay", real: null, feedback: null, feedbackNote: "Sneaky Mug oyununda henüz uygulama içi mesaj yok. Destek adresi support@promovote.com.", detail: null, more: [] },
 ];
 
 export const appOf = (id, apps = APPS) => apps.find((a) => a.id === id) || null;

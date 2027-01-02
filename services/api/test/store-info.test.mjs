@@ -15,6 +15,7 @@ test("1.10 is newer than 1.9, an empty answer gives nothing", () => {
 });
 test("the report job stays under 50 requests, also in the first days of a month", () => {
   const months = ["202701", "202612"];
-  for (const hour of [1, 13]) { const files = APPS.reduce((t, a, i) => t + 3 + (playMonths(i, months, hour).length - 1) * 2, 0); assert.ok(2 + 7 + files + 1 <= 45, `${files} files at ${hour}`); }
-  APPS.forEach((a, i) => { assert.equal(playMonths(i, months, 1).length + playMonths(i, months, 13).length, 3, "both months within a day"); assert.equal(playMonths(i, ["202701"], 1).length, 1); });
+  const runs = [0, 1, 2].map((k) => Date.parse("2027-01-01T01:00:00Z") + k * 432e5);
+  for (const now of runs) { const files = APPS.reduce((t, a, i) => t + 3 + (playMonths(i, months, now).length - 1) * 2, 0); assert.ok(2 + 7 + files + 1 <= 45, `${files} files`); }
+  APPS.forEach((a, i) => { assert.equal(runs.filter((now) => playMonths(i, months, now).length === 2).length, 1, "the old month once in three runs"); assert.equal(playMonths(i, ["202701"], runs[0]).length, 1); });
 });

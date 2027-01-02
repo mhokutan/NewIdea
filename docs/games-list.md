@@ -32,7 +32,7 @@ The App Store page says 13+ for Hauling Empire; older systems and Apple's lookup
 8. `ar` is right to left: set `dir="rtl"` on the row.
 9. If the game has a content security policy, allow `https://promovote.com` for `connect-src` and `img-src`.
 
-Ids: `haulingempire`, `dropolis`, `cakelane`, `slidelow`, `otherleft`. A game that is not in a store yet gets its id here on the day it comes out.
+Ids: `haulingempire`, `dropolis`, `cakelane`, `slidelow`, `otherleft`, `sneakymug`. A game that is not in a store yet gets its id here on the day it comes out.
 
 ## Counting
 The address carries only the name of the game the player came from. Installs by source: Google Play Console (install referrer
